@@ -421,18 +421,10 @@ impl GitHub {
 
     /// Crée un dépôt appartenant à une organisation (une équipe).
     pub async fn create_org_repo(&self, org: &str, name: &str, private: bool, description: &str, auto_init: bool) -> Result<Repo> {
-        self.create_team_repo(org, name, private, description, auto_init, None).await
-    }
-
-    /// Comme `create_org_repo`, en donnant tout de suite accès à une sous-équipe (`team_id`, en lecture : voir `grant_team`
-    /// pour l'écriture).
-    pub async fn create_team_repo(&self, org: &str, name: &str, private: bool, description: &str, auto_init: bool, team_id: Option<u64>) -> Result<Repo> {
         safe_name(org, "Équipe")?;
         safe_name(name, "Nom de dépôt")?;
-        let mut body = serde_json::json!({ "name": name, "private": private, "description": description, "auto_init": auto_init, "has_issues": true });
-        if let Some(id) = team_id {
-            body["team_id"] = serde_json::json!(id);
-        }
+        // Pas de `team_id` ici : GitHub le refuse à qui n'administre pas la sous-équipe. L'accès se donne ensuite (`grant_team`).
+        let body = serde_json::json!({ "name": name, "private": private, "description": description, "auto_init": auto_init, "has_issues": true });
         let r = self.req(reqwest::Method::POST, &format!("/orgs/{org}/repos")).json(&body).send().await?;
         if r.status().as_u16() == 403 {
             return Err(Error::GitHub(format!(
@@ -529,15 +521,6 @@ impl GitHub {
         safe_name(org, "Équipe")?;
         safe_name(slug, "Sous-équipe")?;
         self.get_all(&format!("/orgs/{org}/teams/{slug}/repos")).await
-    }
-
-    /// Identifiant d'une sous-équipe (nécessaire pour lui donner accès à un nouveau dépôt).
-    pub async fn team_id(&self, org: &str, slug: &str) -> Result<u64> {
-        safe_name(org, "Équipe")?;
-        safe_name(slug, "Sous-équipe")?;
-        let r = self.req(reqwest::Method::GET, &format!("/orgs/{org}/teams/{slug}")).send().await?;
-        let v: serde_json::Value = check(r).await?.json().await?;
-        v["id"].as_u64().ok_or_else(|| Error::GitHub(format!("Sous-équipe « {slug} » introuvable.")))
     }
 
     /// Donne à une sous-équipe un droit sur un dépôt (`permission` : "pull", "push"…). Il faut être administrateur du dépôt

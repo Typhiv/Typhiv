@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
 import { openExternal, openFile, refreshTree, setBuffer, setPref } from "../actions";
 import { currentLang } from "../i18n";
-import { findInstructions, INSTRUCTIONS_FILE, addMsg, aiConfig, deleteChat, dropLastError, loadChats, newChat, renameChat, saveChats, setEditState, splitCode, toSend, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
+import { findInstructions, INSTRUCTIONS_FILE, addMsg, aiConfig, deleteChat, dropLastError, loadChats, loadDraft, newChat, renameChat, saveChats, saveDraft, setEditState, splitCode, toSend, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
 import { addReviews, decide, hasReview, parseKey, reviewKey, setDecider, type Review } from "../lib/ai-review";
 import { t } from "../i18n";
 import { applyEdit, editLines, fixQuestion, matchPath, parseEdits, placeEdit, showAt, usefulText, type AiEdit, type EditState, type FailedEdit } from "../lib/ai-edits";
@@ -211,7 +211,10 @@ function AiChatView({ project }: { project: Project }) {
   const web = cfg.preset.kind === "web";
   const [data, setData] = useState<AiChats>(() => loadChats(root));
   const [, setTick] = useState(0);
-  const [text, setText] = useState("");
+  // Brouillon gardé en mémoire (lib/ai.ts) : passer aux Snippets ou à un autre panneau puis revenir ne l'efface plus.
+  const [text, setTextState] = useState(() => loadDraft(root));
+  const setText = (v: string) => { setTextState(v); saveDraft(root, v); };
+  useEffect(() => { setTextState(loadDraft(root)); }, [root]);
   const [scope, setScope] = useState<Scope>(() => (prefs["aiScope"] === "none" || prefs["aiScope"] === "file" ? prefs["aiScope"] : "project") as Scope);
   const [list, setList] = useState(false);
   const [gear, setGear] = useState(false);

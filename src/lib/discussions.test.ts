@@ -178,7 +178,7 @@ describe("traductions des sous-équipes et des discussions", () => {
       expect(translate(k, "de"), `DE : ${k}`).not.toBe(k);
     }
     expect(translate("Titre trop long (200 caractères au plus).", "en")).toBe("Title too long (200 characters at most).");
-    expect(translate("Sous-équipe « redaction » introuvable.", "de")).toBe("Unterteam „redaction“ nicht gefunden.");
+    expect(translate("L'espace de la sous-équipe « redaction » est créé, mais ses autres membres n'y ont pas accès : un administrateur peut leur donner l'accès au dépôt « labo/x » sur GitHub. Refus", "de")).toContain("Unterteams „redaction“ wurde erstellt");
     expect(translate("Le fichier des rappels de l'équipe (typhive-equipe-redaction/rappels.json) est abîmé : il n'a pas été modifié. Corrigez-le ou supprimez-le sur GitHub.", "en"))
       .toBe("The team's reminders file (typhive-equipe-redaction/rappels.json) is damaged: it was not changed. Fix it or delete it on GitHub.");
     expect(translate("Impossible d'ouvrir la discussion : le dépôt « labo/typhive-equipe » est introuvable ou vous n'y avez pas accès.", "en")).toContain("“labo/typhive-equipe”");

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, copyToEdit, openContacts, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, saveSettingsPatch, switchAccount, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, showNews, copyToEdit, openContacts, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, saveSettingsPatch, switchAccount, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import { api, type GitStatus, type TemplateInfo } from "../api";
 import { gitSignal } from "../lib/git-signal";
+import { activityTitle, SLOW_MS, useGitJobs, visibleGitJobs } from "../lib/git-activity";
 import { MineTemplates, OfficialTemplates, Section } from "./TemplateBrowser";
 import { TeamSections } from "./TeamSection";
 import { PinnedSection } from "./PinnedMenu";
@@ -36,6 +37,41 @@ export function Toasts() {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Petite fenêtre « Git travaille… » (en bas, au centre) pendant un téléchargement, un envoi, une publication… qui dure
+ * (« Typhive travaille… » pour un export, un modèle, une archive).
+ * Elle ne bloque rien : on peut continuer à écrire. Elle disparaît d'elle-même à la fin (le résultat arrive en notification).
+ */
+export function GitActivity({ at }: { at?: number }) {
+  const jobs = useGitJobs();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!jobs.length || at !== undefined) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [jobs.length, at]);
+  const shown = visibleGitJobs(jobs, at ?? now);
+  if (!shown.length) return null;
+  const longest = Math.max(...shown.map((j) => j.seconds));
+  return (
+    <div className="pointer-events-none fixed bottom-8 left-1/2 z-[61] w-[26rem] max-w-[calc(100vw-2rem)] -translate-x-1/2" role="status" aria-live="polite" data-git-activity>
+      <div className="flex items-start gap-3 rounded-lg border border-acc bg-raise px-4 py-3 shadow-xl">
+        <span aria-hidden className="mt-0.5 size-5 shrink-0 animate-spin rounded-full border-2 border-acc/30 border-t-acc motion-reduce:animate-none" />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">{t(activityTitle(shown))}</div>
+          {shown.map((j) => (
+            <div key={j.label} className="text-[13px]">{t(j.label)} <span className="text-dim tabular-nums">{t("{0} s", { 0: j.seconds })}</span></div>
+          ))}
+          <div className="mt-1 text-[12px] text-dim">
+            {longest * 1000 >= SLOW_MS ? t("La connexion semble lente. Votre travail est en sécurité sur l'ordinateur : vous pouvez continuer à écrire.") : t("Vous pouvez continuer à écrire pendant ce temps.")}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -110,7 +146,7 @@ export function ActivityBar() {
   const mark = (k: Panel, i: number) => cx(drag?.key === k && "opacity-40", drag && drag.to === i && drag.key !== k && "border-t-2 border-acc", drag && drag.to === order.length && i === order.length - 1 && "border-b-2 border-acc");
   return (
     <nav className={cx("rail", names && "has-names")}>
-      <RailButton k="home" data-tour="home" title="Fermer le projet et revenir à la page de démarrage" active={hasProject ? isHome : !pageOpen && !open} onClick={() => void goHome()} />
+      <RailButton k="home" data-tour="home" title="Fermer le projet et revenir à la page de démarrage" active={hasProject ? isHome : !pageOpen && !(open && panel === "snippets")} onClick={() => void goHome()} />
       {/* Pendant qu'on écrit, la barre ne montre que les outils du projet : équipes et contacts sont sur la page d'accueil. */}
       {signedIn && !local && (!hasProject || teamsOpen) && (
         <RailButton k="teams" data-tour="teams" title="Équipes : organigramme, projets, rappels et discussions" active={teamsOpen} badge={unread} onClick={() => (teamsOpen ? closePages() : openTeams())} />
@@ -411,6 +447,7 @@ export function CommandPalette() {
       { label: "Basculer le thème", run: toggleTheme },
       { label: "Se connecter à GitHub", run: () => useStore.setState({ modal: { type: "login" } }) },
       { label: "Réglages", run: () => useStore.setState({ modal: { type: "settings" } }) },
+      { label: "Quoi de neuf ? (nouveautés de Typhive)", run: showNews },
     ];
     const pins = pinnedFolders({ [PINNED_PREF]: pinnedRaw });
     pinnedLabels(pins).forEach((name, i) => list.push({ label: t("Ouvrir le dossier épinglé : {name}", { name }), run: () => void openProjectAt(pins[i]!) }));

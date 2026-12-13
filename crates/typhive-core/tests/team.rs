@@ -677,7 +677,6 @@ async fn the_first_reminder_of_a_subteam_creates_a_repository_only_it_can_see() 
     let (api, log) = serve(vec![
         (404, "{}".into()),
         (404, "{}".into()),
-        (200, r#"{"id":77,"slug":"redaction"}"#.into()),
         (201, r#"{"name":"typhive-equipe-redaction","full_name":"labo/typhive-equipe-redaction","private":true,"html_url":"h","clone_url":"c"}"#.into()),
         (204, String::new()),
         (404, "{}".into()),
@@ -688,13 +687,13 @@ async fn the_first_reminder_of_a_subteam_creates_a_repository_only_it_can_see() 
     let l = log.lock().unwrap();
     let steps: Vec<(String, String)> = l.iter().map(|r| (r.method.clone(), r.path.clone())).collect();
     assert_eq!(steps[0], ("GET".into(), "/repos/labo/typhive-equipe-redaction/contents/rappels.json".into()));
-    assert_eq!(steps[2], ("GET".into(), "/orgs/labo/teams/redaction".into()));
-    assert_eq!(steps[3], ("POST".into(), "/orgs/labo/repos".into()));
-    assert_eq!(steps[4], ("PUT".into(), "/orgs/labo/teams/redaction/repos/labo/typhive-equipe-redaction".into()));
-    assert_eq!(steps[6], ("PUT".into(), "/repos/labo/typhive-equipe-redaction/contents/rappels.json".into()));
-    let created: serde_json::Value = serde_json::from_str(&l[3].body).unwrap();
-    assert_eq!((created["name"].as_str(), created["private"].as_bool(), created["team_id"].as_u64()), (Some("typhive-equipe-redaction"), Some(true), Some(77)));
-    let grant: serde_json::Value = serde_json::from_str(&l[4].body).unwrap();
+    assert_eq!(steps[2], ("POST".into(), "/orgs/labo/repos".into()));
+    assert_eq!(steps[3], ("PUT".into(), "/orgs/labo/teams/redaction/repos/labo/typhive-equipe-redaction".into()));
+    assert_eq!(steps[5], ("PUT".into(), "/repos/labo/typhive-equipe-redaction/contents/rappels.json".into()));
+    let created: serde_json::Value = serde_json::from_str(&l[2].body).unwrap();
+    assert_eq!((created["name"].as_str(), created["private"].as_bool()), (Some("typhive-equipe-redaction"), Some(true)));
+    assert!(created.get("team_id").is_none(), "GitHub réserve « team_id » aux administrateurs de la sous-équipe");
+    let grant: serde_json::Value = serde_json::from_str(&l[3].body).unwrap();
     assert_eq!(grant["permission"], "push", "la sous-équipe peut écrire (pas seulement lire)");
 }
 
@@ -715,7 +714,6 @@ async fn opening_a_topic_in_the_whole_team() {
 async fn the_first_topic_of_a_subteam_creates_its_repository() {
     let (api, log) = serve(vec![
         (404, "{}".into()),
-        (200, r#"{"id":77}"#.into()),
         (201, r#"{"name":"typhive-equipe-redaction","full_name":"labo/typhive-equipe-redaction","private":true,"html_url":"h","clone_url":"c"}"#.into()),
         (204, String::new()),
         (201, TOPIC.into()),
@@ -723,8 +721,22 @@ async fn the_first_topic_of_a_subteam_creates_its_repository() {
     let t = start_topic(&GitHub::new("t").with_api(api), "labo", Some("redaction"), "Plan", "").await.unwrap();
     assert_eq!(t.title, "Plan du chapitre 2");
     let l = log.lock().unwrap();
-    assert_eq!(l.len(), 5);
-    assert_eq!(l[4].path, "/repos/labo/typhive-equipe-redaction/issues");
+    assert_eq!(l.len(), 4);
+    assert_eq!(l[3].path, "/repos/labo/typhive-equipe-redaction/issues");
+}
+
+#[tokio::test]
+async fn a_new_subteam_repository_not_yet_known_by_github_is_opened_at_the_next_try() {
+    let made = r#"{"name":"typhive-equipe-redaction","full_name":"labo/typhive-equipe-redaction","private":true,"html_url":"h","clone_url":"c"}"#;
+    let (api, log) = serve(vec![(404, "{}".into()), (201, made.into()), (404, "{}".into()), (204, String::new()), (201, TOPIC.into())]);
+    start_topic(&GitHub::new("t").with_api(api), "labo", Some("redaction"), "Plan", "").await.unwrap();
+    assert_eq!(log.lock().unwrap().iter().filter(|r| r.method == "PUT").count(), 2);
+    // Toujours refusé : on le dit, avec le nom du dépôt, au lieu d'écrire là où les autres ne verraient rien.
+    let no = || (403, r#"{"message":"Forbidden"}"#.to_string());
+    let (api, log) = serve(vec![(404, "{}".into()), (201, made.into()), no(), no(), no()]);
+    let e = start_topic(&GitHub::new("t").with_api(api), "labo", Some("redaction"), "Plan", "").await.unwrap_err().to_string();
+    assert!(e.contains("n'y ont pas accès") && e.contains("labo/typhive-equipe-redaction"), "{e}");
+    assert_eq!(log.lock().unwrap().len(), 5);
 }
 
 #[tokio::test]

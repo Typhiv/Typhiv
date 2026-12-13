@@ -234,7 +234,10 @@ async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | 
   return (await askConfirm({ title: "Fermer le projet", message: "L'envoi n'a pas abouti (voir le message). Votre travail reste enregistré sur l'ordinateur. Fermer quand même ?", confirm: "Fermer quand même" })) ? "answered" : false;
 }
 
-/** Bouton « Accueil » : ferme les projets ouverts (après les questions de `leaveProject`) et revient à la page de démarrage. */
+/**
+ * Bouton « Accueil » : ferme les projets ouverts (après les questions de `leaveProject`) et revient à la page de démarrage,
+ * seule : le panneau Snippets (le seul qui s'ouvre sans projet) et les notifications se referment aussi.
+ */
 export async function goHome() {
   useStore.setState((s) => ({ contactsOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
   const { panes } = useStore.getState();
@@ -242,7 +245,7 @@ export async function goHome() {
     if (!(await leaveProject(root))) return;
   }
   for (let i = useStore.getState().panes.length - 1; i >= 0; i--) closePane(i);
-  useStore.setState({ home: false });
+  useStore.setState((s) => ({ home: false, noticesOpen: false, panel: s.panel === "snippets" ? "files" : s.panel }));
 }
 
 export async function refreshTree(root: string) {

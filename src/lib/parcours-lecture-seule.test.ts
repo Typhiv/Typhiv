@@ -242,7 +242,7 @@ describe("à l'écran", { timeout: 30_000 }, () => {
     const locked = await html(files, { project });
     setReadOnly(ROOT, null);
     const open = await html(files, { project });
-    const tools = [/Renommer/, /Supprimer/, /Importer/, /Je travaille/];
+    const tools = [/Renommer/, /corbeille/, /Importer/, /Je travaille/];
     for (const r of tools) { expect(open, `présent normalement : ${r}`).toMatch(r); expect(locked, `absent en lecture seule : ${r}`).not.toMatch(r); }
     expect(locked).toContain("main.typ");
     expect(locked).toContain("chapitres");

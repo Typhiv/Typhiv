@@ -110,6 +110,60 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
     await until(() => disk.files.get("main.typ") === "Début, suite", "frappe enregistrée", 2000);
   });
 
+  it("supprimer = mettre à la corbeille de l'ordinateur ; « Annuler » ne touche à rien", async () => {
+    await open({ "main.typ": "M", "brouillon.typ": "x", "vieux.typ": "v" });
+    const no = deleteEntry(ROOT, "vieux.typ");
+    const q = (await answerModal(false)) as unknown as { title: string; message: string; confirm: string };
+    await no;
+    expect(q.title).toBe("Mettre à la corbeille");
+    expect(q.message).toContain("corbeille de l'ordinateur");
+    expect(disk.files.has("vieux.typ")).toBe(true);
+    expect(disk.calls).not.toContain("deleteEntry");
+
+    const yes = deleteEntry(ROOT, "brouillon.typ");
+    await answerModal(true);
+    await yes;
+    expect(disk.trash).toEqual(["brouillon.typ"]);
+    expect(disk.files.has("brouillon.typ")).toBe(false);
+  });
+
+  it("corbeille refusée (clé USB, disque réseau) : on demande avant de supprimer définitivement", async () => {
+    await open({ "main.typ": "M", "garder.typ": "g", "jeter.typ": "j" });
+    disk.trashRefused = true;
+    const keep = deleteEntry(ROOT, "garder.typ");
+    await answerModal(true); // « Mettre à la corbeille »
+    const q = (await answerModal(false)) as unknown as { title: string; message: string }; // « Supprimer définitivement ? » → non
+    await keep;
+    expect(q.title).toBe("Supprimer définitivement ?");
+    expect(q.message).toContain("pas de corbeille sur ce disque");
+    expect(q.message).toContain("« garder.typ » ne pourra pas aller à la corbeille");
+    expect(disk.files.has("garder.typ")).toBe(true);
+    expect(useStore.getState().toasts.some((x) => /corbeille/.test(x.text))).toBe(false); // un « non » n'est pas une erreur
+
+    const go = deleteEntry(ROOT, "jeter.typ");
+    await answerModal(true);
+    await answerModal(true);
+    await go;
+    expect(disk.files.has("jeter.typ")).toBe(false);
+    expect(disk.trash).toEqual([]);
+  });
+
+  it("plusieurs fichiers et corbeille refusée : une seule question pour toute la sélection", async () => {
+    await open({ "main.typ": "M", "a.png": "", "b.png": "", "c.png": "", "d.png": "", "e.png": "" });
+    disk.trashRefused = true;
+    const r0 = removeEntries(ROOT, ["d.png", "e.png"]);
+    await answerModal(false);
+    expect(await r0).toEqual([]);
+    expect(disk.files.has("d.png") && disk.files.has("e.png")).toBe(true);
+
+    const r = removeEntries(ROOT, ["a.png", "b.png", "c.png"]);
+    const q = (await answerModal(true)) as unknown as { message: string };
+    expect(q.message).toContain("« 3 fichiers » ne pourra pas aller à la corbeille");
+    expect(await r).toEqual(["a.png", "b.png", "c.png"]);
+    expect(useStore.getState().modal).toBeNull();
+    expect(["a.png", "b.png", "c.png"].some((f) => disk.files.has(f))).toBe(false);
+  });
+
   it("renommer un autre fichier juste après une frappe ne la perd pas", async () => {
     await open({ "main.typ": "Début", "chap.typ": "C" });
     setBuffer(ROOT, "main.typ", "Début modifié");

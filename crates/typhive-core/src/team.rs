@@ -597,16 +597,19 @@ pub async fn fetch_people(gh: &GitHub, org: &str, slugs: &[String], owner: bool)
 
 /// Crée le dépôt technique privé d'un espace (toute l'équipe, ou une sous-équipe à qui on donne le droit d'écrire).
 /// Un autre membre peut le créer au même moment : « existe déjà » n'est pas un échec.
+///
+/// Deux temps, et non un seul (`team_id` à la création) : GitHub réserve ce raccourci aux administrateurs de la sous-équipe,
+/// alors qu'un simple membre peut ouvrir à sa sous-équipe un dépôt qu'il vient de créer (il en est administrateur).
 pub async fn ensure_space(gh: &GitHub, org: &str, sub: Option<&str>) -> Result<()> {
     let repo = space_repo(sub);
-    let (desc, team_id) = match sub {
-        None => ("Rappels et discussions de l'équipe (Typhive)".to_string(), None),
-        Some(slug) => (format!("Rappels et discussions de la sous-équipe {slug} (Typhive)"), Some(gh.team_id(org, slug).await?)),
+    let desc = match sub {
+        None => "Rappels et discussions de l'équipe (Typhive)".to_string(),
+        Some(slug) => format!("Rappels et discussions de la sous-équipe {slug} (Typhive)"),
     };
-    match gh.create_team_repo(org, &repo, true, &desc, true, team_id).await {
+    match gh.create_org_repo(org, &repo, true, &desc, true).await {
         Ok(_) => {
             if let Some(slug) = sub {
-                gh.grant_team(org, slug, org, &repo, "push").await?;
+                open_to_team(gh, org, slug, &repo).await?;
             }
         }
         Err(e) if e.to_string().to_lowercase().contains("already exists") => {}
@@ -615,6 +618,20 @@ pub async fn ensure_space(gh: &GitHub, org: &str, sub: Option<&str>) -> Result<(
     // GitHub met parfois un instant à rendre un nouveau dépôt disponible.
     tokio::time::sleep(std::time::Duration::from_millis(800)).await;
     Ok(())
+}
+
+/// Ouvre un dépôt tout neuf à sa sous-équipe. GitHub met parfois un instant à le connaître : trois essais.
+async fn open_to_team(gh: &GitHub, org: &str, slug: &str, repo: &str) -> Result<()> {
+    let mut last = None;
+    for wait in [0, 600, 1500] {
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+        match gh.grant_team(org, slug, org, repo, "push").await {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+    }
+    let why = last.map(|e| e.to_string()).unwrap_or_default();
+    Err(Error::msg(format!("L'espace de la sous-équipe « {slug} » est créé, mais ses autres membres n'y ont pas accès : un administrateur peut leur donner l'accès au dépôt « {org}/{repo} » sur GitHub. {why}")))
 }
 
 /// Applique un changement aux rappels d'un espace sur GitHub : lit la dernière version, applique, écrit. Si un collègue

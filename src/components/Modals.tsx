@@ -16,6 +16,7 @@ import { TemplateMenu } from "./TemplateMenu";
 import { CleanCommentsModal } from "../panels/CommentsPanel";
 import { SettingsModal } from "./SettingsModal";
 import { HelpModal } from "./HelpModal";
+import { WhatsNewModal } from "./WhatsNew";
 import { MyTemplates } from "./MyTemplates";
 import { ToolsModal } from "./ToolsModal";
 import { ReadyModal } from "./ReadyModal";
@@ -49,6 +50,7 @@ export function Modals() {
     case "team-template": return <TeamTemplateModal org={modal.org} sub={modal.sub} tpl={modal.tpl} />;
     case "subteam": return <SubteamModal org={modal.org} sub={modal.sub} parent={modal.parent} />;
     case "help": return <HelpModal onClose={close} />;
+    case "whats-new": return <WhatsNewModal news={modal.news} />;
     case "my-templates": return <MyTemplates />;
     case "save-template": return <SaveTemplateModal root={modal.root} />;
     case "tools": return <ToolsModal root={modal.root} onClose={close} />;

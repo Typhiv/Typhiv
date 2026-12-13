@@ -146,9 +146,11 @@ describe("fermer un dossier", () => {
 
     it("Accueil puis « Rester » : le projet reste ouvert, avec sa frappe", async () => {
       setBuffer(ROOT, "main.typ", "ma frappe");
+      useStore.setState({ panel: "snippets" });
       const h = goHome();
       await answerModal("stay");
       await h;
+      expect(useStore.getState().panel).toBe("snippets"); // on reste : rien ne se referme
       expect(useStore.getState().panes).toEqual([ROOT]);
       expect(p().buffers["main.typ"]).toBe("ma frappe");
     });

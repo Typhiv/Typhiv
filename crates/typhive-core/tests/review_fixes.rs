@@ -233,6 +233,26 @@ fn delete_guard_is_not_fooled_by_path_tricks() {
     assert!(!r.join("main.typ").exists());
 }
 
+#[test]
+fn deletable_applies_the_same_refusals_without_deleting_anything() {
+    let d = tempfile::tempdir().unwrap();
+    let r = d.path();
+    std::fs::create_dir_all(r.join(".git")).unwrap();
+    std::fs::write(r.join(".git/HEAD"), "ref").unwrap();
+    std::fs::create_dir_all(r.join("images")).unwrap();
+    std::fs::write(r.join("images/a.png"), "png").unwrap();
+    std::fs::write(r.join("main.typ"), "x").unwrap();
+    for bad in [".git", "./.git", ".git/", "./.git/HEAD", ".", "./", "", "/", "a/./..", "../ailleurs.typ"] {
+        assert!(project::deletable(r, bad).is_err(), "« {bad} » aurait dû être refusé");
+    }
+    // l'entrée qui partira à la corbeille est bien celle du projet, et rien n'est encore supprimé
+    assert_eq!(project::deletable(r, "./main.typ").unwrap(), r.join("main.typ"));
+    assert_eq!(project::deletable(r, "images").unwrap(), r.join("images"));
+    assert!(r.join("main.typ").exists() && r.join("images/a.png").exists());
+    let missing = project::deletable(r, "absent.typ").unwrap_err().to_string();
+    assert!(missing.contains("« absent.typ » n'existe pas"), "{missing}");
+}
+
 // ───────────────────────── 3.1 noms de projet dans le code Typst ─────────────────────────
 
 const NASTY_NAMES: &[&str] = &["Prix $5", "Cours @maths", "A_B *c* #d", "<lab> [x] ~ `y`", "Dit \"oui\" ; non", "100% = fini", "Été 2026 — l'ouvrage"];

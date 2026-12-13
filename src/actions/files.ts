@@ -264,27 +264,56 @@ export async function deleteEntry(root: string, path: string) {
   if (p?.main === path) return toast("error", "C'est le fichier principal : désignez-en un autre (★) avant de le supprimer.");
   if (deletesInstructions(path, (p?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path))) return toast("error", "Le fichier des consignes de l'IA ne peut pas être supprimé (vous pouvez le déplacer ou le renommer : l'IA le retrouve partout). Pour ne plus l'utiliser, videz-le.");
   const ok = await askConfirm({
-    title: "Supprimer",
-    message: `Supprimer « ${path} » ? Les fichiers déjà validés avec Git peuvent être retrouvés dans l'historique.`,
-    confirm: "Supprimer",
+    title: "Mettre à la corbeille",
+    message: `Mettre « ${path} » à la corbeille ? Vous pourrez le récupérer depuis la corbeille de l'ordinateur.`,
+    confirm: "Mettre à la corbeille",
     danger: true,
   });
   if (!ok) return;
-  if (!(await guard(async () => { await api.deleteEntry(root, path); return true; }))) return;
+  if (!(await guard(() => trashEntry(root, path)))) return;
   forgetEntry(root, path);
   await forgetPinnedEntry(root, path);
   await reloadAll(root);
 }
 
-/** Supprime plusieurs fichiers sans nouvelle boîte de confirmation (la confirmation a eu lieu dans la fenêtre appelante). Renvoie ceux qui ont été supprimés. */
+/** Message du moteur quand la corbeille de l'ordinateur refuse (disque réseau, clé USB, Linux sans corbeille…). */
+const TRASH_REFUSED = "La corbeille de l'ordinateur n'a pas accepté";
+
+/**
+ * Met `path` à la corbeille de l'ordinateur. Si la corbeille refuse, demande (une seule fois par appel de `ask`)
+ * s'il faut le supprimer définitivement. Renvoie `true` si l'entrée a disparu ; les autres erreurs remontent.
+ */
+async function trashEntry(root: string, path: string, ask: (reason: string) => Promise<boolean> = askPermanent(path)): Promise<boolean> {
+  try {
+    await api.deleteEntry(root, path);
+    return true;
+  } catch (e) {
+    if (!errMsg(e).startsWith(TRASH_REFUSED)) throw e;
+    if (!(await ask(errMsg(e)))) return false;
+    await api.deleteEntry(root, path, true);
+    return true;
+  }
+}
+
+const askPermanent = (what: string) => (reason: string) => askConfirm({
+  title: "Supprimer définitivement ?",
+  message: `${t(reason)}\n\n${t("« {0} » ne pourra pas aller à la corbeille. Le supprimer définitivement ? (Ce qui a déjà été enregistré avec Git reste dans l'historique.)", { 0: what })}`,
+  confirm: "Supprimer définitivement",
+  danger: true,
+});
+
+/** Met plusieurs fichiers à la corbeille sans nouvelle boîte de confirmation (la confirmation a eu lieu dans la fenêtre appelante). Renvoie ceux qui ont disparu. */
 export async function removeEntries(root: string, paths: string[]): Promise<string[]> {
   const main = getProject(root)?.main;
   const files = (getProject(root)?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path);
   const done: string[] = [];
+  // Corbeille refusée : une seule question pour toute la sélection.
+  let permanent: Promise<boolean> | null = null;
+  const ask = (reason: string) => (permanent ??= askPermanent(paths.length === 1 ? paths[0] : t("{0} fichiers", { 0: paths.length }))(reason));
   for (const path of paths) {
     if (deletesInstructions(path, files)) { toast("error", "Le fichier des consignes de l'IA ne peut pas être supprimé (vous pouvez le déplacer ou le renommer : l'IA le retrouve partout). Pour ne plus l'utiliser, videz-le."); continue; }
     if (path === main) { toast("error", "C'est le fichier principal : désignez-en un autre (★) avant de le supprimer."); continue; }
-    try { await api.deleteEntry(root, path); done.push(path); forgetEntry(root, path); await forgetPinnedEntry(root, path); }
+    try { if (!(await trashEntry(root, path, ask))) continue; done.push(path); forgetEntry(root, path); await forgetPinnedEntry(root, path); }
     catch (e) { toast("error", `${path} : ${errMsg(e)}`); }
   }
   if (done.length) await reloadAll(root);

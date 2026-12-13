@@ -126,6 +126,17 @@ export function loadChats(root: string, storage: Pick<Storage, "getItem"> = loca
   return { chats: [], current: null };
 }
 
+const draftKey = (root: string) => `typhive.ai.draft:${root}`;
+
+/** Question en cours d'écriture : gardée quand on passe à un autre panneau, un autre projet, ou qu'on ferme Typhive. */
+export function loadDraft(root: string, storage: Pick<Storage, "getItem"> = localStorage): string {
+  try { return storage.getItem(draftKey(root)) ?? ""; } catch { return ""; }
+}
+
+export function saveDraft(root: string, text: string, storage: Pick<Storage, "setItem" | "removeItem"> = localStorage) {
+  try { if (text) storage.setItem(draftKey(root), text); else storage.removeItem(draftKey(root)); } catch { /* stockage plein : le brouillon reste à l'écran */ }
+}
+
 export function saveChats(root: string, data: AiChats, storage: Pick<Storage, "setItem"> = localStorage) {
   try { storage.setItem(storeKey(root), JSON.stringify(data)); } catch { /* stockage plein : la discussion reste à l'écran */ }
 }

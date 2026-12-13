@@ -226,9 +226,19 @@ pub async fn create_dir(root_path: String, rel: String) -> Result<()> {
     blocking(move || project::create_dir(&root(&root_path), &rel)).await
 }
 
+/// Supprime une entrée du projet : à la corbeille de l'ordinateur (récupérable), ou définitivement si `permanent`
+/// (proposé seulement quand la corbeille refuse, par exemple sur certains disques réseau ou clés USB).
 #[tauri::command]
-pub async fn delete_entry(root_path: String, rel: String) -> Result<()> {
-    blocking(move || project::delete(&root(&root_path), &rel)).await
+pub async fn delete_entry(root_path: String, rel: String, permanent: bool) -> Result<()> {
+    blocking(move || {
+        let r = root(&root_path);
+        if permanent {
+            return project::delete(&r, &rel);
+        }
+        let p = project::deletable(&r, &rel)?;
+        trash::delete(&p).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur n'a pas accepté « {rel} » : {e}")))
+    })
+    .await
 }
 
 #[tauri::command]

@@ -66,7 +66,7 @@ export function FileCheck({ root }: { root: string }) {
   const remove = async () => {
     const files = [...sel];
     const done = await removeEntries(root, files);
-    if (done.length) toast("success", done.length === 1 ? `« ${done[0]} » supprimé` : `${done.length} fichiers supprimés`);
+    if (done.length) toast("success", done.length === 1 ? `« ${done[0]} » mis à la corbeille` : `${done.length} fichiers mis à la corbeille`);
     await check();
   };
 
@@ -133,11 +133,11 @@ export function FileCheck({ root }: { root: string }) {
           <span className="text-[12px] text-dim">{sel.size === 0 ? "Cochez les fichiers à supprimer." : sel.size === 1 ? "1 fichier sélectionné" : `${sel.size} fichiers sélectionnés`}</span>
           <div className="ml-auto flex items-center gap-2">
             {nMentioned > 0 && <span className="text-[11px] text-warn">{nMentioned === 1 ? "dont 1 probablement utilisé" : `dont ${nMentioned} probablement utilisés`}</span>}
-            <Armed danger disabled={sel.size === 0} label="Supprimer la sélection" armedLabel="Cliquer pour confirmer" onRun={remove} />
+            <Armed danger disabled={sel.size === 0} label="Mettre la sélection à la corbeille" armedLabel="Cliquer pour confirmer" onRun={remove} />
           </div>
         </div>
       )}
-      {can.length > 0 && <p className="mt-1 text-[11px] text-dim">Les fichiers déjà enregistrés avec Git peuvent être retrouvés dans l'historique.</p>}
+      {can.length > 0 && <p className="mt-1 text-[11px] text-dim">Les fichiers supprimés vont dans la corbeille de l'ordinateur : vous pouvez les y récupérer.</p>}
     </>
   );
 }

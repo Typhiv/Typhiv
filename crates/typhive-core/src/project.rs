@@ -177,13 +177,24 @@ pub fn create_dir(root: &Path, rel: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn delete(root: &Path, rel: &str) -> Result<()> {
+/// Chemin réel de `rel` s'il peut être supprimé (mêmes refus que `delete`), sans rien supprimer :
+/// l'application s'en sert pour envoyer l'entrée à la corbeille de l'ordinateur.
+pub fn deletable(root: &Path, rel: &str) -> Result<PathBuf> {
     let p = resolve(root, rel)?;
     // On raisonne sur le chemin normalisé : « ./.git », « . », « a/.. » ou « .git/ » ne contournent rien.
     let norm = normalize(&rel.replace('\\', "/"));
     if norm.trim_end_matches(['.', ' ']).is_empty() || is_history_path(&norm) {
         return Err(Error::msg("Suppression refusée : le projet lui-même et son historique (.git) ne se suppriment pas d'ici."));
     }
+    if std::fs::symlink_metadata(&p).is_err() {
+        return Err(Error::msg(format!("« {rel} » n'existe pas")));
+    }
+    Ok(p)
+}
+
+/// Suppression définitive (sans corbeille).
+pub fn delete(root: &Path, rel: &str) -> Result<()> {
+    let p = deletable(root, rel)?;
     if p.is_dir() {
         std::fs::remove_dir_all(p)?;
     } else {

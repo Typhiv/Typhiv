@@ -4,7 +4,7 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type TemplateInfo } from "../api";
-import { copyTeamTemplate, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
+import { copyTeamTemplate, goHome, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
 import { RAIL } from "../components/Rail";
 import { ActivityBar, orderedPanels } from "../components/Shell";
 import { mayChange, TeamTemplates } from "../components/TeamTemplates";
@@ -95,6 +95,17 @@ describe("modèles d'une équipe", () => {
 
 describe("barre de gauche", () => {
   const bar = () => html(ActivityBar, {});
+  const homeLit = () => /<button[^>]*data-tour="home"[^>]*aria-pressed="true"/.test(bar());
+  it("« Accueil » referme les Snippets, les notifications et les pages, sans cacher les panneaux du prochain projet", async () => {
+    useStore.setState({ panel: "snippets", sidebarOpen: true, noticesOpen: true, contactsOpen: false });
+    expect(homeLit()).toBe(false);
+    await goHome();
+    expect(useStore.getState()).toMatchObject({ panel: "files", sidebarOpen: true, noticesOpen: false });
+    expect(homeLit()).toBe(true);
+    useStore.setState({ panel: "git", sidebarOpen: false, contactsOpen: true }); // choix d'un projet : gardés
+    await goHome();
+    expect(useStore.getState()).toMatchObject({ panel: "git", sidebarOpen: false, contactsOpen: false });
+  });
   it("chaque panneau a un nom, une couleur et un dessin ; deux voisins n'ont pas la même couleur", () => {
     const keys = ["home", ...orderedPanels({}).map(([k]) => k)] as (keyof typeof RAIL)[];
     for (const k of keys) { expect(RAIL[k]?.name, k).toBeTruthy(); expect(ICONS[k as keyof typeof ICONS], k).toMatch(/^M/); }

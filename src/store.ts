@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api } from "./api";
 import type { OutboxItem } from "./lib/outbox";
+import type { News } from "./lib/whats-new";
 import type { Fault, SpellLang } from "./lib/spell";
 import type { AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
 
@@ -99,6 +100,7 @@ export type Modal =
   | { type: "ready"; root: string }
   | { type: "save-template"; root: string }
   | { type: "help" }
+  | { type: "whats-new"; news: News[] }
   | { type: "my-templates" }
   | { type: "clean-comments"; root: string }
   | { type: "paste-image"; root: string; file: string; mime: string; base64: string; url: string; dims: { w: number; h: number } | null }

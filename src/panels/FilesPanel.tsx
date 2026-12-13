@@ -120,7 +120,7 @@ export function FilesPanel({ project }: { project: Project }) {
               })()}
               {!readOnly && <>{!entry.is_dir && <button title="Je travaille sur ce fichier : prévient vos collègues tout de suite, sans rien envoyer de votre travail" className="text-dim opacity-0 hover:text-acc group-hover:opacity-100" onClick={(e) => { e.stopPropagation(); void toggleClaim(root, entry.path); }}>✋</button>}
               <button title="Renommer (double-clic)" className="text-dim opacity-0 hover:text-acc group-hover:opacity-100" onClick={(e) => { e.stopPropagation(); void renameEntry(root, entry.path); }}>✎</button>
-              <button title="Supprimer" className="text-dim opacity-0 hover:text-bad group-hover:opacity-100" onClick={(e) => { e.stopPropagation(); void deleteEntry(root, entry.path); }}>✕</button></>}
+              <button title="Mettre à la corbeille" className="text-dim opacity-0 hover:text-bad group-hover:opacity-100" onClick={(e) => { e.stopPropagation(); void deleteEntry(root, entry.path); }}>✕</button></>}
             </div>
           );
         })}

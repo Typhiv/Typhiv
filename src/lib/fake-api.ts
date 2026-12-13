@@ -15,6 +15,10 @@ export interface FakeDisk {
   calls: string[];
   /** Écritures réussies, dans l'ordre : [chemin, texte]. */
   writes: [string, string][];
+  /** Entrées envoyées à la corbeille de l'ordinateur (les suppressions définitives n'y sont pas). */
+  trash: string[];
+  /** La corbeille refuse (disque réseau, clé USB…), comme le vrai moteur : seule la suppression définitive marche. */
+  trashRefused?: boolean;
 }
 
 const kindOf = (p: string): EntryKind => {
@@ -46,7 +50,7 @@ export function installMemoryStorage() {
 
 export function installFakeApi(initial: Record<string, string>): FakeDisk {
   installMemoryStorage();
-  const disk: FakeDisk = { files: new Map(Object.entries(initial)), dirs: new Set(), main: null, failWrite: new Set(), calls: [], writes: [] };
+  const disk: FakeDisk = { files: new Map(Object.entries(initial)), dirs: new Set(), main: null, failWrite: new Set(), calls: [], writes: [], trash: [] };
   const allDirs = () => {
     const out = new Set(disk.dirs);
     for (const f of disk.files.keys()) {
@@ -88,8 +92,10 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
       if (exists(p)) throw new Error(`« ${p} » existe déjà`);
       disk.dirs.add(p);
     },
-    deleteEntry: async (_r: string, p: string) => {
+    deleteEntry: async (_r: string, p: string, permanent = false) => {
       if (!exists(p)) throw new Error(`« ${p} » n'existe pas`);
+      if (!permanent && disk.trashRefused) throw new Error(`La corbeille de l'ordinateur n'a pas accepté « ${p} » : pas de corbeille sur ce disque`);
+      if (!permanent) disk.trash.push(p);
       for (const f of [...disk.files.keys()]) if (inside(f, p)) disk.files.delete(f);
       for (const d of [...disk.dirs]) if (inside(d, p)) disk.dirs.delete(d);
     },

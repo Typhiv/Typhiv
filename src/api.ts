@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { READ_ONLY, refuses } from "./lib/readonly";
 import { currentLang } from "./i18n";
 import { friendlySubject } from "./lib/commit-subject";
+import { trackGit } from "./lib/git-activity";
 
 export type EntryKind = "dir" | "typst" | "image" | "pdf" | "bib" | "text" | "other";
 export interface Entry { path: string; is_dir: boolean; kind: EntryKind; size: number }
@@ -157,7 +158,9 @@ export interface SearchHit { path: string; line: number; column: number; text: s
 export interface Heading { level: number; title: string; line: number }
 
 /** Appelle le moteur. Un projet en lecture seule refuse ici toute commande qui le modifierait (voir lib/readonly.ts). */
-const c = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => (refuses(cmd, args) ? Promise.reject(new Error(READ_ONLY)) : invoke<T>(cmd, args));
+/** Appel d'une commande Rust ; les opérations Git longues s'affichent dans la fenêtre « Git travaille… » (`lib/git-activity.ts`). */
+const c = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
+  refuses(cmd, args) ? Promise.reject(new Error(READ_ONLY)) : trackGit(cmd, () => invoke<T>(cmd, args));
 
 export const api = {
   appInfo: () => c<AppInfo>("app_info"),
@@ -179,7 +182,8 @@ export const api = {
   writeText: (rootPath: string, rel: string, content: string) => c<void>("write_text", { rootPath, rel, content }),
   createFile: (rootPath: string, rel: string, content: string) => c<void>("create_file", { rootPath, rel, content }),
   createDir: (rootPath: string, rel: string) => c<void>("create_dir", { rootPath, rel }),
-  deleteEntry: (rootPath: string, rel: string) => c<void>("delete_entry", { rootPath, rel }),
+  /** À la corbeille de l'ordinateur ; `permanent` : suppression définitive (seulement si la corbeille a refusé). */
+  deleteEntry: (rootPath: string, rel: string, permanent = false) => c<void>("delete_entry", { rootPath, rel, permanent }),
   openInSystem: (rootPath: string, rel: string) => c<void>("open_in_system", { rootPath, rel }),
   renameEntry: (rootPath: string, old: string, newPath: string) => c<string[]>("rename_entry", { rootPath, old, new: newPath }),
   importPaths: (rootPath: string, dest: string, sources: string[]) => c<string[]>("import_paths", { rootPath, dest, sources }),

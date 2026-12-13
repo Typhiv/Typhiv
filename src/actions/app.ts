@@ -11,12 +11,13 @@ import { startNotifications } from "../notifications";
 import { warmSpelling } from "../spell-actions";
 import { askChoice, dismissToast, getProject, setToastText, toast, useStore } from "../store";
 import { watchAccess } from "./access";
-import { requireOnline, guard, openExternal, saveSettingsPatch } from "./base";
+import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "./base";
 import { leaveProjectDetailed, openProjectAt } from "./projects";
 import { importDropped } from "./files";
 import { autoSyncTick, simpleTick, simpleMode, syncNow, backupTick, autoVersionTick } from "./auto";
 import { verifyGithub } from "./github";
 import { sendOutbox } from "./team";
+import { compareVersions, newsToShow, NEWS, SEEN_PREF } from "../lib/whats-new";
 
 // ───────────────────────── fermeture, journal, hors ligne ─────────────────────────
 
@@ -111,7 +112,7 @@ export async function init() {
   startI18n(lang);
   rememberLang(lang);
   useStore.setState({ settings, snippets, user, accounts: book?.accounts ?? [], ready: true });
-  void api.appInfo().then((info) => useStore.setState({ info })).catch(() => {});
+  void api.appInfo().then((info) => { useStore.setState({ info }); void showNewsIfUpdated(info.version); }).catch(() => {});
   void verifyGithub(!!user);
   window.addEventListener("online", () => void verifyGithub(!!useStore.getState().user));
   // Typhive laissé ouvert plusieurs jours : la connexion est renouvelée, et la durée maximale choisie est respectée.
@@ -239,6 +240,27 @@ export async function reportProblem(what = "") {
 }
 
 /** Mémorise la langue pour que l'écran d'accueil de index.html la connaisse dès le premier affichage. */
+/**
+ * Après une mise à jour : fenêtre « Quoi de neuf », une seule fois par version. Rien à la toute première installation.
+ * Si une autre fenêtre est déjà ouverte (connexion, question…), elle attend le prochain démarrage.
+ */
+export async function showNewsIfUpdated(version: string) {
+  const { settings, modal, user } = useStore.getState();
+  const raw = settings.prefs[SEEN_PREF];
+  const seen = typeof raw === "string" ? raw : null;
+  if (seen !== null && compareVersions(seen, version) === 0) return;
+  const existing = settings.recent_projects.length > 0 || !!user || Object.keys(settings.prefs).some((k) => k !== "uiLang");
+  const news = newsToShow(seen, version, existing);
+  if (news.length) {
+    if (modal) return;
+    useStore.setState({ modal: { type: "whats-new", news } });
+  }
+  await setPref(SEEN_PREF, version);
+}
+
+/** Palette de commandes : revoir les nouveautés des dernières versions. */
+export const showNews = () => useStore.setState({ modal: { type: "whats-new", news: NEWS.slice(0, 3) } });
+
 function rememberLang(l: UiLang) {
   try { localStorage.setItem("typhive-lang", l); } catch { /* stockage indisponible */ }
 }

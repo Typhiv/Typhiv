@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { LocalBoundary } from "./components/ErrorBoundary";
 import { allSnippets, closePages, init, insertSnippet, pickAndOpenProject } from "./actions";
 import { Modals } from "./components/Modals";
-import { ActivityBar, Banners, CommandPalette, NoticesPanel, ProblemsPanel, SpellMenu, StatusBar, Toasts, Welcome } from "./components/Shell";
+import { ActivityBar, Banners, CommandPalette, GitActivity, NoticesPanel, ProblemsPanel, SpellMenu, StatusBar, Toasts, Welcome } from "./components/Shell";
 import { cx } from "./components/ui";
 import { combo } from "./lib/shortcuts";
 import { blockPageZoom } from "./lib/pinch";
@@ -161,6 +161,7 @@ function AppMain() {
       <ProblemsPanel />
       <StatusBar />
       <Toasts />
+      <GitActivity />
       <LocalBoundary label="fenêtre" onClose={dismissModal}><Modals /></LocalBoundary>
       <SpellMenu />
       <NoticesPanel />

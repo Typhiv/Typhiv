@@ -25,6 +25,8 @@ struct Hub {
     n: usize,
     log: Vec<String>,
     admins: Vec<&'static str>,
+    /// Qui a créé chaque dépôt (il en est l'administrateur).
+    creators: HashMap<String, String>,
     /// Un collègue envoie ce fichier juste avant notre prochaine mise à jour de la branche.
     rival: Option<(&'static str, &'static str)>,
     /// Seulement le droit de lecture.
@@ -58,14 +60,16 @@ impl Hub {
             if self.heads.contains_key(&name) {
                 return no(422, "name already exists on this account");
             }
+            if !body["team_id"].is_null() && !self.admins.contains(&who) {
+                return no(422, "You need admin access to the team before adding a repository to it.");
+            }
+            self.creators.insert(name.clone(), who.into());
             self.commit(&name, Tree::from([("README.md".into(), b"# x".to_vec())]));
             return ok(json!({ "name": name, "full_name": format!("labo/{name}"), "private": true, "html_url": "h", "clone_url": "c", "default_branch": "main" }));
         }
-        if path == "/orgs/labo/teams/redaction" {
-            return ok(json!({ "id": 5 }));
-        }
-        if path.starts_with("/orgs/labo/teams/redaction/repos/") {
-            return (204, vec![]);
+        if let Some(repo) = path.strip_prefix("/orgs/labo/teams/redaction/repos/labo/") {
+            let admin = self.admins.contains(&who) || self.creators.get(repo).is_some_and(|c| c == who);
+            return if admin { (204, vec![]) } else { no(403, "Must have admin rights to Repository.") };
         }
         let Some(rest) = path.strip_prefix("/repos/labo/") else { return no(404, "Not Found") };
         let (repo, rest) = rest.split_once('/').unwrap_or((rest, ""));

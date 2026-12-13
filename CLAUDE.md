@@ -32,6 +32,8 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
   - cet `.exe` local n'a PAS de mise à jour automatique
 
 ## Publier une version (mise à jour automatique)
+0. Ajouter les nouveautés de la version (phrases simples, avec leur traduction) en tête de `NEWS` dans `src/lib/whats-new.ts` :
+   elles s'affichent une fois dans la fenêtre « Quoi de neuf » après la mise à jour.
 1. Pousser le code : `git add -A`, `git commit`, `git push`.
 2. Créer une **nouvelle** étiquette `vX.Y.Z` (jamais réutilisée) : `git tag vX.Y.Z` puis `git push origin vX.Y.Z`.
 3. GitHub Actions (`.github/workflows/release.yml`) construit Windows, macOS et Linux, signe les mises à jour
@@ -55,7 +57,10 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
   Page « Équipes » (organigramme, membres, teams fermées) et projets en lecture seule (`src/lib/readonly.ts`) : testés contre un faux serveur, pas contre un vrai GitHub.
   Outils d'administrateur (`org_admin.rs`, autorisation `admin:org`), renommage sur GitHub et choix automatique du compte : testés contre un faux serveur seulement ; déplacement vers un autre disque jamais essayé avec un vrai second disque.
   Modèles d'équipe et de sous-équipe (`team_templates.rs`, dossier `modeles/` du dépôt de l'espace) : testés contre un faux serveur seulement. L'ancienne version (activation, propositions, éditeurs) a été retirée à la demande de l'utilisateur : rester simple.
+  Vu sur le vrai GitHub (0.3.6, décembre 2026) : créer un dépôt avec `team_id` est refusé à un simple membre ; créer le dépôt, puis `grant_team` (voir `team::ensure_space`).
 - Toute nouvelle commande Tauri qui reçoit `rootPath` se range dans `src/lib/readonly.ts` (lecture ou écriture) : un test le vérifie.
+- Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `cmd_projects::delete_entry`) ;
+  si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille Windows / macOS / Linux jamais essayée par un test.
 - Réservations « ✋ je travaille dessus » : branche Git `typhive-claims`, jamais testée contre un vrai GitHub
   (une protection de branche pourrait en interdire la création).
 
