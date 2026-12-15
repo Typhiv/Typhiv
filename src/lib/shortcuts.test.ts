@@ -4,6 +4,9 @@ import { combo, validateShortcut } from "./shortcuts";
 const ev = (o: Partial<KeyboardEvent>) => ({ key: "a", code: "KeyA", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...o });
 
 describe("combo", () => {
+  it("ignore la « touche » sans nom envoyée quand on choisit une suggestion dans une liste (l'interface plantait)", () => {
+    expect(combo({ ctrlKey: false, metaKey: false, altKey: false, shiftKey: false } as never)).toBeNull();
+  });
   it("ignore les touches modificatrices seules", () => expect(combo(ev({ key: "Control", code: "ControlLeft", ctrlKey: true }))).toBeNull());
   it("construit la combinaison", () => {
     expect(combo(ev({ key: "1", code: "Digit1", ctrlKey: true, altKey: true }))).toBe("Ctrl+Alt+1");

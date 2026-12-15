@@ -1,9 +1,10 @@
 // Compilation, aperçu (mémoire des pages), export, et liens aperçu ⇄ code.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { save as saveDialog } from "../lib/dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg, type CompileRequest, type JumpTarget } from "../api";
 import { editors, previews } from "../lib/bridge";
+import { compileDelay, ERROR_QUIET_MS } from "../lib/compile-delay";
 import { basename, isTypst } from "../lib/tree";
 import { t } from "../i18n";
 import { dirtyPaths, getProject, toast, updateProject, useStore, type CompileMode, type PageData, type Project, type View } from "../store";
@@ -20,10 +21,12 @@ export function compileTarget(p: Project): string | null {
 
 const compileTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const compileSeq = new Map<string, number>();
+const typedAt = new Map<string, number>(); // dernière lettre tapée
 
 export function requestCompile(root: string, immediate = false) {
   clearTimeout(compileTimers.get(root));
-  compileTimers.set(root, setTimeout(() => void runCompile(root), immediate ? 0 : 250));
+  if (!immediate) typedAt.set(root, Date.now());
+  compileTimers.set(root, setTimeout(() => void runCompile(root), immediate ? 0 : compileDelay(getProject(root)?.compile.ms)));
 }
 
 function overlayOf(p: Project): Record<string, string> {
@@ -48,6 +51,9 @@ async function runCompile(root: string) {
   } catch (e) {
     out = { ok: false, superseded: false, pages: [], ms: 0, words: 0, diagnostics: [{ severity: "error" as const, file: null, line: 1, column: 1, end_line: 1, end_column: 1, message: errMsg(e), hints: [] }] };
   }
+  // Phrase ou formule en train d'être écrite : on attend une petite pause avant de montrer l'erreur, sans quoi elle clignoterait.
+  const quiet = out.ok ? 0 : ERROR_QUIET_MS - (Date.now() - (typedAt.get(root) ?? 0));
+  if (quiet > 0) await new Promise((r) => setTimeout(r, quiet));
   if (compileSeq.get(root) !== seq || out.superseded) return; // une compilation plus récente est en cours
   const cur = getProject(root);
   if (!cur) return;

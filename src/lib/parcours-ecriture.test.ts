@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ save: [] as unknown[] }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(async () => null), save: vi.fn(async () => dialogs.save.shift() ?? null) }));
+vi.mock("./dialog", () => ({ open: vi.fn(async () => null), save: vi.fn(async () => dialogs.save.shift() ?? null) }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn(async () => undefined), openUrl: vi.fn(async () => undefined), openPath: vi.fn(async () => undefined) }));
 
 import { api } from "../api";

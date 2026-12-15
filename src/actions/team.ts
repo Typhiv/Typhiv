@@ -9,7 +9,7 @@ import { repoNameFrom } from "../lib/team";
 import { dismissToast, toast, useStore } from "../store";
 import { requireOnline } from "./base";
 import { rememberAccount } from "./github";
-import { refreshGit } from "./git";
+import { refreshGit, repairPush } from "./git";
 import { openProjectAt } from "./projects";
 
 let loading: Promise<void> | null = null;
@@ -69,7 +69,9 @@ const outboxStorage = (login: string) => `typhive-team-outbox:${login.toLowerCas
 function syncSeenAccount() {
   const login = useStore.getState().user?.login ?? null;
   if (login === seenLogin) return;
-  useStore.setState({ teamPeople: {} }); // les membres affichés étaient ceux que voyait l'autre compte
+  // Les équipes, membres et modèles affichés étaient ceux que voyait l'autre compte.
+  if (seenLogin) useStore.setState({ teams: null });
+  useStore.setState({ teamPeople: {}, teamTemplates: {} });
   seenLogin = login;
   let seen: Seen = {};
   let outbox: OutboxItem[] = [];
@@ -108,8 +110,15 @@ export function markTopicSeen(org: string, sub: string | null, topic: Topic) {
  * Lit les équipes du compte connecté. D'abord la dernière liste connue (instantané, marche hors ligne), puis, si on est
  * en ligne et que `refresh` est demandé, la liste à jour sur GitHub. Deux appels en même temps n'en font qu'un.
  */
+const login = () => useStore.getState().user?.login ?? null;
+let loadingFor: string | null = null;
 export function loadTeams(refresh = true): Promise<void> {
-  if (loading) return loading;
+  if (loading) {
+    // Compte changé pendant la lecture : sa réponse sera jetée, il faut relire pour le nouveau.
+    if (loadingFor === login()) return loading;
+    return loading.then(() => loadTeams(refresh));
+  }
+  loadingFor = login();
   loading = (async () => {
     syncSeenAccount();
     const st = useStore.getState();
@@ -185,7 +194,7 @@ export async function publishToTeam(root: string, org: string, name: string, sub
     toast(
       "error",
       `${t("Le projet est bien créé sur votre ordinateur, mais pas encore dans l'équipe « {org} ».", { org })}\n--\n${errMsg(e)}`,
-      { label: "Réessayer", run: () => useStore.setState({ modal: { type: "publish", root, owner: org, ...(sub ? { sub } : {}) } }) },
+      errMsg(e).includes("« Réparer l'envoi »") ? { label: "Réparer l'envoi", run: () => void repairPush(root) } : { label: "Réessayer", run: () => useStore.setState({ modal: { type: "publish", root, owner: org, ...(sub ? { sub } : {}) } }) },
       { sticky: true },
     );
     return false;

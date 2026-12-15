@@ -287,3 +287,145 @@ fn finds_packages_in_source() {
     let p: Vec<String> = typhive_core::world::packages_in(t).iter().map(|s| s.to_string()).collect();
     assert_eq!(p, vec!["@preview/cetz:0.3.0", "@preview/fletcher:0.5.1"]);
 }
+
+#[test]
+fn trial_compile_finds_broken_references_and_imports_without_touching_the_preview() {
+    let d = project();
+    let e = Engine::new();
+    let root = d.path().to_string_lossy().to_string();
+    let first = e.compile(&req(d.path(), "main.typ", HashMap::new()));
+    assert!(first.ok);
+    let h = u64::from_str_radix(&first.pages[0].hash, 16).unwrap();
+    // Une modification d'essai qui cite un tableau inexistant et importe un fichier absent : erreurs trouvées…
+    let mut ov = HashMap::new();
+    ov.insert("chapitres/intro.typ".to_string(), "#import \"outils.typ\": joli\n== Intro\nVoir @tab:absent.\n".to_string());
+    let bad = e.check(&req(d.path(), "main.typ", ov));
+    assert!(!bad.ok);
+    let msgs: Vec<_> = bad.diagnostics.iter().filter(|d| d.severity == "error").map(|d| (d.file.clone(), d.message.clone())).collect();
+    assert!(msgs.iter().any(|(f, m)| f.as_deref() == Some("chapitres/intro.typ") && m.contains("outils.typ")), "{msgs:?}");
+    // … et l'aperçu garde la dernière vraie compilation.
+    assert!(e.render_page(&root, 0, h, 400).is_some());
+    // Un tableau qui existe vraiment dans le projet : l'essai passe.
+    let mut ov = HashMap::new();
+    ov.insert(
+        "chapitres/intro.typ".to_string(),
+        "== Intro\n#figure(table(columns: 2, [a], [b]), caption: [Mesures]) <tab:mesures>\nVoir @tab:mesures.\n".to_string(),
+    );
+    let good = e.check(&req(d.path(), "main.typ", ov));
+    assert!(good.ok, "{:?}", good.diagnostics);
+    // Une référence à une étiquette absente est aussi une erreur.
+    let mut ov = HashMap::new();
+    ov.insert("chapitres/intro.typ".to_string(), "== Intro\nVoir @tab:absent.\n".to_string());
+    let missing = e.check(&req(d.path(), "main.typ", ov));
+    assert!(!missing.ok);
+    assert!(missing.diagnostics.iter().any(|d| d.message.contains("tab:absent")), "{:?}", missing.diagnostics);
+}
+
+/// L'essai dit quels fichiers Typst a lus : l'interface n'a plus besoin d'une compilation de plus pour savoir si le fichier
+/// modifié sert vraiment au document.
+#[test]
+fn trial_compile_says_which_files_were_read() {
+    let d = tempfile::tempdir().unwrap();
+    for (f, t) in [("main.typ", "#include \"a.typ\"\n#include \"b.typ\"\n"), ("a.typ", "#import \"c.typ\": x\n#x"), ("b.typ", "B"), ("c.typ", "#let x = [C]"), ("seul.typ", "S")] {
+        std::fs::write(d.path().join(f), t).unwrap();
+    }
+    let e = Engine::new();
+    let files = |ov: &[(&str, &str)]| e.check(&req(d.path(), "main.typ", ov.iter().map(|(f, t)| (f.to_string(), t.to_string())).collect())).files;
+    assert_eq!(files(&[]), ["a.typ", "b.typ", "c.typ", "main.typ"]);
+    // Deuxième fois (résultats gardés en mémoire par Typst) : même réponse.
+    assert_eq!(files(&[]), ["a.typ", "b.typ", "c.typ", "main.typ"]);
+    // Un fichier qui n'est plus inclus n'est plus annoncé, même si les essais d'avant le lisaient.
+    assert_eq!(files(&[("main.typ", "#include \"b.typ\"\n")]), ["b.typ", "main.typ"]);
+    assert_eq!(files(&[("a.typ", "sans import"), ("seul.typ", "changé")]), ["a.typ", "b.typ", "main.typ"]);
+    assert!(e.compile(&req(d.path(), "main.typ", HashMap::new())).files.is_empty(), "rien de plus à envoyer à chaque lettre tapée");
+}
+
+// ───────────── mémoire des fichiers entre deux compilations (world.rs) ─────────────
+
+fn hashes(out: &typhive_core::engine::CompileOutput) -> Vec<String> {
+    out.pages.iter().map(|p| p.hash.clone()).collect()
+}
+
+/// Après beaucoup de petites modifications, le résultat est celui d'un moteur qui découvre le projet (contenu, erreurs, places).
+#[test]
+fn typing_many_edits_gives_the_same_document_as_a_fresh_start() {
+    let d = project();
+    let e = Engine::new();
+    let mut text = std::fs::read_to_string(d.path().join("main.typ")).unwrap();
+    let steps = [" é ", "*gras*\n", "= Titre 🎉\n", "$ x^2 $\n", "#let a = 3\n#a\n", "```\ncode\n```\n", "- liste\n"];
+    let mut good = 0;
+    for (i, s) in steps.iter().cycle().take(40).enumerate() {
+        if i % 3 == 2 {
+            let at = text.char_indices().map(|(p, _)| p).filter(|p| *p > 0 && text[..*p].ends_with('\n')).nth(1).unwrap_or(text.len());
+            text.insert_str(at, s);
+        } else {
+            text.push_str(s);
+        }
+        let out = e.compile(&req(d.path(), "main.typ", HashMap::from([("main.typ".to_string(), text.clone())])));
+        // Le même texte dans un dossier jamais vu : rien n'est repris de ce qui précède.
+        let other = project();
+        let fresh = Engine::new().compile(&req(other.path(), "main.typ", HashMap::from([("main.typ".to_string(), text.clone())])));
+        let root = |p: &std::path::Path| p.to_string_lossy().to_string();
+        let said = |o: &typhive_core::engine::CompileOutput| o.diagnostics.iter().map(|x| (x.message.clone(), x.line, x.column)).collect::<Vec<_>>();
+        assert_eq!((out.ok, out.pages.len(), out.words, said(&out)), (fresh.ok, fresh.pages.len(), fresh.words, said(&fresh)), "étape {i}");
+        good += out.ok as usize;
+        for (a, b) in out.pages.iter().zip(&fresh.pages) {
+            let h = |s: &str| u64::from_str_radix(s, 16).unwrap();
+            assert!(e.render_page(&root(d.path()), a.index, h(&a.hash), 400).is_some());
+            assert_eq!((a.width, a.height), (b.width, b.height));
+        }
+    }
+    assert!(good > 5, "trop peu d'étapes compilent pour que l'essai compte : {good}");
+    // Une erreur est signalée à la bonne ligne, même juste après une réparation
+    let text = "= Fin\nTexte.\n".to_string();
+    let bad = format!("{text}\n#inconnu\n");
+    let line = bad.lines().position(|l| l == "#inconnu").unwrap() + 1;
+    let out = e.compile(&req(d.path(), "main.typ", HashMap::from([("main.typ".to_string(), bad)])));
+    assert!(!out.ok);
+    assert_eq!(out.diagnostics[0].line, line);
+    let out = e.compile(&req(d.path(), "main.typ", HashMap::from([("main.typ".to_string(), text)])));
+    assert!(out.ok);
+}
+
+/// Un fichier changé en dehors de Typhive (image remplacée, chapitre récupéré d'un collègue) est vu, même à taille égale.
+#[test]
+fn files_changed_on_disk_are_always_seen() {
+    let d = project();
+    let e = Engine::new();
+    let svg = |c: &str| format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"{c}\"/></svg>");
+    let img = d.path().join("image.svg");
+    std::fs::write(&img, svg("#ff0000")).unwrap();
+    std::fs::write(d.path().join("main.typ"), "#image(\"image.svg\")\n#include \"chapitres/intro.typ\"\n").unwrap();
+    let go = || { let o = e.compile(&req(d.path(), "main.typ", HashMap::new())); assert!(o.ok, "{:?}", o.diagnostics); hashes(&o) };
+    let mut seen = vec![go()];
+    for c in ["#00ff00", "#0000ff", "#00ffff"] {
+        std::fs::write(&img, svg(c)).unwrap(); // même nombre d'octets, quelques millisecondes plus tard
+        let h = go();
+        assert!(!seen.contains(&h), "l'ancienne image est restée ({c})");
+        seen.push(h);
+    }
+    std::fs::write(d.path().join("chapitres/intro.typ"), "== Intro\nTexte d'introductiom.\n").unwrap();
+    assert!(!seen.contains(&go()));
+    // Fichier supprimé, puis remis
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    let h = go();
+    std::fs::remove_file(&img).unwrap();
+    assert!(!e.compile(&req(d.path(), "main.typ", HashMap::new())).ok);
+    std::fs::write(&img, svg("#00ffff")).unwrap();
+    assert_eq!(go(), h);
+}
+
+/// Deux projets qui ont des fichiers de même nom ne se mélangent pas.
+#[test]
+fn two_projects_with_the_same_file_names_stay_apart() {
+    let (a, b) = (project(), project());
+    std::fs::write(b.path().join("chapitres/intro.typ"), "== Autre chose\nUn tout autre texte, plus long.\n").unwrap();
+    let e = Engine::new();
+    let run = |p: &std::path::Path| hashes(&e.compile(&req(p, "main.typ", HashMap::new())));
+    let (ha, hb) = (run(a.path()), run(b.path()));
+    assert_ne!(ha, hb);
+    for _ in 0..3 {
+        assert_eq!(run(a.path()), ha);
+        assert_eq!(run(b.path()), hb);
+    }
+}

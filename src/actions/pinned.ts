@@ -1,7 +1,7 @@
 // Dossiers et fichiers épinglés (menu « 📌 Épinglés ») : épingler, désépingler, réordonner, ouvrir ; les fichiers
 // épinglés suivent les renommages et suppressions faits dans Typhive.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../lib/dialog";
 import { t } from "../i18n";
 import { MAX_PINNED, MAX_PINNED_FILES, PINNED_FILES_PREF, PINNED_PREF, isPinned, movePinned, forgetPinnedFiles, pinnedFiles, pinnedFolders, renamePinnedFiles, toggleFilePinned, togglePinned, type PinnedFile } from "../lib/pinned";
 import { getProject, toast, useStore } from "../store";

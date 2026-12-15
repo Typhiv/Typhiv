@@ -2,6 +2,71 @@
 use super::*;
 use typhive_core::update;
 
+#[derive(serde::Deserialize)]
+pub(crate) struct DialogFilter {
+    name: String,
+    extensions: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DialogAsk {
+    /// « open », « folder » ou « save »
+    mode: String,
+    multiple: bool,
+    title: Option<String>,
+    default_path: Option<String>,
+    filters: Vec<DialogFilter>,
+}
+
+/// Fenêtre « Ouvrir » ou « Enregistrer » du système ; None : annulée. Si elle ne peut pas s'ouvrir, c'est une erreur ordinaire :
+/// la commande du module de Tauri plante alors (« RecvError ») sans jamais répondre à l'interface.
+#[tauri::command]
+pub async fn file_dialog(window: tauri::Window, ask: DialogAsk) -> Result<Option<Vec<String>>> {
+    use tauri_plugin_dialog::{DialogExt, FilePath};
+    for attempt in 0..2 {
+        let (tx, rx) = tokio::sync::oneshot::channel::<Option<Vec<FilePath>>>();
+        {
+            let mut d = window.dialog().file();
+            // Deuxième essai sans fenêtre parente : une de moins à pouvoir refuser.
+            if attempt == 0 && cfg!(any(windows, target_os = "macos")) {
+                d = d.set_parent(&window);
+            }
+            if let Some(t) = &ask.title {
+                d = d.set_title(t);
+            }
+            if let Some(p) = ask.default_path.as_deref().filter(|p| !p.is_empty()) {
+                let p: PathBuf = Path::new(p).components().collect();
+                if p.is_dir() {
+                    d = d.set_directory(p);
+                } else {
+                    if let Some(dir) = p.parent().filter(|x| x.components().count() > 0) {
+                        d = d.set_directory(dir);
+                    }
+                    if let Some(n) = p.file_name() {
+                        d = d.set_file_name(n.to_string_lossy());
+                    }
+                }
+            }
+            for f in &ask.filters {
+                d = d.add_filter(&f.name, &f.extensions.iter().map(String::as_str).collect::<Vec<_>>());
+            }
+            let one = |p: Option<FilePath>| p.map(|p| vec![p]);
+            match (ask.mode.as_str(), ask.multiple) {
+                ("save", _) => d.save_file(move |p| drop(tx.send(one(p)))),
+                ("folder", _) => d.pick_folder(move |p| drop(tx.send(one(p)))),
+                (_, true) => d.pick_files(move |p| drop(tx.send(p))),
+                _ => d.pick_file(move |p| drop(tx.send(one(p)))),
+            }
+        }
+        if let Ok(picked) = rx.await {
+            return Ok(picked.map(|l| l.into_iter().filter_map(|p| p.into_path().ok()).map(|p| p.to_string_lossy().to_string()).collect()));
+        }
+        typhive_core::journal::log("ERREUR", &format!("Fenêtre de choix de fichier ({}) : pas ouverte, essai {}", ask.mode, attempt + 1));
+    }
+    Err(Error::msg("La fenêtre de choix de fichier n'a pas pu s'ouvrir. Réessayez ; si cela continue, redémarrez Typhive."))
+}
+
 #[derive(Serialize)]
 pub(crate) struct AppInfo {
     version: String,
@@ -181,6 +246,19 @@ pub async fn check_typst_update() -> Result<TypstUpdate> {
 #[tauri::command]
 pub fn get_settings(state: S<'_>) -> Settings {
     state.store.settings()
+}
+
+/// Projets récents dont le dossier existe encore.
+#[tauri::command]
+pub async fn recent_list(state: S<'_>) -> Result<Vec<String>> {
+    let st = state.inner().clone();
+    blocking(move || st.store.living_recent()).await
+}
+
+/// Retire des projets de la liste des récents, ou note leur nouvelle adresse (`[ancienne, nouvelle ou null]`).
+#[tauri::command]
+pub async fn recent_change(state: S<'_>, changes: Vec<(String, Option<String>)>) -> Result<Vec<String>> {
+    state.store.change_recent(&changes)
 }
 
 #[tauri::command]

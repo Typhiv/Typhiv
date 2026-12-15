@@ -18,6 +18,7 @@
 //   pinned     dossiers épinglés (menu « 📌 Épinglés »)
 //   team       espace « Équipe » (organisations GitHub) : projets communs et rappels internes
 //   snippets   snippets de l'application et du projet
+//   fixes      corriger une erreur en un clic (hors ligne) ou avec l'IA
 //   editing    images collées, bibliographie et étiquettes, mise en forme du code
 export * from "./actions/base";
 export * from "./actions/app";
@@ -37,4 +38,5 @@ export * from "./actions/pinned";
 export * from "./actions/mentions";
 export * from "./actions/snippets";
 export * from "./actions/editing";
+export * from "./actions/fixes";
 export { dirname } from "./lib/tree";

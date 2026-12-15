@@ -6,7 +6,7 @@ import { MENTION_NAMES_PREF, isForMe, parseNames, unknownIn } from "../lib/menti
 import { addContact, contactsOf, renameContact } from "../lib/people";
 import { Btn } from "../components/ui";
 import { askText, toast, useStore, type Project } from "../store";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { save as saveDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { basename, dirname } from "../lib/tree";
 

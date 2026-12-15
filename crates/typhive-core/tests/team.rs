@@ -667,6 +667,22 @@ async fn members_are_read_per_subteam_and_kept_offline() {
 }
 
 #[tokio::test]
+async fn an_administrator_also_sees_who_is_in_charge_of_each_subteam() {
+    let one = |l: &str| format!(r#"[{{"login":"{l}","avatar_url":""}}]"#);
+    // Même adresse pour les membres et les responsables (seul « ?role=maintainer » change, que ce faux serveur ignore).
+    let (api, log) = serve_paths(6, vec![
+        ("/orgs/labo/members", 200, one("alice")),
+        ("/orgs/labo/teams/redaction/members", 200, one("malik")),
+        ("/orgs/labo/teams/vide/members", 200, "[]".into()),
+        ("/orgs/labo/invitations", 200, "[]".into()),
+    ]);
+    let p = fetch_people(&GitHub::new("t").with_api(api), "labo", &["redaction".into(), "vide".into()], true).await.unwrap();
+    assert_eq!(p.managers["redaction"], ["malik"]);
+    assert!(!p.managers.contains_key("vide"));
+    assert_eq!(log.lock().unwrap().len(), 6, "pas de demande inutile pour une sous-équipe vide");
+}
+
+#[tokio::test]
 async fn members_that_cannot_be_read_are_reported() {
     let (api, _) = serve_paths(1, vec![("/orgs/labo/members", 401, "{}".into())]);
     assert!(fetch_people(&GitHub::new("t").with_api(api), "labo", &[], true).await.unwrap_err().to_string().contains("reconnectez-vous"));

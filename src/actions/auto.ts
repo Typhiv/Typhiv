@@ -8,7 +8,7 @@ import { isReadOnly } from "../lib/readonly";
 import { getProject, toast, useStore } from "../store";
 import { guard, isLocalMode, setPref, autoBackupOn, requireOnline } from "./base";
 import { saveAll, reloadAll } from "./files";
-import { okDespiteErrors, loadConflicts, refreshGit, gitPull, gitSync } from "./git";
+import { okDespiteErrors, loadConflicts, pushAfterOthers, refreshGit, gitPull, gitSync, stageAll, toastGitError } from "./git";
 
 // ───────────────────────── Git en mode simple ─────────────────────────
 
@@ -78,9 +78,8 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
     if (g.identity_missing && !(await ensureIdentity(root, opts.silent))) return false;
     let made = false;
     if (g.files.length) {
-      await api.gitStageAll(root);
-      await api.gitCommit(root, opts.subject ?? SIMPLE_SUBJECT, "Version enregistrée automatiquement par Typhive.");
-      made = true;
+      made = await stageAll(root, !opts.silent, g.files.map((f) => f.path));
+      if (made) await api.gitCommit(root, opts.subject ?? SIMPLE_SUBJECT, "Version enregistrée automatiquement par Typhive.");
     }
     const online = useStore.getState().online;
     // Personne n'est connecté à GitHub : Git ne pourrait pas envoyer. On garde la version sur l'ordinateur et on le dit simplement.
@@ -100,7 +99,15 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
       }
       if (!pulled.up_to_date) await reloadAll(root);
       const after = await api.gitStatus(root);
-      if (after.ahead > 0 || !after.upstream) await api.gitPush(root);
+      if (after.ahead > 0 || !after.upstream) {
+        // Un collègue a pu envoyer à l'instant : on récupère et on recommence, au lieu d'afficher une erreur.
+        const conflicts = await pushAfterOthers(root);
+        if (conflicts.length) {
+          toast("error", t("{n} fichier(s) en conflit à résoudre", { n: conflicts.length }));
+          await loadConflicts(root, conflicts);
+          return false;
+        }
+      }
       say("success", pulled.up_to_date ? "Synchronisé avec GitHub" : "Synchronisé : les changements des autres ont été récupérés");
       useStore.setState((st) => ({ notices: withoutTeamNotices(st.notices, root) })); // synchronisé : annonces lues
     } else if (g.has_remote && !online) {
@@ -111,7 +118,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
     return true;
   } catch (e) {
     // En automatique, une coupure de réseau n'est pas une erreur à afficher : on réessaiera.
-    if (!opts.silent || !/connexion|internet|réseau|temporaire/i.test(errMsg(e))) toast("error", errMsg(e));
+    if (!opts.silent || !/connexion|internet|réseau|temporaire/i.test(errMsg(e))) toastGitError(root, e);
     else void api.logEvent("INFO", `Synchronisation automatique reportée : ${errMsg(e)}`);
     return false;
   } finally {
@@ -187,7 +194,7 @@ export async function autoVersionTick() {
       const g = await api.gitStatus(root);
       if (!g.is_repo || g.in_merge || g.identity_missing || g.files.length === 0) continue;
       if (!(await saveAll(root))) continue;
-      await api.gitStageAll(root);
+      if (!(await stageAll(root, false, g.files.map((f) => f.path)))) { lastAuto.set(root, Date.now()); continue; }
       await api.gitCommit(root, AUTO_VERSION_SUBJECT, "Version enregistrée automatiquement par Typhive.");
       lastAuto.set(root, Date.now());
       await refreshGit(root);

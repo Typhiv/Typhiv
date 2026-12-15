@@ -291,6 +291,44 @@ describe("créer", () => {
   });
 });
 
+describe("dossiers fermés au départ, et création au bon endroit", () => {
+  it("un projet s'ouvre avec tous ses dossiers fermés, même s'ils étaient ouverts la dernière fois", async () => {
+    await open({ "main.typ": "M", "chapitres/intro.typ": "I", "chapitres/annexes/a.typ": "A" });
+    expect([...p().collapsed].sort()).toEqual(["chapitres", "chapitres/annexes"]);
+    const { updateProject } = await import("../store");
+    updateProject(ROOT, { collapsed: [], selectedDir: "chapitres" });
+    const { saveSession } = await import("./session");
+    saveSession(ROOT, { tabs: ["main.typ"], active: "main.typ", compileMode: "main", view: "code" });
+    useStore.setState({ panes: [], projects: {} });
+    await openProjectAt(ROOT, 0, { remember: false });
+    expect(p().view).toBe("code"); // le reste est bien retrouvé
+    expect([...p().collapsed].sort()).toEqual(["chapitres", "chapitres/annexes"]);
+    expect(p().selectedDir).toBe("");
+  });
+
+  it("la fenêtre « Nouveau fichier » propose la racine et tous les dossiers ; le dossier choisi s'ouvre pour montrer le fichier", async () => {
+    await open({ "main.typ": "M", "chapitres/intro.typ": "I", "chapitres/annexes/a.typ": "A", "images/x.txt": "" });
+    const a = newFile(ROOT, "");
+    await until(() => !!useStore.getState().modal, "fenêtre ouverte");
+    const m = useStore.getState().modal as unknown as { folder: string; folders: string[]; resolve: (v: string | null, d?: string) => void };
+    expect([m.folder, ...m.folders]).toEqual(["", "chapitres", "chapitres/annexes", "images"]);
+    useStore.setState({ modal: null });
+    m.resolve("b", "chapitres/annexes");
+    await a;
+    expect(disk.files.has("chapitres/annexes/b.typ")).toBe(true);
+    expect(p().collapsed).toEqual(["images"]);
+    // Parti d'un dossier (bouton ＋ de la ligne), on peut encore revenir à la racine.
+    const b = newFile(ROOT, "chapitres");
+    await until(() => !!useStore.getState().modal, "fenêtre ouverte");
+    const n = useStore.getState().modal as unknown as typeof m;
+    expect(n.folder).toBe("chapitres");
+    useStore.setState({ modal: null });
+    n.resolve("notes", "");
+    await b;
+    expect(disk.files.has("notes.typ")).toBe(true);
+  });
+});
+
 describe("relire le disque", () => {
   it("après une récupération (le disque a changé) les onglets montrent le nouveau texte ; sinon la frappe en cours est gardée", async () => {
     await open({ "main.typ": "v1", "b.typ": "b1" });

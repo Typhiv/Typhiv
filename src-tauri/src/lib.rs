@@ -92,9 +92,9 @@ pub fn run() {
         // Chaque commande appelée par src/api.ts doit figurer ici (vérifié par src/lib/tauri-contract.test.ts).
         .invoke_handler(tauri::generate_handler![
             // application : réglages, journal, mises à jour, fichiers hors projet
-            cmd_app::app_info, cmd_app::log_event, cmd_app::initial_project, cmd_app::default_projects_dir, cmd_app::check_typst_update, cmd_app::get_settings, cmd_app::save_settings,
+            cmd_app::app_info, cmd_app::log_event, cmd_app::initial_project, cmd_app::default_projects_dir, cmd_app::check_typst_update, cmd_app::get_settings, cmd_app::recent_list, cmd_app::recent_change, cmd_app::save_settings,
             cmd_app::get_snippets, cmd_app::save_snippets, cmd_app::snippet_catalog, cmd_app::updater_check, cmd_app::updater_install, cmd_app::log_tail,
-            cmd_app::read_external_text, cmd_app::write_external_text,
+            cmd_app::file_dialog, cmd_app::read_external_text, cmd_app::write_external_text,
             // projets et fichiers
             cmd_projects::create_project, cmd_projects::open_project, cmd_projects::list_tree, cmd_projects::read_text, cmd_projects::read_blob, cmd_projects::write_text, cmd_projects::create_file, cmd_projects::create_dir,
             cmd_projects::delete_entry, cmd_projects::open_in_system, cmd_projects::rename_entry, cmd_projects::import_paths, cmd_projects::get_main_file, cmd_projects::set_main_file,
@@ -105,14 +105,14 @@ pub fn run() {
             cmd_projects::template_duplicate, cmd_projects::template_preview, cmd_projects::template_path, cmd_projects::template_touch,
             cmd_projects::universe_list, cmd_projects::universe_refresh, cmd_projects::universe_thumb,
             // compilation, aperçu, export
-            cmd_document::compile, cmd_document::render_page, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
+            cmd_document::compile, cmd_document::check_compile, cmd_document::page_image, cmd_document::render_page, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
             cmd_document::hover_info, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
             // outils d'écriture : orthographe, grammaire, bibliographie, commentaires, vérifications, sauvegardes
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,
             cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,
             cmd_document::backup_now, cmd_document::backup_list, cmd_document::backup_restore,
             // Git
-            cmd_git::git_status, cmd_git::git_init, cmd_git::git_stage, cmd_git::git_stage_all, cmd_git::git_unstage, cmd_git::git_discard, cmd_git::git_commit, cmd_git::git_log, cmd_git::git_diff,
+            cmd_git::git_status, cmd_git::git_init, cmd_git::git_stage, cmd_git::git_stage_all, cmd_git::git_repair_push, cmd_git::git_unstage, cmd_git::git_discard, cmd_git::git_commit, cmd_git::git_log, cmd_git::git_diff,
             cmd_git::git_create_tag, cmd_git::git_delete_tag, cmd_git::git_share_tag, cmd_git::git_restore_version, cmd_git::git_file_at, cmd_git::git_changed_between,
             cmd_git::git_set_identity, cmd_git::git_pull, cmd_git::git_push, cmd_git::git_incoming,
             cmd_git::git_conflict_segments, cmd_git::git_resolve_conflicts, cmd_git::git_resolve_side, cmd_git::git_finish_merge, cmd_git::git_abort_merge,
@@ -124,11 +124,11 @@ pub fn run() {
             // GitHub : dépôts, partage, invitations
             cmd_github::github_publish, cmd_github::github_list_repos, cmd_github::github_can_delete, cmd_github::github_delete_repo, cmd_github::github_clone, cmd_github::github_repo_info, cmd_github::github_rename_repo,
             cmd_github::github_set_visibility, cmd_github::github_collaborators, cmd_github::github_invite, cmd_github::github_remove_collaborator, cmd_github::github_cancel_invitation,
-            cmd_github::github_received_invitations, cmd_github::github_answer_invitation,
+            cmd_github::github_received_invitations, cmd_github::github_org_invitations, cmd_github::github_answer_invitation,
             cmd_team::team_list, cmd_team::team_subteam, cmd_team::team_people, cmd_team::team_can_manage, cmd_team::team_admin, cmd_team::team_clone, cmd_team::team_reminder,
-            cmd_team::team_templates, cmd_team::team_templates_refresh, cmd_team::team_template_save, cmd_team::team_template_remove, cmd_team::team_template_copy, cmd_team::team_topic_new, cmd_team::team_messages, cmd_team::team_reply, cmd_team::team_topic_open,
+            cmd_team::team_templates, cmd_team::team_templates_refresh, cmd_team::team_template_save, cmd_team::team_template_remove, cmd_team::team_templates_manager, cmd_team::team_template_copy, cmd_team::team_topic_new, cmd_team::team_messages, cmd_team::team_reply, cmd_team::team_topic_open,
             // assistant IA (facultatif, désactivé par défaut)
-            cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
+            cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_save_pasted, cmd_ai::ai_stop, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Typhive");

@@ -428,7 +428,7 @@ fn push_messages_for_protected_branch_and_big_files_reach_the_user() {
     let gh006 = "remote: error: GH006: Protected branch update failed for refs/heads/main.\nTo https://github.com/a/b.git\n ! [remote rejected] main -> main (protected branch hook declined)\nerror: failed to push some refs to 'https://github.com/a/b.git'";
     assert!(explain_error(gh006).contains("protégée"), "{}", explain_error(gh006));
     let gh001 = "remote: error: File big.pdf is 120.00 MB; this exceeds GitHub's file size limit of 100.00 MB\nremote: error: GH001: Large files detected.\n ! [remote rejected] main -> main (pre-receive hook declined)\nerror: failed to push some refs";
-    assert!(explain_error(gh001).contains("100 Mo"), "{}", explain_error(gh001));
+    assert!(explain_error(gh001).contains("100 Mo") && explain_error(gh001).contains("Réparer l'envoi"), "{}", explain_error(gh001));
     let hook = " ! [remote rejected] main -> main (pre-receive hook declined)\nerror: failed to push some refs to 'https://github.com/a/b.git'";
     let m = explain_error(hook);
     assert!(m.contains("règle du dépôt") && !m.contains("Récupérer"), "{m}");
@@ -761,4 +761,168 @@ fn a_tag_on_an_already_sent_version_reaches_colleagues_and_its_removal_too() {
     // Noms dangereux refusés.
     assert!(ga.share_tag("-d", false).is_err());
     assert!(ga.share_tag("a:b", false).is_err());
+}
+
+// ───────────── pannes qu'un débutant ne peut pas réparer lui-même ─────────────
+
+/// Faux GitHub qui refuse, comme le vrai, tout envoi dont une version (même ancienne) contient un fichier trop gros.
+fn refuse_big_files(bare: &Path, limit: u64) {
+    let hook = bare.join("hooks").join("pre-receive");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, format!(
+        "#!/bin/sh\nwhile read o n r; do for h in $(git rev-list --objects $n | cut -d' ' -f1); do\n s=$(git cat-file -s $h); if [ $s -gt {limit} ]; then echo \"error: GH001: Large files detected. this exceeds GitHub's file size limit\" >&2; exit 1; fi\ndone; done\nexit 0\n"
+    )).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+const LIMIT: u64 = 5000;
+
+#[test]
+fn a_file_too_big_for_github_stays_out_of_versions_and_comes_back_once_smaller() {
+    let (d, g) = repo("p");
+    let p = root(&d, "p");
+    write(&p, "main.typ", "= A\n");
+    write(&p, "vidéos/film [1] #2.mp4", &"x".repeat(6000));
+    assert_eq!(g.stage_all_below(LIMIT).unwrap(), ["vidéos/film [1] #2.mp4"]);
+    g.commit("v1", "").unwrap();
+    let tracked = git_raw(&p, &["ls-tree", "-r", "--name-only", "HEAD"]);
+    assert_eq!(tracked.trim(), "main.typ");
+    assert!(p.join("vidéos/film [1] #2.mp4").exists());
+    // Plus rien à enregistrer : sinon le mode simple recommencerait sans fin, avec un message à chaque fois.
+    assert!(g.status().unwrap().files.is_empty());
+    assert!(g.stage_all_below(LIMIT).unwrap().is_empty(), "annoncé une seule fois");
+    // Réduit : il rentre de nouveau dans les versions.
+    write(&p, "vidéos/film [1] #2.mp4", "petit");
+    assert!(g.stage_all_below(LIMIT).unwrap().is_empty());
+    g.commit("v2", "").unwrap();
+    assert_eq!(git_raw(&p, &["ls-tree", "-r", "--name-only", "-z", "HEAD"]).split('\0').filter(|s| !s.is_empty()).count(), 2);
+    let exclude = std::fs::read_to_string(p.join(".git/info/exclude")).unwrap();
+    assert!(!exclude.contains("trop gros"), "{exclude}");
+}
+
+#[test]
+fn a_tracked_file_that_becomes_too_big_keeps_its_last_good_version() {
+    let (d, g) = repo("p");
+    let p = root(&d, "p");
+    write(&p, "data.csv", "1\n");
+    write(&p, "main.typ", "= A\n");
+    g.stage_all_below(LIMIT).unwrap();
+    g.commit("v1", "").unwrap();
+    write(&p, "data.csv", &"2\n".repeat(4000));
+    write(&p, "main.typ", "= B\n");
+    assert_eq!(g.stage_all_below(LIMIT).unwrap(), ["data.csv"]);
+    g.commit("v2", "").unwrap();
+    assert_eq!(g.file_at("HEAD", "main.typ").unwrap(), "= B\n");
+    assert_eq!(g.file_at("HEAD", "data.csv").unwrap(), "1\n");
+    assert!(std::fs::metadata(p.join("data.csv")).unwrap().len() > LIMIT, "le fichier du dossier n'est pas touché");
+}
+
+/// La panne reproduite en décembre 2026 : supprimer le gros fichier ne débloque rien, la réparation oui.
+#[test]
+fn a_push_blocked_by_a_big_file_is_repaired_without_losing_any_version() {
+    let (d, ga, gb) = setup_two_clones();
+    let (pa, pb, bare) = (d.path().join("a"), d.path().join("b"), d.path().join("remote.git"));
+    refuse_big_files(&bare, LIMIT);
+    let commit = |p: &Path, g: &Git, t: &str| { git_raw(p, &["add", "-A"]); g.commit(t, "Une description\n\nsur plusieurs lignes").unwrap(); };
+    write(&pa, "un.typ", "= Un\n");
+    commit(&pa, &ga, "avant le gros fichier");
+    write(&pa, "images/gros.bin", &"z".repeat(9000));
+    commit(&pa, &ga, "Version automatique");
+    ga.create_tag("rendu", "HEAD", Some("Version rendue")).unwrap();
+    // Un collègue envoie entre-temps : il y aura une fusion par-dessus.
+    write(&pb, "deux.typ", "= Deux\n");
+    gb.stage_all().unwrap();
+    gb.commit("du collègue", "").unwrap();
+    gb.push().unwrap();
+    assert!(ga.pull().unwrap().conflicts.is_empty());
+    std::fs::remove_file(pa.join("images/gros.bin")).unwrap();
+    commit(&pa, &ga, "gros fichier supprimé");
+    write(&pa, "images/gros.bin", &"z".repeat(9000)); // il est encore dans le dossier au moment de réparer
+    let e = ga.push().unwrap_err().to_string();
+    assert!(e.contains("Réparer l'envoi"), "{e}");
+
+    let titles = |g: &Git| g.log(50).unwrap().into_iter().map(|c| (c.subject, c.author)).collect::<Vec<_>>();
+    let (before, content) = (titles(&ga), std::fs::read_to_string(pa.join("main.typ")).unwrap());
+    let r = ga.repair_big_files(LIMIT).unwrap();
+    assert_eq!(r.files, ["images/gros.bin"]);
+    assert!(r.versions >= 2, "{r:?}");
+    assert_eq!(titles(&ga), before, "toutes les versions sont encore là, dans le même ordre");
+    assert!(pa.join("images/gros.bin").exists(), "le fichier reste dans le dossier");
+    assert_eq!(std::fs::read_to_string(pa.join("main.typ")).unwrap(), content);
+    assert!(ga.status().unwrap().files.is_empty(), "{:?}", ga.status().unwrap().files);
+    ga.push().unwrap();
+    // Chez le collègue : tout est arrivé, l'étiquette aussi, sans le gros fichier.
+    gb.pull().unwrap();
+    assert!(pb.join("un.typ").exists() && !pb.join("images/gros.bin").exists());
+    assert_eq!(git_raw(&pb, &["tag", "-l", "-n1", "rendu"]).split_whitespace().collect::<Vec<_>>(), ["rendu", "Version", "rendue"]);
+    // L'ancien historique est gardé sur l'ordinateur, et réparer une 2e fois ne change plus rien.
+    assert_eq!(git_raw(&pa, &["cat-file", "-t", REPAIR_BACKUP]).trim(), "commit");
+    assert_eq!(ga.repair_big_files(LIMIT).unwrap().versions, 0);
+}
+
+#[test]
+fn repairing_never_touches_versions_already_on_github() {
+    let (d, ga, _gb) = setup_two_clones();
+    let pa = d.path().join("a");
+    write(&pa, "gros.bin", &"z".repeat(9000));
+    git_raw(&pa, &["add", "-A"]);
+    ga.commit("accepté par ce serveur", "").unwrap();
+    ga.push().unwrap();
+    let head = git_raw(&pa, &["rev-parse", "HEAD"]);
+    assert_eq!(ga.repair_big_files(LIMIT).unwrap(), Repaired { files: vec![], versions: 0 });
+    assert_eq!(git_raw(&pa, &["rev-parse", "HEAD"]), head);
+}
+
+#[test]
+fn an_old_lock_left_by_a_power_cut_is_removed_but_a_recent_one_is_respected() {
+    let (d, g) = repo("p");
+    let p = root(&d, "p");
+    write(&p, "a.typ", "a");
+    let lock = p.join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    let e = g.stage_all().unwrap_err().to_string();
+    assert!(e.contains("verrou") && lock.exists(), "verrou récent : une commande tourne peut-être encore ({e})");
+    std::fs::File::options().write(true).open(&lock).unwrap().set_modified(std::time::SystemTime::now() - STALE_LOCK - std::time::Duration::from_secs(5)).unwrap();
+    g.stage_all().unwrap();
+    assert!(!lock.exists());
+    g.commit("après la coupure", "").unwrap();
+}
+
+#[test]
+fn damaged_claims_never_erase_the_claims_of_others() {
+    let (d, ga, gb) = setup_two_clones();
+    ga.claims_set("main.typ", Some(claim("Camille")), "Camille").unwrap();
+    ga.claims_set("intro.typ", Some(claim("Camille")), "Camille").unwrap();
+    // Quelqu'un abîme le fichier sur la branche (modification à la main sur GitHub, par exemple).
+    let c = d.path().join("c");
+    git_raw(d.path(), &["clone", "-q", "-b", CLAIMS_BRANCH, d.path().join("remote.git").to_str().unwrap(), "c"]);
+    write(&c, "claims.json", "{ \"main.typ\": {\"who\": \"Cam");
+    git_raw(&c, &["-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qam", "abîmé"]);
+    git_raw(&c, &["push", "-q"]);
+    assert_eq!(gb.claims_load().len(), 2, "le dernier état lisible est affiché");
+    let after = gb.claims_set("fin.typ", Some(claim("Malik")), "Malik").unwrap();
+    assert_eq!(after.keys().collect::<Vec<_>>(), ["fin.typ", "intro.typ", "main.typ"]);
+    assert_eq!(ga.claims_load(), after);
+}
+
+#[test]
+fn a_file_left_out_is_never_overwritten_by_the_one_of_a_colleague() {
+    let (d, ga, gb) = setup_two_clones();
+    let (pa, pb) = (d.path().join("a"), d.path().join("b"));
+    let mine = "x".repeat(6000);
+    write(&pa, "film.mp4", &mine);
+    assert_eq!(ga.stage_all_below(LIMIT).unwrap(), ["film.mp4"]);
+    write(&pb, "film.mp4", "version allégée");
+    gb.stage_all().unwrap();
+    gb.commit("film allégé", "").unwrap();
+    gb.push().unwrap();
+    assert!(ga.pull().is_err(), "refusé plutôt que d'écraser");
+    assert_eq!(std::fs::read_to_string(pa.join("film.mp4")).unwrap(), mine);
+    std::fs::rename(pa.join("film.mp4"), pa.join("film-original.mp4")).unwrap();
+    ga.pull().unwrap();
+    assert_eq!(std::fs::read_to_string(pa.join("film.mp4")).unwrap(), "version allégée");
 }

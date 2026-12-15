@@ -20,3 +20,21 @@ describe("markdown", () => {
     expect(renderMarkdown("```\n<b>\n```")).toContain("&lt;b&gt;");
   });
 });
+
+describe("adresses web dans les réponses de l'IA", () => {
+  it("une adresse écrite telle quelle devient un lien cliquable (sans la ponctuation qui la suit)", () => {
+    const h = renderMarkdown("Voir https://typst.app/docs/reference/model/table/. Et (https://typst.app/universe) !");
+    expect(h).toContain('<a href="https://typst.app/docs/reference/model/table/" data-ext="1">https://typst.app/docs/reference/model/table/</a>.');
+    expect(h).toContain('(<a href="https://typst.app/universe" data-ext="1">https://typst.app/universe</a>)');
+  });
+  it("un lien [texte](adresse) n'est pas doublé, et une adresse dans du code reste du code", () => {
+    const h = renderMarkdown("[la doc](https://typst.app/docs) et `https://exemple.org`");
+    expect(h.match(/<a /g)?.length).toBe(1);
+    expect(h).toContain("<code>https://exemple.org</code>");
+  });
+  it("rien de dangereux ne passe", () => {
+    const h = renderMarkdown('https://x.org/"onmouseover="alert(1) et javascript:alert(1)');
+    expect(h).not.toContain('"onmouseover');
+    expect(h).not.toContain('href="javascript');
+  });
+});

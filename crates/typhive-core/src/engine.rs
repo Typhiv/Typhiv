@@ -67,6 +67,8 @@ pub struct CompileOutput {
     pub ms: u64,
     /// Nombre de mots du texte rendu (hors code).
     pub words: usize,
+    /// Essai seulement (`check`) : fichiers du projet dont Typst a lu le texte. Un fichier absent n'est pas utilisé par le document.
+    pub files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,7 +145,7 @@ impl Engine {
         let lock = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
         let _turn = lock.lock().unwrap_or_else(|e| e.into_inner());
         if self.latest.lock().unwrap_or_else(|e| e.into_inner()).get(&req.root).copied() != Some(generation) {
-            return CompileOutput { ok: true, superseded: true, pages: vec![], diagnostics: vec![], ms: 0, words: 0 };
+            return CompileOutput { ok: true, superseded: true, pages: vec![], diagnostics: vec![], ms: 0, words: 0, files: vec![] };
         }
         // Un plantage interne de Typst (rare) devient une erreur affichée, au lieu d'arrêter la compilation pour de bon.
         let out = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.compile_now(req))) {
@@ -159,6 +161,51 @@ impl Engine {
             );
         }
         out
+    }
+
+    /// Compilation d'essai (modifications de l'IA pas encore acceptées) : mêmes erreurs qu'une vraie compilation, mais
+    /// l'aperçu n'est pas touché et aucune compilation en attente n'est abandonnée. Pas de pages ni de mots en retour.
+    pub fn check(&self, req: &CompileRequest) -> CompileOutput {
+        let t0 = Instant::now();
+        let world = match ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone()) {
+            Ok(w) => w,
+            Err(e) => {
+                let d = Diag { severity: "error", file: None, line: 1, column: 1, end_line: 1, end_column: 1, message: e.to_string(), hints: vec![] };
+                return CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics: vec![d], ms: 0, words: 0, files: vec![] };
+            }
+        };
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+            let mut diagnostics: Vec<Diag> = match &output {
+                Ok(_) => vec![],
+                Err(errors) => errors.iter().map(|d| convert(&world, d)).collect(),
+            };
+            diagnostics.extend(warnings.iter().map(|d| convert(&world, d)));
+            CompileOutput { ok: output.is_ok(), superseded: false, pages: vec![], diagnostics, ms: t0.elapsed().as_millis() as u64, words: 0, files: world.read_files() }
+        }));
+        out.unwrap_or_else(|p| internal_failure(&p, t0))
+    }
+
+    /// Image d'une page (PNG en base64) avec des modifications pas encore acceptées : l'IA regarde le résultat. L'aperçu n'est
+    /// pas touché. Renvoie aussi le nombre de pages ; une erreur de compilation est renvoyée telle quelle.
+    pub fn page_image(&self, req: &CompileRequest, page: usize) -> Result<(String, usize)> {
+        let failed = || Error::msg("Image de la page impossible à fabriquer.");
+        let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+                let d = errors.first().map(|d| convert(&world, d)).map(|d| format!("{}:{} : {}", d.file.unwrap_or_default(), d.line, d.message));
+                Error::msg(format!("Le document ne compile pas : {}", d.unwrap_or_default()))
+            })?;
+            let total = doc.pages().len();
+            let p = doc.pages().get(page.saturating_sub(1)).ok_or_else(|| Error::msg(format!("La page {page} n'existe pas : le document a {total} page(s).")))?;
+            // Assez fin pour lire le texte, assez petit pour ne pas coûter cher en jetons.
+            let longest = p.frame.width().to_pt().max(p.frame.height().to_pt()).max(1.0);
+            let ppp = (1200.0 / longest).clamp(0.2, 4.0);
+            let png = typst_render::render(p, &typst_render::RenderOptions { pixel_per_pt: ppp.into(), render_bleed: false }).encode_png().map_err(|_| failed())?;
+            use base64::Engine as _;
+            Ok((base64::engine::general_purpose::STANDARD.encode(png), total))
+        }))
+        .unwrap_or_else(|_| Err(failed()))
     }
 
     fn compile_now(&self, req: &CompileRequest) -> CompileOutput {
@@ -179,6 +226,7 @@ impl Engine {
             }],
             ms: t0.elapsed().as_millis() as u64,
             words: 0,
+            files: vec![],
         };
         let world = match ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone()) {
             Ok(w) => w,
@@ -194,13 +242,13 @@ impl Engine {
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .insert(req.root.clone(), Arc::new(Session { world, doc }));
-                CompileOutput { ok: true, superseded: false, pages, diagnostics, ms: t0.elapsed().as_millis() as u64, words }
+                CompileOutput { ok: true, superseded: false, pages, diagnostics, ms: t0.elapsed().as_millis() as u64, words, files: vec![] }
             }
             Err(errors) => {
                 // On garde la dernière session valide : l'aperçu reste cliquable.
                 let mut diagnostics: Vec<Diag> = errors.iter().map(|d| convert(&world, d)).collect();
                 diagnostics.extend(warnings.iter().map(|d| convert(&world, d)));
-                CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics, ms: t0.elapsed().as_millis() as u64, words: 0 }
+                CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics, ms: t0.elapsed().as_millis() as u64, words: 0, files: vec![] }
             }
         }
     }
@@ -434,6 +482,7 @@ fn internal_failure(p: &Box<dyn std::any::Any + Send>, t0: Instant) -> CompileOu
         }],
         ms: t0.elapsed().as_millis() as u64,
         words: 0,
+        files: vec![],
     }
 }
 

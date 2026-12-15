@@ -48,6 +48,14 @@ export function removeReview(root: string, key: string) {
 export const reviewsFor = (root: string, file: string) => (byRoot.get(root) ?? []).filter((r) => r.file === file);
 export const hasReview = (root: string, key: string) => (byRoot.get(root) ?? []).some((r) => r.key === key);
 
+let acceptGuard: ((root: string, key: string) => Promise<boolean>) | null = null;
+/** Le panneau IA indique ici s'il faut demander avant d'accepter (modification qui casse la compilation d'essai). */
+export function setAcceptGuard(f: ((root: string, key: string) => Promise<boolean>) | null) {
+  acceptGuard = f;
+}
+/** Accepter cette modification ? (true sans question si la compilation d'essai est passée ou n'a pas eu lieu) */
+export const mayAccept = (root: string, key: string) => (acceptGuard ? acceptGuard(root, key) : Promise.resolve(true));
+
 /** Le panneau IA indique ici comment ranger une décision (Accepter / Refuser / introuvable). */
 export function setDecider(f: (root: string, key: string, state: EditState) => void) {
   decider = f;

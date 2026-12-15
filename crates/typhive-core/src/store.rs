@@ -118,6 +118,31 @@ impl Store {
         Ok(())
     }
 
+    /// Change la liste des projets récents : chaque dossier est retiré, ou remplacé par sa nouvelle adresse.
+    pub fn change_recent(&self, changes: &[(String, Option<String>)]) -> Result<Vec<String>> {
+        let s = self.update_settings(|s| {
+            for (old, new) in changes {
+                match new {
+                    Some(n) if !s.recent_projects.contains(n) => s.recent_projects.iter_mut().filter(|p| *p == old).for_each(|p| p.clone_from(n)),
+                    _ => s.recent_projects.retain(|p| p != old),
+                }
+            }
+        })?;
+        Ok(s.recent_projects)
+    }
+
+    /// Projets récents, sans ceux dont le dossier a été supprimé. Un disque débranché (clé USB, réseau) n'est pas une
+    /// suppression : ses projets restent dans la liste.
+    pub fn living_recent(&self) -> Result<Vec<String>> {
+        let list = self.settings().recent_projects;
+        let gone = |p: &str| {
+            let p = Path::new(p);
+            !p.is_dir() && p.ancestors().last().is_some_and(|disk| disk.as_os_str().is_empty() || disk.exists())
+        };
+        let dead: Vec<_> = list.iter().filter(|p| gone(p)).map(|p| (p.clone(), None)).collect();
+        if dead.is_empty() { Ok(list) } else { self.change_recent(&dead) }
+    }
+
     /// Premier lancement : les snippets par défaut. Ensuite : ceux de l'utilisateur.
     pub fn snippets(&self) -> Vec<Snippet> {
         match std::fs::read_to_string(self.dir.join("snippets.json")) {
@@ -198,6 +223,42 @@ mod tests {
         assert_eq!(r[0], "/p/5");
         assert_eq!(r.iter().filter(|p| *p == "/p/5").count(), 1);
         assert!(s.settings().autosave);
+    }
+
+    #[test]
+    fn deleted_projects_leave_the_recent_list_but_not_those_of_an_unplugged_disk() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Store::new(d.path());
+        let (here, gone) = (d.path().join("ici"), d.path().join("supprime"));
+        std::fs::create_dir(&here).unwrap();
+        std::fs::create_dir(&gone).unwrap();
+        let name = |p: &Path| p.to_string_lossy().to_string();
+        let mut want = vec![name(&here)];
+        s.add_recent(&name(&here)).unwrap();
+        if cfg!(windows) {
+            // Une lettre de disque qui n'existe pas en ce moment.
+            let free = ('D'..='Z').rev().find(|c| !Path::new(&format!("{c}:\\")).exists()).unwrap();
+            want.insert(0, format!("{free}:\\cle-usb\\these"));
+            s.add_recent(&want[0]).unwrap();
+        }
+        s.add_recent(&name(&gone)).unwrap();
+        assert_eq!(s.living_recent().unwrap().len(), want.len() + 1, "rien ne part tant que le dossier est là");
+        std::fs::remove_dir(&gone).unwrap();
+        assert_eq!(s.living_recent().unwrap(), want);
+        assert_eq!(Store::new(d.path()).settings().recent_projects, want, "et c'est retenu");
+    }
+
+    #[test]
+    fn recent_projects_can_be_removed_or_moved() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Store::new(d.path());
+        for p in ["/c", "/b", "/a"] {
+            s.add_recent(p).unwrap();
+        }
+        let ch = |a: &str, b: Option<&str>| (a.to_string(), b.map(String::from));
+        assert_eq!(s.change_recent(&[ch("/b", Some("/b2"))]).unwrap(), ["/a", "/b2", "/c"], "déplacé : même place dans la liste");
+        assert_eq!(s.change_recent(&[ch("/a", Some("/c"))]).unwrap(), ["/b2", "/c"], "jamais deux fois le même");
+        assert_eq!(s.change_recent(&[ch("/inconnu", None), ch("/b2", None), ch("/c", None)]).unwrap(), Vec::<String>::new());
     }
 
     #[test]

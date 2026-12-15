@@ -17,6 +17,8 @@ export interface EditorHandle {
   setFaults(faults: import("./spell").Fault[]): void;
   /** Remplace le texte entre deux positions (utilisé par la correction orthographique). */
   replaceRange(from: number, to: number, text: string): void;
+  /** Plusieurs remplacements d'un coup (un seul Ctrl+Z les annule tous). */
+  edit(edits: { from: number; to: number; insert: string }[]): void;
   /** Si le mot juste avant le curseur est le préfixe d'un snippet (`lookup` donne son texte), le remplace. */
   expandPrefix(lookup: (word: string) => string | null): boolean;
   /** Entoure la sélection (ou un texte d'exemple, qui reste sélectionné) : `*gras*`, `#underline[…]`… */
@@ -32,6 +34,8 @@ export interface EditorHandle {
   aiReveal(key: string): boolean;
 }
 export interface PreviewHandle {
+  /** Numéro (à partir de 1) de la page affichée. */
+  page(): number;
   scrollTo(page: number, x: number, y: number): void;
   flash(page: number, x: number, y: number): void;
   /** Défile jusqu'à ce point seulement s'il n'est pas déjà visible (l'aperçu suit le curseur). */

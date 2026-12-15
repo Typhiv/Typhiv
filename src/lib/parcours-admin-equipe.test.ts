@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type People, type SubTeam, type Team } from "../api";
 import { addMember, afterLogin, changeTeam, chooseAccount, closePages, deleteSubteam, openContacts, openTeams, removeMember, saveSubteam, setAdmin, takeProject } from "../actions";
+import { SHOW_UP_MS } from "../actions/team-admin";
 import { ContactsPage } from "../components/Contacts";
 import { ActivityBar, Welcome } from "../components/Shell";
 import { TeamsPage } from "../components/TeamsPage";
@@ -23,6 +24,7 @@ const ops = () => vi.mocked(api.teamAdmin).mock.calls.map((c) => c[1]);
 let n = 0;
 
 beforeEach(() => {
+  SHOW_UP_MS.splice(0, SHOW_UP_MS.length, 5, 5, 5);
   installFakeApi({ "main.typ": "x" });
   vi.mocked(api.teamCanManage).mockResolvedValue(true);
   vi.mocked(api.teamAdmin).mockResolvedValue({ pending: false, sub: null });
@@ -89,6 +91,18 @@ describe("administrateur", () => {
     await saveSubteam("labo", "b", { name: "B", description: "", parent: "a", secret: false });
     expect(ops()).toEqual([]); // rien n'a changé : rien n'est envoyé
   });
+  it("GitHub tarde à montrer la sous-équipe créée : on relit jusqu'à la voir, puis on s'arrête", async () => {
+    vi.mocked(api.teamAdmin).mockResolvedValueOnce({ pending: false, sub: "neuve" });
+    let reads = 0;
+    vi.mocked(api.teamList).mockImplementation((async (refresh: boolean) => {
+      if (refresh) reads++;
+      return { teams: [team({ subteams: reads >= 2 ? [sub("a"), sub("neuve")] : [sub("a")] })], fetched_at: null, error: null };
+    }) as never);
+    expect(await saveSubteam("labo", null, { name: "Neuve", description: "", parent: null, secret: false })).toBe(true);
+    expect(reads).toBe(2);
+    expect(useStore.getState().teams?.teams[0]!.subteams.map((x) => x.slug)).toContain("neuve");
+    expect(useStore.getState().teamsPage.sub).toBe("neuve");
+  });
   it("refusé par GitHub : le message est affiché et rien n'est annoncé comme fait", async () => {
     vi.mocked(api.teamAdmin).mockRejectedValue("GitHub refuse ce changement");
     expect(await saveSubteam("labo", null, { name: "X", description: "", parent: null, secret: false })).toBe(false);
@@ -112,6 +126,16 @@ describe("à l'écran", () => {
     try { return renderToStaticMarkup(createElement(c as Parameters<typeof createElement>[0])); } finally { Object.assign(init, saved); }
   };
   const page = () => html(TeamsPage);
+  it("page de l'équipe : chaque projet dit à quelle sous-équipe il est confié, et les dépôts de Typhive sont expliqués", () => {
+    const repo = (name: string) => ({ name, full_name: `labo/${name}`, description: null, can_write: true, can_admin: false, local_path: null, clone_url: "", pushed_at: null, html_url: "" });
+    const data = team({ repos: [repo("essai_2"), repo("these")] as never, subteams: [sub("a", { repos: ["Labo/these"] }), sub("b")] });
+    useStore.setState({ teams: { teams: [data], fetched_at: null, error: null } as never });
+    const h = page();
+    expect(h.match(/confié à aucune sous-équipe/g)).toHaveLength(1);
+    expect(h).toContain("👥 A");
+    expect(h).toContain("ce ne sont pas des projets");
+    expect(h.match(/Confier à…/g)).toHaveLength(2); // « these » peut encore aller à B
+  });
   it("les outils ne sont montrés qu'à l'administrateur", () => {
     expect(page()).toContain("Gérer les membres");
     expect(page()).toContain("+ Nouvelle sous-équipe");

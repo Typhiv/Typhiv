@@ -24,9 +24,29 @@ export function requireOnline(silent = false): boolean {
 }
 
 export async function saveSettingsPatch(patch: Partial<ReturnType<typeof useStore.getState>["settings"]>) {
+  const before = useStore.getState().settings.recent_projects;
   const settings = { ...useStore.getState().settings, ...patch };
   useStore.setState({ settings });
+  // La liste des récents appartient au moteur (`save_settings` n'y touche pas) : on lui dit ce qui est parti ou a déménagé.
+  const changes = patch.recent_projects ? recentChanges(before, patch.recent_projects) : [];
+  if (changes.length) await guard(() => api.recentChange(changes));
   await guard(() => api.saveSettings(settings));
+}
+
+/** Différence entre deux listes de récents : dossiers retirés (null), ou remplacés au même endroit par une nouvelle adresse. */
+export function recentChanges(before: string[], after: string[]): [string, string | null][] {
+  return before.flatMap((old, i): [string, string | null][] => {
+    if (after.includes(old)) return [];
+    const now = after[i];
+    return [[old, before.length === after.length && now !== undefined && !before.includes(now) ? now : null]];
+  });
+}
+
+/** Retire des récents les projets dont le dossier a été supprimé (les projets d'un disque débranché restent). */
+export async function refreshRecent() {
+  const list = await api.recentList().catch(() => null);
+  const s = useStore.getState().settings;
+  if (list && list.join("\n") !== s.recent_projects.join("\n")) useStore.setState({ settings: { ...s, recent_projects: list } });
 }
 
 export const isLocalMode = () => useStore.getState().settings.prefs["localMode"] === true;

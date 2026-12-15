@@ -4,8 +4,8 @@
 //! et des discussions), dossier `modeles/`, un sous-dossier par modèle avec son `template.json`. Ils ont donc les mêmes
 //! lecteurs que les rappels, et suivent la sous-équipe si on la renomme.
 //!
-//! Tous les membres peuvent utiliser un modèle et en ajouter. Le changer ou le supprimer est réservé à la personne qui l'a
-//! ajouté et aux administrateurs de l'équipe. (C'est Typhive qui tient cette règle : sur github.com, une personne qui a le
+//! Tous les membres peuvent utiliser un modèle. En ajouter, en changer ou en supprimer est réservé aux administrateurs de
+//! l'équipe et, pour une sous-équipe, à ses responsables (« maintainer » sur GitHub). (C'est Typhive qui tient cette règle : sur github.com, une personne qui a le
 //! droit d'écrire dans le dépôt pourrait la contourner ; l'historique du dépôt garde alors l'ancien modèle.)
 //!
 //! Une copie est gardée sur l'ordinateur : hors ligne, les modèles restent utilisables.
@@ -172,19 +172,34 @@ pub struct Content {
     pub preview: Option<Vec<u8>>,
 }
 
-/// Dossier d'un modèle existant, si la personne a le droit de le changer (elle l'a ajouté, ou elle est administratrice).
-async fn may_change(gh: &GitHub, data: &Path, at: &Place<'_>, id: &str) -> Result<(String, Meta)> {
+/// La personne connectée gère-t-elle les modèles de cet espace ? Administrateurs de l'équipe ; responsables de la sous-équipe.
+pub async fn manages(gh: &GitHub, org: &str, sub: Option<&str>, who: &str) -> Result<bool> {
+    if gh.org_memberships().await?.iter().any(|m| m.organization.login.eq_ignore_ascii_case(org) && m.role == "admin") {
+        return Ok(true);
+    }
+    match sub {
+        Some(s) => gh.is_team_maintainer(org, s, who).await,
+        None => Ok(false),
+    }
+}
+
+async fn must_manage(gh: &GitHub, at: &Place<'_>) -> Result<()> {
+    if manages(gh, at.org, at.sub, at.who).await? {
+        return Ok(());
+    }
+    Err(Error::msg(match at.sub {
+        None => "Seuls les administrateurs de l'équipe gèrent ses modèles.",
+        Some(_) => "Seuls les administrateurs de l'équipe et les responsables de la sous-équipe gèrent ces modèles.",
+    }))
+}
+
+/// Dossier d'un modèle existant de cet espace.
+async fn existing(gh: &GitHub, data: &Path, at: &Place<'_>, id: &str) -> Result<(String, Meta)> {
     refresh(gh, data, at.org, at.sub, None).await?;
     let (meta, _, _) = read(data, id)?;
     let (org, repo, folder) = split_id(id).ok_or_else(|| Error::msg("Modèle inconnu."))?;
     if !org.eq_ignore_ascii_case(at.org) || repo != space_repo(at.sub) {
         return Err(Error::msg("Modèle inconnu."));
-    }
-    if !meta.author.eq_ignore_ascii_case(at.who) {
-        let admin = gh.org_memberships().await?.iter().any(|m| m.organization.login.eq_ignore_ascii_case(at.org) && m.role == "admin");
-        if !admin {
-            return Err(Error::msg("Seuls la personne qui a ajouté ce modèle et les administrateurs de l'équipe peuvent le changer."));
-        }
     }
     Ok((folder.to_string(), meta))
 }
@@ -209,8 +224,9 @@ pub async fn save(gh: &GitHub, data: &Path, at: &Place<'_>, id: Option<&str>, na
     } else if id.is_none() {
         return Err(Error::msg("Ce modèle ne contient aucun fichier."));
     }
+    must_manage(gh, at).await?;
     let old = match id {
-        Some(id) => Some(may_change(gh, data, at, id).await?),
+        Some(id) => Some(existing(gh, data, at, id).await?),
         None => None,
     };
     let (branch, remote) = remote_files(gh, at).await?;
@@ -238,7 +254,8 @@ pub async fn save(gh: &GitHub, data: &Path, at: &Place<'_>, id: Option<&str>, na
 
 /// Retire un modèle de l'équipe. Les projets déjà créés avec lui ne changent pas.
 pub async fn remove(gh: &GitHub, data: &Path, at: &Place<'_>, id: &str) -> Result<()> {
-    let (folder, meta) = may_change(gh, data, at, id).await?;
+    must_manage(gh, at).await?;
+    let (folder, meta) = existing(gh, data, at, id).await?;
     let (branch, remote) = remote_files(gh, at).await?;
     let changes: Vec<_> = remote.into_iter().filter(|r| r.starts_with(&format!("{DIR}/{folder}/"))).map(|r| (r, None)).collect();
     if changes.is_empty() {

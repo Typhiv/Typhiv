@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AiPanel } from "../panels/AiPanel";
 import { useStore, type Project } from "../store";
 import { installMemoryStorage } from "./fake-api";
-import { loadDraft, saveDraft } from "./ai";
+import { loadDraft, saveDraft, sendsOnKey } from "./ai";
 
 const A = "C:/Projets/these", B = "C:/Projets/article";
 const init = useStore.getInitialState() as unknown as Record<string, unknown>;
@@ -45,6 +45,15 @@ describe("brouillon de l'assistant IA", () => {
     // … l'utilisateur ouvre Snippets (le panneau de l'assistant disparaît), puis revient :
     expect(textarea(panel(A))).toBe("Début de ma question : peux-tu");
     expect(textarea(panel(B))).toBe(""); // un autre projet a son propre brouillon
+  });
+
+  it("Entrée envoie la question ; Maj+Entrée va à la ligne ; un accent en cours de saisie n'envoie rien", () => {
+    expect(sendsOnKey({ key: "Enter", shiftKey: false })).toBe(true);
+    expect(sendsOnKey({ key: "Enter", shiftKey: false, isComposing: false })).toBe(true);
+    expect(sendsOnKey({ key: "Enter", shiftKey: true })).toBe(false);
+    expect(sendsOnKey({ key: "Enter", shiftKey: false, isComposing: true })).toBe(false);
+    expect(sendsOnKey({ key: "a", shiftKey: false })).toBe(false);
+    expect(panel(A)).toContain("Entrée pour envoyer, Maj+Entrée pour aller à la ligne");
   });
 
   it("un stockage plein ou indisponible ne casse rien", () => {

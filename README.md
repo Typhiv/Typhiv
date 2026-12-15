@@ -6,9 +6,7 @@ Typhive est un éditeur pour [Typst](https://typst.app), le langage moderne pour
 (rapports, travaux de semestre, CV, présentations…). Vous écrivez à gauche, le PDF se met à jour à droite.
 Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'historique et à travailler à plusieurs.
 
-<!-- Capture : docs/captures/editeur.png (voir docs/captures/A-FAIRE.md)
-![Typhive : le code à gauche, le PDF à droite](docs/captures/editeur.png)
--->
+![Typhive : les fichiers et le code à gauche, le PDF à droite](docs/captures/editeur.png)
 
 > **Version d'essai (bêta).** Typhive est utilisé au quotidien sous Windows, mais il est encore jeune :
 > gardez une copie de vos documents importants et signalez ce qui ne va pas (voir plus bas).
@@ -30,8 +28,12 @@ Typhive est fait pour travailler **seul ou chacun sur sa partie**, sans dépendr
 
 ## Ce que vous pouvez faire
 
-- **Voir le PDF en direct** pendant que vous écrivez ; un clic sur le PDF vous amène au code, et l'aperçu suit votre curseur.
-- **Comprendre les erreurs** : elles sont expliquées en français, soulignées dans le code.
+- **Voir le PDF en direct** pendant que vous écrivez, presque à chaque lettre pour un document court ; un clic sur le PDF vous amène au code, et l'aperçu suit votre curseur.
+- **Comprendre et corriger les erreurs** : elles sont expliquées en français et soulignées dans le code. Les plus courantes
+  (parenthèse oubliée, nom mal écrit, image introuvable, reste de LaTeX…) se corrigent **en un clic 🔧, sans internet**.
+- **S'y retrouver dans ses fichiers** : dossiers et icônes par type, case « Filtrer… », étiquette **MAIN** sur le fichier principal.
+  Un fichier supprimé va dans la corbeille de l'ordinateur.
+- **Présenter en plein écran** (F5) : les pages sont préparées à l'avance pour tourner vite.
 - **Corriger l'orthographe** en français, anglais et allemand, avec votre dictionnaire personnel.
 - **Partir d'un modèle** : rapport, travail de semestre, rapport de laboratoire, CV, compte rendu, présentation, lettre
   (inclus, sans internet), ou un des modèles officiels de Typst (avec aperçu de la première page).
@@ -42,32 +44,53 @@ Typhive est fait pour travailler **seul ou chacun sur sa partie**, sans dépendr
   les passages surlignés, les figures sans légende et les traductions vides.
 - **Exporter** en PDF, PNG ou SVG, ou tout le projet en archive zip.
 - **Garder l'historique et collaborer** avec GitHub : versions, retour en arrière, conflits expliqués pas à pas.
-  En **mode simple**, Typhive enregistre et envoie votre travail tout seul.
+  En **mode simple**, Typhive enregistre et envoie votre travail tout seul. Un fichier trop gros pour GitHub (plus de 100 Mo)
+  est laissé de côté au lieu de bloquer l'envoi.
 - **Écrire plus vite** : l'éditeur propose les commandes de Typst, mais aussi **vos propres fonctions** (`#let …`)
   avec leurs paramètres, dès les premières lettres.
 - **Travailler à plusieurs sans se marcher dessus** : « ✋ je travaille dessus » réserve un fichier, et vos collègues
   le voient ; une notification signale une nouvelle version ou une réservation, et disparaît une fois synchronisé.
   Les étiquettes (« version rendue », « relu par le prof »…) sont partagées tout de suite.
+- **S'organiser en équipe** : la page « Équipes » montre les membres, les sous-équipes et leurs projets, avec des rappels,
+  des discussions et des modèles communs. Les invitations reçues s'affichent dans les notifications 🔔.
 - **Pas de mauvaise surprise** : Typhive demande confirmation avant d'enregistrer ou d'envoyer une version
   dont le document ne compile pas.
+
+### En images
+
+**La page « Équipes »** : les sous-équipes, les membres, les projets, les modèles et les rappels.
+
+![La page « Équipes » : l'organigramme à gauche, les membres, projets et rappels à droite](docs/captures/equipe.png)
+
+| « ✓ Prêt ? » : ce qu'on oublie avant de rendre | L'historique des versions |
+|:---:|:---:|
+| <img src="docs/captures/pret.png" width="520" alt="Fenêtre « Prêt à rendre ? » : choses à faire, passages surlignés et figures sans légende"> | <img src="docs/captures/git.png" width="240" alt="Panneau Git : synchroniser, récupérer, envoyer, et la liste des versions"> |
 
 ## L'assistant IA (facultatif)
 
 Désactivé au départ : rien n'est envoyé tant que vous ne l'activez pas dans les Réglages.
 
-- **Il connaît votre projet** : il lit les fichiers texte du projet ouvert (et seulement eux), les erreurs de compilation
-  et l'endroit où vous êtes, pour rester **dans le style de votre document** (titres, figures, ton).
-- **Il propose, vous décidez** : chaque modification s'affiche (lignes retirées en rouge, ajoutées en vert) ; vous l'acceptez ou la refusez,
-  une par une ou toutes d'un coup. Il peut modifier **plusieurs fichiers en une seule réponse**.
+![Une correction proposée dans le code : l'ancienne ligne en rouge, la nouvelle en vert, avec « Accepter » et « Refuser »](docs/captures/ia.png)
+
+- **Il cherche avant de répondre** : il travaille par étapes, que vous voyez défiler. Il fouille le projet, lit la documentation de Typst,
+  regarde une page du document si besoin, puis répond **dans le style de votre document** (titres, figures, ton).
+- **Vous choisissez ce qu'il lit** : le fichier ouvert, vos onglets, tout le projet ou les fichiers que vous cochez.
+  Vous pouvez aussi lui joindre un PDF ou une image.
+- **Il propose, vous décidez** : chaque modification s'affiche (lignes retirées en rouge, ajoutées en vert) avec sa raison ; vous l'acceptez
+  ou la refusez, une par une ou toutes d'un coup, et vous pouvez annuler ensuite. Il peut modifier **plusieurs fichiers en une seule réponse**.
+- **Ses modifications sont essayées d'abord** : si le document ne compile plus avec elles, Typhive vous prévient avant de les accepter.
+- **Vous gardez la main** : « ■ Arrêter » coupe une réponse ; un mode 🐞 « Débogage Typst » est spécialisé dans les erreurs.
 - **Un clic sur une proposition** ouvre le fichier à l'endroit concerné.
 - **Il ne vous fait pas croire n'importe quoi** : si une proposition vise un passage qui n'existe pas dans votre fichier,
   Typhive le signale tout de suite, et un bouton lui demande de la refaire.
 - **Vos consignes** : le fichier `settings/consignes-ia.md` (créé en un clic) sert à ajouter vos règles,
   par exemple « imite le style du chapitre 1 » ou « écris au passé simple ». Il est partagé avec vos collègues ;
   vous pouvez le déplacer ou le renommer, l'IA le retrouve partout.
-- **Au choix** : plusieurs services avec une offre gratuite (Gemini, Groq, OpenRouter), Claude,
+- **Au choix** : plusieurs services avec une offre gratuite (Gemini, Groq, OpenRouter, NVIDIA), Claude,
   ou une IA **sur votre ordinateur** (Ollama, LM Studio) — dans ce cas, rien ne quitte votre ordinateur.
 - Les clés d'accès sont gardées dans le coffre sécurisé de Windows (ou de votre système), jamais dans vos projets.
+
+> L'assistant est récent et encore peu essayé avec chacun de ces services. Relisez toujours ce qu'il propose.
 
 ## Comment commencer
 
@@ -81,7 +104,10 @@ Désactivé au départ : rien n'est envoyé tant que vous ne l'activez pas dans 
 5. **Exportez** votre PDF avec le bouton « ⬇ Exporter ».
 
 Facultatif : connectez-vous à **GitHub** (panneau Partage) pour sauvegarder vos versions en ligne et inviter des camarades.
+Typhive copie le code de connexion pour vous : il suffit de le coller sur la page GitHub.
 Rien d'autre à installer : Typst et Git sont inclus dans Typhive.
+
+![La page d'accueil : nouveau projet, équipes, projets épinglés et récents, modèles](docs/captures/accueil.png)
 
 Au premier lancement, une courte visite guidée montre où se trouve chaque chose.
 
@@ -104,8 +130,8 @@ Au premier lancement, une courte visite guidée montre où se trouve chaque chos
 - Internet n'est utilisé que si vous le demandez : GitHub, modèles officiels de Typst, paquets Typst,
   vérification de grammaire en ligne (désactivée au départ), assistant IA (désactivé au départ).
 - La connexion GitHub et les clés d'IA sont gardées dans le coffre sécurisé de votre système, jamais dans vos projets.
-- Si vous activez l'assistant IA, le texte de votre projet est envoyé au service d'IA que **vous** choisissez,
-  selon ses propres règles. Avec Ollama ou LM Studio, rien ne quitte votre ordinateur.
+- Si vous activez l'assistant IA, les textes que vous l'autorisez à lire, les fichiers que vous lui joignez et parfois l'image d'une page
+  de votre document sont envoyés au service d'IA que **vous** choisissez, selon ses propres règles. Avec Ollama ou LM Studio, rien ne quitte votre ordinateur.
 
 ## Systèmes
 
@@ -126,14 +152,16 @@ Pour un plantage, Réglages → « Afficher le journal d'erreurs » ouvre un fic
 
 Comment compiler et modifier Typhive : voir [DEVELOPPEMENT.md](DEVELOPPEMENT.md)
 (Tauri 2, Rust, React / TypeScript, Typst 0.15 embarqué).
+Code et images repris d'autres projets : [docs/licences-tierces.md](docs/licences-tierces.md).
 
 ---
 
 ### In English
 
 Typhive is a free, offline editor for [Typst](https://typst.app) documents, with a live PDF preview,
-spell checking (French, English, German), templates, bibliography tools, Git/GitHub versioning and an optional AI assistant
-that reads your project, keeps its style and proposes changes (across several files) that you accept or reject.
+one-click fixes for common errors, spell checking (French, English, German), templates, bibliography tools, Git/GitHub versioning,
+team spaces and an optional AI assistant that looks through your project step by step, keeps its style, tries its changes first
+and proposes them (across several files) for you to accept or reject.
 Your files stay on your computer. Download the latest version from the
 [releases page](https://github.com/amaurywailliez2005/Typhiv_app/releases/latest). The interface is available in English
 (Settings → Language). This is a beta: Windows is used daily, macOS and Linux are not tested yet.
@@ -141,8 +169,8 @@ Your files stay on your computer. Download the latest version from the
 ### Auf Deutsch
 
 Typhive ist ein kostenloser Offline-Editor für [Typst](https://typst.app)-Dokumente: Live-Vorschau des PDF,
-Rechtschreibprüfung (Deutsch, Französisch, Englisch), Vorlagen, Literaturverzeichnis, Versionen mit Git/GitHub und ein
-optionaler KI-Assistent, der Ihr Projekt liest, seinen Stil beibehält und Änderungen (auch über mehrere Dateien)
-vorschlägt, die Sie annehmen oder ablehnen. Ihre Dateien bleiben auf Ihrem Computer. Download auf der
+häufige Fehler mit einem Klick beheben, Rechtschreibprüfung (Deutsch, Französisch, Englisch), Vorlagen, Literaturverzeichnis,
+Versionen mit Git/GitHub, Teambereiche und ein optionaler KI-Assistent, der Ihr Projekt Schritt für Schritt durchsucht, seinen Stil
+beibehält, seine Änderungen zuerst ausprobiert und sie (auch über mehrere Dateien) vorschlägt; Sie nehmen sie an oder lehnen sie ab. Ihre Dateien bleiben auf Ihrem Computer. Download auf der
 [Versionsseite](https://github.com/amaurywailliez2005/Typhiv_app/releases/latest); die Oberfläche gibt es auch auf Deutsch.
 Beta-Version: unter Windows im täglichen Einsatz, macOS und Linux noch nicht getestet.

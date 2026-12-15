@@ -14,6 +14,7 @@ export const GIT_LABELS: Record<string, string> = {
   claims_set: "Envoi de la réservation sur GitHub…",
   git_commit: "Enregistrement d'une version…",
   git_restore_version: "Retour à une ancienne version…",
+  git_repair_push: "Réparation de l'envoi…",
   git_maintenance: "Rangement de l'historique Git…",
 };
 

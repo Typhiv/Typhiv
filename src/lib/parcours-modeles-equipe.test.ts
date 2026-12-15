@@ -7,7 +7,7 @@ import { api, type TemplateInfo } from "../api";
 import { copyTeamTemplate, goHome, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
 import { RAIL } from "../components/Rail";
 import { ActivityBar, orderedPanels } from "../components/Shell";
-import { mayChange, TeamTemplates } from "../components/TeamTemplates";
+import { TeamTemplates } from "../components/TeamTemplates";
 import { ICONS } from "../components/ui";
 import { useStore } from "../store";
 import { answerModal, installFakeApi, sleep } from "./fake-api";
@@ -82,13 +82,12 @@ describe("modèles d'une équipe", () => {
     expect(toasts()).toContain("Mes modèles");
     expect(api.teamTemplateSave).not.toHaveBeenCalled();
   });
-  it("« Modifier » et « Supprimer » : seulement pour son auteur et les administrateurs", () => {
-    expect([mayChange(tpl("a", "moi"), "Moi", false), mayChange(tpl("a"), "Moi", false), mayChange(tpl("a"), "Moi", true), mayChange(tpl("a", null), undefined, false)]).toEqual([true, false, true, false]);
-    useStore.setState({ teamTemplates: { [templatesKey("labo", null)]: [tpl("lettre")] } });
+  it("ajouter, modifier, supprimer : les administrateurs seulement, même pas la personne qui l'a ajouté", () => {
+    useStore.setState({ teamTemplates: { [templatesKey("labo", null)]: [tpl("lettre", "Moi")] } });
     const card = (owner: boolean) => html(TeamTemplates, { org: "labo", sub: null, owner });
     expect(card(false)).toContain("Utiliser");
-    expect(card(false)).not.toContain("Supprimer");
-    expect(card(true)).toContain("Supprimer");
+    expect(card(false)).not.toMatch(/Supprimer|Modifier|Ajouter un modèle/);
+    expect(card(true)).toMatch(/Ajouter un modèle[^]*Modifier[^]*Supprimer/);
     expect(html(TeamTemplates, { org: "labo", sub: "redaction", owner: false })).toContain("Modèles de la sous-équipe");
   });
 });

@@ -1,12 +1,14 @@
 // Outils de l'administrateur sur la page « Équipes » : gérer les membres, créer, modifier ou supprimer une sous-équipe,
 // lui confier un projet. Montrés seulement au propriétaire de l'organisation, et en ligne.
 import { useMemo, useState } from "react";
-import { addMember, cancelInvite, deleteSubteam, giveProject, openExternal, removeMember, saveSubteam, setAdmin } from "../actions";
+import { addMember, cancelInvite, deleteSubteam, giveProject, openExternal, removeMember, saveSubteam, setAdmin, setManager } from "../actions";
 import type { People, Person, SubTeam, Team } from "../api";
 import { t } from "../i18n";
 import { contactsOf, personName } from "../lib/people";
 import { buildTeamTree, possibleParents } from "../lib/team-tree";
-import { useStore } from "../store";
+import { copyText } from "../lib/clipboard";
+import { orgInvitationUrl } from "../notifications";
+import { toast, useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
 import { Avatar, Btn, Field, cx } from "./ui";
 
@@ -52,6 +54,7 @@ export function Members({ team, sub, people }: { team: Team; sub: SubTeam | null
   const shown = all ? list : list.slice(0, MEMBERS_SHOWN);
   const nameOf = (p: Person) => personName(prefs, `@${p.login}`, null, p.login);
   const manage = edit && canManage;
+  const managers = new Set((sub ? people.managers?.[sub.slug] ?? [] : []).map((x) => x.toLowerCase()));
   return (
     <div data-testid="team-members">
       <div className="mb-1.5 flex items-center gap-1 text-[12px] font-medium">
@@ -70,6 +73,7 @@ export function Members({ team, sub, people }: { team: Team; sub: SubTeam | null
         </div>
       ) : (
         <div className={cx("rounded-lg border border-line bg-pane p-3", busy && "opacity-60")}>
+          {sub && <p className="mb-2 text-[11px] text-dim">« Responsable » : la personne gère aussi les modèles de cette sous-équipe, avec les administrateurs.</p>}
           <AddMember team={team} sub={sub} people={people} busy={busy} run={run} />
           <div className="mt-2 max-h-80 overflow-auto">
             {list.map((p) => {
@@ -85,6 +89,11 @@ export function Members({ team, sub, people }: { team: Team; sub: SubTeam | null
                           <option value="member">Membre</option><option value="admin">Administrateur</option>
                         </select>
                       )}
+                      {sub && !admins.has(p.login.toLowerCase()) && (
+                        <select value={managers.has(p.login.toLowerCase()) ? "manager" : "member"} disabled={busy} aria-label={t("Rôle de {who}", { who: p.login })} title="Un responsable gère aussi les modèles de la sous-équipe (et ses membres, sur GitHub)" onChange={(e) => { const m = e.target.value === "manager"; void run(() => setManager(team.login, sub.slug, p.login, m)); }} className="py-0.5 text-[11px]">
+                          <option value="member">Membre</option><option value="manager">Responsable</option>
+                        </select>
+                      )}
                       <button disabled={busy} className="text-dim hover:text-bad disabled:opacity-40" onClick={() => void run(() => removeMember(team.login, sub?.slug ?? null, p.login))}>Retirer</button>
                     </>
                   )}
@@ -96,6 +105,7 @@ export function Members({ team, sub, people }: { team: Team; sub: SubTeam | null
                 <Avatar size={22} name={i.name} />
                 <span className="min-w-0 flex-1 truncate" data-no-i18n>{i.name}</span>
                 <span className="text-[11px] text-warn">Invitation en attente</span>
+                <button className="text-dim hover:text-acc" title="Lien à envoyer à la personne : elle l'ouvre, se connecte à GitHub avec ce compte et accepte" onClick={() => void copyText(orgInvitationUrl(team.login)).then((ok) => toast(ok ? "success" : "error", ok ? "Lien d'invitation copié : envoyez-le à la personne." : "Copie impossible."))}>Copier le lien</button>
                 <button disabled={busy} className="text-dim hover:text-bad disabled:opacity-40" onClick={() => void run(() => cancelInvite(team.login, i.id))}>Annuler</button>
               </div>
             ))}

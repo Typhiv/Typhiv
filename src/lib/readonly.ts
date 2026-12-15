@@ -25,7 +25,7 @@ export function setLocked(root: string, on: boolean) {
 export const WRITE_COMMANDS: ReadonlySet<string> = new Set([
   "write_text", "create_file", "create_dir", "delete_entry", "rename_entry", "import_paths", "set_main_file", "replace_project",
   "save_pasted_image", "rename_label", "project_template_set", "clean_comments", "bib_add", "backup_restore", "reduce_images",
-  "claims_set", "git_init", "git_stage", "git_stage_all", "git_unstage", "git_commit", "git_create_tag", "git_delete_tag", "git_share_tag",
+  "claims_set", "git_init", "git_stage", "git_stage_all", "git_repair_push", "git_unstage", "git_commit", "git_create_tag", "git_delete_tag", "git_share_tag",
   "git_restore_version", "git_push", "git_resolve_conflicts", "git_resolve_side", "git_finish_merge",
   "github_publish", "github_set_visibility", "github_invite", "github_remove_collaborator", "github_cancel_invitation",
 ]);

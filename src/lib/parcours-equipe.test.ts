@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Commit } from "../api";
 import { gitPull, openProjectAt, syncNow } from "../actions";
-import { answerInvitation, fetchNewVersions, pollNotifications } from "../notifications";
+import { answerInvitation, fetchNewVersions, orgInvitationUrl, pollNotifications } from "../notifications";
 import { addWord, checkGrammar, isKnown, removeWord } from "../spell-actions";
 import { getProject, useStore } from "../store";
 import { installFakeApi, installFakeGit, sleep, until, type FakeDisk, type FakeGit } from "./fake-api";
@@ -26,6 +26,7 @@ async function setup(files: Record<string, string> = { "main.typ": "= Labo\n" },
   git = installFakeGit(disk);
   vi.mocked(api.gitIncoming).mockResolvedValue([] as never);
   vi.mocked(api.githubReceivedInvitations).mockResolvedValue([] as never);
+  vi.mocked(api.githubOrgInvitations).mockResolvedValue([] as never);
   useStore.setState({
     panes: [], focus: 0, projects: {}, modal: null, toasts: [], notices: [], online: true, user, projectWords: {}, projectSnippets: {},
     settings: { ...initialSettings, autosave: true, prefs: { ...initialSettings.prefs, ...prefs } },
@@ -63,6 +64,24 @@ describe("annonces", () => {
     expect(clone.action?.label).toBe("Cloner sur cet ordinateur");
     clone.action!.run();
     expect(useStore.getState().modal).toEqual({ type: "clone", url: "https://github.com/dupont/these.git" });
+  });
+
+  it("une équipe m'invite : annoncée une seule fois, elle disparaît dès que c'est accepté ; les autres annonces restent", async () => {
+    vi.mocked(api.githubOrgInvitations).mockResolvedValue([{ org: "labo-x", role: "member" }] as never);
+    expect(await pollNotifications()).toBe(1);
+    expect(await pollNotifications()).toBe(0);
+    const n = useStore.getState().notices;
+    expect(n.map((x) => [x.kind, x.org])).toEqual([["org-invitation", "labo-x"]]);
+    expect(n[0]!.title).toContain("labo-x");
+    expect(orgInvitationUrl("labo-x")).toBe("https://github.com/orgs/labo-x/invitation");
+    // GitHub injoignable : on ne croit pas que l'invitation a disparu.
+    vi.mocked(api.githubOrgInvitations).mockRejectedValueOnce(new Error("réseau") as never);
+    await pollNotifications();
+    expect(useStore.getState().notices).toHaveLength(1);
+    vi.mocked(api.githubReceivedInvitations).mockResolvedValue([{ id: 7, repo: "a/b", html_url: "", clone_url: "", inviter: "a", inviter_avatar: "", role: "write", created_at: "2026-12-04T10:00:00Z" }] as never);
+    vi.mocked(api.githubOrgInvitations).mockResolvedValue([] as never);
+    await pollNotifications();
+    expect(useStore.getState().notices.map((x) => x.kind)).toEqual(["invitation"]);
   });
 
   it("nouvelles versions d'un collègue : une annonce par lot ; « Récupérer » les récupère et retire l'annonce", async () => {

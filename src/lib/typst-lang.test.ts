@@ -201,3 +201,18 @@ describe("blocs de code ```langage", () => {
     }
   });
 });
+
+describe("liste de propositions (autocomplétion)", () => {
+  it("un chemin trop long passe à la ligne au lieu d'être caché, et la liste ne dépasse jamais la fenêtre", () => {
+    const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
+    const rule = (sel: string) => { const i = css.indexOf(sel + " {"); expect(i, sel).toBeGreaterThan(-1); return css.slice(i, css.indexOf("}", i)); };
+    const label = rule(".cm-tooltip-autocomplete .cm-completionLabel");
+    expect(label).not.toContain("nowrap");
+    expect(label).not.toContain("ellipsis");
+    expect(label).toContain("overflow-wrap: anywhere");
+    expect(rule(".cm-tooltip-autocomplete > ul")).toContain("max-width: min(520px, calc(100vw - 24px))");
+    // Posée au-dessus de toute la fenêtre (pas coupée par le bord de la zone de code ni cachée par l'aperçu).
+    const editor = readFileSync(new URL("../components/Editor.tsx", import.meta.url), "utf8");
+    expect(editor).toContain("tooltips({ parent: document.body })");
+  });
+});

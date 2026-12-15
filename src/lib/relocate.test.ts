@@ -1,14 +1,14 @@
 // Renommer ou déplacer un projet : tout ce que Typhive retient au sujet du dossier suit, le projet ouvert est enregistré,
 // fermé puis rouvert, et rien ne change si le disque ou GitHub refuse. Faux moteur : src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "./dialog";
 import { api, type TeamRepo } from "../api";
 import { moveProject, openProjectAt, renameBlocked, renameProject, renameTeamProject, setBuffer } from "../actions";
 import { useStore } from "../store";
 import { answerModal, installFakeApi, sleep, type FakeDisk } from "./fake-api";
 import { movedPath, movedValue, moveStorage } from "./relocate";
 
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock("./dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 const A = "C:\\Projets\\these", B = "C:\\Projets\\Mémoire";
 

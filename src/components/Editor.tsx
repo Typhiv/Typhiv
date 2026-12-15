@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorState, type Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, hoverTooltip, tooltips, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { acceptCompletion, closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, completionStatus, snippet } from "@codemirror/autocomplete";
@@ -9,7 +9,7 @@ import { lintGutter, lintKeymap, setDiagnostics, type Diagnostic } from "@codemi
 import { typstHighlight, typstLanguage } from "../lib/typst-lang";
 import { highlightExtension, setHighlight, type Highlight } from "../lib/editor-ext";
 import { aiReviewExtension, proposalsOf, resolveProposal, setProposals } from "../lib/cm-ai-review";
-import { decide, onReviews, planProposals, reviewsFor } from "../lib/ai-review";
+import { decide, mayAccept, onReviews, planProposals, reviewsFor } from "../lib/ai-review";
 import { hasFields, toCmTemplate } from "../lib/snippet-syntax";
 import { setFaults, spellExtension } from "../lib/spell-ext";
 import { checkGrammar, checkSpelling, spellAutocorrect } from "../spell-actions";
@@ -18,6 +18,7 @@ import { translateDiag, translateHint } from "../lib/typst-errors";
 import { insideMath } from "../lib/symbols";
 import { peopleCompletions, refCompletions, typstCompletions } from "../lib/completions";
 import { editors, refsCache } from "../lib/bridge";
+import { applyQuickFix, explainError, fixesFor, fixLabel } from "../actions/fixes";
 import { findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, setBuffer, setPref } from "../actions";
 import { CODE_SIZE, codeSizeOf, scaleCodeSize, zoomKey } from "../lib/zoom";
 import { attachPinch } from "../lib/pinch";
@@ -27,9 +28,9 @@ import { api } from "../api";
 import { useStore } from "../store";
 import type { Diag } from "../api";
 
-function toDiagnostics(state: EditorState, list: Diag[], lang: UiLang): Diagnostic[] {
+function toDiagnostics(state: EditorState, list: Diag[], lang: UiLang, actionsOf: (d: Diag, i: number) => Diagnostic["actions"]): Diagnostic[] {
   const doc = state.doc;
-  return list.map((d) => {
+  return list.map((d, i) => {
     const l1 = doc.line(Math.min(Math.max(d.line, 1), doc.lines));
     const from = Math.min(l1.from + d.column - 1, l1.to);
     const l2 = doc.line(Math.min(Math.max(d.end_line, 1), doc.lines));
@@ -37,7 +38,7 @@ function toDiagnostics(state: EditorState, list: Diag[], lang: UiLang): Diagnost
     if (to <= from) to = Math.min(from + 1, doc.length);
     const m = translateDiag(d.message, lang);
     const hint = d.hints.length ? "\n" + d.hints.map((h) => "→ " + translateHint(h, lang).text).join("\n") : "";
-    return { from, to: Math.max(to, from), severity: d.severity, message: m.text + hint + (m.original ? `\n(${m.original})` : ""), source: "typst" };
+    return { from, to: Math.max(to, from), severity: d.severity, message: m.text + hint + (m.original ? `\n(${m.original})` : ""), source: "typst", actions: actionsOf(d, i) };
   });
 }
 
@@ -52,6 +53,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
   const text = useStore((s) => s.projects[root]?.buffers[path]);
   const rev = useStore((s) => s.projects[root]?.rev[path] ?? 0);
   const diagnostics = useStore((s) => s.projects[root]?.compile.diagnostics);
+  const aiOn = useStore((s) => s.settings.prefs["aiEnabled"] === true);
   const uiPref = useStore((s) => s.settings.prefs["uiLang"]);
   const uiLang = (uiPref === "en" || uiPref === "de" || uiPref === "fr" ? uiPref : currentLang()) as UiLang;
 
@@ -107,8 +109,11 @@ export function Editor({ root, path }: { root: string; path: string }) {
     lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), indentOnInput(),
     bracketMatching(), closeBrackets(), highlightSelectionMatches(), highlightExtension,
     aiReviewExtension((key, accepted) => {
-      const v = view.current;
-      if (v && resolveProposal(v, key, accepted)) decide(root, key, accepted ? "ok" : "no");
+      // Accepter une modification qui casse la compilation d'essai : on demande d'abord.
+      void (accepted ? mayAccept(root, key) : Promise.resolve(true)).then((go) => {
+        const v = view.current;
+        if (go && v && resolveProposal(v, key, accepted)) decide(root, key, accepted ? "ok" : "no");
+      });
     }),
     spellExtension({
       onFault: (view, from, to, x, y) => {
@@ -130,6 +135,23 @@ export function Editor({ root, path }: { root: string; path: string }) {
     }),
     lintGutter(), search({ top: true }),
     EditorView.lineWrapping, EditorState.tabSize.of(2), typstLanguage, typstHighlight,
+    // Clic droit sur un passage sélectionné : menu « Demander à l'IA » (si l'assistant est activé).
+    EditorView.domEventHandlers({
+      contextmenu(e, v) {
+        const sel = v.state.selection.main;
+        if (sel.empty || useStore.getState().settings.prefs["aiEnabled"] !== true) return false;
+        const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
+        if (pos === null || pos < sel.from || pos > sel.to) return false;
+        e.preventDefault();
+        useStore.setState({ aiMenu: {
+          root, file: current.current, text: v.state.sliceDoc(sel.from, sel.to),
+          line1: v.state.doc.lineAt(sel.from).number, line2: v.state.doc.lineAt(sel.to).number, x: e.clientX, y: e.clientY,
+        } });
+        return true;
+      },
+    }),
+    // Bulles et liste de propositions posées au-dessus de toute la fenêtre : l'aperçu à côté ne les coupe plus.
+    tooltips({ parent: document.body }),
     autocompletion({
       maxRenderedOptions: 40, tooltipClass: () => "typhive-ac",
       override: [typstCompletions(() => (useStore.getState().projects[root]?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path), () => projectFns(root, () => unsavedOf(root))), refCompletions(() => refsCache[root]), peopleCompletions(() => directoryOf(root).people)],
@@ -281,6 +303,10 @@ export function Editor({ root, path }: { root: string; path: string }) {
       replaceRange: edit((from: number, to: number, text: string) => {
         v.dispatch({ changes: { from, to, insert: text } });
       }),
+      edit: edit((edits: { from: number; to: number; insert: string }[]) => {
+        v.dispatch({ changes: edits, scrollIntoView: true, userEvent: "input" });
+        v.focus();
+      }),
       cursor() {
         const pos = v.state.selection.main.from; // sélection : son début ; sinon le curseur
 
@@ -417,8 +443,13 @@ export function Editor({ root, path }: { root: string; path: string }) {
     const v = view.current;
     if (!v || !diagnostics) return;
     const mine = diagnostics.filter((d) => d.file === path);
-    v.dispatch(setDiagnostics(v.state, toDiagnostics(v.state, mine, uiLang)));
-  }, [diagnostics, path, text, uiLang]);
+    const shown = v.state.doc.toString();
+    const fixes = fixesFor(root, path, shown, mine);
+    v.dispatch(setDiagnostics(v.state, toDiagnostics(v.state, mine, uiLang, (d, i) => [
+      ...fixes[i]!.map((f) => ({ name: fixLabel(f), apply: () => void applyQuickFix(root, path, shown, f) })),
+      ...(aiOn && d.severity === "error" && !isReadOnly(root) ? [{ name: t("✨ Corriger avec l'IA"), apply: () => void explainError(root, d) }] : []),
+    ])));
+  }, [diagnostics, path, text, uiLang, aiOn, root]);
 
   return <div ref={host} className="absolute inset-0" style={{ "--code-size": `${size}px`, touchAction: "pan-x pan-y" } as React.CSSProperties} />;
 }

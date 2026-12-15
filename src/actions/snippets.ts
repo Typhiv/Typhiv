@@ -1,6 +1,6 @@
 // Snippets : ceux de l'application et ceux du projet (.vscode/typst.code-snippets), import et export.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, save as saveDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg, type Snippet } from "../api";
 import { editors } from "../lib/bridge";

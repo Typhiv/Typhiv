@@ -24,10 +24,48 @@ describe("lecture des modifications proposées", () => {
   it("trouve chaque bloc, garde les explications", () => {
     const { text, edits } = parseEdits(REPLY);
     expect(edits).toEqual([
-      { file: "chap/analyse.typ", search: "= Analysis", replace: "= Analysis\nLes résultats montrent une hausse nette." },
+      // La phrase juste avant le bloc devient son « pourquoi » (affiché avec la modification) ;
+      { file: "chap/analyse.typ", search: "= Analysis", replace: "= Analysis\nLes résultats montrent une hausse nette.", why: "J'ajoute un paragraphe dans la partie Analysis." },
+      // une phrase d'introduction qui finit par « : » n'en est pas une, elle reste dans le texte.
       { file: "annexe.typ", search: "", replace: "= Annexe" },
     ]);
-    expect(text).toBe("J'ajoute un paragraphe dans la partie Analysis.\n\nEt je crée un fichier d'annexe :\n\nVoilà.");
+    expect(text).toBe("Et je crée un fichier d'annexe :\n\nVoilà.");
+  });
+  it("« Pourquoi : » écrit avant chaque bloc (aussi en anglais, en gras, dans une liste, ou avant un ```) : rattaché au bon bloc", () => {
+    const reply = [
+      "Voici mes propositions :",
+      "",
+      "Pourquoi : la légende était en LaTeX, Typst ne l'affichait pas.",
+      "<<<<<<< a.typ", "x", "=======", "y", ">>>>>>>",
+      "",
+      "**Why:** the height was too small",
+      "for the labels.",
+      "```",
+      "<<<<<<< b.typ", "p", "=======", "q", ">>>>>>>",
+      "```",
+      "- Raison : titre plus clair.",
+      "<<<<<<< c.typ", "t", "=======", "T", ">>>>>>>",
+      "<<<<<<< d.typ", "u", "=======", "U", ">>>>>>>",
+      "Dites-moi si cela vous convient.",
+    ].join("\n");
+    const { text, edits } = parseEdits(reply);
+    expect(edits.map((e) => e.why)).toEqual([
+      "la légende était en LaTeX, Typst ne l'affichait pas.",
+      "the height was too small for the labels.",
+      "titre plus clair.",
+      undefined, // collé au bloc précédent, sans phrase : pas de pourquoi
+    ]);
+    expect(text).toBe("Voici mes propositions :\n\nDites-moi si cela vous convient.");
+    expect(text).not.toContain("```"); // les ``` autour d'un bloc ne laissent pas de bloc de code ouvert
+  });
+  it("un long texte avant le premier bloc reste dans la réponse ; seul son dernier paragraphe court sert de pourquoi", () => {
+    const long = "Analyse détaillée. ".repeat(30).trim();
+    const r = parseEdits(`${long}\n\nJe raccourcis le titre.\n<<<<<<< a.typ\nx\n=======\ny\n>>>>>>>`);
+    expect(r.edits[0]!.why).toBe("Je raccourcis le titre.");
+    expect(r.text).toBe(long);
+    const r2 = parseEdits(`${long}\n<<<<<<< a.typ\nx\n=======\ny\n>>>>>>>`);
+    expect(r2.edits[0]!.why).toBeUndefined(); // trop long pour être une justification : laissé dans le texte
+    expect(r2.text).toBe(long);
   });
   it("fins de ligne Windows, chemin entre guillemets, suppression pure", () => {
     const { edits } = parseEdits("<<<<<<< `./a\\b.typ`\r\nvieux\r\n=======\r\n>>>>>>> fin\r\n");

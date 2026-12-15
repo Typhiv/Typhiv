@@ -1,10 +1,12 @@
 // Pont typé vers les commandes Rust (src-tauri/src/lib.rs).
 // Les arguments sont en camelCase côté JS : Tauri les convertit en snake_case côté Rust.
+import type { AgentMsg, AgentStep, ToolSpec } from "./lib/ai-agent";
 import { invoke } from "@tauri-apps/api/core";
 import { READ_ONLY, refuses } from "./lib/readonly";
 import { currentLang } from "./i18n";
 import { friendlySubject } from "./lib/commit-subject";
 import { trackGit } from "./lib/git-activity";
+import { announceTemplates } from "./lib/template-watch";
 
 export type EntryKind = "dir" | "typst" | "image" | "pdf" | "bib" | "text" | "other";
 export interface Entry { path: string; is_dir: boolean; kind: EntryKind; size: number }
@@ -23,12 +25,32 @@ export interface AiRequest {
   rootPath: string | null;
   main: string | null;
   active: string | null;
+  /** Demande courte sur un texte : une seule réponse, réflexion réduite. */
+  quick?: boolean;
   /** Ligne du curseur dans le fichier ouvert (à partir de 1). */
   line: number | null;
   /** Erreurs de compilation actuelles, en texte (null : aucune). */
   problems: string | null;
   unsaved: Record<string, string>;
-  messages: { role: string; content: string }[];
+  /** Fichiers du projet cités dans la question : toujours joints. */
+  mentioned?: string[];
+  /** L'utilisateur a choisi les fichiers à lire : seuls ceux de `mentioned` sont joints. */
+  onlyListed?: boolean;
+  /** Numéro de la question, pour pouvoir l'arrêter (`aiStop`). */
+  requestId?: string;
+  /** Mode « Débogage Typst » : guide des erreurs fréquentes et code autour de chaque erreur. */
+  debug?: boolean;
+  /** L'IA consulte le projet elle-même : les fichiers qu'elle a le droit de lire. */
+  readable?: string[];
+  /** `files` : pièces jointes (chemins complets de PDF / images), envoyées avec ce message seulement. */
+  messages: { role: string; content: string; files?: string[] }[];
+}
+
+export interface AiStepRequest {
+  provider: string; kind: AiRequest["kind"]; base: string | null; model: string; system: string;
+  messages: AgentMsg[]; tools: ToolSpec[]; requestId: string;
+  /** Pleine réflexion : plus lent, seulement quand la réponse rapide n'a pas suffi. */
+  deep?: boolean;
 }
 
 export interface PageOut { index: number; width: number; height: number; hash: string }
@@ -39,7 +61,7 @@ export interface Diag {
   message: string; hints: string[];
 }
 export interface RenderedPage { kind: "svg" | "png"; data: string; bytes: number }
-export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOut[]; diagnostics: Diag[]; ms: number; words: number }
+export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOut[]; diagnostics: Diag[]; ms: number; words: number; /** Essai seulement : fichiers du projet lus par Typst. */ files?: string[] }
 export interface CompileRequest { root: string; main: string; overlay: Record<string, string> }
 export interface JumpTarget {
   kind: "file" | "url" | "page";
@@ -50,6 +72,7 @@ export interface FileIssue { kind: "broken" | "mentioned" | "unused"; file: stri
 export interface ReduceReport { files: number; before: number; after: number; folder: string }
 export interface CommentItem { file: string; line: number; start: number; end: number; raw: string; author: string | null; message: string; block: boolean }
 export interface BibEntry { key: string; kind: string; title: string; authors: string; year: string; file: string; line: number }
+export interface DialogAsk { mode: "open" | "folder" | "save"; multiple: boolean; title: string | null; defaultPath: string | null; filters: { name: string; extensions: string[] }[] }
 export interface RefReport { entries: BibEntry[]; labels: [string, string, number][]; missing: [string, string, number][]; unused: string[]; glossary: string[]; used_bibs: string[] }
 export interface DocHeading { file: string; level: number; title: string; line: number }
 export interface SpellZones { ranges: { from: number; to: number }[]; langs: { at: number; lang: string }[] }
@@ -127,6 +150,8 @@ export interface People {
   everyone: Person[]; subteams: Record<string, Person[]>;
   /** Administrateurs et invitations en attente : vides si l'on n'est pas administrateur. */
   admins: string[]; invited: PendingMember[];
+  /** Responsables de chaque sous-équipe (lus seulement pour un administrateur). */
+  managers?: Record<string, string[]>;
 }
 export interface PendingMember { id: number; /** identifiant GitHub ou adresse e-mail */ name: string }
 /** Changement demandé par l'administrateur d'une équipe (voir org_admin.rs). `sub` : identifiant d'une sous-équipe. */
@@ -139,6 +164,7 @@ export type OrgOp =
   | { kind: "move_team"; sub: string; parent: string | null }
   | { kind: "delete_team"; sub: string }
   | { kind: "add_to_team"; sub: string; login: string }
+  | { kind: "set_team_role"; sub: string; login: string; manager: boolean }
   | { kind: "remove_from_team"; sub: string; login: string }
   | { kind: "give_project"; sub: string; repo: string; write: boolean }
   | { kind: "take_project"; sub: string; repo: string };
@@ -160,7 +186,7 @@ export interface Heading { level: number; title: string; line: number }
 /** Appelle le moteur. Un projet en lecture seule refuse ici toute commande qui le modifierait (voir lib/readonly.ts). */
 /** Appel d'une commande Rust ; les opérations Git longues s'affichent dans la fenêtre « Git travaille… » (`lib/git-activity.ts`). */
 const c = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
-  refuses(cmd, args) ? Promise.reject(new Error(READ_ONLY)) : trackGit(cmd, () => invoke<T>(cmd, args));
+  refuses(cmd, args) ? Promise.reject(new Error(READ_ONLY)) : trackGit(cmd, () => announceTemplates(cmd, invoke<T>(cmd, args)));
 
 export const api = {
   appInfo: () => c<AppInfo>("app_info"),
@@ -169,6 +195,10 @@ export const api = {
   defaultProjectsDir: () => c<string>("default_projects_dir"),
   checkTypstUpdate: () => c<TypstUpdate>("check_typst_update"),
   getSettings: () => c<Settings>("get_settings"),
+  /** Projets récents dont le dossier existe encore. */
+  recentList: () => c<string[]>("recent_list"),
+  /** Retire des projets récents, ou note leur nouvelle adresse. */
+  recentChange: (changes: [string, string | null][]) => c<string[]>("recent_change", { changes }),
   saveSettings: (settings: Settings) => c<void>("save_settings", { settings }),
   snippetCatalog: (refresh: boolean) => c<{ items: CatalogItem[]; problems: string[] }>("snippet_catalog", { refresh }),
   getSnippets: () => c<Snippet[]>("get_snippets"),
@@ -194,6 +224,8 @@ export const api = {
     c<[string, number][]>("replace_project", { rootPath, options, with: withText }),
 
   compile: (request: CompileRequest) => c<CompileOutput>("compile", { request }),
+  /** Compilation d'essai (modifications de l'IA pas encore acceptées) : ne touche pas l'aperçu. */
+  checkCompile: (request: CompileRequest) => c<CompileOutput>("check_compile", { request }),
   renderPage: (rootPath: string, index: number, hash: string, widthPx: number) => c<RenderedPage | null>("render_page", { rootPath, index, hash, widthPx }),
   exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
@@ -236,6 +268,8 @@ export const api = {
   backupList: (rootPath: string) => c<Backup[]>("backup_list", { rootPath }),
   backupRestore: (rootPath: string, id: string) => c<number>("backup_restore", { rootPath, id }),
   githubReceivedInvitations: () => c<ReceivedInvitation[]>("github_received_invitations"),
+  /** Équipes (organisations GitHub) qui m'invitent et que je n'ai pas encore rejointes. */
+  githubOrgInvitations: () => c<{ org: string; role: string }[]>("github_org_invitations"),
   githubAnswerInvitation: (id: number, accept: boolean) => c<void>("github_answer_invitation", { id, accept }),
   claimsLoad: (rootPath: string) => c<Claims>("claims_load", { rootPath }),
   /** `keepOthers` : ne pas écraser la réservation d'une autre personne (l'état actuel est alors renvoyé tel quel). */
@@ -256,7 +290,9 @@ export const api = {
   gitStatus: (rootPath: string) => c<GitStatus>("git_status", { rootPath }),
   gitInit: (rootPath: string) => c<void>("git_init", { rootPath }),
   gitStage: (rootPath: string, paths: string[]) => c<void>("git_stage", { rootPath, paths }),
-  gitStageAll: (rootPath: string) => c<void>("git_stage_all", { rootPath }),
+  /** Renvoie les fichiers laissés de côté parce que GitHub les refuserait (plus de 100 Mo). */
+  gitStageAll: (rootPath: string) => c<string[]>("git_stage_all", { rootPath }),
+  gitRepairPush: (rootPath: string) => c<{ files: string[]; versions: number }>("git_repair_push", { rootPath }),
   gitUnstage: (rootPath: string, paths: string[]) => c<void>("git_unstage", { rootPath, paths }),
   gitDiscard: (rootPath: string, path: string) => c<void>("git_discard", { rootPath, path }),
   gitCommit: (rootPath: string, subject: string, body: string) => c<string>("git_commit", { rootPath, subject, body }),
@@ -286,6 +322,20 @@ export const api = {
   aiChat: (req: AiRequest) => c<string>("ai_chat", { req }),
   aiModels: (provider: string, kind: AiRequest["kind"], base: string | null) => c<string[]>("ai_models", { provider, kind, base }),
   aiPrompt: (req: AiRequest) => c<string>("ai_prompt", { req }),
+  /** Consignes de départ quand l'IA consulte le projet elle-même (voir lib/ai-agent.ts), puis une étape de la boucle. */
+  aiAgentSystem: (req: AiRequest) => c<string>("ai_agent_system", { req }),
+  aiAgentStep: (req: AiStepRequest) => c<AgentStep>("ai_agent_step", { req }),
+  /** Documentation de Typst, hors ligne. */
+  /** Un chapitre du guide « comment coder en Typst » (src : typst_guide.rs). */
+  typstGuide: (topic: string) => c<string>("typst_guide", { topic }),
+  typstDocs: (query: string) => c<string | null>("typst_docs", { query }),
+  /** Image d'une page (PNG en base64) et nombre de pages ; l'aperçu n'est pas touché. */
+  pageImage: (request: CompileRequest, page: number) => c<[string, number]>("page_image", { request, page }),
+  /** Coupe la réponse en cours (la connexion au service est fermée). */
+  aiStop: (requestId: string) => c<boolean>("ai_stop", { requestId }),
+  /** Image collée dans la question : rangée hors du projet, renvoie son chemin (pour la joindre). */
+  fileDialog: (ask: DialogAsk) => c<string[] | null>("file_dialog", { ask }),
+  aiSavePasted: (data: string, ext: string, name?: string) => c<string>("ai_save_pasted", { data, ext, name: name ?? null }),
   projectFunctions: (rootPath: string, unsaved: Record<string, string>) => c<FnDef[]>("project_functions", { rootPath, unsaved }),
   githubDeleteRepo: (fullName: string) => c<void>("github_delete_repo", { fullName }),
   gitMaintenance: (rootPath: string) => c<[number, number]>("git_maintenance", { rootPath }),
@@ -318,6 +368,8 @@ export const api = {
   teamTemplateSave: (org: string, sub: string | null, id: string | null, name: string, description: string, source: string | null) =>
     c<TemplateInfo[]>("team_template_save", { org, sub, id, name, description, source }),
   teamTemplateRemove: (org: string, sub: string | null, id: string) => c<TemplateInfo[]>("team_template_remove", { org, sub, id }),
+  /** La personne connectée gère-t-elle ces modèles (administrateur, ou responsable de la sous-équipe) ? */
+  teamTemplatesManager: (org: string, sub: string | null) => c<boolean>("team_templates_manager", { org, sub }),
   teamTemplateCopy: (id: string) => c<string>("team_template_copy", { id }),
   teamClone: (cloneUrl: string, name: string) => c<string>("team_clone", { cloneUrl, name }),
   /** `sub` : une sous-équipe (son identifiant GitHub) ; `null` = toute l'équipe. */

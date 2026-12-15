@@ -1,6 +1,6 @@
 // Projets : ouvrir, fermer (avec les questions d'envoi), dupliquer, archives zip, modèles.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, save as saveDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg } from "../api";
 import { editors, previews } from "../lib/bridge";
@@ -11,7 +11,7 @@ import { currentLang, t } from "../i18n";
 import { leaveQuestion } from "../lib/leave";
 import { loadProjectWords } from "../spell-actions";
 import { askChoice, askConfirm, askText, emptyProject, getProject, toast, updateProject, useStore } from "../store";
-import { guard, isLocalMode } from "./base";
+import { guard, isLocalMode, refreshRecent } from "./base";
 import { saveAll, saveBeforeClosing, openFile, setActive } from "./files";
 import { requestCompile, releaseUrl, near } from "./compile";
 import { refreshGit } from "./git";
@@ -27,7 +27,7 @@ import { loadProjectSnippets } from "./snippets";
 
 export async function openProjectAt(root: string, pane?: number, opts?: { remember?: boolean }) {
   const main = await guard(() => api.openProject(root, opts?.remember !== false));
-  if (main === undefined) return;
+  if (main === undefined) { void refreshRecent(); return; } // dossier supprimé entre-temps : il quitte la liste
   useStore.setState((s) => ({ home: false, contactsOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
   void loadProjectSnippets(root);
   void loadProjectWords(root);
@@ -61,10 +61,12 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   await refreshTree(root);
   const p = getProject(root);
   if (p) {
+    // Tous les dossiers fermés : un gros projet reste lisible.
+    updateProject(root, { collapsed: p.tree.filter((e) => e.is_dir).map((e) => e.path) });
     // On retrouve ce qui était ouvert la dernière fois dans ce dossier.
     const saved = loadSession(root);
     const mem = saved ? restorable(saved, new Set(p.tree.map((e) => e.path))) : null;
-    if (mem) updateProject(root, { compileMode: mem.compileMode, view: mem.view, collapsed: mem.collapsed, selectedDir: mem.selectedDir });
+    if (mem) updateProject(root, { compileMode: mem.compileMode, view: mem.view });
     const toOpen = mem && mem.tabs.length ? mem.tabs : p.main ? [p.main] : [];
     for (const f of toOpen) await openFile(root, f);
     if (mem?.active) setActive(root, mem.active);
@@ -188,10 +190,17 @@ export async function leaveProjectDetailed(root: string, askWhenClean: boolean):
   return r === false ? "stay" : r;
 }
 
+/** Attente au plus avant de poser la question : un moteur bloqué ne doit pas empêcher de partir. */
+export const LEAVE_WAIT_MS = 8000;
+const orAfter = <T>(p: Promise<T>, otherwise: T): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<T>((r) => { timer = setTimeout(() => r(otherwise), LEAVE_WAIT_MS); })]).finally(() => clearTimeout(timer));
+};
+
 async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | "answered" | "clean"> {
   const name = getProject(root)?.name ?? root;
   let forced = false;
-  if (!(await saveAll(root))) {
+  if (!(await orAfter(saveAll(root), false))) {
     const go = await askConfirm({ title: "Fichiers non enregistrés", message: "Certaines modifications n'ont pas pu être enregistrées sur le disque. Fermer quand même ?", confirm: "Fermer quand même", danger: true });
     if (!go) return false;
     forced = true;
@@ -209,7 +218,7 @@ async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | 
     ],
   })) === "close" ? "answered" : false;
   };
-  const g = await api.gitStatus(root).catch(() => null);
+  const g = await orAfter(api.gitStatus(root).catch(() => null), null);
   if (!g || isLocalMode() || isReadOnly(root)) return justAsk(); // lecture seule : il n'y a rien à envoyer
   const changed = g.files.filter((f) => !f.conflicted).length;
   const q = leaveQuestion({ isRepo: g.is_repo, hasRemote: g.has_remote, inMerge: g.in_merge, changed, ahead: g.ahead, online: useStore.getState().online });
@@ -248,12 +257,32 @@ export async function goHome() {
   useStore.setState((s) => ({ home: false, noticesOpen: false, panel: s.panel === "snippets" ? "files" : s.panel }));
 }
 
-export async function refreshTree(root: string) {
+export async function refreshTree(root: string, quiet = false) {
   const [tree, main] = await Promise.all([api.listTree(root), api.getMainFile(root)]).catch((e) => {
-    toast("error", errMsg(e));
+    if (!quiet) toast("error", errMsg(e));
     return [undefined, undefined] as const;
   });
-  if (tree) updateProject(root, { tree, main: main ?? null });
+  if (!tree) return false;
+  const before = getProject(root)?.tree ?? [];
+  const changed = before.length !== tree.length || tree.some((e, i) => e.path !== before[i]?.path || e.is_dir !== before[i]?.is_dir);
+  updateProject(root, { tree, main: main ?? null });
+  // Un fichier ajouté ou retiré à la main (image collée dans le dossier…) : l'aperçu est recalculé avec.
+  if (changed) requestCompile(root, true);
+  return changed;
+}
+
+/** Bouton « ↻ » du panneau Fichiers : relit le dossier du projet tel qu'il est sur le disque. */
+export async function reloadFiles(root: string) {
+  const changed = await refreshTree(root);
+  toast("info", changed ? "Liste des fichiers mise à jour." : "La liste des fichiers était déjà à jour.");
+}
+
+let lastFocusRefresh = 0;
+/** Retour dans Typhive (après avoir ajouté un fichier avec l'explorateur…) : les projets ouverts sont relus, sans bruit. */
+export function refreshTreesOnFocus(now = Date.now()) {
+  if (now - lastFocusRefresh < 2000) return;
+  lastFocusRefresh = now;
+  for (const root of Object.keys(useStore.getState().projects)) void refreshTree(root, true);
 }
 
 // ───────────────────────── outils du projet : zip, polices, vérifications ─────────────────────────

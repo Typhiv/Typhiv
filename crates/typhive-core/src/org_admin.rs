@@ -23,6 +23,8 @@ pub enum OrgOp {
     MoveTeam { sub: String, parent: Option<String> },
     DeleteTeam { sub: String },
     AddToTeam { sub: String, login: String },
+    /// Nommer (ou non) une personne responsable de la sous-équipe : elle en gère les modèles.
+    SetTeamRole { sub: String, login: String, manager: bool },
     RemoveFromTeam { sub: String, login: String },
     /// Confier un projet (« proprietaire/depot ») à une sous-équipe ; `write` faux : lecture seule.
     GiveProject { sub: String, repo: String, write: bool },
@@ -216,6 +218,11 @@ impl GitHub {
                 sub_name(sub)?;
                 let path = format!("/orgs/{org}/teams/{sub}/memberships/{}", person(login)?);
                 done.pending = self.put_membership(&path, serde_json::json!({ "role": "member" })).await?;
+            }
+            OrgOp::SetTeamRole { sub, login, manager } => {
+                sub_name(sub)?;
+                let path = format!("/orgs/{org}/teams/{sub}/memberships/{}", person(login)?);
+                done.pending = self.put_membership(&path, serde_json::json!({ "role": if *manager { "maintainer" } else { "member" } })).await?;
             }
             OrgOp::RemoveFromTeam { sub, login } => {
                 sub_name(sub)?;

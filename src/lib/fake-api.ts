@@ -110,6 +110,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
       return [];
     },
     compile: async () => ({ ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0 }),
+    checkCompile: async () => ({ ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0 }),
     gitStatus: async () => ({ is_repo: false, branch: "", upstream: null, ahead: 0, behind: 0, files: [], has_remote: false, in_merge: false, identity_missing: false }),
     gitLog: async () => [],
     claimsLoad: async () => ({}),
@@ -224,7 +225,8 @@ export function installFakeGit(disk: FakeDisk): FakeGit {
     git.ahead = 0;
     return "ok";
   });
-  on("gitStageAll", async () => undefined);
+  on("gitStageAll", async () => []);
+  on("gitRepairPush", async () => ({ files: ["film.mp4"], versions: 2 }));
   on("gitCommit", async () => {
     if (!git.identity) throw new Error("Identité Git manquante");
     git.committed = new Map(disk.files);

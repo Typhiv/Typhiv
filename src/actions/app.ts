@@ -86,7 +86,7 @@ function watchSessions() {
   useStore.subscribe((s) => {
     for (const [root, p] of Object.entries(s.projects)) {
       if (!p.tree.length && !p.tabs.length) continue; // pas encore chargé
-      const snap = { tabs: p.tabs, active: p.active, compileMode: p.compileMode, view: p.view, collapsed: p.collapsed, selectedDir: p.selectedDir };
+      const snap = { tabs: p.tabs, active: p.active, compileMode: p.compileMode, view: p.view };
       const key = JSON.stringify(snap);
       if (last.get(root) === key) continue;
       last.set(root, key);

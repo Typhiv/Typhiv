@@ -10,7 +10,9 @@ Outil Windows : **Win + Maj + S**, puis enregistrer l'image.
 | `accueil.png` | La page d'accueil avec « Nouveau projet » et la liste des modèles (avec leurs aperçus). |
 | `pret.png` | La fenêtre « ✓ Prêt ? » avec quelques lignes (une chose à faire, une figure sans légende). |
 | `git.png` | Le panneau Git en mode simple, avec quelques versions dans l'historique. |
+| `equipe.png` | La page « Équipes » : l'organigramme et les projets d'une équipe. |
 | `ia.png` | (Facultatif) Une modification proposée par l'IA dans le code : rouge barré, vert dessous, ✓ / ✗. |
 
-Ensuite, dites à Claude « les captures sont prêtes » : il les ajoutera à `README.md`
-(pour l'instant, la capture principale y est en commentaire, invisible).
+Déjà dans `README.md` : `editeur.png`, `accueil.png`, `equipe.png`, `pret.png`, `git.png`. Pour en changer une, remplacez le fichier en gardant son nom.
+
+`ia.png` est aussi dans `README.md` ; elle est petite (849 pixels de large) : une capture plus grande serait plus nette.

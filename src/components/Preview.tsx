@@ -128,6 +128,14 @@ export function Preview({ root, project }: { root: string; project: Project }) {
 
   useEffect(() => {
     previews[root] = {
+      page() {
+        const b = box.current;
+        if (!b) return 1;
+        // La page qui occupe le milieu de l'aperçu.
+        const mid = b.scrollTop + b.clientHeight / 2;
+        const el = [...b.querySelectorAll<HTMLElement>("[data-page]")].find((x) => x.offsetTop + x.offsetHeight >= mid);
+        return Number(el?.dataset["page"] ?? 0) + 1;
+      },
       scrollTo(page, _x, y) {
         const el = box.current?.querySelector<HTMLElement>(`[data-page="${page - 1}"]`);
         if (el && box.current) box.current.scrollTo({ top: el.offsetTop + y * scale - box.current.clientHeight / 3, behavior: "smooth" });

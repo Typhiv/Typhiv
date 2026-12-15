@@ -22,6 +22,8 @@ pub mod team_templates;
 pub mod templates;
 pub mod store;
 pub mod tools;
+pub mod typst_docs;
+pub mod typst_guide;
 pub mod universe;
 pub mod update;
 pub mod world;

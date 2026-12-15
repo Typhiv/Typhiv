@@ -42,8 +42,14 @@ pub async fn git_stage(root_path: String, paths: Vec<String>) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn git_stage_all(root_path: String) -> Result<()> {
+pub async fn git_stage_all(root_path: String) -> Result<Vec<String>> {
     blocking(move || Git::new(root(&root_path)).stage_all()).await
+}
+
+/// Envoi bloqué par un fichier de plus de 100 Mo : le retire des versions pas encore envoyées (il reste dans le dossier).
+#[tauri::command]
+pub async fn git_repair_push(root_path: String) -> Result<typhive_core::git::Repaired> {
+    blocking(move || Git::new(root(&root_path)).repair_big_files(typhive_core::git::GITHUB_MAX_FILE)).await
 }
 
 #[tauri::command]

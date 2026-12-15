@@ -107,6 +107,14 @@ pub struct OrgMembership {
     pub organization: Org,
 }
 
+/// Invitation à entrer dans une organisation.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OrgInvitation {
+    pub org: String,
+    /// « admin » ou « member »
+    pub role: String,
+}
+
 /// Membre d'une équipe ou d'une sous-équipe.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Person {
@@ -504,6 +512,13 @@ impl GitHub {
         self.get_all("/user/memberships/orgs?state=active").await
     }
 
+    /// Organisations qui invitent la personne connectée et qu'elle n'a pas encore rejointes. (L'accord se donne sur la page
+    /// de GitHub : l'accepter d'ici demanderait une autorisation de plus, que GitHub refuse souvent aux applications.)
+    pub async fn org_invitations_received(&self) -> Result<Vec<OrgInvitation>> {
+        let v: Vec<OrgMembership> = self.get_all("/user/memberships/orgs?state=pending").await?;
+        Ok(v.into_iter().filter(|m| m.state == "pending").map(|m| OrgInvitation { org: m.organization.login, role: m.role }).collect())
+    }
+
     /// Membres d'une organisation (`slug` = `None`) ou d'une de ses sous-équipes (sous-équipes contenues comprises).
     pub async fn org_people(&self, org: &str, slug: Option<&str>) -> Result<Vec<Person>> {
         safe_name(org, "Équipe")?;
@@ -514,6 +529,27 @@ impl GitHub {
                 self.get_all(&format!("/orgs/{org}/teams/{s}/members")).await
             }
         }
+    }
+
+    /// Responsables d'une sous-équipe (« maintainer » sur GitHub).
+    pub async fn team_maintainers(&self, org: &str, slug: &str) -> Result<Vec<String>> {
+        safe_name(org, "Équipe")?;
+        safe_name(slug, "Sous-équipe")?;
+        let v: Vec<Person> = self.get_all(&format!("/orgs/{org}/teams/{slug}/members?role=maintainer")).await?;
+        Ok(v.into_iter().map(|p| p.login).collect())
+    }
+
+    /// Cette personne est-elle responsable de la sous-équipe ? (GitHub répond 404 si elle n'en est pas membre.)
+    pub async fn is_team_maintainer(&self, org: &str, slug: &str, login: &str) -> Result<bool> {
+        safe_name(org, "Équipe")?;
+        safe_name(slug, "Sous-équipe")?;
+        safe_name(login, "Identifiant GitHub")?;
+        let r = self.req(reqwest::Method::GET, &format!("/orgs/{org}/teams/{slug}/memberships/{login}")).send().await?;
+        if r.status().as_u16() == 404 {
+            return Ok(false);
+        }
+        let v: serde_json::Value = check(r).await?.json().await?;
+        Ok(v["role"] == "maintainer" && v["state"] == "active")
     }
 
     /// Projets auxquels une sous-équipe a accès.

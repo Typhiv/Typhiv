@@ -112,6 +112,16 @@ export function PresetSettings({ preset: p }: { preset: AiPreset }) {
           </Btn>
         </div>
       </Field>
+      <label className="flex items-start gap-2 text-[12px]" data-agent>
+        <input type="checkbox" className="mt-0.5" checked={prefs["aiAgent"] !== false} onChange={(e) => void setPref("aiAgent", e.target.checked)} />
+        <span>L'IA consulte le projet elle-même : elle cherche, lit la documentation de Typst, essaie ses modifications et peut regarder la page. Plus précis, mais plusieurs appels par question.</span>
+      </label>
+      {p.light && (
+        <label className="flex items-start gap-2 text-[12px]" data-auto-model>
+          <input type="checkbox" className="mt-0.5" checked={prefs["aiAutoModel"] !== false} onChange={(e) => void setPref("aiAutoModel", e.target.checked)} />
+          <span>{t("Questions simples : utiliser le modèle léger « {light} » (moins de quota et de jetons). Pour modifier, créer ou lire un PDF : le modèle normal.", { light: p.light })}</span>
+        </label>
+      )}
       {models && (
         <div className="space-y-1">
           {hasFree && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} /> Seulement les modèles gratuits (« :free »)</label>}

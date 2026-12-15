@@ -204,6 +204,8 @@ async fn projects_and_people_of_a_subteam() {
     ]);
     for o in [
         r#"{"kind":"add_to_team","sub":"a","login":"lea"}"#,
+        r#"{"kind":"set_team_role","sub":"a","login":"lea","manager":true}"#,
+        r#"{"kind":"set_team_role","sub":"a","login":"lea","manager":false}"#,
         r#"{"kind":"remove_from_team","sub":"a","login":"lea"}"#,
         r#"{"kind":"give_project","sub":"a","repo":"labo/these","write":true}"#,
         r#"{"kind":"give_project","sub":"a","repo":"labo/these","write":false}"#,
@@ -212,7 +214,8 @@ async fn projects_and_people_of_a_subteam() {
         gh.org_admin("labo", &op(o), &[], now()).await.unwrap();
     }
     let l = log_of(&log);
-    assert!(l[2].ends_with(r#"{"permission":"push"}"#) && l[3].ends_with(r#"{"permission":"pull"}"#), "{l:?}");
+    assert!(l[1].ends_with(r#"{"role":"maintainer"}"#) && l[2].ends_with(r#"{"role":"member"}"#), "{l:?}");
+    assert!(l[4].ends_with(r#"{"permission":"push"}"#) && l[5].ends_with(r#"{"permission":"pull"}"#), "{l:?}");
     assert!(gh.org_admin("labo", &op(r#"{"kind":"take_project","sub":"a","repo":"these"}"#), &[], now()).await.is_err());
     assert_eq!(gh.org_admins("labo").await.unwrap(), vec!["lea"]);
     let inv = gh.org_invitations("labo").await.unwrap();

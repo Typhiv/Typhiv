@@ -1,6 +1,6 @@
 // Fichiers et onglets : ouvrir, modifier, enregistrer (dans l'ordre), renommer, supprimer, importer.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../lib/dialog";
 import { api, errMsg } from "../api";
 import { editors } from "../lib/bridge";
 import { basename, isTypst, keepExtension } from "../lib/tree";
@@ -9,7 +9,7 @@ import { makeSerial } from "../lib/serial";
 import { t } from "../i18n";
 import { deletesInstructions, renameLosesInstructions } from "../lib/instructions";
 import { followSpellOffRename, loadProjectWords } from "../spell-actions";
-import { askConfirm, askText, dirtyPaths, focusedRoot, getProject, toast, updateProject, useStore, type Project } from "../store";
+import { askConfirm, askNameIn, askText, dirtyPaths, focusedRoot, getProject, toast, updateProject, useStore, type Project } from "../store";
 import { refuseIfReadOnly } from "./access";
 import { guard } from "./base";
 import { refreshTree } from "./projects";
@@ -176,26 +176,36 @@ export async function reloadAll(root: string) {
   requestCompile(root, true);
 }
 
+const foldersOf = (root: string) => (getProject(root)?.tree ?? []).filter((e) => e.is_dir).map((e) => e.path).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+/** Ouvre les dossiers qui contiennent `path`, pour qu'un fichier qu'on vient de créer se voie dans la liste. */
+function reveal(root: string, path: string) {
+  updateProject(root, (p) => ({ collapsed: p.collapsed.filter((d) => !path.startsWith(d + "/")) }));
+}
+
+/** `dir` : dossier proposé au départ (« » = racine) ; la fenêtre permet d'en choisir un autre. */
 export async function newFile(root: string, dir: string) {
   if (refuseIfReadOnly(root)) return;
-  const name = await askText({ title: "Nouveau fichier", label: `Nom du fichier${dir ? ` dans ${dir}/` : ""}`, initial: "", confirm: "Créer" });
-  if (!name?.trim()) return;
-  let rel = (dir ? dir + "/" : "") + name.trim().replace(/^\/+/, "");
+  const a = await askNameIn({ title: "Nouveau fichier", label: "Nom du fichier", confirm: "Créer", folders: foldersOf(root), folder: dir });
+  if (!a?.name.trim()) return;
+  let rel = (a.dir ? a.dir + "/" : "") + a.name.trim().replace(/^\/+/, "");
   if (!/\.[A-Za-z0-9]+$/.test(rel)) rel += ".typ";
   const ok = await guard(async () => { await api.createFile(root, rel, isTypst(rel) ? "= Nouveau fichier\n" : ""); return true; });
   if (!ok) return;
   await refreshTree(root);
+  reveal(root, rel);
   await openFile(root, rel);
   scheduleGitRefresh(root);
 }
 
 export async function newFolder(root: string, dir: string) {
   if (refuseIfReadOnly(root)) return;
-  const name = await askText({ title: "Nouveau dossier", label: `Nom du dossier${dir ? ` dans ${dir}/` : ""}`, confirm: "Créer" });
-  if (!name?.trim()) return;
-  const rel = (dir ? dir + "/" : "") + name.trim().replace(/^\/+|\/+$/g, "");
+  const a = await askNameIn({ title: "Nouveau dossier", label: "Nom du dossier", confirm: "Créer", folders: foldersOf(root), folder: dir });
+  if (!a?.name.trim()) return;
+  const rel = (a.dir ? a.dir + "/" : "") + a.name.trim().replace(/^\/+|\/+$/g, "");
   if (await guard(async () => { await api.createDir(root, rel); return true; })) {
     await refreshTree(root);
+    reveal(root, rel);
     updateProject(root, { selectedDir: rel });
   }
 }

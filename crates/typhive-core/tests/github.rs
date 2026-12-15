@@ -240,6 +240,16 @@ async fn received_invitations_can_be_accepted_or_declined() {
     assert_eq!((l[2].method.as_str(), l[2].path.as_str()), ("DELETE", "/user/repository_invitations/5"));
 }
 
+#[tokio::test]
+async fn invitations_to_join_a_team_are_read_but_teams_already_joined_are_not() {
+    let body = r#"[{"state":"pending","role":"member","organization":{"login":"labo-x","id":3,"avatar_url":"a"}},{"state":"active","role":"admin","organization":{"login":"chez-moi","id":4,"avatar_url":"a"}}]"#;
+    let (api, log) = serve(vec![(200, body)]);
+    let got = GitHub::new("t").with_api(api).org_invitations_received().await.unwrap();
+    assert_eq!(got.iter().map(|o| (o.org.as_str(), o.role.as_str())).collect::<Vec<_>>(), [("labo-x", "member")]);
+    let l = log.lock().unwrap();
+    assert!(l[0].method == "GET" && l[0].path.starts_with("/user/memberships/orgs?state=pending"), "{}", l[0].path);
+}
+
 // ───────────────────────── revue du 3 décembre 2026 ─────────────────────────
 
 fn repos_json(from: usize, n: usize) -> &'static str {

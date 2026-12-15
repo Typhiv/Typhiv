@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { autoVersionTick, backupTick, openProjectAt, setBuffer, simpleTick, AUTO_VERSION_SUBJECT, SIMPLE_SUBJECT } from "../actions";
 import { getProject, useStore } from "../store";
-import { installFakeApi, installFakeGit, seg, sleep, until, type FakeDisk, type FakeGit } from "./fake-api";
+import { answerModal, installFakeApi, installFakeGit, seg, sleep, until, type FakeDisk, type FakeGit } from "./fake-api";
 
 const ROOT = "C:/projets/auto";
 const initialSettings = useStore.getState().settings;
@@ -79,6 +79,79 @@ describe("mode simple : version et envoi automatiques", () => {
     expect(calls("gitCommit")).toBe(1);
     expect(toasts().filter((t) => t.startsWith("error:"))).toEqual([]);
     expect(vi.mocked(api.logEvent).mock.calls.some((c) => c[0] === "INFO" && String(c[1]).includes("reportée"))).toBe(true);
+  });
+
+  it("fichier de plus de 100 Mo : signalé une seule fois, et pas de version vide s'il n'y a que lui", async () => {
+    await setup({ gitSimple: true });
+    disk.files.set("film.mp4", "énorme");
+    vi.mocked(api.gitStageAll).mockImplementation(async () => ["film.mp4"]);
+    await simpleTick();
+    expect(calls("gitCommit")).toBe(0);
+    expect(toasts().filter((t) => t.includes("film.mp4") && t.includes("100 Mo"))).toHaveLength(1);
+    expect(toasts().filter((t) => t.startsWith("error:"))).toEqual([]);
+    useStore.setState({ toasts: [] });
+    advance(11);
+    setBuffer(ROOT, "main.typ", "= Rapport\nSuite");
+    await simpleTick();
+    expect(calls("gitCommit")).toBe(1); // le reste est bien enregistré
+    expect(toasts()).toEqual([]);
+  });
+
+  it("envoi refusé à cause d'un gros fichier : le bouton répare, puis renvoie", async () => {
+    await setup({ gitSimple: true });
+    setBuffer(ROOT, "main.typ", "= Rapport\nMoi");
+    vi.mocked(api.gitPush).mockImplementationOnce(async () => { throw new Error("Plus de 100 Mo. Cliquez sur « Réparer l'envoi ».\n--\nGH001"); });
+    await simpleTick();
+    expect(useStore.getState().modal).toBeNull();
+    const action = useStore.getState().toasts.find((t) => t.kind === "error")?.action;
+    expect(action?.label).toBe("Réparer l'envoi");
+    const before = calls("gitPush");
+    action!.run();
+    expect(vi.mocked(api.gitRepairPush)).not.toHaveBeenCalled(); // jamais sans accord
+    await answerModal(true);
+    await until(() => calls("gitPush") === before + 1, "renvoyé après la réparation");
+    expect(vi.mocked(api.gitRepairPush)).toHaveBeenCalledTimes(1);
+    expect(toasts().some((t) => t.startsWith("success:") && t.includes("film.mp4"))).toBe(true);
+  });
+
+  it("un collègue envoie juste entre la récupération et l'envoi : Typhive récupère et recommence, sans message", async () => {
+    await setup({ gitSimple: true });
+    setBuffer(ROOT, "main.typ", "= Rapport\nMoi");
+    vi.mocked(api.gitPush).mockImplementationOnce(async () => {
+      git.log.push("gitPush");
+      git.nextPull = { disk: { "collegue.typ": "= Lui\n" }, conflicts: {} };
+      throw new Error("GitHub a refusé l'envoi : le dépôt en ligne contient des versions que vous n'avez pas encore.\n--\n ! [rejected] main -> main (fetch first)");
+    });
+    await simpleTick();
+    expect(git.log.filter((x) => x === "gitPull" || x === "gitPush")).toEqual(["gitPull", "gitPush", "gitPull", "gitPush"]);
+    expect(disk.files.get("collegue.typ")).toBe("= Lui\n");
+    expect(disk.files.get("main.typ")).toBe("= Rapport\nMoi");
+    expect(toasts()).toEqual([]);
+  });
+
+  it("… et si ses changements touchent les mêmes lignes : l'écran de conflit s'ouvre, sans nouvel envoi", async () => {
+    await setup({ gitSimple: true });
+    setBuffer(ROOT, "main.typ", "= Rapport\nMoi");
+    vi.mocked(api.gitPush).mockImplementationOnce(async () => {
+      git.log.push("gitPush");
+      git.nextPull = { conflicts: { "main.typ": [seg("Moi", "Lui")] } };
+      throw new Error("refusé\n--\nnon-fast-forward");
+    });
+    await simpleTick();
+    expect(calls("gitPush")).toBe(1);
+    expect(p().conflict).toBeTruthy();
+  });
+
+  it("un refus qui n'a rien à voir (règle du dépôt) n'est pas réessayé ; trois refus de suite : on s'arrête", async () => {
+    await setup({ gitSimple: true });
+    setBuffer(ROOT, "main.typ", "= Rapport\nA");
+    vi.mocked(api.gitPush).mockImplementation(async () => { git.log.push("gitPush"); throw new Error("règle\n--\npre-receive hook declined"); });
+    await simpleTick();
+    expect(calls("gitPush")).toBe(1);
+    vi.mocked(api.gitPush).mockImplementation(async () => { git.log.push("gitPush"); throw new Error("refusé\n--\nfetch first"); });
+    advance(11);
+    await simpleTick();
+    expect(calls("gitPush")).toBe(4);
   });
 
   it("conflit à la récupération : l'écran de conflit s'ouvre, rien n'est envoyé", async () => {

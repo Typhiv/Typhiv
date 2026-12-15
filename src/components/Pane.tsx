@@ -12,7 +12,7 @@ import { Editor } from "./Editor";
 import { MarkdownView } from "./MarkdownView";
 import { FileViewer } from "./FileViewer";
 import { Preview } from "./Preview";
-import { Btn, Seg, cx } from "./ui";
+import { Btn, Seg, UnsavedDot, cx } from "./ui";
 
 export function Pane({ index, root }: { index: number; root: string }) {
   const project = useStore((s) => s.projects[root]);
@@ -199,7 +199,7 @@ function Tabs({ project }: { project: Project }) {
       {project.tabs.map((f) => (
         <div key={f} className={cx("flex items-center whitespace-nowrap border-r border-line", project.active === f ? "border-t-2 border-t-acc bg-bg" : "text-dim")}>
           <button title={f} onClick={() => setActive(project.root, f)} className="py-1.5 pl-3 pr-1 font-mono text-[12px]">
-            {basename(f)}{isDirty(project, f) && <span className="text-warn"> ●</span>}
+            {basename(f)}{isDirty(project, f) && <>{" "}<UnsavedDot /></>}
           </button>
           <button aria-label={`Fermer ${f}`} className="px-1.5 text-dim hover:text-fg" onClick={() => void closeTab(project.root, f)}>×</button>
         </div>

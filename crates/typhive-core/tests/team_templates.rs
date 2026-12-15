@@ -25,6 +25,8 @@ struct Hub {
     n: usize,
     log: Vec<String>,
     admins: Vec<&'static str>,
+    /// Membres de la sous-équipe « redaction », et ses responsables.
+    managers: Vec<&'static str>,
     /// Qui a créé chaque dépôt (il en est l'administrateur).
     creators: HashMap<String, String>,
     /// Un collègue envoie ce fichier juste avant notre prochaine mise à jour de la branche.
@@ -53,6 +55,10 @@ impl Hub {
         let no = |s: u16, m: &str| (s, json!({ "message": m }).to_string().into_bytes());
         if path.starts_with("/user/memberships/orgs") {
             return ok(json!([{ "role": if self.admins.contains(&who) { "admin" } else { "member" }, "state": "active", "organization": { "login": "Labo" } }]));
+        }
+        if let Some(login) = path.strip_prefix("/orgs/labo/teams/redaction/memberships/") {
+            let role = if self.managers.contains(&login) { "maintainer" } else { "member" };
+            return ok(json!({ "role": role, "state": "active" }));
         }
         if path == "/orgs/labo/repos" {
             let name = body["name"].as_str().unwrap().to_string();
@@ -169,7 +175,7 @@ fn hash(s: &str) -> u64 {
 fn start() -> (String, Arc<Mutex<Hub>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let hub = Arc::new(Mutex::new(Hub { admins: vec!["chef"], ..Default::default() }));
+    let hub = Arc::new(Mutex::new(Hub { admins: vec!["chef", "lea"], managers: vec!["nora"], ..Default::default() }));
     let h2 = hub.clone();
     std::thread::spawn(move || {
         for s in listener.incoming() {
@@ -224,6 +230,9 @@ impl Pc {
     async fn add(&self, sub: Option<&str>, name: &str, c: &[(&str, &[u8])]) -> Result<(), String> {
         save(&self.gh, self.data.path(), &self.at(sub), None, name, "desc", content(c)).await.map_err(|e| e.to_string())
     }
+    async fn manages(&self, sub: Option<&str>) -> bool {
+        team_templates::manages(&self.gh, "labo", sub, self.who).await.unwrap()
+    }
     async fn refresh(&self, sub: Option<&str>) {
         refresh(&self.gh, self.data.path(), "labo", sub, None).await.unwrap()
     }
@@ -241,7 +250,7 @@ impl Pc {
 const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xfe, 0, 1];
 
 #[tokio::test]
-async fn a_member_shares_a_template_and_a_colleague_creates_a_project_with_it() {
+async fn an_administrator_shares_a_template_and_a_colleague_creates_a_project_with_it() {
     let (url, _hub) = start();
     let (lea, malik) = (Pc::new(&url, "lea"), Pc::new(&url, "malik"));
     let c = Content { files: files(&[("main.typ", b"= {{name}}\n"), ("images/logo.png", PNG)]), preview: Some(PNG.to_vec()) };
@@ -291,22 +300,29 @@ async fn reminders_and_other_files_of_the_space_are_left_alone() {
 }
 
 #[tokio::test]
-async fn only_the_author_or_an_administrator_may_change_or_remove_it() {
+async fn only_administrators_manage_the_templates_of_the_whole_team() {
     let (url, hub) = start();
     let (lea, malik, chef) = (Pc::new(&url, "lea"), Pc::new(&url, "malik"), Pc::new(&url, "chef"));
     lea.add(None, "Lettre", &[("main.typ", b"v1"), ("vieux.typ", b"z")]).await.unwrap();
     let id = lea.id(None, "Lettre");
 
+    // Un simple membre s'en sert, mais n'ajoute, ne change et ne supprime rien.
     let before = hub.lock().unwrap().heads.clone();
+    malik.refresh(None).await;
+    assert_eq!(malik.names(None), ["Lettre"]);
+    let seuls = "Seuls les administrateurs de l'équipe gèrent ses modèles";
+    let e = malik.add(None, "À moi", &[("main.typ", b"!")]).await.unwrap_err();
+    assert!(e.contains(seuls), "{e}");
     let e = save(&malik.gh, malik.data.path(), &malik.at(None), Some(&id), "Pirate", "", content(&[("main.typ", b"!")])).await.unwrap_err().to_string();
-    assert!(e.contains("Seuls la personne qui a ajouté ce modèle et les administrateurs"), "{e}");
+    assert!(e.contains(seuls), "{e}");
     assert!(remove(&malik.gh, malik.data.path(), &malik.at(None), &id).await.is_err());
     assert_eq!(hub.lock().unwrap().heads, before, "rien n'a été envoyé");
+    assert_eq!((malik.manages(None).await, lea.manages(None).await), (false, true));
 
-    // Son auteur change le contenu : l'ancien fichier disparaît, le dossier reste le même.
+    // Nouveau contenu : l'ancien fichier disparaît, le dossier reste le même.
     save(&lea.gh, lea.data.path(), &lea.at(None), Some(&id), "Lettre", "neuve", content(&[("main.typ", b"v2")])).await.unwrap();
     assert_eq!(lea.files(&id), files(&[("main.typ", b"v2")]));
-    // L'administrateur change seulement le nom : les fichiers et l'auteur restent.
+    // Un autre administrateur change seulement le nom : les fichiers et l'auteur restent.
     save(&chef.gh, chef.data.path(), &chef.at(None), Some(&id), "Lettre officielle", "", None).await.unwrap();
     let t = list(chef.data.path(), "labo", None, "").remove(0);
     assert_eq!((t.id.as_str(), t.name.as_str(), t.author.as_deref()), (id.as_str(), "Lettre officielle", Some("lea")));
@@ -318,6 +334,25 @@ async fn only_the_author_or_an_administrator_may_change_or_remove_it() {
     assert!(lea.names(None).is_empty(), "retiré aussi chez les autres");
     let e = templates::instantiate(lea.data.path(), &id, lea.data.path(), "x").unwrap_err().to_string();
     assert!(e.contains("n'est plus dans l'équipe"), "{e}");
+}
+
+#[tokio::test]
+async fn the_person_in_charge_of_a_subteam_manages_its_templates_and_only_those() {
+    let (url, hub) = start();
+    let (lea, nora, malik) = (Pc::new(&url, "lea"), Pc::new(&url, "nora"), Pc::new(&url, "malik"));
+    let sub = Some("redaction");
+    lea.add(sub, "Interne", &[("main.typ", b"a")]).await.unwrap();
+    // Nora est responsable de la sous-équipe (pas administratrice), Malik n'en est que membre.
+    nora.add(sub, "Article", &[("main.typ", b"b")]).await.unwrap();
+    assert_eq!(nora.names(sub), ["Article", "Interne"]);
+    remove(&nora.gh, nora.data.path(), &nora.at(sub), &nora.id(sub, "Interne")).await.unwrap();
+    assert_eq!(nora.names(sub), ["Article"]);
+    let e = malik.add(sub, "B", &[("main.typ", b"c")]).await.unwrap_err();
+    assert!(e.contains("les responsables de la sous-équipe"), "{e}");
+    assert_eq!((nora.manages(sub).await, nora.manages(None).await, nora.manages(Some("compta")).await, malik.manages(sub).await), (true, false, false, false));
+    // Plus responsable : plus le droit, aussitôt.
+    hub.lock().unwrap().managers.clear();
+    assert!(nora.add(sub, "C", &[("main.typ", b"c")]).await.is_err());
 }
 
 #[tokio::test]

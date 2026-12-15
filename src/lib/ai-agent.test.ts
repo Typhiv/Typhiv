@@ -1,0 +1,632 @@
+// L'IA qui consulte le projet elle-même : la boucle (avec un faux modèle), les outils, et le parcours complet dans le panneau.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, type AiStepRequest, type CompileRequest } from "../api";
+import { refsCache } from "./bridge";
+import { AiBubbleForTest, LiveStatusForTest, askAi, forgetModelLimits, stopAi } from "../panels/AiPanel";
+import { emptyProject, useStore } from "../store";
+import { loadChats, otherModel, presetById, wantsEdit } from "./ai";
+import { FAILED, imagesRefused, MAX_STEPS, runAgent, textCalls, toolsRefused, type AgentMsg, type AgentStep, type AgentTool } from "./ai-agent";
+import { parseEdits } from "./ai-edits";
+import { clearReviews } from "./ai-review";
+import { GUIDE_TOPICS, makeTools, toBlock, withProposal, type ToolEnv } from "./ai-tools";
+import { installFakeApi, until, type FakeDisk } from "./fake-api";
+import { setLocked } from "./readonly";
+
+const say = (text: string): AgentStep => ({ text, calls: [], cut: false, raw: null, tokens: 10 });
+const use = (name: string, args: unknown, text = ""): AgentStep => ({ text, calls: [{ id: `id_${name}`, name, args }], cut: false, raw: { de: name }, tokens: 10 });
+const tool = (name: string, run: AgentTool["run"]): AgentTool => ({ name, description: "", parameters: {}, label: () => name, run });
+
+/** Faux modèle : répond dans l'ordre et garde ce qu'il a reçu. */
+function model(...replies: AgentStep[]) {
+  const seen: AgentMsg[][] = [];
+  return { seen, call: async (m: AgentMsg[]) => { seen.push(m.map((x) => ({ ...x }))); return replies.shift() ?? say("fin"); } };
+}
+const q: AgentMsg[] = [{ role: "user", content: "?" }];
+
+describe("boucle de l'IA", () => {
+  it("exécute les outils, renvoie les résultats, puis les images dans un seul message", async () => {
+    const m = model({ text: "Je regarde", calls: [{ id: "a", name: "voir", args: {} }, { id: "b", name: "lire", args: {} }], cut: false, raw: { signature: "S" }, tokens: 5 }, say("Voilà."));
+    const steps: string[] = [];
+    const r = await runAgent({ messages: q, call: m.call, onStep: (s) => steps.push(s), tools: [tool("voir", async () => ({ text: "page", images: ["PNG"] })), tool("lire", async () => { throw new Error("introuvable"); })] });
+    expect(r).toEqual({ text: "Voilà.", tokens: 15, steps: 2, end: "done" });
+    expect(steps).toEqual(["voir", "lire"]);
+    expect(m.seen[1]!.slice(1)).toEqual([
+      { role: "assistant", content: "Je regarde", raw: { signature: "S" } },
+      { role: "tool", callId: "a", name: "voir", content: "page" },
+      { role: "tool", callId: "b", name: "lire", content: `${FAILED}introuvable` },
+      expect.objectContaining({ role: "user", images: ["PNG"] }),
+    ]);
+  });
+
+  it("outil inconnu ou arguments illisibles : c'est dit à l'IA ; trop souvent, on arrête", async () => {
+    const bad = (): AgentStep => ({ text: "", calls: [{ id: "x", name: "lire", args: null, bad: "JSON illisible" }], cut: false, raw: null, tokens: 0 });
+    let ran = 0;
+    const tools = [tool("lire", async () => { ran++; return "ok"; })];
+    const m = model(use("effacer_tout", {}), bad(), say("ok"));
+    expect((await runAgent({ messages: q, call: m.call, tools })).end).toBe("done");
+    expect(m.seen[1]!.at(-1)!.content).toContain("n'existe pas. Outils : lire");
+    expect(m.seen[2]!.at(-1)!.content).toBe(`${FAILED}JSON illisible`);
+    expect((await runAgent({ messages: q, call: model(bad(), bad(), bad(), say("x")).call, tools })).end).toBe("stalled");
+    expect(ran).toBe(0);
+  });
+
+  it("réponse vide ou coupée : un seul nouvel essai", async () => {
+    const m = model(say(""), say("Bonjour"));
+    expect((await runAgent({ messages: q, call: m.call, tools: [] })).text).toBe("Bonjour");
+    expect(m.seen[1]!.at(-1)!.content).toContain("vide");
+    expect((await runAgent({ messages: q, call: model(say(""), say("")).call, tools: [] })).end).toBe("stalled");
+    let ran = false;
+    const cut = { ...use("lire", {}), cut: true };
+    await runAgent({ messages: q, call: model(cut, say("ok")).call, tools: [tool("lire", async () => { ran = true; return ""; })] });
+    expect(ran).toBe(false); // un appel coupé n'est jamais exécuté
+    expect((await runAgent({ messages: q, call: model({ ...say("Long texte"), cut: true }).call, tools: [] })).text).toBe("Long texte");
+  });
+
+  it("annonce une modification sans la faire : un seul rappel, sauf si la proposition existe", async () => {
+    const claim = say("Je propose de remplacer le titre.");
+    const m = model(claim, say("D'accord."));
+    expect((await runAgent({ messages: q, call: m.call, tools: [] })).text).toBe("D'accord.");
+    expect(m.seen[1]!.at(-1)!.content).toContain("propose_changes");
+    expect((await runAgent({ messages: q, call: model(claim, claim, say("x")).call, tools: [] })).steps).toBe(2);
+    expect((await runAgent({ messages: q, call: model(claim).call, tools: [], proposed: () => true })).steps).toBe(1);
+    expect((await runAgent({ messages: q, call: model(say("La capitale est Berne.")).call, tools: [] })).steps).toBe(1);
+  });
+
+  it("modification demandée, réponse qui prétend l'avoir faite (vrai cas NVIDIA) : relancée une fois, en pleine réflexion", async () => {
+    const deep: boolean[] = [], asked: string[] = [];
+    const replies = [say("J'ai ajouté le paragraphe demandé. Le tout compile."), use("propose_changes", {}), say("Voilà.")];
+    let made = false;
+    const tools = [tool("propose_changes", async () => { made = true; return "ok"; })];
+    const call = async (m: AgentMsg[], _: unknown, d: boolean) => { deep.push(d); asked.push(m.at(-1)!.content); return replies.shift()!; };
+    expect(await runAgent({ messages: q, call, tools, wanted: true, proposed: () => made })).toMatchObject({ text: "Voilà.", end: "done" });
+    expect(deep).toEqual([false, true, true]);
+    expect(asked[1]).toContain("AUCUNE modification n'existe");
+    // Toujours rien après la relance : on n'insiste pas (il manque peut-être une information).
+    const m = model(say("C'est fait."), say("Je ne peux pas."), say("jamais"));
+    expect(await runAgent({ messages: q, call: m.call, tools, wanted: true, proposed: () => false })).toMatchObject({ text: "Je ne peux pas.", steps: 2 });
+    // « Rien à corriger », ou une précision demandée : de vraies réponses, pas de relance.
+    for (const s of ["Rien à corriger.", "Aucune faute dans ce texte.", "Dans quel chapitre ?", "No errors found."]) expect((await runAgent({ messages: q, call: model(say(s)).call, tools, wanted: true, proposed: () => false })).steps, s).toBe(1);
+    // Simple question : aucune relance.
+    expect((await runAgent({ messages: q, call: model(say("C'est un moteur.")).call, tools, proposed: () => false })).steps).toBe(1);
+    // Proposition refusée : l'étape suivante réfléchit davantage.
+    const after: boolean[] = [], seq = [use("propose_changes", {}), say("fin")];
+    await runAgent({ messages: q, call: async (_m, _s, d) => { after.push(d); return seq.shift()!; }, tools: [tool("propose_changes", async () => `${FAILED}ne compile pas`)] });
+    expect(after).toEqual([false, true]);
+  });
+
+  it("reconnaît une demande de modification", () => {
+    for (const s of ["Ajoute dans l'introduction un long paragraphe", "ajoute-moi un tableau", "peux-tu corriger le titre ?", "remplace l'image", "add a table", "Füge eine Tabelle hinzu"]) expect(wantsEdit(s), s).toBe(true);
+    for (const s of ["c'est quoi le glissement ?", "comment ajouter un tableau ?", "explique ce passage", "bonjour", "résume le document"]) expect(wantsEdit(s), s).toBe(false);
+  });
+
+  it("s'arrête au nombre maximal d'étapes, avec une vraie réponse", async () => {
+    const seen: AgentMsg[][] = [];
+    const r = await runAgent({ messages: q, tools: [tool("lire", async () => "x")], call: async (m) => { seen.push([...m]); return seen.length === MAX_STEPS ? say("Bilan.") : use("lire", { n: seen.length }); } });
+    expect(seen).toHaveLength(MAX_STEPS);
+    expect(r).toMatchObject({ text: "Bilan.", end: "done" });
+    expect(seen.at(-1)!.at(-1)!.content).toContain("sans outil");
+  });
+
+  it("tourne en rond : le même appel n'est pas refait, et la réponse est exigée", async () => {
+    let ran = 0;
+    const m = model(use("lire", { f: "a" }), use("lire", { f: "a" }), use("lire", { f: "a" }), say("Voilà."));
+    const r = await runAgent({ messages: q, call: m.call, tools: [tool("lire", async () => { ran++; return "x"; })] });
+    expect(ran).toBe(1);
+    expect(m.seen[2]!.at(-1)!.content).toContain("déjà fait exactement cet appel");
+    expect(m.seen[3]!.at(-1)!.content).toContain("sans outil");
+    expect(r).toMatchObject({ text: "Voilà.", steps: 4, end: "done" });
+  });
+
+  it("réponse donnée avec l'outil : terminé, sans un appel de plus ; sauf si un autre outil a échoué", async () => {
+    const ok = tool("proposer", async () => ({ text: "prêt", done: "J'ai corrigé." }));
+    const m = model(use("proposer", {}));
+    expect(await runAgent({ messages: q, call: m.call, tools: [ok] })).toMatchObject({ text: "J'ai corrigé.", steps: 1, end: "done" });
+    const two = model({ text: "", calls: [{ id: "a", name: "rate", args: {} }, { id: "b", name: "proposer", args: {} }], cut: false, raw: null, tokens: 0 }, say("Fin."));
+    expect(await runAgent({ messages: q, call: two.call, tools: [ok, tool("rate", async () => { throw new Error("non"); })] })).toMatchObject({ text: "Fin.", steps: 2 });
+  });
+
+  it("« Arrêter » coupe entre deux étapes, sans exécuter l'outil", async () => {
+    let stop = false, ran = false;
+    const r = await runAgent({ messages: q, cancelled: () => stop, tools: [tool("lire", async () => { ran = true; return ""; })], call: async () => { stop = true; return use("lire", {}); } });
+    expect(r.end).toBe("stopped");
+    expect(ran).toBe(false);
+  });
+
+  it("appels écrits dans le texte par un petit modèle", async () => {
+    expect(textCalls('Ok <tool_call>{"name":"lire","arguments":{"path":"a"}}</tool_call>')).toEqual({ text: "Ok", calls: [{ id: "texte_0", name: "lire", args: { path: "a" } }] });
+    expect(textCalls("<tool_call>pas du json</tool_call>").calls).toEqual([]);
+    const m = model(say('<tool_call>{"name":"lire","arguments":{}}</tool_call>'), say("fini"));
+    await runAgent({ messages: q, call: m.call, tools: [tool("lire", async () => "CONTENU")] });
+    expect(m.seen[1]!.at(-1)).toMatchObject({ role: "user", content: expect.stringContaining("CONTENU") });
+  });
+
+  it("reconnaît un refus des outils ou des images", () => {
+    expect(toolsRefused("x\n--\nHTTP 400 : registry.ollama.ai/gemma does not support tools")).toEqual({ refused: true, known: true });
+    expect(toolsRefused("x\n--\nHTTP 404 : No endpoints found that support tool use")).toEqual({ refused: true, known: true });
+    expect(toolsRefused("x\n--\nHTTP 400 : Failed to call a function")).toEqual({ refused: true, known: false });
+    expect(toolsRefused("Limite atteinte\n--\nHTTP 429 : tools").refused).toBe(false);
+    expect(toolsRefused("x\n--\nHTTP 404 : model not found").refused).toBe(false);
+    expect(imagesRefused("x\n--\nHTTP 400 : this model does not support image input")).toBe(true);
+    expect(imagesRefused("x\n--\nHTTP 400 : max_tokens too large")).toBe(false);
+  });
+});
+
+// ───────────── outils ─────────────
+
+const ok = { ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0 };
+const err = (message: string) => ({ ...ok, ok: false, diagnostics: [{ severity: "error" as const, file: "main.typ", line: 2, column: 1, end_line: 2, end_column: 2, message, hints: ["indice"] }] });
+
+function env(over: Partial<ToolEnv> = {}) {
+  const texts: Record<string, string> = { "main.typ": "= Titre\nBonjour.\nMot mot.\n", "intro.typ": "= Intro\nTexte.\n", "secret.typ": "caché Bonjour" };
+  const compiled: CompileRequest[] = [];
+  const e: ToolEnv = {
+    root: "R", main: "main.typ", files: [...Object.keys(texts), "logo.png"], readable: ["main.typ", "intro.typ"], unsaved: {}, readOnly: false,
+    read: async (f) => texts[f] ?? null,
+    compile: async (r) => { compiled.push(r); return Object.values(r.overlay).some((s) => s.includes("#casse")) ? err("unknown variable: casse") : ok; },
+    pageImage: async () => ["PNG", 3], docs: async (d) => (d === "table" ? "# table" : null), guide: async (d) => `guide ${d}`, refs: async () => undefined, outline: async () => [],
+    t: (fr, v) => fr.replace(/\{(\w+)\}/g, (_, k: string) => v?.[k] ?? ""), ...over,
+  };
+  const m = makeTools(e);
+  const run = async (name: string, args: Record<string, unknown> = {}) => {
+    const r = await m.tools.find((x) => x.name === name)!.run(args);
+    return typeof r === "string" ? r : r.text;
+  };
+  return { ...m, run, compiled, texts };
+}
+const change = (file: string, old: string, neu: string, why = "parce que") => ({ changes: [{ file, old, new: neu, why }] });
+
+describe("outils de l'IA", () => {
+  it("lit et cherche, seulement dans les fichiers permis", async () => {
+    const x = env();
+    expect(await x.run("read_file", { path: "intro.typ" })).toBe("intro.typ :\n= Intro\nTexte.\n");
+    expect(await x.run("read_file", { path: "main.typ", from: 2, to: 2 })).toBe("main.typ, lignes 2 à 2 sur 4 :\nBonjour.");
+    await expect(x.run("read_file", { path: "secret.typ" })).rejects.toThrow("n'a pas permis");
+    await expect(x.run("read_file", { path: "../autre/mdp.txt" })).rejects.toThrow("n'existe pas");
+    await expect(x.run("read_file", { path: "logo.png" })).rejects.toThrow("pas un fichier texte");
+    await expect(x.run("read_file", { path: 12 })).rejects.toThrow();
+    expect(await x.run("search_project", { query: "BONJOUR" })).toBe("main.typ:2 : Bonjour.");
+    expect(await x.run("search_project", { query: "zzz" })).toContain("Aucun résultat");
+    expect(await x.run("typst_docs", { query: "table" })).toBe("# table");
+    expect(await x.run("typst_guide", { topic: "tableaux" })).toBe("guide tableaux");
+  });
+
+  it("un gros fichier est coupé, avec la ligne où reprendre", async () => {
+    const x = env({ read: async () => Array.from({ length: 5000 }, (_, i) => `ligne numéro ${i + 1}`).join("\n") });
+    const r = await x.run("read_file", { path: "main.typ" });
+    expect(r.length).toBeLessThan(24_200);
+    expect(r).toMatch(/^main\.typ, lignes 1 à \d+ sur 5000 \(coupé/);
+  });
+
+  it("sources, étiquettes et plan : rien des fichiers interdits", async () => {
+    const e = (key: string, file: string) => ({ key, kind: "book", title: "T", authors: "A", year: "2020", file, line: 1 });
+    const x = env({
+      readable: ["main.typ", "refs.bib"],
+      refs: async () => ({ entries: [e("oui", "refs.bib"), e("non", "secret.bib")], labels: [["tab:a", "main.typ", 3], ["tab:b", "secret.typ", 1]], missing: [], unused: [], glossary: [], used_bibs: [] }),
+      outline: async () => [{ file: "main.typ", level: 1, title: "Titre", line: 1 }, { file: "secret.typ", level: 2, title: "Caché", line: 1 }],
+    });
+    const r = await x.run("list_references");
+    expect(r).toContain("@oui : T, A (2020)");
+    expect(r).toContain("<tab:a> (main.typ:3)");
+    expect(r).not.toMatch(/non|tab:b/);
+    expect(await x.run("get_outline")).toBe("= Titre (main.typ:1)");
+  });
+
+  it("une bonne proposition est essayée, puis devient des blocs que le panneau sait lire", async () => {
+    const x = env();
+    const r = await x.run("propose_changes", { changes: [
+      { file: "main.typ", old: "Bonjour.", new: "Bonsoir.", why: "Plus\npoli." },
+      { file: "main.typ", old: "Mot mot.\n", new: "", why: "Inutile." },
+      { file: "chap/neuf.typ", old: "", new: "= Neuf\n", why: "Nouveau chapitre." },
+    ] });
+    expect(r).toContain("compile avec elles");
+    expect(x.compiled[1]!.overlay).toEqual({ "main.typ": "= Titre\nBonsoir.\n\n", "chap/neuf.typ": "= Neuf" });
+    const { text, edits } = parseEdits(withProposal("Voilà.", x.proposal(), "?"));
+    expect(text).toBe("Voilà.");
+    expect(edits).toEqual([
+      { file: "main.typ", search: "Bonjour.", replace: "Bonsoir.", why: "Plus poli." },
+      { file: "main.typ", search: "Mot mot.", replace: "", why: "Inutile." },
+      { file: "chap/neuf.typ", search: "", replace: "= Neuf", why: "Nouveau chapitre." },
+    ]);
+  });
+
+  it("refuse et explique : passage absent, répété, fichier interdit, chemin dangereux, marques", async () => {
+    const x = env();
+    const no = (c: object, why: string) => expect(x.run("propose_changes", c as Record<string, unknown>)).rejects.toThrow(why);
+    await no(change("main.typ", "Passage qui n'existe nulle part ici", "x"), "introuvable");
+    await no(change("main.typ", "ot", "x"), "plusieurs fois");
+    expect(x.proposal()).toBeNull();
+    const y = env();
+    const no2 = (c: object, why: string) => expect(y.run("propose_changes", c as Record<string, unknown>)).rejects.toThrow(why);
+    await no2(change("secret.typ", "caché", "x"), "pas permis de toucher");
+    await no2(change("../x.typ", "", "x"), "chemin refusé");
+    await no2(change(".git/config.txt", "", "x"), "chemin refusé");
+    await no2(change("absent.typ", "a", "b"), "n'existe pas");
+    await no2(change("main.typ", "Bonjour.", "=======\n"), "ne peut pas commencer");
+    await no2({ changes: "n'importe quoi" }, "vide");
+    await no2({}, "vide");
+    expect(y.proposal()).toBeNull();
+    await expect(env({ readOnly: true }).run("propose_changes", change("main.typ", "Bonjour.", "x"))).rejects.toThrow("lecture seule");
+  });
+
+  it("une erreur de compilation revient à l'IA ; corrigée, seule la bonne version reste", async () => {
+    const x = env();
+    const r = await x.run("propose_changes", change("main.typ", "Bonjour.", "#casse"));
+    expect(r.startsWith(FAILED)).toBe(true);
+    expect(r).toContain("main.typ:2 : unknown variable: casse (indice)");
+    await x.run("propose_changes", change("main.typ", "Bonjour.", "Bonsoir."));
+    expect(x.proposal()!.blocks).toContain("Bonsoir.");
+    expect(x.proposal()!.blocks).not.toContain("#casse");
+    // Jamais réparée : après trois corrections, on arrête et on le dit.
+    const y = env();
+    for (let i = 0; i < 3; i++) expect((await y.run("propose_changes", change("main.typ", "Bonjour.", "#casse"))).startsWith(FAILED)).toBe(true);
+    expect(await y.run("propose_changes", change("main.typ", "Bonjour.", "#casse"))).toContain("N'essaie plus");
+  });
+
+  it("une erreur qui existait déjà n'est pas reprochée à l'IA, mais on ne prétend pas que le document compile", async () => {
+    const x = env({ compile: async () => err("ancienne erreur") });
+    const r = await x.run("propose_changes", change("main.typ", "Bonjour.", "Bonsoir."));
+    expect(r.startsWith(FAILED)).toBe(false);
+    expect(r).not.toContain("compile avec elles");
+    expect(r).toContain("ancienne erreur");
+  });
+
+  it("les chapitres du guide annoncés à l'IA sont ceux du moteur", () => {
+    const rust = readFileSync("crates/typhive-core/src/typst_guide.rs", "utf8");
+    expect(GUIDE_TOPICS).toEqual([...rust.matchAll(/^        id: "(\w+)"/gm)].map((m) => m[1]));
+  });
+
+  it("regarde la page avec la proposition, quatre fois au plus", async () => {
+    const asked: [CompileRequest, number][] = [];
+    const x = env({ unsaved: { "intro.typ": "non enregistré" }, pageImage: async (r, p) => { asked.push([r, p]); return ["PNG", 3]; } });
+    await x.run("view_page", { page: 2, proposal: true }); // pas encore de proposition
+    expect(asked[0]![0].overlay).toEqual({ "intro.typ": "non enregistré" });
+    await x.run("propose_changes", change("main.typ", "Bonjour.", "Bonsoir."));
+    expect(await x.run("view_page", { page: 2, proposal: true })).toContain("Page 2 sur 3, avec tes modifications");
+    expect(asked[1]![0].overlay["main.typ"]).toContain("Bonsoir.");
+    await x.run("view_page", { page: 1 });
+    expect(asked[2]![0].overlay["main.typ"]).toBeUndefined();
+    await x.run("view_page", {});
+    await expect(x.run("view_page", { page: 1 })).rejects.toThrow("assez de pages");
+  });
+
+  it("toBlock : suppression, création et retours à la ligne", () => {
+    expect(parseEdits(toBlock({ file: "a.typ", old: "x\ny\n", new: "", why: "" })).edits).toEqual([{ file: "a.typ", search: "x\ny", replace: "" }]);
+  });
+});
+
+// ───────────── dans le panneau ─────────────
+
+const ROOT = "C:/Projets/agent";
+const initial = useStore.getState();
+let disk: FakeDisk;
+let steps: { req: AiStepRequest; answer: (s: AgentStep) => void; fail: (e: Error) => void }[];
+const chat = () => { const d = loadChats(ROOT); return d.chats.find((c) => c.id === d.current)!; };
+const last = () => chat().msgs.at(-1)!;
+const prefs = (p: Record<string, unknown>) => useStore.setState((s) => ({ settings: { ...s.settings, autosave: false, prefs: { aiEnabled: true, ...p } } }));
+const step = async (n: number) => { await until(() => steps.length >= n, `étape ${n}`); return steps[n - 1]!; };
+const answered = () => until(() => last().role === "assistant", "réponse de l'IA");
+
+describe("parcours dans le panneau", () => {
+  beforeEach(async () => {
+    (globalThis as { window?: unknown }).window ??= new EventTarget();
+    clearReviews(); forgetModelLimits(); delete refsCache[ROOT];
+    disk = installFakeApi({ "main.typ": "= Labo\n\nTexte un.\n", "intro.typ": "= Intro\n\nBonjour.\n", "annexe.typ": "= Annexe\n" });
+    steps = [];
+    vi.spyOn(api, "aiAgentSystem").mockResolvedValue("CONSIGNES");
+    vi.spyOn(api, "aiAgentStep").mockImplementation((req) => new Promise((answer, fail) => steps.push({ req, answer, fail })));
+    vi.spyOn(api, "aiChat").mockResolvedValue("Réponse simple");
+    useStore.setState({ projects: { [ROOT]: { ...emptyProject(ROOT), main: "main.typ", active: "main.typ", tabs: ["main.typ"], tree: await api.listTree(ROOT) } }, toasts: [], online: true, modal: null });
+    prefs({});
+  });
+  afterEach(() => { setLocked(ROOT, false); useStore.setState({ projects: initial.projects, settings: initial.settings, toasts: [], modal: null, panel: initial.panel }); vi.restoreAllMocks(); });
+
+  it("l'IA prétend avoir modifié, même relancée : c'est dit clairement", async () => {
+    askAi(ROOT, "Ajoute un paragraphe dans l'intro");
+    (await step(1)).answer(say("J'ai ajouté le paragraphe. Tout compile."));
+    const two = await step(2);
+    expect(two.req.deep).toBe(true);
+    two.answer(say("Le paragraphe est ajouté."));
+    await answered();
+    expect(last()).toMatchObject({ nothing: true });
+    expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: last(), root: ROOT, chatId: "c", index: 1 }))).toContain("data-nothing");
+  });
+
+  it("lit, propose, répond : la modification attend « Accepter », rien n'est écrit", async () => {
+    askAi(ROOT, "Change le bonjour de l'intro");
+    (await step(1)).answer(use("read_file", { path: "intro.typ" }));
+    const two = await step(2);
+    expect(two.req).toMatchObject({ system: "CONSIGNES", requestId: steps[0]!.req.requestId });
+    expect(two.req.messages.at(-1)!.content).toContain("Bonjour.");
+    two.answer(use("propose_changes", change("intro.typ", "Bonjour.", "Bonsoir.")));
+    (await step(3)).answer(say("J'ai rendu l'accueil plus formel."));
+    await answered();
+    expect(parseEdits(last().content)).toEqual({ text: "J'ai rendu l'accueil plus formel.", edits: [{ file: "intro.typ", search: "Bonjour.", replace: "Bonsoir.", why: "parce que" }] });
+    expect(last()).toMatchObject({ tokens: 30, steps: ["Lit « intro.typ »", "Prépare ses modifications et les essaie"] });
+    expect(disk.writes).toEqual([]);
+    expect(disk.files.get("intro.typ")).toContain("Bonjour.");
+    const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: last(), root: ROOT, chatId: chat().id, index: 1 }));
+    expect(html).toContain("2 étapes");
+    expect(html).toContain("Accepter");
+    expect(html).toContain("Bonsoir.");
+  });
+
+  it("proposition qui compile avec sa réponse : une étape de moins, et les temps sont notés", async () => {
+    askAi(ROOT, "Change le texte");
+    (await step(1)).answer(use("propose_changes", { ...change("main.typ", "Texte un.", "Texte deux."), message: "J'ai changé le texte." }));
+    await answered();
+    expect(steps).toHaveLength(1);
+    expect(parseEdits(last().content)).toMatchObject({ text: "J'ai changé le texte.", edits: [{ replace: "Texte deux." }] });
+    const m = last();
+    expect(m.ms).toBeGreaterThanOrEqual(m.thinkMs!);
+    expect(m.stepMs).toHaveLength(1);
+    expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: { ...m, ms: 12400, thinkMs: 11000, stepMs: [11000] }, root: ROOT, chatId: chat().id, index: 1 }))).toMatch(/réponse en 12 s[^]*|· 11 s/);
+  });
+
+  it("corriger un texte : UN appel, avec le fichier ouvert seulement, le modèle choisi et une réflexion réduite", async () => {
+    prefs({ aiModels: { gemini: "gemini-flash-lite-latest" } });
+    vi.mocked(api.aiChat).mockResolvedValue("Une faute corrigée.\nPourquoi : accord.\n<<<<<<< main.typ\nTexte un.\n=======\nTextes uns.\n>>>>>>>");
+    askAi(ROOT, "relis ce texte et corrige la syntaxe");
+    await answered();
+    expect([steps.length, vi.mocked(api.aiChat).mock.calls.length]).toEqual([0, 1]);
+    expect(vi.mocked(api.aiChat).mock.calls[0]![0]).toMatchObject({ quick: true, scope: "file", active: "main.typ", model: "gemini-flash-lite-latest" });
+    expect(last()).toMatchObject({ model: "gemini-flash-lite-latest", ms: expect.any(Number) });
+    expect(parseEdits(last().content).edits).toHaveLength(1);
+    expect(disk.writes).toEqual([]);
+  });
+
+  describe("demande courte : jamais de fausse modification", () => {
+    const blk = (a: string, b: string, why = "accord.") => `Voilà.\n\nPourquoi : ${why}\n<<<<<<< main.typ\n${a}\n=======\n${b}\n>>>>>>>`;
+    const PHRASE = "Les valeurs se trouvent dans le tableau.";
+    beforeEach(() => useStore.setState((s) => ({ projects: { [ROOT]: { ...s.projects[ROOT]!, buffers: { "main.typ": `= Labo\n\nDébut du texte. ${PHRASE}\n` }, saved: { "main.typ": `= Labo\n\nDébut du texte. ${PHRASE}\n` } } } })));
+    const calls = () => vi.mocked(api.aiChat).mock.calls.map((c) => c[0]);
+
+    it("faute inventée : écartée avec une explication, sans erreur rouge ni nouvel appel", async () => {
+      vi.mocked(api.aiChat).mockResolvedValue(blk(PHRASE.replace("trouvent", "trouve"), PHRASE, "« se trouve » devient « se trouvent »."));
+      askAi(ROOT, "corrige la syntaxe");
+      await answered();
+      expect(calls()).toHaveLength(1);
+      expect(parseEdits(last().content).edits).toEqual([]);
+      expect(last().useless).toBe(1);
+      const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: last(), root: ROOT, chatId: chat().id, index: 1 }));
+      expect(html).toContain("1 correction inutile écartée");
+      expect(html).not.toContain("Pas appliquée");
+    });
+
+    it("textes à l'envers : avec sa raison, remis dans le bon sens ; sans raison claire, on lui redemande", async () => {
+      const better = "Les valeurs figurent dans le tableau.";
+      vi.mocked(api.aiChat).mockResolvedValueOnce(blk(better, PHRASE, "« se trouvent » devient « figurent »."));
+      askAi(ROOT, "corrige la syntaxe");
+      await answered();
+      expect(calls()).toHaveLength(1);
+      expect(parseEdits(last().content).edits).toMatchObject([{ search: PHRASE, replace: better }]);
+      expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: last(), root: ROOT, chatId: chat().id, index: 1 }))).toContain("remis dans le bon sens");
+
+      vi.mocked(api.aiChat).mockResolvedValueOnce(blk(better, PHRASE)).mockResolvedValueOnce(blk(PHRASE, better));
+      askAi(ROOT, "corrige la syntaxe");
+      await until(() => chat().msgs.length === 4, "deuxième réponse");
+      expect(calls()).toHaveLength(3);
+      expect(calls()[2]!.messages.at(-1)!.content).toContain("à l'envers");
+      expect(parseEdits(last().content).edits).toMatchObject([{ search: PHRASE, replace: better }]);
+      expect(last().useless).toBeUndefined();
+
+      // L'IA insiste : il n'y a vraiment rien à changer.
+      vi.mocked(api.aiChat).mockResolvedValue(blk(better, PHRASE));
+      askAi(ROOT, "corrige la syntaxe");
+      await until(() => chat().msgs.length === 6, "troisième réponse");
+      expect(last()).toMatchObject({ useless: 1 });
+      expect(parseEdits(last().content).edits).toEqual([]);
+      expect(last()).not.toHaveProperty("unsure");
+    });
+
+    it("passage introuvable : l'IA le refait une fois, et seule la bonne version est montrée", async () => {
+      vi.mocked(api.aiChat).mockResolvedValueOnce(blk("Phrase complètement inventée par le modèle.", "Autre chose de nouveau.")).mockResolvedValueOnce(blk("Début du texte.", "Introduction du texte."));
+      askAi(ROOT, "corrige la syntaxe");
+      await answered();
+      expect(calls()).toHaveLength(2);
+      expect(calls()[1]!.quick).toBe(true);
+      expect(calls()[1]!.messages.at(-1)!.content).toContain("Phrase complètement inventée");
+      expect(parseEdits(last().content).edits).toMatchObject([{ search: "Début du texte.", replace: "Introduction du texte.", why: "accord." }]);
+      expect(last().steps).toEqual(["Un passage était mal recopié : l'IA le refait"]);
+    });
+
+    it("modèle surchargé ou quota épuisé : l'autre modèle du service répond ; clé refusée : non", async () => {
+      vi.mocked(api.aiChat).mockRejectedValueOnce(new Error("Surchargé.\n--\nHTTP 503 : busy")).mockResolvedValueOnce(blk("Début du texte.", "Introduction du texte."));
+      askAi(ROOT, "corrige la syntaxe");
+      await answered();
+      expect(calls().map((c) => c.model)).toEqual(["gemini-flash-latest", "gemini-flash-lite-latest"]);
+      expect(last().model).toBe("gemini-flash-lite-latest");
+      expect([otherModel(presetById("gemini"), "gemini-flash-lite-latest", "x\n--\nHTTP 429 : q"), otherModel(presetById("gemini"), "gemini-flash-latest", "x\n--\nHTTP 401 : q"), otherModel(presetById("nvidia"), "z-ai/glm-5.3-flash", "x\n--\nHTTP 429 : q")]).toEqual(["gemini-flash-latest", null, null]);
+    });
+  });
+
+  it("« essai » : un appel, sans rien envoyer du projet", async () => {
+    vi.mocked(api.aiChat).mockResolvedValue("Je suis là.");
+    askAi(ROOT, "essai");
+    await answered();
+    expect([steps.length, vi.mocked(api.aiChat).mock.calls.length]).toEqual([0, 1]);
+    expect(vi.mocked(api.aiChat).mock.calls[0]![0]).toMatchObject({ quick: true, scope: "none", rootPath: null, mentioned: [] });
+    expect(last().content).toBe("Je suis là.");
+  });
+
+  it("service muet : prévenu après 30 secondes, pas avant", () => {
+    const html = (ms: number) => renderToStaticMarkup(createElement(LiveStatusForTest, { l: { since: Date.now() - ms, steps: [], stepMs: [], thinkMs: 0, thinkingSince: Date.now() - ms } }));
+    expect(html(12_000)).not.toContain("data-silent");
+    expect(html(98_000)).toMatch(/1 min 38 s[^]*data-silent/);
+  });
+
+  describe("une proposition doit compiler", () => {
+    const reply = (neu: string) => `Voilà.\n\nPourquoi : mieux.\n<<<<<<< main.typ\nTexte un.\n=======\n${neu}\n>>>>>>>`;
+    beforeEach(() => {
+      vi.mocked(api.checkCompile).mockImplementation(async (r) => (Object.values(r.overlay).some((s) => s.includes("#casse")) ? err("unknown variable: casse") : ok));
+    });
+    const calls = () => vi.mocked(api.aiChat).mock.calls.map((c) => c[0]);
+
+    it("mode rapide : refaite une fois avec l'erreur sous les yeux ; corrigée, elle seule est montrée", async () => {
+      vi.mocked(api.aiChat).mockResolvedValueOnce(reply("#casse")).mockResolvedValueOnce(reply("Texte deux."));
+      askAi(ROOT, "corrige la syntaxe de ce texte");
+      await answered();
+      expect(calls()).toHaveLength(2);
+      expect(calls()[1]!.quick).toBeFalsy();
+      expect(calls()[1]!.debug).toBe(true); // guide des erreurs joint
+      expect(calls()[1]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+      expect(calls()[1]!.messages.at(-1)!.content).toContain("main.typ:2 : unknown variable: casse");
+      expect(parseEdits(last().content).edits.map((e) => e.replace)).toEqual(["Texte deux."]);
+      expect(last()).toMatchObject({ checks: [null], steps: ["Une modification ne compilait pas : l'IA la corrige"] });
+      expect(last().dropped).toBeUndefined();
+    });
+
+    it("mode rapide : toujours fausse après une relance, elle n'est pas montrée, et on dit pourquoi", async () => {
+      vi.mocked(api.aiChat).mockResolvedValue(reply("#casse"));
+      askAi(ROOT, "corrige la syntaxe de ce texte");
+      await answered();
+      expect(calls()).toHaveLength(2);
+      expect(parseEdits(last().content)).toEqual({ text: "Voilà.", edits: [] });
+      expect(last().dropped).toEqual([{ file: "main.typ", err: "main.typ:2 : unknown variable: casse" }]);
+      const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: last(), root: ROOT, chatId: chat().id, index: 1, onAsk: () => {} }));
+      expect(html).toContain("1 modification écartée");
+      expect(html).toContain("unknown variable: casse");
+      expect(html).not.toContain("Accepter");
+    });
+
+    it("mode lent sans outils : jusqu'à trois relances", async () => {
+      prefs({ aiAgent: false });
+      vi.mocked(api.aiChat).mockResolvedValue(reply("#casse"));
+      askAi(ROOT, "Ajoute un tableau");
+      await answered();
+      expect(calls()).toHaveLength(4);
+      expect(last().dropped).toHaveLength(1);
+    });
+
+    it("mode lent avec outils : les corrections faites pendant les étapes comptent, trois en tout", async () => {
+      vi.mocked(api.aiChat).mockResolvedValue(reply("#casse"));
+      askAi(ROOT, "Ajoute un tableau");
+      for (let i = 1; i <= 2; i++) (await step(i)).answer(use("propose_changes", change("main.typ", "Texte un.", "#casse")));
+      (await step(3)).answer(say("Voilà ma proposition."));
+      await answered();
+      expect(calls()).toHaveLength(2); // 1 correction par étapes + 2
+      expect(parseEdits(last().content).edits).toEqual([]);
+      expect(last().dropped).toHaveLength(1);
+    });
+
+    it("« Arrêter » pendant la correction : rien n'arrive ensuite", async () => {
+      let answer: ((s: string) => void) | null = null;
+      vi.mocked(api.aiChat).mockResolvedValueOnce(reply("#casse")).mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+      askAi(ROOT, "corrige la syntaxe");
+      await until(() => !!answer, "relance partie");
+      stopAi(ROOT, chat().id);
+      answer!(reply("Texte deux."));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(chat().msgs.map((m) => m.content)).toEqual(["corrige la syntaxe", "Réponse arrêtée."]);
+    });
+
+    it("un fichier interdit n'est jamais joint à la relance", async () => {
+      prefs({ aiAgent: false, aiScope: "tabs" });
+      vi.mocked(api.aiChat).mockResolvedValue(reply("#casse") + "\nPourquoi : aussi.\n<<<<<<< intro.typ\nBonjour.\n=======\nBonsoir.\n>>>>>>>");
+      askAi(ROOT, "Ajoute un tableau");
+      await answered();
+      for (const c of calls()) expect(c).toMatchObject({ onlyListed: true, mentioned: calls()[0]!.mentioned });
+      // La bonne modification reste, la mauvaise est retirée.
+      expect(parseEdits(last().content).edits.map((e) => e.file)).toEqual(["intro.typ"]);
+      expect(last().checks).toEqual([null]);
+    });
+  });
+
+  it("le texte à corriger est dans un autre fichier : l'IA le dit, et on reprend avec les outils", async () => {
+    vi.mocked(api.aiChat).mockResolvedValue("OUTILS");
+    askAi(ROOT, "corrige les fautes de la partie annexe");
+    (await step(1)).answer(say("Rien à corriger."));
+    await answered();
+    expect(last().content).toBe("Rien à corriger.");
+  });
+
+  it("« Arrêter » pendant une correction rapide : rien n'arrive ensuite", async () => {
+    let answer!: (s: string) => void;
+    vi.mocked(api.aiChat).mockImplementation(() => new Promise((r) => { answer = r; }));
+    askAi(ROOT, "corrige les fautes");
+    await until(() => !!answer, "question partie");
+    stopAi(ROOT, chat().id);
+    answer("OUTILS");
+    await new Promise((r) => setTimeout(r, 30));
+    expect([chat().msgs.length, steps.length]).toEqual([2, 0]);
+  });
+
+  it("seul le fichier ouvert et les fichiers cités partent d'office ; le reste est à lire si besoin", async () => {
+    askAi(ROOT, "Que dit annexe.typ ?");
+    await step(1);
+    expect(vi.mocked(api.aiAgentSystem).mock.calls[0]![0]).toMatchObject({ mentioned: ["annexe.typ", "main.typ"], readable: ["annexe.typ", "intro.typ", "main.typ"], messages: [] });
+  });
+
+  it("fichiers cochés : les autres restent interdits ; aucun fichier : ancienne méthode", async () => {
+    prefs({ aiScope: "picked", aiPicked: { [ROOT]: ["intro.typ"] } });
+    askAi(ROOT, "Résume");
+    const one = await step(1);
+    expect(vi.mocked(api.aiAgentSystem).mock.calls[0]![0]).toMatchObject({ mentioned: ["intro.typ"], readable: ["intro.typ"] });
+    one.answer(use("read_file", { path: "main.typ" }));
+    expect((await step(2)).req.messages.at(-1)!.content).toContain("n'a pas permis de lire « main.typ »");
+    stopAi(ROOT, chat().id);
+    prefs({ aiScope: "none" });
+    askAi(ROOT, "Bonjour");
+    await answered();
+    await until(() => last().content === "Réponse simple", "réponse simple");
+    expect(steps).toHaveLength(2);
+  });
+
+  it("réglage décoché, ou modèle sans outils : une seule question, comme avant (et c'est retenu)", async () => {
+    prefs({ aiAgent: false });
+    askAi(ROOT, "Un");
+    await answered();
+    expect([last().content, steps.length]).toEqual(["Réponse simple", 0]);
+    prefs({});
+    askAi(ROOT, "Deux");
+    (await step(1)).fail(new Error("Pas compris\n--\nHTTP 400 : model does not support tools"));
+    await answered();
+    expect(last().content).toBe("Réponse simple");
+    askAi(ROOT, "Trois");
+    await answered();
+    expect(steps).toHaveLength(1);
+  });
+
+  it("« Arrêter » : plus aucun appel, même si l'étape répond en retard", async () => {
+    askAi(ROOT, "Lis tout");
+    const one = await step(1);
+    stopAi(ROOT, chat().id);
+    expect(last().stopped).toBe(true);
+    one.answer(use("read_file", { path: "intro.typ" }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(steps).toHaveLength(1);
+    expect(chat().msgs).toHaveLength(2);
+    expect(api.aiChat).not.toHaveBeenCalled();
+  });
+
+  it("panne après une proposition : elle n'est pas perdue ; panne avant : erreur claire", async () => {
+    askAi(ROOT, "Change");
+    (await step(1)).answer(use("propose_changes", change("main.typ", "Texte un.", "Texte deux.")));
+    (await step(2)).fail(new Error("Limite atteinte pour ce service.\n--\nHTTP 429 : x"));
+    await answered();
+    expect(last().error).toBeUndefined();
+    expect(parseEdits(last().content)).toMatchObject({ text: expect.stringContaining("Limite atteinte pour ce service."), edits: [{ replace: "Texte deux." }] });
+    askAi(ROOT, "Encore");
+    (await step(3)).fail(new Error("Limite atteinte pour ce service.\n--\nHTTP 429 : x"));
+    await answered();
+    expect(last()).toMatchObject({ error: true, content: expect.stringContaining("429") });
+  });
+
+  it("modèle qui ne voit pas les images : on continue sans, une fois pour toutes", async () => {
+    vi.spyOn(api, "pageImage").mockResolvedValue(["PNG", 1]);
+    askAi(ROOT, "Regarde");
+    (await step(1)).answer(use("view_page", { page: 1 }));
+    const two = await step(2);
+    expect(two.req.messages.at(-1)!.images).toEqual(["PNG"]);
+    two.fail(new Error("x\n--\nHTTP 400 : model does not support image input"));
+    const three = await step(3);
+    expect(three.req.messages.at(-1)!.images).toBeUndefined();
+    three.answer(use("view_page", { page: 1 }));
+    expect((await step(4)).req.messages.some((m) => m.images)).toBe(false);
+    steps[3]!.answer(say("Je n'ai pas pu regarder la page."));
+    await answered();
+    expect(last().content).toContain("pas pu regarder");
+  });
+});

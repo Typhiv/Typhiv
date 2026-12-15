@@ -29,6 +29,8 @@ describe("réglages IA", () => {
   it("identifiants valides pour le trousseau, une seule offre hors ligne", () => {
     for (const p of AI_PRESETS) expect(p.id).toMatch(/^[a-z0-9-]{1,32}$/);
     expect(new Set(AI_PRESETS.map((p) => p.id)).size).toBe(AI_PRESETS.length);
+    // NVIDIA (Nemotron) : le service officiel, compatible OpenAI, avec une clé.
+    expect(AI_PRESETS.find((p) => p.id === "nvidia")).toMatchObject({ kind: "openai", base: "https://integrate.api.nvidia.com/v1", needsKey: true, group: "free" });
     expect(AI_PRESETS.filter((p) => p.offline).map((p) => p.id)).toEqual(["ollama", "lmstudio"]);
     expect(AI_PRESETS.filter((p) => !p.needsKey).map((p) => p.id)).toEqual(["web", "ollama", "lmstudio"]);
   });
@@ -210,5 +212,100 @@ describe("renommer le fichier de consignes", () => {
   });
   it("les autres fichiers : aucune restriction", () => {
     expect(renameLosesInstructions("main.typ", "notes.md")).toBe(false);
+  });
+});
+
+import { mentionedFiles, pickModel, shortReply, FULL_MSGS } from "./ai";
+
+describe("économie de jetons et fichiers cités", () => {
+  const files = ["main.typ", "chapitres/conclusion.typ", "chapitres/intro.typ", "images/logo.png", "data/mesures.csv"];
+  it("les fichiers nommés dans la question sont reconnus (chemin, nom avec extension, ou @nom), sans faux positif", () => {
+    expect(mentionedFiles("modifie dans conclusion.typ stp", files)).toEqual(["chapitres/conclusion.typ"]);
+    expect(mentionedFiles("Regarde chapitres/intro.typ et @conclusion", files)).toEqual(["chapitres/conclusion.typ", "chapitres/intro.typ"]);
+    expect(mentionedFiles("fais un tableau avec mesures.csv", files)).toEqual(["data/mesures.csv"]);
+    expect(mentionedFiles("La conclusion est trop longue, et l'introduction ?", files)).toEqual([]); // un mot seul ne suffit pas
+    expect(mentionedFiles("mets le logo.png", files)).toEqual([]); // pas une image (non lisible comme texte)
+    expect(mentionedFiles("voir mymain.typ", files)).toEqual([]);
+  });
+
+  it("modèle léger pour une question simple, normal pour modifier / créer / un PDF ; un modèle choisi à la main est respecté", () => {
+    const gemini = presetById("gemini");
+    const cfg = { preset: gemini, model: gemini.model };
+    expect(pickModel(cfg, "C'est quoi la différence entre #set et #show ?", { auto: true, files: 0 })).toBe("gemini-flash-lite-latest");
+    expect(pickModel(cfg, "Ajoute un tableau des résultats", { auto: true, files: 0 })).toBe("gemini-flash-latest");
+    expect(pickModel(cfg, "la conclusion est bcp trop longue, raccourcis-la", { auto: true, files: 0 })).toBe("gemini-flash-latest");
+    expect(pickModel(cfg, "Lis ce document", { auto: true, files: 1 })).toBe("gemini-flash-latest");
+    expect(pickModel(cfg, "Pourquoi ? " + "x".repeat(300), { auto: true, files: 0 })).toBe("gemini-flash-latest");
+    expect(pickModel(cfg, "C'est quoi #set ?", { auto: false, files: 0 })).toBe("gemini-flash-latest"); // réglage coupé
+    // L'utilisateur a choisi le modèle léger comme modèle : le choix auto passe au normal pour les vraies modifications.
+    expect(pickModel({ preset: gemini, model: "gemini-flash-lite-latest" }, "Corrige l'équation", { auto: true, files: 0 })).toBe("gemini-flash-latest");
+    expect(pickModel({ preset: gemini, model: "gemini-2.5-pro" }, "C'est quoi #set ?", { auto: true, files: 0 })).toBe("gemini-2.5-pro");
+    const groq = presetById("groq"); // pas de modèle léger connu : rien ne change
+    expect(pickModel({ preset: groq, model: groq.model }, "C'est quoi #set ?", { auto: true, files: 0 })).toBe(groq.model);
+  });
+
+  it("les vieux blocs de modification sont résumés en une ligne avec leur état ; les derniers messages partent en entier", () => {
+    const block = (f: string) => `<<<<<<< ${f}\nancien texte très long\n=======\nnouveau texte très long\n>>>>>>>`;
+    const old = { role: "assistant" as const, content: `Pourquoi : plus clair.\n${block("a.typ")}\n\n${block("b.typ")}\nVoilà.`, edits: ["ok", "no"] as ("ok" | "no")[] };
+    expect(shortReply(old)).toBe("Pourquoi : plus clair.\n[Modification proposée de « a.typ » : acceptée]\n\n[Modification proposée de « b.typ » : refusée]\nVoilà.");
+    const msgs = [{ role: "user" as const, content: "q1" }, old, { role: "user" as const, content: "q2" }, { ...old }];
+    const sent = toSend(msgs);
+    expect(FULL_MSGS).toBe(2);
+    expect(sent[1]!.content).toContain("[Modification proposée de « a.typ » : acceptée]");
+    expect(sent[3]!.content).toBe(old.content); // la dernière réponse reste entière
+  });
+
+  it("une pièce jointe n'est envoyée qu'avec sa question ; ensuite, seulement son nom", () => {
+    const msgs = [
+      { role: "user" as const, content: "Résume", files: ["C:\\Docs\\cours.pdf"] },
+      { role: "assistant" as const, content: "Notes sur cours.pdf : …" },
+      { role: "user" as const, content: "Et la page 2 ?", files: ["C:/Docs/capture.png"] },
+    ];
+    const sent = toSend(msgs);
+    expect(sent[0]).toEqual({ role: "user", content: "Résume\n[Pièce(s) jointe(s) déjà lue(s) : cours.pdf]" });
+    expect(sent[2]).toEqual({ role: "user", content: "Et la page 2 ?", files: ["C:/Docs/capture.png"] });
+  });
+});
+
+describe("messages des pièces jointes traduits", () => {
+  it("les erreurs (avec le nom du fichier) arrivent traduites", async () => {
+    const { translate } = await import("../i18n");
+    expect(translate("« cours.docx » : seuls les PDF et les images (PNG, JPG, WebP, GIF) peuvent être joints.", "en")).toBe("“cours.docx”: only PDFs and images (PNG, JPG, WebP, GIF) can be attached.");
+    expect(translate("5 pièces jointes au plus par question.", "de")).toBe("Höchstens 5 Anhänge pro Frage.");
+    expect(translate("« gros.pdf » est trop gros pour être envoyé à l'IA (15 Mo au plus).", "en")).toBe("“gros.pdf” is too big to send to the AI (15 MB at most).");
+  });
+});
+
+import { isHello, isQuickText, needsTools, seconds, SELECTION_ACTIONS, selectionQuestion } from "./ai";
+import { EN } from "../i18n/en";
+import { DE } from "../i18n/de";
+import { fixQuestion } from "./ai-edits";
+describe("demande courte sur un texte (une seule réponse)", () => {
+  const quick = (s: string, o = {}) => isQuickText(s, { files: 0, ...o });
+  it("corriger, relire, reformuler, traduire : oui, en trois langues", () => {
+    for (const s of ["relis ce texte et corrige la syntaxe", "corrige l'orthographe", "Y a-t-il des fautes ?", "reformule ce paragraphe", "traduis l'introduction en anglais", "Fix the spelling", "rephrase this", "Korrigiere die Rechtschreibung", "corrige conclusion-tableaux.typ"]) expect(quick(s), s).toBe(true);
+  });
+  it("mise en page, erreurs, tout le projet, création : non, il faut les outils", () => {
+    for (const s of ["corrige l'erreur de compilation", "corrige le tableau", "corrige tout le projet", "traduis tous les fichiers", "ajoute un paragraphe et corrige les fautes", "corrige la mise en page", "corrige l'équation", "bonjour", "c'est quoi #set ?", "corrige " + "x".repeat(300)]) expect(quick(s), s).toBe(false);
+    expect([quick("corrige", { files: 1 }), quick("corrige", { debug: true })]).toEqual([false, false]);
+  });
+  it("clic droit sur un passage : rapide quel que soit son contenu, dans les trois langues", () => {
+    const s = { file: "chap/tableaux.typ", text: "#table[erreur]\n" + "long ".repeat(500), line1: 1, line2: 9 };
+    for (const dict of [{}, EN, DE] as Record<string, string>[]) {
+      const tr = (k: string, v: Record<string, string | number> = {}) => Object.entries(v).reduce((a, [n, x]) => a.replaceAll(`{${n}}`, String(x)), dict[k] ?? k);
+      for (const [a] of SELECTION_ACTIONS) expect(quick(selectionQuestion(a, s, tr)), `${a} ${dict === EN ? "en" : dict === DE ? "de" : "fr"}`).toBe(a !== "other");
+      // Modifications ratées à refaire : il faut relire les fichiers, donc les outils.
+      expect(quick(fixQuestion([{ file: "a.typ", search: "x", state: "missing" }], tr))).toBe(false);
+    }
+  });
+  it("OUTILS seul : l'IA n'a pas le texte ; le mot dans une phrase ne compte pas", () => {
+    expect([needsTools(" OUTILS. "), needsTools("**OUTILS**"), needsTools("Les OUTILS sont là"), needsTools("")]).toEqual([true, true, false, false]);
+  });
+  it("bonjour, essai : reconnus ; « continue », « oui », « essaie de… » gardent les outils", () => {
+    for (const s of ["essai", "Test !", "bonjour", "Merci beaucoup", "ça marche ?", "comment vas tu", "Comment vas-tu ?", "ça va ?", "How are you?", "hello", "Hallo"]) expect(isHello(s), s).toBe(true);
+    for (const s of ["continue", "oui", "essaie de corriger", "bonjour, corrige le titre", "test le document", ""]) expect(isHello(s), s).toBe(false);
+  });
+  it("durées lisibles", () => {
+    expect([0, 8400, 59600, 65000, 3600000].map(seconds)).toEqual(["0 s", "8 s", "1 min 00 s", "1 min 05 s", "60 min 00 s"]);
   });
 });

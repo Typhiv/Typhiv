@@ -1,6 +1,8 @@
 // Assistant IA (facultatif, désactivé par défaut) : services proposés, discussions rangées par projet, découpage
 // des réponses en texte et en blocs de code. Fonctions pures, testées dans ai.test.ts.
-import type { EditState } from "./ai-edits";
+import { parseEdits, type EditFix, type EditState } from "./ai-edits";
+import type { EditCheck } from "./ai-check";
+import type { UndoInfo } from "./ai-undo";
 
 export type AiKind = "ollama" | "gemini" | "claude" | "openai" | "web";
 
@@ -12,6 +14,8 @@ export interface AiPreset {
   base: string;
   model: string;
   needsKey: boolean;
+  /** Modèle plus léger du même service, pour les questions simples (choix automatique : économise le quota et les jetons). */
+  light?: string;
   /** Où obtenir une clé (ou installer le service). */
   link: string;
   /** Phrase courte affichée dans les réglages. */
@@ -27,7 +31,7 @@ export interface AiPreset {
 // « Modèles disponibles » (réglages) demande au service sa liste à jour. Ordre : conseillés d'abord dans chaque groupe.
 export const AI_PRESETS: AiPreset[] = [
   // ── Gratuits, en ligne (avec une limite par jour) ──
-  { id: "gemini", group: "free", label: "Google Gemini", kind: "gemini", base: "", model: "gemini-flash-latest", needsKey: true, link: "https://aistudio.google.com/apikey",
+  { id: "gemini", group: "free", label: "Google Gemini", kind: "gemini", base: "", model: "gemini-flash-latest", light: "gemini-flash-lite-latest", needsKey: true, link: "https://aistudio.google.com/apikey",
     note: "Conseillé. Gratuit avec une limite par jour (clé gratuite avec un compte Google). Bon en Typst ; parfois surchargé." },
   { id: "web", group: "free", label: "Copier-coller avec une IA sur le web (sans clé)", kind: "web", base: "", model: "", needsKey: false, link: "",
     note: "Le meilleur résultat gratuit : vous utilisez la version web gratuite de Claude, ChatGPT, Gemini, Copilot… Typhive copie votre demande, vous collez la réponse ici." },
@@ -37,13 +41,16 @@ export const AI_PRESETS: AiPreset[] = [
     note: "Gratuit avec une limite par minute et par jour. Très rapide, mais ses modèles gratuits connaissent moins bien Typst." },
   { id: "github", group: "free", label: "GitHub Models", kind: "openai", base: "https://models.github.ai/inference", model: "openai/gpt-4.1-mini", needsKey: true, link: "https://github.com/settings/personal-access-tokens/new",
     note: "Gratuit avec limite, avec votre compte GitHub : créez un jeton avec le droit « Models » et collez-le comme clé." },
+  // Modèle par défaut léger : les gros restent souvent sans réponse avec l'offre gratuite. Nom vérifié le 15.12.2026 (liste publique https://integrate.api.nvidia.com/v1/models) ; jamais essayé avec une vraie clé.
+  { id: "nvidia", group: "free", label: "NVIDIA (Nemotron)", kind: "openai", base: "https://integrate.api.nvidia.com/v1", model: "nvidia/nemotron-3.5-lightning-30b-a3b", needsKey: true, link: "https://build.nvidia.com",
+    note: "Les modèles Nemotron de NVIDIA, par le service officiel de NVIDIA (pas les sites « non officiels »). Clé gratuite pour essayer avec un compte NVIDIA Developer, avec une limite ; vérifiez les conditions sur le site." },
   // ── Gratuits, sur l'ordinateur (hors ligne, sans limite) ──
   { id: "ollama", group: "local", label: "Ollama", kind: "ollama", base: "", model: "qwen2.5-coder:7b", needsKey: false, link: "https://ollama.com/download",
     note: "100 % gratuit et sans limite, fonctionne hors ligne, rien ne quitte l'ordinateur. Plus lent et moins bon en Typst : à installer à part.", offline: true, editableBase: true },
   { id: "lmstudio", group: "local", label: "LM Studio", kind: "openai", base: "http://localhost:1234/v1", model: "qwen2.5-coder-7b-instruct", needsKey: false, link: "https://lmstudio.ai",
     note: "Comme Ollama, avec une fenêtre pour choisir les modèles. Lancez son serveur local (onglet Developer).", offline: true, editableBase: true },
   // ── Payants (clé avec crédit) ──
-  { id: "claude", group: "paid", label: "Claude (Anthropic)", kind: "claude", base: "", model: "claude-opus-5-5", needsKey: true, link: "https://console.anthropic.com/settings/keys",
+  { id: "claude", group: "paid", label: "Claude (Anthropic)", kind: "claude", base: "", model: "claude-opus-5-5", light: "claude-haiku-5-5", needsKey: true, link: "https://console.anthropic.com/settings/keys",
     note: "Le meilleur pour le code Typst. Payant à l'usage (clé de la Console Anthropic)." },
   { id: "openai", group: "paid", label: "OpenAI (ChatGPT)", kind: "openai", base: "https://api.openai.com/v1", model: "gpt-5-mini", needsKey: true, link: "https://platform.openai.com/api-keys",
     note: "Payant à l'usage (clé de la plateforme OpenAI, différente de l'abonnement ChatGPT)." },
@@ -103,15 +110,198 @@ export interface AiMsg {
   role: "user" | "assistant";
   content: string;
   error?: boolean;
+  /** Une modification était demandée, et l'IA n'en a proposé aucune, même relancée (affiché, jamais envoyé). */
+  nothing?: boolean;
+  /** Correction trouvée par Typhive sans IA, peut-être dans un fichier que l'IA n'a pas le droit de lire : ses lignes ne partent jamais. */
+  local?: boolean;
+  /** Ce message dit que l'utilisateur a arrêté la réponse (bouton « Arrêter »). */
+  stopped?: boolean;
   /** État de chaque modification proposée dans ce message (Accepter / Refuser). */
   edits?: EditState[];
+  /** Modifications rattrapées par Typhive (mauvais fichier, passage mal recopié) : affiché, jamais envoyé à l'IA. */
+  fixes?: EditFix[];
+  /** Pièces jointes de la question (PDF, images : chemins complets) ; envoyées une seule fois, avec cette question. */
+  files?: string[];
+  /** De quoi annuler chaque modification acceptée (jamais envoyé à l'IA). */
+  undo?: (UndoInfo | null)[];
+  /** Ce que l'IA a consulté avant de répondre (affiché, jamais envoyé), et jetons utilisés en tout s'ils sont connus. */
+  steps?: string[];
+  tokens?: number;
+  /** Temps de la réponse (ms) : en tout, passé à attendre l'IA, et à quel moment chaque étape a commencé. */
+  ms?: number;
+  thinkMs?: number;
+  stepMs?: number[];
+  /** Modèle qui a répondu (affiché en petit sous la réponse). */
+  model?: string;
+  /** Compilation d'essai de chaque modification : null = compile, texte = nouvelle erreur (affiché, jamais envoyé). */
+  checks?: (EditCheck | undefined)[];
+  /** Modifications retirées : même après correction, le document ne compilait pas avec elles (affiché, jamais envoyé). */
+  dropped?: { file: string; err: string }[];
+  /** Corrections inutiles retirées : le texte proposé était déjà dans le fichier (affiché, jamais envoyé). */
+  useless?: number;
 }
 export interface AiChat { id: string; title: string; msgs: AiMsg[]; updated: number }
 export interface AiChats { chats: AiChat[]; current: string | null }
 
 export const MAX_CHATS = 30;
 /** Messages envoyés au service à chaque question (les plus récents) : au-delà, la conversation coûte cher et ralentit. */
-export const SENT_MSGS = 40;
+export const SENT_MSGS = 20;
+/** Les derniers messages partent en entier ; dans les plus anciens, les blocs de modification sont résumés en une ligne. */
+export const FULL_MSGS = 2;
+
+const STATE_WORD: Record<EditState, string> = { todo: "en attente", ok: "acceptée", no: "refusée", undone: "acceptée puis annulée", missing: "pas appliquée (passage introuvable)", ambiguous: "pas appliquée (passage en plusieurs endroits)" };
+
+/**
+ * Ancienne réponse de l'IA, en plus court : chaque bloc de modification devient « [Modification proposée de « f » : acceptée] ».
+ * Les fichiers à jour sont joints à chaque question : renvoyer les vieux blocs coûterait des jetons pour rien.
+ */
+export function shortReply(m: AiMsg): string {
+  const { edits } = parseEdits(m.content);
+  if (!edits.length) return m.content;
+  let i = 0;
+  return m.content.replace(/^<{7}[ \t]*([^\n]*?)[ \t]*\r?\n[\s\S]*?^={7}[ \t]*\r?\n[\s\S]*?^>{7}[^\n]*$/gm, (all, file: string) => {
+    const e = edits[i];
+    if (!e || e.file !== file.trim().replace(/^[`"'*]+|[`"'*]+$/g, "").replace(/\\/g, "/").replace(/^(\.\/)+/, "")) return all;
+    const word = STATE_WORD[m.edits?.[i] ?? "todo"];
+    i++;
+    return `[Modification proposée de « ${e.file} » : ${word}]`;
+  });
+}
+
+/**
+ * Fichiers du projet cités dans la question : chemin complet ou nom avec extension (« conclusion.typ »), ou « @conclusion ».
+ * Ils sont joints à la question même si l'IA ne lit que le fichier ouvert.
+ */
+export function mentionedFiles(question: string, files: string[]): string[] {
+  const q = question.toLowerCase();
+  const out: string[] = [];
+  const bounded = (needle: string) => {
+    let from = 0;
+    for (;;) {
+      const i = q.indexOf(needle, from);
+      if (i < 0) return false;
+      const before = q[i - 1] ?? " ", after = q[i + needle.length] ?? " ";
+      if (!/[\p{L}\p{N}_\-./]/u.test(before) && !/[\p{L}\p{N}_\-]/u.test(after)) return true;
+      from = i + 1;
+    }
+  };
+  for (const f of files) {
+    if (!/\.(typ|bib|ya?ml|md|txt|csv|json|toml)$/i.test(f)) continue;
+    const low = f.toLowerCase(), name = low.split("/").pop()!, stem = name.replace(/\.[^.]+$/, "");
+    if (bounded(low) || bounded(name) || bounded("@" + stem)) out.push(f);
+  }
+  return out;
+}
+
+// ───────────── ce que l'IA peut lire ─────────────
+
+/** project : tout ; file : le fichier ouvert ; tabs : les onglets ouverts ; picked : les fichiers cochés ; none : rien. */
+export type Scope = "none" | "file" | "tabs" | "picked" | "project";
+export const scopeOf = (prefs: Record<string, unknown>): Scope => (["none", "file", "tabs", "picked"].includes(prefs["aiScope"] as string) ? prefs["aiScope"] as Scope : "project");
+
+/** Fichiers que l'IA sait lire (du texte), comme dans le moteur (`TEXT_EXT`). */
+export const isReadable = (f: string) => /\.(typ|bib|ya?ml|md|txt|csv|json|toml)$/i.test(f);
+
+/** Fichiers cochés pour ce projet (préférence `aiPicked`), sans ceux qui n'existent plus. */
+export function pickedFiles(prefs: Record<string, unknown>, root: string, files: string[]): string[] {
+  const l = obj(prefs["aiPicked"])[root];
+  return Array.isArray(l) ? files.filter((f) => l.includes(f) && isReadable(f)) : [];
+}
+export const withPicked = (prefs: Record<string, unknown>, root: string, list: string[]): Record<string, unknown> => ({ ...obj(prefs["aiPicked"]), [root]: list });
+
+/** Au-delà, un fichier de données n'est joint que s'il est coché ou cité (même règle que le moteur, `BIG_DATA_CHARS`). */
+const BIG_DATA = 20_000;
+/** Le moteur ne joint jamais plus que cela. */
+const BUDGET = 200_000;
+
+/** Estimation (grossière : 1 jeton ≈ 3,5 caractères) de ce que les fichiers lus ajoutent à CHAQUE question. */
+export function contextTokens(scope: Scope, tree: { path: string; is_dir: boolean; size: number }[], x: { active: string | null; tabs: string[]; picked: string[]; cited: string[] }): number {
+  if (scope === "none") return 0;
+  const want = new Set(x.cited);
+  if (scope === "file" && x.active) want.add(x.active);
+  if (scope === "tabs") x.tabs.forEach((f) => want.add(f));
+  if (scope === "picked") x.picked.forEach((f) => want.add(f));
+  let chars = 0;
+  for (const e of tree) {
+    if (e.is_dir || !isReadable(e.path)) continue;
+    const whole = scope === "project" && (/\.(typ|bib|ya?ml)$/i.test(e.path) || e.size <= BIG_DATA);
+    if (whole || want.has(e.path)) chars += e.size;
+  }
+  return Math.round(Math.min(chars, BUDGET) / 3.5);
+}
+
+const ACTION = /(ajout|ajoute|modifi|corrig|réécri|reecri|refai|refais|cré|cree|fais|faire|transform|remplac|supprim|enl[eè]v|tradui|raccourc|rallong|restructur|tableau|figure|équation|equation|formule|graphi|courbe|code|fonction|mise en page|compil|erreur|bug|import|change|insèr|inser|génèr|gener|rédig|redig|écri|ecri|réorganis|resum|résum|pdf|image|add|fix|rewrite|create|make|table|write|translate|ändere|erstelle|füge|übersetze)/i;
+
+/**
+ * Modèle pour cette question : le modèle léger du service (s'il en a un et que le choix automatique est actif) pour une
+ * question simple et courte ; le modèle normal dès qu'il faut modifier, créer, corriger, lire une pièce jointe, ou que
+ * la question est longue. Un modèle choisi à la main (autre que ces deux-là) est toujours respecté.
+ */
+export function pickModel(cfg: { preset: AiPreset; model: string }, question: string, opts: { auto: boolean; files: number; debug?: boolean; quick?: boolean }): string {
+  const { preset, model } = cfg;
+  // Corriger ou traduire un texte : le modèle choisi dans les réglages suffit (le modèle léger aussi, et il est plus rapide).
+  if (opts.quick) return model;
+  if (!opts.auto || !preset.light || (model !== preset.model && model !== preset.light)) return model;
+  const strong = model === preset.light ? preset.model : model;
+  // Mode débogage : toujours le modèle normal (comprendre une erreur demande plus de réflexion).
+  const simple = !opts.debug && !opts.files && question.trim().length <= 280 && !ACTION.test(question);
+  return simple ? preset.light : strong;
+}
+
+const TEXT_WORK = /corrig|correc|orthograph|grammai|syntax|\brelis|\brelire|relecture|fautes?\b|reformul|raccourci|tradui|proofread|spelling|grammar|rephras|shorten|translat|korrigier|rechtschreib|grammatik|\bformulier|umformulier|\bkürze|übersetz/i;
+const NEEDS_TOOLS = /compil|erreur|\berrors?\b|fehler(?!frei)|tou(?:t|s) les? (?:projet|document|fichier|chapitre)|toutes? les? (?:page|section|partie)|whole (?:project|document)|all (?:files|chapters)|ganze[ns]? (?:projekt|dokument)|tableau|\btable|tabelle|figure|image|bild|graphi|diagram|courbe|[ée]quation|(?<!re)formule|gleichung|biblio|citation|\bmise en page|layout|\bpages?\b|\bseite|fonction|function|\bajoute|\bcrée|\bcree|\badd\b|\bcreate|hinzu|erstelle/i;
+
+/** L'utilisateur demande-t-il de CHANGER un fichier (et non une explication) ? Une réponse sans proposition est alors suspecte. */
+export function wantsEdit(question: string): boolean {
+  const q = question.trim();
+  if (/\?\s*$/.test(q) && !/^(?:peux|pourrais|can|could|kannst|könntest)\b/i.test(q)) return false;
+  return /(?:^|[\s,.;:'’])(?:(?:r?ajoute|modifie|change|corrige|remplace|supprime|enlève|enleve|retire|insère|insere|réécris|reecris|écris|ecris|rédige|redige|refais|crée|cree|mets|transforme|traduis|raccourcis|rallonge|reformule|déplace|deplace|range)(?:[ -](?:moi|le|la|les|un|une|des|ce|cette|dans|à|en|l'|d'|du|au)|\s)|(?:r?ajouter|modifier|corriger|remplacer|supprimer|insérer|réécrire|rédiger|créer|traduire)\s)/i.test(" " + q + " ")
+    || /\b(?:add|change|replace|remove|delete|insert|write|rewrite|create|translate|shorten|fix)\s+(?:a|an|the|this|these|my|it|some|all)\b/i.test(q)
+    || /\b(?:füge|ändere|ersetze|lösche|schreibe?|erstelle|übersetze|korrigiere|entferne)\b/i.test(q);
+}
+
+/**
+ * Demande courte sur un texte (corriger, reformuler, raccourcir, traduire, expliquer un passage) : une seule réponse suffit.
+ * Tout le reste (mise en page, erreurs, plusieurs fichiers…) passe par les étapes, plus lentes mais plus sûres.
+ */
+export function isQuickText(question: string, opts: { files: number; debug?: boolean }): boolean {
+  if (opts.files || opts.debug) return false;
+  const cut = question.indexOf("```typst\n");
+  // Seule la demande compte : ni le passage, ni les noms de fichiers (« tableaux.typ »).
+  const ask = (cut < 0 ? question : question.slice(0, cut)).replace(/«[^»]*»|“[^”]*”|„[^“]*“|[^\s]+\.\w{2,4}\b/g, " ");
+  if (ask.trim().length > 300 || NEEDS_TOOLS.test(ask)) return false;
+  // Modifications ratées à refaire : les fichiers doivent être relus.
+  if (/n'ont pas pu être|could not be applied|konnten nicht/.test(ask)) return false;
+  return TEXT_WORK.test(ask) || (cut >= 0 && /expliqu|explain|erklär/i.test(ask));
+}
+
+/**
+ * Demande générale de réparer ce qui ne compile pas (« corrige mon bug », « 🐞 Expliquer ») : Typhive cherche d'abord seul.
+ * Une vraie question (« pourquoi… ») ou une autre demande dans la même phrase va à l'IA.
+ */
+export function isFixRequest(question: string, debug: boolean): boolean {
+  const q = question.trim();
+  if (q.length > 400 || /pourquoi|\bwhy\b|warum|comment (?:faire|je)|\bajoute|\badd\b|hinzu|tradui|translat|reformul|rephras/i.test(q)) return false;
+  return /\b(?:corrige|répare|repare|résou|resou|fix|solve|repair|behebe?|korrigier)/i.test(q) && (debug || /\bbugs?\b|erreur|\berrors?\b|fehler|compil|kompil/i.test(q));
+}
+
+/** Simple bonjour ou essai : pas besoin du projet ni des outils. */
+export const isHello = (q: string) => /^\W*(?:(?:petit )?(?:essai|test)|bonjour|salut|coucou|hello|hi|hey|merci(?: beaucoup)?|thanks?(?: you)?|hallo|danke|[çc]a (?:marche|va)|comment (?:vas[ -]tu|allez[ -]vous|[çc]a va)|how are you|wie geht(?:'s| es dir| es ihnen)?|tu (?:es là|marches|fonctionnes)|are you there)\W*$/i.test(q.trim());
+
+/** Service surchargé, en panne, ou quota de CE modèle épuisé : l'autre modèle du service (normal / léger) peut répondre. */
+export function otherModel(preset: AiPreset, model: string, error: string): string | null {
+  if (!preset.light || !/HTTP (?:429|5\d\d) /.test(error)) return null;
+  return model === preset.light ? preset.model : model === preset.model ? preset.light : null;
+}
+
+/** L'IA n'a pas trouvé le texte dans ce qu'on lui a donné (mot demandé par `QUICK_RULES`, ai.rs) : il faut les outils. */
+export const needsTools = (reply: string) => /^\W*OUTILS\W*$/.test(reply.trim());
+
+/** Durée courte et lisible : « 8 s », « 1 min 05 s ». */
+export function seconds(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
+}
 
 const storeKey = (root: string) => `typhive.ai.chats:${root}`;
 
@@ -125,6 +315,12 @@ export function loadChats(root: string, storage: Pick<Storage, "getItem"> = loca
   } catch { /* données abîmées : on repart de zéro */ }
   return { chats: [], current: null };
 }
+
+/**
+ * Touche qui envoie la question : Entrée (comme dans une messagerie). Maj+Entrée va à la ligne ; pendant la saisie d'un accent
+ * ou d'un caractère composé (clavier asiatique, touche morte), Entrée ne fait que valider le caractère.
+ */
+export const sendsOnKey = (e: { key: string; shiftKey: boolean; isComposing?: boolean }) => e.key === "Enter" && !e.shiftKey && !e.isComposing;
 
 const draftKey = (root: string) => `typhive.ai.draft:${root}`;
 
@@ -173,10 +369,56 @@ export function addMsg(data: AiChats, id: string, msg: AiMsg, now = Date.now()):
 }
 
 /** Messages à envoyer : sans les erreurs affichées, les plus récents, en commençant par une question. */
-export function toSend(msgs: AiMsg[]): { role: string; content: string }[] {
-  let out = msgs.filter((m) => !m.error).slice(-SENT_MSGS);
+export function toSend(msgs: AiMsg[]): { role: string; content: string; files?: string[] }[] {
+  // Question arrêtée avant la réponse : l'IA le sait, pour ne pas y répondre en plus de la nouvelle.
+  const marked = msgs.map((m, i) => (m.role === "user" && msgs[i + 1]?.stopped ? { ...m, content: `${m.content}\n[Demande arrêtée par l'utilisateur avant la réponse : n'y réponds pas, sauf si la suite s'y rapporte.]` } : m));
+  let out = marked.filter((m) => !m.error).slice(-SENT_MSGS);
   while (out.length && out[0]!.role !== "user") out = out.slice(1);
-  return out.map((m) => ({ role: m.role, content: m.content }));
+  const last = out.length - 1;
+  // Questions restées sans réponse (arrêt, erreur) : leurs pièces jointes n'ont pas été lues, elles repartent avec la dernière.
+  let first = last;
+  while (first > 0 && out[first - 1]!.role === "user") first--;
+  const unread = [...new Set(out.slice(Math.max(first, 0)).flatMap((m) => m.files ?? []))].slice(-5);
+  return out.map((m, i) => {
+    const old = i < out.length - FULL_MSGS;
+    const content = m.role === "assistant" && (old || m.local) ? shortReply(m) : m.content;
+    // Pièces jointes : envoyées avec la dernière question seulement (l'IA en a gardé des notes dans sa réponse).
+    if (i === last && unread.length) return { role: m.role, content, files: unread };
+    if (m.files?.length && i < first) {
+      const names = m.files.map((f) => f.split(/[\\/]/).pop()).join(", ");
+      return { role: m.role, content: `${content}\n[Pièce(s) jointe(s) déjà lue(s) : ${names}]` };
+    }
+    return { role: m.role, content };
+  });
+}
+
+// ───────────── clic droit sur une sélection ─────────────
+
+export type SelectionAction = "rephrase" | "shorten" | "fix" | "english" | "explain" | "other";
+export const SELECTION_ACTIONS: [SelectionAction, string][] = [
+  ["rephrase", "Reformuler (plus clair)"],
+  ["shorten", "Raccourcir"],
+  ["fix", "Corriger (orthographe et code Typst)"],
+  ["english", "Traduire en anglais"],
+  ["explain", "Expliquer ce passage"],
+  ["other", "Autre demande…"],
+];
+const SELECTION_ASK: Record<SelectionAction, string> = {
+  rephrase: "Reformule ce passage de « {file} » (lignes {a}–{b}) pour qu'il soit plus clair, sans changer le sens ni casser le code Typst :",
+  shorten: "Raccourcis ce passage de « {file} » (lignes {a}–{b}) en gardant l'essentiel et le code Typst :",
+  fix: "Corrige l'orthographe, la grammaire et le code Typst de ce passage de « {file} » (lignes {a}–{b}), sans rien changer d'autre :",
+  english: "Traduis en anglais ce passage de « {file} » (lignes {a}–{b}), en gardant le code Typst intact :",
+  explain: "Explique simplement ce que fait ce passage de « {file} » (lignes {a}–{b}), sans le modifier :",
+  other: "À propos de ce passage de « {file} » (lignes {a}–{b}) : ",
+};
+/** Plus long que cela, le passage est coupé (il est de toute façon dans le fichier joint). */
+export const SELECTION_MAX = 8000;
+
+/** Question envoyée à l'IA pour un passage sélectionné (le passage suit, entre ```). */
+export function selectionQuestion(a: SelectionAction, s: { file: string; text: string; line1: number; line2: number }, tr: (k: string, v: Record<string, string | number>) => string): string {
+  const head = tr(SELECTION_ASK[a], { file: s.file, a: s.line1, b: s.line2 });
+  const body = s.text.length > SELECTION_MAX ? s.text.slice(0, SELECTION_MAX) + "\n…" : s.text;
+  return `${head}\n\`\`\`typst\n${body}\n\`\`\`${a === "other" ? "\n" : ""}`;
 }
 
 /** Change l'état d'une modification proposée (message n° `msg` de la discussion, `count` modifications en tout). */
@@ -193,6 +435,21 @@ export function setEditState(data: AiChats, id: string, msg: number, edit: numbe
       return { ...c, msgs };
     }),
   };
+}
+
+/** Note de quoi annuler la modification n° `edit` du message n° `msg` (juste avant de l'appliquer). */
+export function setUndo(data: AiChats, id: string, msg: number, edit: number, undo: UndoInfo | null): AiChats {
+  return { ...data, chats: data.chats.map((c) => (c.id !== id || !c.msgs[msg] ? c : { ...c, msgs: c.msgs.map((m, i) => {
+    if (i !== msg) return m;
+    const list = Array.from({ length: Math.max(m.undo?.length ?? 0, edit + 1) }, (_, k) => m.undo?.[k] ?? null);
+    list[edit] = undo;
+    return { ...m, undo: list };
+  }) })) };
+}
+
+/** Range le résultat de la compilation d'essai des modifications du message n° `msg`. */
+export function setChecks(data: AiChats, id: string, msg: number, checks: (EditCheck | undefined)[]): AiChats {
+  return { ...data, chats: data.chats.map((c) => (c.id !== id || !c.msgs[msg] ? c : { ...c, msgs: c.msgs.map((m, i) => (i === msg ? { ...m, checks } : m)) })) };
 }
 
 /** Retire le dernier message s'il s'agit d'une erreur (avant de réessayer). */

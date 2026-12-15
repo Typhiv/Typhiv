@@ -341,6 +341,14 @@ fn listes_de_modeles_des_services_d_ia() {
     let openai = json!({"data": [{"id": "z-model"}, {"id": "a-model"}, {"id": "a-model"}, {"object": "model"}]});
     assert_eq!(parse_models(Kind::Openai, &openai), vec!["a-model", "z-model"]);
     assert_eq!(parse_models(Kind::Claude, &openai), vec!["a-model", "z-model"]);
+    // Liste réelle de NVIDIA (15.12.2026) : seuls restent les modèles qui savent discuter.
+    let nvidia = ["bigcode/starcoder2-15b", "fastino/gliner2-pii", "google/gemma-3-12b-it", "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro", "nvidia/ai-synthetic-video-detector", "nvidia/embed-qa-4",
+        "nvidia/ising-calibration-1.5-31b", "nvidia/llama-3.1-nemoguard-8b-topic-control", "nvidia/llama-3.1-nemotron-safety-guard-8b-v3", "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1", "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-content-safety", "nvidia/nemotron-3.5-decision-8b", "nvidia/nemotron-3.5-embed-8b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nvclip", "nvidia/riva-translate-4b-instruct-v2",
+        "perplexity-ai/pplx-decider-v1.3", "qwen/qwen4-35b-a3b", "snowflake/arctic-embed-l", "z-ai/glm-5.3-flash"];
+    let v = serde_json::json!({ "data": nvidia.iter().map(|m| serde_json::json!({ "id": m })).collect::<Vec<_>>() });
+    assert_eq!(parse_models(Kind::Openai, &v), vec!["google/gemma-3-12b-it", "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro", "nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b", "z-ai/glm-5.3-flash"]);
+    for ok in ["gpt-5-mini", "deepseek-chat", "grok-4", "openai/gpt-oss-120b", "mistral-small-latest"] { assert!(typhive_core::ai::can_chat(ok), "{ok}"); }
     // Réponses inattendues : liste vide, jamais de plantage
     for v in [json!(null), json!([]), json!({"models": "x"}), json!({"data": {"id": 1}}), json!("texte")] {
         for k in [Kind::Gemini, Kind::Ollama, Kind::Openai, Kind::Claude] {

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ open: [] as unknown[] }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(async () => dialogs.open.shift() ?? null), save: vi.fn(async () => null) }));
+vi.mock("./dialog", () => ({ open: vi.fn(async () => dialogs.open.shift() ?? null), save: vi.fn(async () => null) }));
 
 import { api } from "../api";
 import { movePinnedFolder, openProjectAt, pinPickedFolder, togglePinFolder, unpinFolder } from "../actions";

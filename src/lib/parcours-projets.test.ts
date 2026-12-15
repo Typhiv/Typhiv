@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ open: [] as unknown[], save: [] as unknown[] }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({
+vi.mock("./dialog", () => ({
   open: vi.fn(async () => dialogs.open.shift() ?? null),
   save: vi.fn(async () => dialogs.save.shift() ?? null),
 }));

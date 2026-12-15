@@ -16,7 +16,8 @@ function keyName(e: Pick<KeyboardEvent, "key" | "code">): string {
 
 /** Transforme un évènement clavier en « Ctrl+Alt+1 », ou null si seule une touche modificatrice est pressée. */
 export function combo(e: Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): string | null {
-  if (["Control", "Alt", "Shift", "Meta", "AltGraph"].includes(e.key)) return null;
+  // Choisir une suggestion dans une liste (nom d'un contact…) envoie une « touche » sans nom : ce n'est pas un raccourci.
+  if (!e.key || !e.code || ["Control", "Alt", "Shift", "Meta", "AltGraph"].includes(e.key)) return null;
   const parts: string[] = [];
   if (e.ctrlKey) parts.push("Ctrl");
   if (e.metaKey) parts.push("Cmd");

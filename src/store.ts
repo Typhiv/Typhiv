@@ -8,7 +8,7 @@ import type { AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, G
 export type View = "both" | "code" | "preview";
 export interface Notice {
   id: string;
-  kind: "invitation" | "commits" | "claim" | "reminder" | "topic" | "mention";
+  kind: "invitation" | "org-invitation" | "commits" | "claim" | "reminder" | "topic" | "mention";
   title: string;
   detail: string;
   time: string;
@@ -79,9 +79,11 @@ export interface Toast {
 }
 
 export type Modal =
-  | { type: "prompt"; title: string; label: string; initial: string; confirm: string; resolve: (v: string | null) => void }
+  | { type: "prompt"; title: string; label: string; initial: string; confirm: string; folders?: string[]; folder?: string; resolve: (v: string | null, folder?: string) => void }
   | { type: "confirm"; title: string; message: string; confirm: string; cancel?: string; danger: boolean; resolve: (v: boolean) => void }
   | { type: "choice"; title: string; message: string; options: ChoiceOption[]; resolve: (v: string | null) => void }
+  /** Choisir un fichier du projet ; `resolve("")` : « Importer… », `null` : rien. */
+  | { type: "pick-file"; title: string; files: string[]; resolve: (v: string | null) => void }
   /** thenDelete : dépôt à supprimer juste après la connexion (« owner/nom ») */
   | { type: "login"; extra?: ExtraAccess; thenDelete?: string }
   /** Créer une sous-équipe (`sub` absent) ou la modifier ; `parent` : contenante proposée. */
@@ -143,6 +145,8 @@ interface State {
   tour: number | null;
   /** Menu de correction ouvert sur un mot souligné. */
   spellMenu: { root: string; path: string; from: number; to: number; word: string; lang: SpellLang; x: number; y: number; grammar?: Fault["grammar"] } | null;
+  /** Clic droit sur un passage sélectionné : menu « Demander à l'IA ». */
+  aiMenu: { root: string; file: string; text: string; line1: number; line2: number; x: number; y: number } | null;
   grammarFaults: Record<string, Fault[]>;
   /** Mots du dictionnaire du projet : dossier → langue → mots. */
   projectWords: Record<string, Record<string, string[]>>;
@@ -196,6 +200,7 @@ export const useStore = create<State>(() => ({
   outbox: [],
   tour: null,
   spellMenu: null,
+  aiMenu: null,
   grammarFaults: {},
   projectWords: {},
   user: null,
@@ -303,11 +308,20 @@ export const askText = (o: { title: string; label: string; initial?: string; con
     useStore.setState({ modal: { type: "prompt", title: o.title, label: o.label, initial: o.initial ?? "", confirm: o.confirm ?? "Valider", resolve } }),
   );
 
+/** Comme `askText`, avec en plus le dossier où ranger (« » = racine du projet). `folder` : celui proposé au départ. */
+export const askNameIn = (o: { title: string; label: string; confirm: string; folders: string[]; folder: string }) =>
+  new Promise<{ name: string; dir: string } | null>((resolve) =>
+    useStore.setState({ modal: { type: "prompt", initial: "", ...o, resolve: (v, dir) => resolve(v === null ? null : { name: v, dir: dir ?? o.folder }) } }),
+  );
+
 export interface ChoiceOption { id: string; label: string; kind?: "primary" | "plain" | "ghost" | "danger" }
 
 /** Question à plusieurs réponses. `null` si la fenêtre est fermée sans choisir (Échap, clic à côté). */
 export const askChoice = (o: { title: string; message: string; options: ChoiceOption[] }) =>
   new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "choice", ...o, resolve } }));
+
+export const askFile = (o: { title: string; files: string[] }) =>
+  new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "pick-file", ...o, resolve } }));
 
 export const askConfirm =(o: { title: string; message: string; confirm?: string; cancel?: string; danger?: boolean }) =>
   new Promise<boolean>((resolve) =>

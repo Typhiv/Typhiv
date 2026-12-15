@@ -14,7 +14,7 @@ beforeEach(() => {
   };
 });
 
-const s: Session = { tabs: ["main.typ", "a.typ"], active: "a.typ", compileMode: "current", view: "code", collapsed: ["old"], selectedDir: "old" };
+const s: Session = { tabs: ["main.typ", "a.typ"], active: "a.typ", compileMode: "current", view: "code" };
 
 describe("session", () => {
   it("is restored per folder", () => {
@@ -32,8 +32,6 @@ describe("session", () => {
     const r = restorable(s, new Set(["main.typ"]));
     expect(r.tabs).toEqual(["main.typ"]);
     expect(r.active).toBe("main.typ");
-    expect(r.collapsed).toEqual([]);
-    expect(r.selectedDir).toBe("");
   });
   it("keeps only the most recent projects", () => {
     for (let i = 0; i < 40; i++) saveSession(`/p${i}`, s);

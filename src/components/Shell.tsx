@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, showNews, copyToEdit, openContacts, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, saveSettingsPatch, switchAccount, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, showNews, copyToEdit, openContacts, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, refreshRecent, saveSettingsPatch, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
+import { onTemplatesChanged } from "../lib/template-watch";
 import { api, type GitStatus, type TemplateInfo } from "../api";
 import { gitSignal } from "../lib/git-signal";
 import { activityTitle, SLOW_MS, useGitJobs, visibleGitJobs } from "../lib/git-activity";
@@ -13,10 +14,12 @@ import { PinnedSection } from "./PinnedMenu";
 import { PINNED_FILES_PREF, PINNED_PREF, isPinned, pinnedFileLabel, pinnedFiles, pinnedFolders, pinnedLabels } from "../lib/pinned";
 import { RailButton } from "./Rail";
 import { Avatar, Btn, cx } from "./ui";
+import { AccountSelect } from "./AccountSelect";
 import { panelAllowed } from "../lib/readonly";
 import { currentLang, t, type UiLang } from "../i18n";
-import { answerInvitation, dismissNotice, fetchNewVersions, pollNotifications } from "../notifications";
+import { answerInvitation, dismissNotice, fetchNewVersions, orgInvitationUrl, pollNotifications } from "../notifications";
 import { translateDiag, translateHint } from "../lib/typst-errors";
+import { applyQuickFix, explainError, fixesFor, fixLabel } from "../actions/fixes";
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
@@ -205,6 +208,8 @@ export function NoticesPanel() {
                 <Btn kind="primary" onClick={() => void answerInvitation(n, true)}>Accepter</Btn>
                 <Btn onClick={() => void answerInvitation(n, false)}>Refuser</Btn>
               </>
+            ) : n.kind === "org-invitation" ? (
+              <Btn kind="primary" onClick={() => { if (n.org) void openExternal(orgInvitationUrl(n.org)); }}>Répondre sur GitHub</Btn>
             ) : n.kind === "reminder" ? (
               <>
                 <Btn kind="primary" onClick={() => { const { org, reminderId } = n; if (org && reminderId) void changeReminder(org, n.sub ?? null, { kind: "set_done", id: reminderId, done: true }).then((ok) => ok && dismissNotice(n.id)); }}>✓ C'est fait</Btn>
@@ -286,7 +291,13 @@ export function ProblemsPanel() {
   const root = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const p = useStore((s) => (root ? s.projects[root] : undefined));
   const open = useStore((s) => s.problemsOpen);
+  const aiOn = useStore((s) => s.settings.prefs["aiEnabled"] === true);
   if (!open || !p || !root) return null;
+  // Première correction sûre de chaque erreur, si le texte du fichier est connu (onglet déjà ouvert).
+  const fixes = p.compile.diagnostics.map((d) => {
+    const text = d.file ? p.buffers[d.file] : undefined;
+    return d.file && text !== undefined ? fixesFor(root, d.file, text, [d])[0]![0] : undefined;
+  });
   const go = async (file: string | null, line: number, column: number) => {
     const { openFile } = await import("../actions");
     const { editors } = await import("../lib/bridge");
@@ -298,7 +309,8 @@ export function ProblemsPanel() {
     <div className="max-h-48 overflow-auto border-t border-line bg-pane">
       {p.compile.diagnostics.length === 0 && <div className="px-3 py-2 text-dim">Aucun problème.</div>}
       {p.compile.diagnostics.map((d, i) => (
-        <button key={i} onClick={() => void go(d.file, d.line, d.column)} className="flex w-full gap-2 px-3 py-1 text-left hover:bg-raise">
+        <div key={i} className="group flex items-start hover:bg-raise">
+        <button onClick={() => void go(d.file, d.line, d.column)} className="flex min-w-0 flex-1 gap-2 px-3 py-1 text-left">
           <span className={d.severity === "error" ? "text-bad" : "text-warn"}>{d.severity === "error" ? "✖" : "⚠"}</span>
           <span className="min-w-0 flex-1" data-no-i18n>
             {ui.diag(d.message).text}
@@ -307,6 +319,11 @@ export function ProblemsPanel() {
           </span>
           <span className="font-mono text-[11px] text-dim">{d.file}:{d.line}</span>
         </button>
+        {fixes[i] && d.file && <button className="mr-2 mt-1 shrink-0 rounded bg-pane px-1.5 text-[11px] text-ok hover:underline" data-fix data-no-i18n
+          title={t("Corriger en un clic, sans IA ni internet (Ctrl+Z pour annuler)")} onClick={() => void applyQuickFix(root, d.file!, p.buffers[d.file!]!, fixes[i]!)}>🔧 {fixLabel(fixes[i]!)}</button>}
+        {aiOn && <button className="mr-2 mt-1 shrink-0 rounded bg-pane px-1.5 text-[11px] text-acc hover:underline" data-explain
+          title="Mode débogage Typst : l'IA explique cette erreur simplement et propose la correction" onClick={() => void explainError(root, d)}>🐞 Expliquer</button>}
+        </div>
       ))}
     </div>
   );
@@ -333,7 +350,6 @@ export function Banners() {
 /** Carte de connexion GitHub de la page d'accueil : la session reste enregistrée sur cet ordinateur jusqu'à la déconnexion. */
 function GithubCard() {
   const user = useStore((s) => s.user);
-  const accounts = useStore((s) => s.accounts);
   if (!user) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-pane p-3" data-testid="welcome-github">
@@ -352,10 +368,7 @@ function GithubCard() {
         <div className="truncate" data-no-i18n>{user.name}</div>
         <div className="text-[11px] text-dim"><span data-no-i18n>@{user.login}</span> · Connecté à GitHub</div>
       </div>
-      <select value={user.login} onChange={(e) => e.target.value === "__add" ? useStore.setState({ modal: { type: "login" } }) : void switchAccount(e.target.value)} className="max-w-[200px] px-1 py-1 text-[12px]" aria-label="Changer de compte GitHub">
-        {accounts.map((a) => <option key={a.login} value={a.login} data-no-i18n>{a.name !== a.login ? `${a.name} (@${a.login})` : `@${a.login}`}</option>)}
-        <option value="__add">Ajouter un autre compte…</option>
-      </select>
+      <AccountSelect />
       <Btn kind="ghost" title="Efface ce compte de cet ordinateur (les autres comptes restent connectés)" onClick={() => void githubLogout(user.login)}>Déconnexion</Btn>
     </div>
   );
@@ -370,6 +383,15 @@ export function Welcome() {
   const [tpls, setTpls] = useState<TemplateInfo[]>([]);
   const online = useStore((s) => s.online);
   const load = () => api.templateList().then(setTpls).catch(() => {});
+  // Un projet supprimé (dans l'Explorateur, par exemple) quitte la liste : à l'ouverture de l'accueil, et au retour dans Typhive.
+  useEffect(() => {
+    const look = () => void refreshRecent();
+    look();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, []);
+  // Supprimé, renommé ou copié depuis n'importe quelle fenêtre : la liste est relue aussitôt.
+  useEffect(() => onTemplatesChanged(() => void load()), []);
   useEffect(() => {
     let alive = true;
     api.templateList().then((l) => alive && setTpls(l)).catch(() => {});

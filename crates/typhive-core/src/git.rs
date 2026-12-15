@@ -17,6 +17,9 @@ use crate::error::{Error, Result};
 #[path = "git_claims.rs"]
 mod claims;
 pub use claims::{same_person, Claim, Claims, CLAIMS_BRANCH};
+#[path = "git_repair.rs"]
+mod repair;
+pub use repair::{Repaired, GITHUB_MAX_FILE, REPAIR_BACKUP, STALE_LOCK};
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FileStatus {
@@ -272,11 +275,14 @@ impl Git {
                 }
             }
         }
-        let out = self
-            .command(network)
-            .args(args)
-            .output()
-            .map_err(|e| Error::Git(format!("Impossible de lancer git ({e}). Git est-il installé ?")))?;
+        let launch = || {
+            self.command(network).args(args).output().map_err(|e| Error::Git(format!("Impossible de lancer git ({e}). Git est-il installé ?")))
+        };
+        let mut out = launch()?;
+        // Verrou resté après une coupure de courant : enlevé s'il est vieux, puis on recommence une fois.
+        if !out.status.success() && self.clear_stale_lock(&String::from_utf8_lossy(&out.stderr)) {
+            out = launch()?;
+        }
         Ok((
             out.status.success(),
             String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -347,15 +353,18 @@ impl Git {
     // ───────────── index et commits ─────────────
 
     pub fn stage(&self, paths: &[String]) -> Result<()> {
+        if let Some(p) = paths.iter().find(|p| std::fs::metadata(self.root.join(p)).map(|m| m.is_file() && m.len() > GITHUB_MAX_FILE).unwrap_or(false)) {
+            return Err(Error::Git(format!("« {p} » dépasse 100 Mo : GitHub le refuserait, il ne peut pas entrer dans une version.")));
+        }
         let mut args = vec!["add", "--"];
         args.extend(paths.iter().map(|s| s.as_str()));
         self.run(&args)?;
         Ok(())
     }
 
-    pub fn stage_all(&self) -> Result<()> {
-        self.run(&["add", "-A"])?;
-        Ok(())
+    /// Prépare tout ce qui a changé, sauf les fichiers que GitHub refuserait (plus de 100 Mo) : ceux-là sont renvoyés.
+    pub fn stage_all(&self) -> Result<Vec<String>> {
+        self.stage_all_below(GITHUB_MAX_FILE)
     }
 
     pub fn unstage(&self, paths: &[String]) -> Result<()> {
@@ -673,6 +682,7 @@ impl Git {
         // dans l'écran de résolution de conflit.
         let upstream = self.run(&["rev-parse", "--abbrev-ref", "@{upstream}"])?.trim().to_string();
         no_option(&upstream)?;
+        self.protect_left_out(&upstream)?;
         let title = format!("Fusion des changements de GitHub ({})", upstream.strip_prefix("origin/").unwrap_or(&upstream));
         let (ok, out, err) = self.exec(&["merge", "--no-edit", "-m", &title, &upstream], false)?;
         if ok {
@@ -872,7 +882,7 @@ const RULES: &[Rule] = &[
     Rule { any: &["rate limit", "secondary rate"], not: &[], friendly: "GitHub limite temporairement le nombre de requêtes : patientez quelques minutes puis réessayez." },
     Rule { any: &["Could not read from remote repository"], not: &[], friendly: "Impossible de lire le dépôt en ligne : vérifiez l'adresse du dépôt, vos droits d'accès et votre connexion à GitHub." },
     Rule { any: &["protected branch", "GH006"], not: &[], friendly: "Cette branche est protégée sur GitHub : l'envoi direct est refusé. Passez par une demande de fusion (pull request) sur le site." },
-    Rule { any: &["exceeds GitHub's file size limit", "GH001", "this exceeds GitHub"], not: &[], friendly: "Un fichier dépasse la taille maximale acceptée par GitHub (100 Mo). Retirez-le du projet ou réduisez-le (Outils → Alléger les grosses images)." },
+    Rule { any: &["exceeds GitHub's file size limit", "GH001", "this exceeds GitHub"], not: &[], friendly: "Une de vos versions contient un fichier de plus de 100 Mo : GitHub refuse tout l'envoi, même si vous supprimez ce fichier maintenant. Cliquez sur « Réparer l'envoi » : il sera retiré de vos versions, mais gardé dans votre dossier." },
     Rule { any: &["non-fast-forward", "Updates were rejected", "fetch first", "tip of your current branch is behind", "stale info"], not: &[],
         friendly: "GitHub a refusé l'envoi : le dépôt en ligne contient des versions que vous n'avez pas encore. Cliquez sur « Récupérer », puis renvoyez." },
     // Refus décidé par le dépôt distant (règle, protection, crochet) : ce n'est pas un problème de « Récupérer ».
@@ -893,7 +903,7 @@ const RULES: &[Rule] = &[
         friendly: "GitHub rencontre un problème temporaire (ou la connexion a été coupée) : réessayez dans un instant." },
     Rule { any: &["not a git repository"], not: &[], friendly: "Ce dossier n'est pas suivi par Git : initialisez Git d'abord." },
     Rule { any: &["nothing to commit", "no changes added to commit"], not: &[], friendly: "Il n'y a rien à enregistrer : aucun fichier n'a changé." },
-    Rule { any: &["index.lock"], not: &[], friendly: "Un autre programme utilise ce dépôt Git en ce moment : patientez quelques secondes puis réessayez." },
+    Rule { any: &["index.lock", ".lock': File exists"], not: &[], friendly: "Un autre programme utilise ce dépôt Git en ce moment, ou un verrou est resté après une coupure. Réessayez dans quelques minutes : Typhive enlève tout seul un verrou oublié depuis plus de 10 minutes." },
 ];
 
 /// Texte brut de Git → message clair en français. Le texte d'origine de Git est conservé après `\n--\n`
@@ -1063,7 +1073,7 @@ mod tests {
             ("! [rejected] main -> main (fetch first)\nerror: failed to push some refs to 'https://github.com/a/b.git'", "GitHub a refusé l'envoi"),
             ("error: failed to push some refs\nhint: Updates were rejected because the tip of your current branch is behind", "GitHub a refusé l'envoi"),
             ("remote: error: GH006: Protected branch update failed for refs/heads/main.", "branche est protégée"),
-            ("remote: error: File big.pdf is 120.00 MB; this exceeds GitHub's file size limit of 100.00 MB", "dépasse la taille maximale"),
+            ("remote: error: File big.pdf is 120.00 MB; this exceeds GitHub's file size limit of 100.00 MB", "Réparer l'envoi"),
             ("Auto-merging a.typ\nCONFLICT (content): Merge conflict in a.typ\nAutomatic merge failed; fix conflicts", "mêmes lignes"),
             ("Author identity unknown\n*** Please tell me who you are.", "pas encore configurés"),
             ("fatal: The current branch main has no upstream branch.", "pas encore publiée"),

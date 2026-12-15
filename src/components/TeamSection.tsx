@@ -1,8 +1,8 @@
 // Équipes : le résumé de la page d'accueil (une carte par organisation, le reste est dans TeamsPage.tsx), et les blocs
 // « projets », « rappels », « discussions » d'une équipe ou d'une sous-équipe, utilisés par la page « Équipes ».
 import { useEffect, useMemo, useState } from "react";
-import type { Team, TeamRepo } from "../api";
-import { cancelOutbox, changeReminder, loadTeams, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
+import type { SubTeam, Team, TeamRepo } from "../api";
+import { cancelOutbox, changeReminder, giveProject, loadTeams, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
 import { currentLang, t } from "../i18n";
 import { allSpaces, isUnread, unreadCount, type Seen, type Space, type SpaceView } from "../lib/discussions";
 import { applyReminders, applyTopics, pendingTopics, type ShownReminder, type ShownTopic } from "../lib/outbox";
@@ -15,7 +15,6 @@ import { Avatar, Btn, cx, timeAgo } from "./ui";
 
 export const CREATE_TEAM_URL = "https://github.com/account/organizations/new?plan=free";
 /** Projets récents montrés par organisation sur la page d'accueil. */
-const HOME_PROJECTS = 3;
 
 /** Discussions non lues d'une organisation, dans les espaces qui concernent la personne. */
 export const teamUnread = (seen: Seen, team: Team) => allSpaces([team]).reduce((n, s) => n + unreadCount(seen, s), 0);
@@ -36,7 +35,7 @@ export function TeamSections() {
     <Section prefKey="welcomeTeamsOpen" title="Équipes" count={data.teams.length || undefined}
       right={<button className="text-[11px] text-dim hover:text-fg" title="Organigramme, membres, projets, rappels et discussions" onClick={() => openTeams()}>Tout voir →</button>}>
       {!data.teams.length ? <NoTeam error={data.error} /> : (
-        <div className="space-y-3">
+        <div className="space-y-1.5">
           {data.error && <div className="text-[12px] text-warn">{online ? "Impossible de relire les équipes sur GitHub : voici la dernière liste connue." : "Hors ligne : voici la dernière liste connue des équipes."}</div>}
           {data.teams.map((team) => <TeamSummary key={team.login} team={team} />)}
         </div>
@@ -66,17 +65,15 @@ function TeamSummary({ team }: { team: Team }) {
   const due = dueReminders([team], todayIso()).length;
   return (
     <div className="rounded-lg border border-line bg-pane">
-      <button onClick={() => openTeams(team.login)} className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left hover:bg-raise">
-        <Avatar size={34} src={team.avatar_url} name={team.login} />
+      <button onClick={() => openTeams(team.login)} title="Ouvrir cette équipe : projets, membres, rappels, discussions et modèles" className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-raise">
+        <Avatar size={26} src={team.avatar_url} name={team.login} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-medium" data-no-i18n>{team.login}</span>
-          <span className="block text-[11px] text-dim" data-no-i18n>{countTeams((team.subteams ?? []).length)} · {countProjects(team.repos.length)}</span>
         </span>
         {due > 0 && <span className="rounded bg-warn/20 px-1.5 py-0.5 text-[11px] text-warn" data-no-i18n>{due === 1 ? t("📌 1 rappel proche") : t("📌 {n} rappels proches", { n: due })}</span>}
         {unread > 0 && <span className="rounded bg-acc/15 px-1.5 py-0.5 text-[11px] text-acc" data-no-i18n>{unread === 1 ? t("💬 1 non lue") : t("💬 {n} non lues", { n: unread })}</span>}
         <span className="text-dim" aria-hidden>→</span>
       </button>
-      {team.repos.length > 0 && <div className="border-t border-line px-1 py-1">{team.repos.slice(0, HOME_PROJECTS).map((r) => <RepoRow key={r.full_name} repo={r} />)}</div>}
     </div>
   );
 }
@@ -157,7 +154,7 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
             : "Aucun projet visible pour le moment. Créez-en un ci-dessous. Si l'équipe a déjà des projets, un administrateur doit peut-être autoriser Typhive dans les réglages de l'équipe sur GitHub (« Third-party access »)."}
         </div>
       ) : (
-        space.repos.map((r) => <RepoRow key={r.full_name} repo={r} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} />)
+        space.repos.map((r) => <RepoRow key={r.full_name} repo={r} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />)
       )}
       <div className="mt-2 flex flex-wrap gap-2">
         <Btn onClick={() => useStore.setState({ modal: { type: "welcome-new", team: team.login, ...(space.sub ? { sub: space.sub } : {}) } })}>
@@ -165,6 +162,9 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
         </Btn>
         {sub && <GiveProject team={team} sub={sub} />}
       </div>
+      {!space.sub && (
+        <p className="mt-2 text-[11px] text-dim">Sur GitHub, vous verrez aussi des dépôts nommés « typhive-equipe » : ce ne sont pas des projets. Typhive y range les rappels, les discussions et les modèles de l'équipe. Ne les supprimez pas.</p>
+      )}
       {readOnly && (
         <p className="mt-2 text-[11px] text-dim">
           « lecture seule » : vous pouvez ouvrir ce projet, le lire et produire le PDF, mais pas le modifier. Pour que tous les membres puissent modifier tous les projets, un administrateur règle « Base permissions » sur « Write » dans les réglages de l'équipe sur GitHub.{" "}
@@ -176,8 +176,12 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
 }
 
 /** `from` : la sous-équipe dont un administrateur peut retirer le projet. */
-function RepoRow({ repo, from }: { repo: TeamRepo; from?: { org: string; sub: string } }) {
+function RepoRow({ repo, from, team }: { repo: TeamRepo; from?: { org: string; sub: string }; /** page de l'équipe entière : dire à quelles sous-équipes le projet est confié */ team?: Team }) {
   const [busy, setBusy] = useState(false);
+  const online = useStore((s) => s.online);
+  const has = (s: SubTeam) => s.repos.some((x) => x.toLowerCase() === repo.full_name.toLowerCase());
+  const given = (team?.subteams ?? []).filter(has);
+  const free = team?.owner && online ? team.subteams.filter((s) => !has(s)) : [];
   const small = "px-1.5 text-[11px] text-dim opacity-0 hover:text-fg group-hover:opacity-100 focus:opacity-100";
   const go = () => { setBusy(true); void openTeamProject(repo).finally(() => setBusy(false)); };
   return (
@@ -187,7 +191,16 @@ function RepoRow({ repo, from }: { repo: TeamRepo; from?: { org: string; sub: st
         {!repo.can_write && <span className="ml-2 rounded bg-line px-1 text-[10px] text-dim" title="Vous pouvez l'ouvrir, le lire et produire le PDF, mais pas le modifier">lecture seule</span>}
         {repo.description && <span className="ml-2 text-[11px] text-dim" data-no-i18n>{repo.description}</span>}
         {repo.pushed_at && <span className="ml-2 text-[10px] text-dim">{timeAgo(repo.pushed_at)}</span>}
+        {given.map((s) => <span key={s.slug} className="ml-2 rounded-full bg-acc/15 px-1.5 py-0.5 text-[10px] text-acc" title={t("Confié à la sous-équipe « {name} »", { name: s.name })} data-no-i18n>👥 {s.name}</span>)}
+        {!!team?.subteams.length && !given.length && <span className="ml-2 text-[10px] text-dim">confié à aucune sous-équipe</span>}
       </button>
+      {team && free.length > 0 && (
+        <select value="" disabled={busy} aria-label={t("Confier « {name} » à une sous-équipe", { name: repo.name })} className="max-w-[130px] py-0.5 text-[11px]"
+          onChange={(e) => { const slug = e.target.value; if (!slug) return; setBusy(true); void giveProject(team.login, slug, repo.full_name, true).finally(() => setBusy(false)); }}>
+          <option value="">Confier à…</option>
+          {free.map((s) => <option key={s.slug} value={s.slug} data-no-i18n>{s.name}</option>)}
+        </select>
+      )}
       {repo.can_admin && <button className={small} title="Changer le nom du projet sur GitHub, et celui de votre copie" onClick={() => void renameTeamProject(repo)}>Renommer</button>}
       {repo.local_path && <button className={small} title="Le range ailleurs sur l'ordinateur ; rien ne change sur GitHub" onClick={() => void moveProject(repo.local_path!)}>Déplacer</button>}
       {from && <button className={small} title="Le projet reste dans l'équipe" onClick={() => void takeProject(from.org, from.sub, repo.full_name)}>Retirer</button>}

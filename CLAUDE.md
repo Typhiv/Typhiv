@@ -15,7 +15,8 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
 - L'**assistant IA** (demandé par l'utilisateur) reste **facultatif et désactivé par défaut** : il ne lit que les fichiers texte
   du projet ouvert, ses modifications ne s'appliquent qu'après « Accepter » (une par une ou toutes), et ses clés vont dans
   le trousseau du système (jamais dans le dépôt). Consignes par projet : fichier `consignes-ia.md` à la racine du projet.
-  Garder ce module léger : un appel HTTP par question, sans nouvelle dépendance.
+  Garder ce module léger, sans nouvelle dépendance. À la demande de l'utilisateur (fonctionnement de DBV), l'IA consulte le projet par étapes :
+  plusieurs appels par question (12 au plus), réglable (préférence `aiAgent` ; décochée : un seul appel par question).
 - Des tests **réels et sérieux** pour chaque changement (pas de version « vite fait »).
 - Ne jamais mettre de clé, jeton ou mot de passe dans le dépôt (`*.key` est ignoré par Git).
 
@@ -57,10 +58,47 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
   Page « Équipes » (organigramme, membres, teams fermées) et projets en lecture seule (`src/lib/readonly.ts`) : testés contre un faux serveur, pas contre un vrai GitHub.
   Outils d'administrateur (`org_admin.rs`, autorisation `admin:org`), renommage sur GitHub et choix automatique du compte : testés contre un faux serveur seulement ; déplacement vers un autre disque jamais essayé avec un vrai second disque.
   Modèles d'équipe et de sous-équipe (`team_templates.rs`, dossier `modeles/` du dépôt de l'espace) : testés contre un faux serveur seulement. L'ancienne version (activation, propositions, éditeurs) a été retirée à la demande de l'utilisateur : rester simple.
+  Les modèles sont gérés seulement par les administrateurs et, pour une sous-équipe, ses responsables (« maintainer » GitHub, `team_templates::manages`) ; tous les membres les utilisent.
   Vu sur le vrai GitHub (0.3.6, décembre 2026) : créer un dépôt avec `team_id` est refusé à un simple membre ; créer le dépôt, puis `grant_team` (voir `team::ensure_space`).
 - Toute nouvelle commande Tauri qui reçoit `rootPath` se range dans `src/lib/readonly.ts` (lecture ou écriture) : un test le vérifie.
+- Assistant IA : les modifications mal placées sont rattrapées avant affichage (`correctEdits` dans `src/lib/ai-edits.ts` :
+  autre fichier si le passage n'est que là, passage « à peu près » à ≥ 80 % de ressemblance) ; le LaTeX est signalé (`src/lib/latex-check.ts`).
+  Équivalents LaTeX → Typst donnés à l'IA : `MATH_LATEX_TO_TYPST` (ai.rs), chacun compilé par un test.
+  Règle de l'utilisateur : **toute proposition montrée doit compiler**. `onlyCompiling` / `makeTrial` (`src/lib/ai-check.ts`, `Engine::check`, n'abîme pas
+  l'aperçu) : sinon l'IA la refait (1 fois pour une demande courte, 3 sinon), puis elle est retirée (`dropped`, affiché avec l'erreur). Ne jamais afficher « ça compile » sans preuve
+  (fichier non utilisé par le document, ou erreur déjà là : `false` = pas vérifiable).
+  Guide « comment coder en Typst » : `typst_guide.rs` (pièges joints à chaque question, chapitres par l'outil `typst_guide`) ; chaque exemple est compilé par un test. Pièces jointes (PDF, images,
+  choisies par l'utilisateur, hors du projet) envoyées une seule fois avec leur question (`load_attachments`, `toSend`) : formats Gemini /
+  Claude / OpenAI / Ollama écrits d'après la documentation, jamais essayés contre les vrais services. Modèle léger automatique : `pickModel`.
+  Mode débogage 🐞 : `DEBUG_CASES` (ai.rs), chaque erreur et sa correction sont compilées par un test. « Arrêter » : `requestId` + `ai_stop`
+  (ferme la connexion ; le service peut quand même compter les jetons déjà utilisés). Fichiers lus au choix : `Scope` (ai.ts), `only_listed` (ai.rs).
+  Annuler une modification acceptée : `src/lib/ai-undo.ts` (ne touche à rien si l'endroit n'est pas certain).
+- IA, demande courte sur un texte (corriger, reformuler, traduire : `isQuickText`) : UN seul appel avec le fichier ouvert, des consignes courtes (`build_quick_system`) et peu de réflexion (`chat_quick`), jamais la boucle ;
+  faute inventée par l'IA (texte proposé déjà dans le fichier) : écartée, deux textes à l'envers : remis dans le bon sens ou redemandé à l'IA (`upsideDown`) ; passage introuvable : refait une fois ; modèle surchargé : `otherModel`.
+  L'utilisateur ne veut PAS de durée limite imposée à l'IA : optimiser, et ne montrer que ce qui s'applique et compile. « essai », « bonjour » (`isHello`) : rien du projet n'est envoyé ;
+  l'IA répond `OUTILS` si le texte n'y est pas, et la boucle reprend. Réglages de réflexion : acceptés par les vrais Gemini et NVIDIA (décembre 2026 : 1 à 7 s au lieu de 54 s) ; Claude jamais essayé. Durées réelles : lignes « PERF IA » du journal.
+- Débogage, dans cet ordre : `localRepair` (`src/actions/fixes.ts` : corrections en un clic essayées en mémoire, montrées seulement si TOUT le document compile),
+  puis une seule réponse rapide de l'IA (gardée si elle compile), puis les étapes. Essai d'une proposition : UNE compilation dans le cas courant
+  (`CompileOutput.files` dit quels fichiers Typst a lus) ; ne pas en rajouter, c'était plus long que la réponse de l'IA.
+- Réflexion réduite à chaque étape aussi (`send_light`) ; pleine réflexion (`deep`) seulement après une réponse sans proposition alors qu'une modification
+  était demandée (`wantsEdit`, `isRealAnswer`), ou après une proposition refusée. Vu avec le vrai NVIDIA : « j'ai ajouté le paragraphe » sans rien proposer.
+- Fenêtres de choix de fichier : passer par `src/lib/dialog.ts` (commande `file_dialog`), jamais par `@tauri-apps/plugin-dialog` : ce module plantait
+  sans répondre (« RecvError », vu chez l'utilisateur en décembre 2026, cause jamais trouvée).
+- IA par étapes : boucle `src/lib/ai-agent.ts`, outils `src/lib/ai-tools.ts` (aucun n'écrit : `propose_changes` produit les blocs habituels),
+  formats des services `crates/typhive-core/src/ai_agent.rs`, documentation Typst hors ligne `typst_docs.rs`, image d'une page `Engine::page_image`.
+  Un fichier non permis n'est jamais lu (`readable`). Service ou modèle sans outils : retour automatique à l'ancienne méthode (`toolsRefused`).
+  Formats écrits d'après la documentation, testés contre un faux serveur seulement. Adapté de DBV (MIT) : garder la mention dans `docs/licences-tierces.md`.
+- Corrections en un clic : `src/lib/quick-fix.ts` + `src/lib/quick-fix.cases.json` (chaque cas est compilé par `tests/quick_fix.rs`).
+- Présentation (F5) : `src/lib/page-loader.ts` prépare les pages voisines ; une préparation commencée n'est jamais jetée.
 - Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `cmd_projects::delete_entry`) ;
   si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille Windows / macOS / Linux jamais essayée par un test.
+- Fichiers de plus de 100 Mo (`git_repair.rs`) : laissés hors des versions (`.git/info/exclude`), « Réparer l'envoi » réécrit seulement les versions
+  pas encore envoyées et garde l'ancien historique sous `refs/typhive/avant-reparation`. Testé contre un faux serveur, pas contre un vrai GitHub.
+- Vitesse de compilation : `world.rs` garde entre deux compilations les fichiers inchangés (taille + date) et le texte déjà analysé (`Source::replace`).
+  Mesurer avant et après tout changement : `cargo run --release -p typhive-core --example vitesse -- <dossier> <fichier> [principal]`.
+- Invitations à une équipe (`github_org_invitations`) : annoncées dans la cloche, acceptées sur la page de GitHub ; testées contre un faux serveur seulement.
+- Listes « Mes modèles » : relues par `src/lib/template-watch.ts` ; toute nouvelle commande qui change ces modèles doit y être ajoutée.
+- Projets récents : la liste appartient au moteur (`recent_list` enlève les dossiers supprimés, `recent_change`) ; `save_settings` ignore `recent_projects`.
 - Réservations « ✋ je travaille dessus » : branche Git `typhive-claims`, jamais testée contre un vrai GitHub
   (une protection de branche pourrait en interdire la création).
 
@@ -71,7 +109,7 @@ zoom à deux doigts sur un vrai pavé tactile (testé seulement par calcul ; sou
 aperçus des modèles officiels (adresses `thumbnails/…-small.webp` vérifiées sur 3 modèles seulement),
 renommage qui ne change que la casse, vrai plein écran, rotation EXIF dans « Alléger les grosses images »,
 existence du dépôt `typhive-app/templates`, vitesse de démarrage réelle (WebView2),
-assistant IA contre les vrais services (Gemini, Ollama, Groq, OpenRouter, Claude : testés seulement contre un faux serveur ;
+assistant IA contre les vrais services (Ollama, Groq, OpenRouter, Claude : testés seulement contre un faux serveur ; Gemini et NVIDIA essayés en vrai en décembre 2026, sans pièce jointe ;
 noms de modèles par défaut écrits de mémoire, à vérifier en cas d'erreur 404).
 
 ## Livraison

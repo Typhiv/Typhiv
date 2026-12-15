@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { t } from "../i18n";
 import type { Panel } from "../store";
+import { GIT_ORANGE, GitLogo } from "./GitLogo";
 import { Icon, ICONS, cx } from "./ui";
 
 type RailKey = Panel | "home" | "teams" | "contacts" | "bell" | "theme" | "settings" | "help";
@@ -36,10 +37,10 @@ export function RailButton({ k, title, active, badge, icon, small, className, ..
 }) {
   const { name, color } = RAIL[k];
   return (
-    <button {...rest} title={title} aria-label={name} aria-pressed={active} className={cx("rail-btn", active && "is-active", className)}
-      style={{ "--c": color === null ? "var(--dim)" : `var(--team-${color})` } as React.CSSProperties}>
+    <button {...rest} title={title} aria-label={name} aria-pressed={active} className={cx("rail-btn", active && "is-active", k === "git" && "is-logo", className)}
+      style={{ "--c": k === "git" ? GIT_ORANGE : color === null ? "var(--dim)" : `var(--team-${color})` } as React.CSSProperties}>
       <span className="rail-tile">
-        {icon ?? <Icon d={ICONS[k as keyof typeof ICONS]} size={18} />}
+        {icon ?? (k === "git" ? <GitLogo size={20} /> : <Icon d={ICONS[k as keyof typeof ICONS]} size={18} />)}
         {!!badge && <span className="rail-badge" data-no-i18n>{badge > 99 ? "99+" : badge}</span>}
       </span>
       {!small && <span className="rail-name" data-no-i18n>{t(name)}</span>}

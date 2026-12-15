@@ -1,7 +1,7 @@
 // Renommer un projet partout d'un coup (dossier de l'ordinateur et dépôt GitHub), ou déplacer son dossier.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».) Le travail sur le disque et sur
 // GitHub est fait par le moteur (project_relocate), qui revient en arrière si l'une des deux parties échoue.
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg, type TeamRepo } from "../api";
 import { t } from "../i18n";

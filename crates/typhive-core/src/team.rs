@@ -574,6 +574,9 @@ pub struct People {
     /// Administrateurs de l'équipe (lus seulement pour un administrateur, comme la suite).
     #[serde(default)]
     pub admins: Vec<String>,
+    /// Responsables de chaque sous-équipe.
+    #[serde(default)]
+    pub managers: HashMap<String, Vec<String>>,
     /// Invitations envoyées, pas encore acceptées.
     #[serde(default)]
     pub invited: Vec<PendingMember>,
@@ -585,6 +588,11 @@ pub async fn fetch_people(gh: &GitHub, org: &str, slugs: &[String], owner: bool)
     let mut out = People { everyone: gh.org_people(org, None).await?, ..People::default() };
     for slug in slugs.iter().take(MAX_PEOPLE_TEAMS) {
         if let Ok(v) = gh.org_people(org, Some(slug)).await {
+            if owner && !v.is_empty() {
+                if let Ok(m) = gh.team_maintainers(org, slug).await {
+                    out.managers.insert(slug.clone(), m);
+                }
+            }
             out.subteams.insert(slug.clone(), v);
         }
     }

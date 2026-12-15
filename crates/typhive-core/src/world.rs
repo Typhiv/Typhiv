@@ -56,6 +56,78 @@ pub fn font_count() -> usize {
     shared().fonts.book().families().count()
 }
 
+// ───────────── mémoire des fichiers entre deux compilations ─────────────
+// Une compilation part toujours d'un « monde » neuf (l'ancien sert encore à l'aperçu affiché), mais relire sur le disque
+// toutes les images et tous les paquets à chaque lettre tapée coûtait bien plus que Typst lui-même (mesuré en décembre 2026 :
+// 200 ms pour 4 pages). On garde donc ici ce qui n'a pas changé. Idée reprise de DBV Typst Editor : réutiliser aussi le
+// texte déjà analysé, dont Typst ne réanalyse que le morceau modifié.
+
+/// Fichier lu, avec sa taille et sa date au moment de la lecture.
+struct Kept {
+    len: u64,
+    modified: std::time::SystemTime,
+    bytes: Bytes,
+}
+
+/// Au-delà, on repart de zéro : la mémoire reste bornée même après une longue journée sur de nombreux projets.
+const KEEP_MAX_BYTES: usize = 256 * 1024 * 1024;
+const KEEP_MAX_SOURCES: usize = 4000;
+
+#[derive(Default)]
+struct FileMemory {
+    /// Fichiers du projet et paquets personnels : repris seulement si taille et date n'ont pas bougé.
+    disk: HashMap<PathBuf, Kept>,
+    /// Paquets officiels (`@preview`) : une version publiée ne change jamais.
+    published: HashMap<FileId, Bytes>,
+    total: usize,
+}
+
+impl FileMemory {
+    fn make_room(&mut self, adding: usize) {
+        if self.total + adding > KEEP_MAX_BYTES {
+            *self = Self::default();
+        }
+        self.total += adding;
+    }
+}
+
+fn file_memory() -> std::sync::MutexGuard<'static, FileMemory> {
+    static M: OnceLock<std::sync::Mutex<FileMemory>> = OnceLock::new();
+    M.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Textes déjà analysés, par projet (dossier vide pour un paquet).
+type SourceMemory = HashMap<(PathBuf, FileId), Source>;
+fn source_memory() -> std::sync::MutexGuard<'static, SourceMemory> {
+    static M: OnceLock<std::sync::Mutex<SourceMemory>> = OnceLock::new();
+    M.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Lit un fichier du disque, ou reprend ce qu'on en a gardé s'il n'a pas changé.
+fn load_kept(root: &FsRoot, id: FileId) -> FileResult<Bytes> {
+    let stamp = || -> Option<(PathBuf, u64, std::time::SystemTime)> {
+        let path = root.resolve(id.vpath()).ok()?;
+        let m = std::fs::metadata(&path).ok().filter(|m| m.is_file())?;
+        Some((path, m.len(), m.modified().ok()?))
+    };
+    let Some((path, len, modified)) = stamp() else { return root.load(id.vpath()) };
+    if let Some(k) = file_memory().disk.get(&path).filter(|k| k.len == len && k.modified == modified) {
+        return Ok(k.bytes.clone());
+    }
+    let bytes = root.load(id.vpath())?;
+    // Écrit pendant qu'on le lisait, ou à l'instant (une seconde écriture pourrait porter la même date) : on ne le garde pas.
+    let settled = modified.elapsed().is_ok_and(|age| age > std::time::Duration::from_millis(50));
+    if settled && bytes.len() as u64 == len {
+        let mut m = file_memory();
+        if let Some(old) = m.disk.remove(&path) {
+            m.total -= old.bytes.len();
+        }
+        m.make_room(bytes.len());
+        m.disk.insert(path, Kept { len, modified, bytes: bytes.clone() });
+    }
+    Ok(bytes)
+}
+
 struct ProjectLoader {
     root: FsRoot,
     overlay: HashMap<String, String>,
@@ -68,9 +140,19 @@ impl FileLoader for ProjectLoader {
                 if let Some(text) = self.overlay.get(id.vpath().get_without_slash()) {
                     return Ok(Bytes::new(text.clone().into_bytes()));
                 }
-                self.root.load(id.vpath())
+                load_kept(&self.root, id)
             }
-            VirtualRoot::Package(spec) => shared().packages.obtain(spec)?.load(id.vpath()),
+            VirtualRoot::Package(spec) if spec.namespace == "preview" => {
+                if let Some(b) = file_memory().published.get(&id) {
+                    return Ok(b.clone());
+                }
+                let bytes = shared().packages.obtain(spec)?.load(id.vpath())?;
+                let mut m = file_memory();
+                m.make_room(bytes.len());
+                m.published.insert(id, bytes.clone());
+                Ok(bytes)
+            }
+            VirtualRoot::Package(spec) => load_kept(&shared().packages.obtain(spec)?, id),
         }
     }
 }
@@ -173,6 +255,9 @@ pub struct ProjectWorld {
     project_fonts: Option<Arc<ProjectFonts>>,
     main: FileId,
     files: FileStore<ProjectLoader>,
+    root: PathBuf,
+    /// Textes de CETTE compilation : ils ne bougent plus, même si l'on continue à taper (clics dans l'aperçu, infobulles…).
+    sources: std::sync::Mutex<HashMap<FileId, Source>>,
     time: Time,
 }
 
@@ -185,8 +270,43 @@ impl ProjectWorld {
             project_fonts: load_project_fonts(root),
             main,
             files: FileStore::new(ProjectLoader { root: FsRoot::new(root.to_path_buf()), overlay }),
+            root: root.to_path_buf(),
+            sources: Default::default(),
             time: Time::system(),
         })
+    }
+
+    /// Texte analysé d'un fichier, en repartant de la dernière analyse connue.
+    fn load_source(&self, id: FileId) -> FileResult<Source> {
+        let bytes = self.files.file(id)?;
+        let raw: &[u8] = &bytes;
+        let Ok(text) = std::str::from_utf8(raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(raw)) else {
+            return self.files.source(id); // pas du texte : l'erreur habituelle de Typst
+        };
+        let home = if matches!(id.root(), VirtualRoot::Project) { self.root.clone() } else { PathBuf::new() };
+        let known = source_memory().get(&(home.clone(), id)).cloned();
+        let source = match known {
+            Some(s) if s.text() == text => return Ok(s),
+            Some(mut s) => {
+                s.replace(text);
+                s
+            }
+            None => Source::new(id, text.to_string()),
+        };
+        let mut m = source_memory();
+        if m.len() >= KEEP_MAX_SOURCES {
+            m.clear();
+        }
+        m.insert((home, id), source.clone());
+        Ok(source)
+    }
+
+    /// Fichiers du projet dont Typst a demandé le texte (document principal, `#include`, `#import`).
+    pub fn read_files(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.sources.lock().unwrap_or_else(|e| e.into_inner()).keys()
+            .filter(|id| matches!(id.root(), VirtualRoot::Project)).map(|id| file_label(*id)).collect();
+        out.sort();
+        out
     }
 
     /// Identifiant d'un fichier du projet à partir de son chemin relatif (`a/b.typ`).
@@ -213,7 +333,11 @@ impl World for ProjectWorld {
     }
 
     fn source(&self, id: FileId) -> FileResult<Source> {
-        self.files.source(id)
+        if let Some(s) = self.sources.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+            return Ok(s.clone());
+        }
+        let source = self.load_source(id)?;
+        Ok(self.sources.lock().unwrap_or_else(|e| e.into_inner()).entry(id).or_insert(source).clone())
     }
 
     fn file(&self, id: FileId) -> FileResult<Bytes> {

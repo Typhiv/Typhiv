@@ -36,3 +36,22 @@ describe("suggestions pour les fonctions du projet", () => {
     expect(res!.options[0]!.label).toBe("#set");
   });
 });
+
+describe("chemins proposés entre guillemets", () => {
+  const files = ["assets/picture/picture_template/logo_hes.png", "chapitres/intro.typ", "refs.bib", "logo.svg"];
+  const propose = async (doc: string) => {
+    const state = EditorState.create({ doc });
+    const res = await typstCompletions(() => files)(new CompletionContext(state, state.doc.length, false));
+    return res!.options.map((o) => o.label);
+  };
+  it("toujours depuis la racine du projet (« /… »), qui marche aussi depuis un fichier rangé dans un dossier", async () => {
+    expect(await propose('#image("')).toEqual(["/assets/picture/picture_template/logo_hes.png", "/logo.svg"]);
+    expect(await propose('#include "')).toEqual(["/chapitres/intro.typ"]);
+    expect(await propose('#bibliography("')).toEqual(["/refs.bib"]);
+  });
+  it("ce qui est déjà tapé est remplacé par le chemin complet", async () => {
+    const state = EditorState.create({ doc: '#image("logo' });
+    const res = await typstCompletions(() => files)(new CompletionContext(state, state.doc.length, false));
+    expect(res!.from).toBe('#image("'.length);
+  });
+});

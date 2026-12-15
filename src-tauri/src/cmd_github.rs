@@ -8,6 +8,11 @@ pub async fn github_received_invitations(state: S<'_>) -> Result<Vec<typhive_cor
 }
 
 #[tauri::command]
+pub async fn github_org_invitations(state: S<'_>) -> Result<Vec<typhive_core::github::OrgInvitation>> {
+    GitHub::new(require_token(&state).await?).org_invitations_received().await
+}
+
+#[tauri::command]
 pub async fn github_answer_invitation(state: S<'_>, id: u64, accept: bool) -> Result<()> {
     let gh = GitHub::new(require_token(&state).await?);
     if accept { gh.accept_invitation(id).await } else { gh.decline_invitation(id).await }

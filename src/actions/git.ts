@@ -37,9 +37,51 @@ export async function gitStage(root: string, paths: string[]) {
   await saveAll(root);
   if (await guard(async () => { await api.gitStage(root, paths); return true; })) await refreshGit(root);
 }
+/** Gros fichiers déjà signalés pendant cette session : une tâche automatique ne le répète pas toutes les dix minutes. */
+const saidTooBig = new Set<string>();
+
+/**
+ * Prépare tout ce qui a changé. Les fichiers de plus de 100 Mo, que GitHub refuserait, restent en dehors des versions : on
+ * le dit (à chaque fois si `always`, sinon une seule fois par fichier). Renvoie `true` s'il reste quelque chose à enregistrer.
+ */
+export async function stageAll(root: string, always = false, changed?: string[]): Promise<boolean> {
+  const big = (await api.gitStageAll(root)) ?? [];
+  for (const f of big) {
+    const key = `${root}\n${f}`;
+    if (!always && saidTooBig.has(key)) continue;
+    saidTooBig.add(key);
+    toast("info", t("« {f} » dépasse 100 Mo : GitHub le refuserait. Il reste dans votre dossier, mais n'entre pas dans vos versions : vos collègues ne le recevront pas.", { f }));
+  }
+  return !big.length || !changed || changed.some((f) => !big.includes(f));
+}
+
+/** GitHub refuse l'envoi à cause d'un gros fichier : phrase écrite par le moteur (git.rs), avec le bouton qu'elle annonce. */
+export function toastGitError(root: string, e: unknown) {
+  const text = errMsg(e);
+  const label = "Réparer l'envoi";
+  toast("error", text, text.includes(`« ${label} »`) ? { label, run: () => void repairPush(root) } : undefined);
+}
+
+/** Retire des versions pas encore envoyées les fichiers trop gros pour GitHub, puis renvoie. */
+export async function repairPush(root: string) {
+  const ok = await askConfirm({
+    title: "Réparer l'envoi",
+    message: "Les fichiers de plus de 100 Mo seront retirés de vos versions pas encore envoyées. Ils restent dans votre dossier, et toutes vos versions sont gardées (titres, dates, autres fichiers). Vos collègues ne recevront pas ces fichiers.",
+    confirm: "Réparer et envoyer",
+  });
+  if (!ok) return;
+  if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés.");
+  const r = await guard(() => api.gitRepairPush(root));
+  if (!r) return;
+  await refreshGit(root);
+  if (!r.files.length) return toast("info", "Aucun fichier de plus de 100 Mo dans les versions à envoyer : rien n'a été changé.");
+  toast("success", t("Réparé : {files} retiré des versions, mais toujours dans votre dossier.", { files: r.files.join(", ") }));
+  if (getProject(root)?.git?.has_remote && useStore.getState().online) await gitPush(root, { auto: true, retry: true });
+}
+
 export async function gitStageAll(root: string) {
   await saveAll(root);
-  if (await guard(async () => { await api.gitStageAll(root); return true; })) await refreshGit(root);
+  if (await guard(async () => { await stageAll(root, true); return true; })) await refreshGit(root);
 }
 export async function gitUnstage(root: string, paths: string[]) {
   if (await guard(async () => { await api.gitUnstage(root, paths); return true; })) await refreshGit(root);
@@ -86,10 +128,12 @@ export async function gitCommit(root: string, subject: string, body = "", exclud
   }
   const sha = await guard(async () => {
     // Tout ce qui a changé est inclus, sauf les fichiers que l'utilisateur a décochés.
-    await api.gitStageAll(root);
+    const changed = getProject(root)?.git?.files.map((f) => f.path).filter((f) => !exclude.includes(f));
+    if (!(await stageAll(root, true, changed))) return ""; // seulement des fichiers trop gros : c'est dit, rien à enregistrer
     if (exclude.length) await api.gitUnstage(root, exclude);
     return api.gitCommit(root, subject, body);
   });
+  if (sha === "") await refreshGit(root);
   if (!sha) return false;
   toast("success", `Version enregistrée (${sha})`);
   await refreshGit(root);
@@ -127,8 +171,27 @@ export async function gitPull(root: string, silent = false): Promise<boolean> {
   return true;
 }
 
+/** GitHub a refusé l'envoi parce qu'un collègue vient d'envoyer (entre notre récupération et notre envoi). */
+export const isBehindError = (e: unknown) => /non-fast-forward|fetch first|Updates were rejected|cannot lock ref|failed to update ref|stale info/i.test(errMsg(e));
+
+/**
+ * Envoie ; si un collègue a envoyé juste avant, récupère ses changements et recommence (3 essais au plus).
+ * Renvoie les fichiers en conflit (aucun : c'est envoyé). À n'appeler que fichiers enregistrés.
+ */
+export async function pushAfterOthers(root: string): Promise<string[]> {
+  for (let left = 2; ; left--) {
+    try { await api.gitPush(root); return []; }
+    catch (e) {
+      if (left === 0 || !isBehindError(e)) throw e;
+      const pulled = await api.gitPull(root);
+      if (pulled.conflicts.length) return pulled.conflicts;
+      if (!pulled.up_to_date) await reloadAll(root);
+    }
+  }
+}
+
 /** `auto` : envoi lancé par Typhive lui-même (synchronisation automatique) : aucune question ne doit surgir. */
-export async function gitPush(root: string, opts: { auto?: boolean } = {}) {
+export async function gitPush(root: string, opts: { auto?: boolean; retry?: boolean } = {}) {
   if (!requireOnline()) return;
   if (!opts.auto && !(await okDespiteErrors(root, "send"))) return;
   await saveAll(root);
@@ -137,8 +200,16 @@ export async function gitPush(root: string, opts: { auto?: boolean } = {}) {
     useStore.setState({ panel: "share" });
     return toast("info", "Ce dossier n'est pas encore relié à GitHub : publiez-le depuis le panneau Partage.");
   }
-  const out = await guard(() => api.gitPush(root));
-  if (out !== undefined) toast("success", "Envoyé vers le dépôt distant");
+  let conflicts: string[] | undefined;
+  try {
+    if (opts.retry) conflicts = await pushAfterOthers(root);
+    else { await api.gitPush(root); conflicts = []; }
+  } catch (e) { toastGitError(root, e); }
+  if (conflicts?.length) {
+    toast("error", t("{n} fichier(s) en conflit à résoudre", { n: conflicts.length }));
+    return loadConflicts(root, conflicts);
+  }
+  if (conflicts) toast("success", "Envoyé vers le dépôt distant");
   await refreshGit(root);
 }
 
@@ -147,7 +218,7 @@ export async function gitSync(root: string, opts: { auto?: boolean } = {}) {
   // Récupération impossible (conflit, réseau, fichier non enregistré) : pas d'envoi, il serait refusé ou incomplet.
   if (!(await gitPull(root, true))) return;
   const p = getProject(root);
-  if ((p?.git?.ahead ?? 0) > 0 && !isReadOnly(root)) await gitPush(root, opts);
+  if ((p?.git?.ahead ?? 0) > 0 && !isReadOnly(root)) await gitPush(root, { ...opts, retry: true });
 }
 
 export async function backupNow(root: string) {
@@ -191,8 +262,7 @@ export async function gitRestoreVersion(root: string, hash: string, short: strin
   }
   const done = await guard(async () => {
     if (dirty) {
-      await api.gitStageAll(root);
-      await api.gitCommit(root, "Sauvegarde avant retour en arrière", `Version enregistrée automatiquement avant de revenir à « ${subject} » (${short}).`);
+      if (await stageAll(root, true, getProject(root)?.git?.files.map((f) => f.path))) await api.gitCommit(root, "Sauvegarde avant retour en arrière", `Version enregistrée automatiquement avant de revenir à « ${subject} » (${short}).`);
     }
     await api.gitRestoreVersion(root, hash, false);
     await api.gitCommit(root, `Retour à « ${subject} »`, `Retour à la version ${short}.`);

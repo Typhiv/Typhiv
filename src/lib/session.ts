@@ -1,13 +1,11 @@
 // Mémorise, pour chaque dossier, ce qui était ouvert (onglets, fichier actif, mode d'affichage…)
-// afin de le retrouver à la réouverture. Stocké sur l'ordinateur, jamais dans le projet (donc jamais partagé).
+// afin de le retrouver à la réouverture. Les dossiers, eux, s'ouvrent toujours tous fermés (demandé par l'utilisateur). Stocké sur l'ordinateur, jamais dans le projet (donc jamais partagé).
 
 export interface Session {
   tabs: string[];
   active: string | null;
   compileMode: "main" | "current";
   view: "both" | "code" | "preview";
-  collapsed: string[];
-  selectedDir: string;
 }
 
 const KEY = "typhive-sessions";
@@ -32,8 +30,6 @@ export function loadSession(root: string): Session | null {
     active: typeof s.active === "string" ? s.active : null,
     compileMode: s.compileMode === "current" ? "current" : "main",
     view: s.view === "code" || s.view === "preview" ? s.view : "both",
-    collapsed: Array.isArray(s.collapsed) ? s.collapsed.filter((t) => typeof t === "string") : [],
-    selectedDir: typeof s.selectedDir === "string" ? s.selectedDir : "",
   };
 }
 
@@ -58,7 +54,5 @@ export function restorable(s: Session, existing: Set<string>): Session {
     ...s,
     tabs,
     active: s.active && tabs.includes(s.active) ? s.active : tabs[tabs.length - 1] ?? null,
-    collapsed: s.collapsed.filter((c) => existing.has(c)),
-    selectedDir: s.selectedDir === "" || existing.has(s.selectedDir) ? s.selectedDir : "",
   };
 }

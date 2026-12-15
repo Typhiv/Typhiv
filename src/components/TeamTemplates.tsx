@@ -1,5 +1,5 @@
-// Carte « Modèles » d'une équipe ou d'une sous-équipe : en utiliser un, en ajouter (depuis ses modèles ou un projet),
-// changer ou supprimer ceux qu'on a ajoutés (les administrateurs : tous).
+// Carte « Modèles » d'une équipe ou d'une sous-équipe : tous les membres les utilisent ; les administrateurs (et les
+// responsables d'une sous-équipe) en ajoutent, les changent et les suppriment.
 import { useEffect, useMemo, useState } from "react";
 import { copyTeamTemplate, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
 import { api, type TemplateInfo } from "../api";
@@ -10,13 +10,25 @@ import { useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
 import { Btn, Field } from "./ui";
 
-/** Les mêmes règles que le moteur (team_templates.rs::may_change), qui les vérifie de nouveau. */
-export const mayChange = (tpl: TemplateInfo, me: string | undefined, owner: boolean) => owner || (!!me && tpl.author?.toLowerCase() === me.toLowerCase());
+/** Gère-t-on ces modèles ? Le moteur le vérifie de nouveau à chaque changement (team_templates.rs::manages). */
+export function useTemplateManager(org: string, sub: string | null, owner: boolean): boolean {
+  const online = useStore((s) => s.online);
+  const me = useStore((s) => s.user?.login);
+  const [manager, setManager] = useState(false);
+  useEffect(() => {
+    setManager(false);
+    if (owner || !sub || !online || !me) return; // toute l'équipe : les administrateurs seulement
+    let alive = true;
+    void api.teamTemplatesManager(org, sub).then((ok) => { if (alive) setManager(ok); }).catch(() => {});
+    return () => { alive = false; };
+  }, [org, sub, owner, online, me]);
+  return owner || manager;
+}
 
 export function TeamTemplates({ org, sub, owner }: { org: string; sub: string | null; owner: boolean }) {
   const list = useStore((s) => s.teamTemplates[templatesKey(org, sub)]);
   const online = useStore((s) => s.online);
-  const me = useStore((s) => s.user?.login);
+  const manager = useTemplateManager(org, sub, owner);
   const prefs = useStore((s) => s.settings.prefs);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -31,11 +43,13 @@ export function TeamTemplates({ org, sub, owner }: { org: string; sub: string | 
     <div data-testid="team-templates">
       <div className="mb-2 flex items-center gap-2 text-[12px] font-medium">
         <span>{sub ? "📐 Modèles de la sous-équipe" : "📐 Modèles de l'équipe"}</span>
-        <button className="ml-auto text-[11px] font-normal text-dim hover:text-fg disabled:opacity-40" disabled={!online} title={online ? undefined : "Il faut internet pour ajouter un modèle"} onClick={() => open()}>+ Ajouter un modèle</button>
+        {manager && <button className="ml-auto text-[11px] font-normal text-dim hover:text-fg disabled:opacity-40" disabled={!online} title={online ? undefined : "Il faut internet pour ajouter un modèle"} onClick={() => open()}>+ Ajouter un modèle</button>}
       </div>
       {error && <p className="mb-2 text-[11px] text-warn" data-no-i18n>{t("Modèles pas relus sur GitHub : {error}", { error })}</p>}
       {!list ? <p className="text-[12px] text-dim">Lecture…</p> : !list.length ? (
-        <p className="text-[12px] text-dim">Aucun modèle partagé. Ajoutez un de vos modèles ou un projet : tous les membres pourront créer leurs documents avec la même mise en page.</p>
+        <p className="text-[12px] text-dim">{manager
+          ? "Aucun modèle partagé. Ajoutez un de vos modèles ou un projet : tous les membres pourront créer leurs documents avec la même mise en page."
+          : sub ? "Aucun modèle partagé. Un administrateur de l'équipe ou un responsable de la sous-équipe peut en ajouter." : "Aucun modèle partagé. Un administrateur de l'équipe peut en ajouter."}</p>
       ) : (
         <div className="grid grid-cols-2 gap-3 min-[1200px]:grid-cols-3">
           {list.map((tpl) => (
@@ -51,8 +65,8 @@ export function TeamTemplates({ org, sub, owner }: { org: string; sub: string | 
               <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2">
                 <Btn kind="primary" onClick={() => use(tpl)}>Utiliser</Btn>
                 <button className={small} title="Pour en faire votre propre version, sans toucher à celui de l'équipe" onClick={() => void copyTeamTemplate(tpl)}>Copier</button>
-                {mayChange(tpl, me, owner) && <button className={small} disabled={!online} onClick={() => open(tpl)}>Modifier</button>}
-                {mayChange(tpl, me, owner) && <button className="text-[11px] text-dim hover:text-bad disabled:opacity-40" disabled={!online} onClick={() => void removeTeamTemplate(org, sub, tpl)}>Supprimer</button>}
+                {manager && <button className={small} disabled={!online} onClick={() => open(tpl)}>Modifier</button>}
+                {manager && <button className="text-[11px] text-dim hover:text-bad disabled:opacity-40" disabled={!online} onClick={() => void removeTeamTemplate(org, sub, tpl)}>Supprimer</button>}
               </div>
             </div>
           ))}
@@ -100,7 +114,7 @@ export function TeamTemplateModal({ org, sub, tpl }: { org: string; sub: string 
         <Field label="Description (facultatif)"><input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} className="w-full px-2 py-1.5" /></Field>
         <p className="text-[11px] text-dim">
           {sub ? "Les membres de la sous-équipe verront tous ses fichiers et pourront s'en servir." : "Tous les membres de l'équipe verront tous ses fichiers et pourront s'en servir."}{" "}
-          <span>Vous seul et les administrateurs pourrez le changer.</span>
+          <span>{sub ? "Seuls les administrateurs et les responsables de la sous-équipe peuvent le changer." : "Seuls les administrateurs peuvent le changer."}</span>
         </p>
         <div className="flex justify-end gap-2">
           <Btn type="button" kind="ghost" onClick={closeModal}>Annuler</Btn>

@@ -70,7 +70,8 @@ export function typstCompletions(getFiles: () => string[], getFns?: () => Promis
       const files = getFiles().filter((f) => accept.test(f));
       return {
         from: ctx.pos - inPath[2]!.length,
-        options: files.map((f) => ({ label: f, type: "file", detail: kind === "image" ? "image" : kind === "bibliography" ? "bibliographie" : /\.typ$/i.test(f) ? "fichier Typst" : "fichier", boost: f.includes("/") ? 0 : 1 })),
+        // Chemin depuis la racine du projet (« /assets/logo.png ») : juste quel que soit le dossier du fichier où on l'écrit.
+        options: files.map((f) => ({ label: "/" + f.replace(/^\/+/, ""), type: "file", detail: kind === "image" ? "image" : kind === "bibliography" ? "bibliographie" : /\.typ$/i.test(f) ? "fichier Typst" : "fichier", boost: f.includes("/") ? 0 : 1 })),
         validFor: /^[^"]*$/,
       };
     }

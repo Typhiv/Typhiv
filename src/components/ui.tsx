@@ -2,6 +2,9 @@ import { currentLang } from "../i18n";
 import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+/** Point rouge d'un fichier modifié mais pas encore enregistré (Ctrl+S). */
+export const UnsavedDot = () => <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-bad" role="img" aria-label="Pas encore enregistré" title="Pas encore enregistré (Ctrl+S)" data-unsaved />;
+
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 
 export function Btn({ kind = "plain", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "plain" | "ghost" | "danger" }) {

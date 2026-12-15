@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect } from "react";
 import { LocalBoundary } from "./components/ErrorBoundary";
-import { allSnippets, closePages, init, insertSnippet, pickAndOpenProject } from "./actions";
+import { allSnippets, closePages, init, insertSnippet, pickAndOpenProject, refreshTreesOnFocus } from "./actions";
 import { Modals } from "./components/Modals";
 import { ActivityBar, Banners, CommandPalette, GitActivity, NoticesPanel, ProblemsPanel, SpellMenu, StatusBar, Toasts, Welcome } from "./components/Shell";
+import { AiMenu } from "./components/AiMenu";
 import { cx } from "./components/ui";
 import { combo } from "./lib/shortcuts";
 import { blockPageZoom } from "./lib/pinch";
@@ -72,6 +73,13 @@ function AppMain() {
   const panel = panelAllowed(wanted, readOnly) ? wanted : "files";
 
   useEffect(() => { void init(); }, []);
+
+  // Retour dans Typhive : un fichier ajouté à la main dans le dossier (image…) apparaît sans rien faire.
+  useEffect(() => {
+    const onFocus = () => refreshTreesOnFocus();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   // Seuls l'aperçu et le code zooment (pincement, Ctrl + molette, Ctrl + « + » / « - ») : jamais toute la fenêtre.
   useEffect(() => blockPageZoom(window), []);
@@ -164,6 +172,7 @@ function AppMain() {
       <GitActivity />
       <LocalBoundary label="fenêtre" onClose={dismissModal}><Modals /></LocalBoundary>
       <SpellMenu />
+      <AiMenu />
       <NoticesPanel />
       <Suspense fallback={null}><Tour /></Suspense>
       <CommandPalette />

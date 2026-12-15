@@ -13,6 +13,20 @@ pub async fn compile(state: S<'_>, request: CompileRequest) -> Result<CompileOut
     blocking(move || Ok(st.engine.compile(&request))).await
 }
 
+/// Compilation d'essai des modifications proposées par l'IA, avant de les accepter (l'aperçu n'est pas touché).
+#[tauri::command]
+pub async fn check_compile(state: S<'_>, request: CompileRequest) -> Result<CompileOutput> {
+    let st = state.inner().clone();
+    blocking(move || Ok(st.engine.check(&request))).await
+}
+
+/// Image d'une page (PNG en base64) et nombre de pages, modifications proposées comprises.
+#[tauri::command]
+pub async fn page_image(state: S<'_>, request: CompileRequest, page: usize) -> Result<(String, usize)> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.page_image(&request, page)).await
+}
+
 #[tauri::command]
 pub async fn render_page(state: S<'_>, root_path: String, index: usize, hash: String, width_px: u32) -> Result<Option<RenderedPage>> {
     let state = state.inner().clone();

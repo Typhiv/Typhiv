@@ -56,6 +56,19 @@ async function doPoll(manual: boolean): Promise<number> {
         }, !manual)) fresh++;
       }
     } catch { failed = true; /* hors ligne ou droits insuffisants : on réessaiera */ }
+    try {
+      const orgs = await api.githubOrgInvitations();
+      // Acceptée ou retirée entre-temps : l'annonce disparaît.
+      const open = new Set(orgs.map((o) => `org:${o.org}`));
+      useStore.setState((s) => ({ notices: s.notices.filter((n) => n.kind !== "org-invitation" || open.has(n.id)) }));
+      for (const o of orgs) {
+        if (push({
+          id: `org:${o.org}`, kind: "org-invitation", org: o.org, time: new Date().toISOString(),
+          title: t("👥 L'équipe « {org} » vous invite", { org: o.org }),
+          detail: o.role === "admin" ? t("Vous serez administrateur. L'accord se donne sur la page GitHub, puis l'équipe apparaît ici.") : t("Vous serez membre. L'accord se donne sur la page GitHub, puis l'équipe apparaît ici."),
+        }, !manual)) fresh++;
+      }
+    } catch { failed = true; }
     // Rappels des équipes : en retard, pour aujourd'hui ou pour demain (relus sur GitHub, sinon la dernière liste connue).
     await loadTeams(true);
     const teams = useStore.getState().teams?.teams ?? [];
@@ -149,6 +162,9 @@ export async function answerInvitation(n: Notice, accept: boolean) {
     }
   } catch (e) { toast("error", errMsg(e)); }
 }
+
+/** Page officielle où l'on accepte (ou refuse) d'entrer dans une équipe. */
+export const orgInvitationUrl = (org: string) => `https://github.com/orgs/${encodeURIComponent(org)}/invitation`;
 
 export async function fetchNewVersions(n: Notice) {
   if (!n.root) return;

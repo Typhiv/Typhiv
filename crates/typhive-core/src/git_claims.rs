@@ -31,12 +31,13 @@ pub struct Claim {
 
 pub type Claims = BTreeMap<String, Claim>;
 
-fn parse(text: &str) -> Claims {
-    serde_json::from_str(text).unwrap_or_default()
+/// `None` : le fichier est abîmé (à ne surtout pas confondre avec « aucune réservation »).
+fn parse(text: &str) -> Option<Claims> {
+    serde_json::from_str(text).ok()
 }
 
 impl Git {
-    fn plumb(&self, args: &[&str], envs: &[(&str, &str)]) -> Result<String> {
+    pub(super) fn plumb(&self, args: &[&str], envs: &[(&str, &str)]) -> Result<String> {
         let mut c = self.command(false);
         for (k, v) in envs {
             c.env(k, v);
@@ -78,7 +79,14 @@ impl Git {
 
     fn claims_at(&self, tip: &Option<String>) -> Claims {
         let Some(t) = tip else { return Claims::new() };
-        self.exec(&["show", &format!("{t}:{FILE}")], false).ok().filter(|r| r.0).map(|r| parse(&r.1)).unwrap_or_default()
+        let read = |c: &str| self.exec(&["show", &format!("{c}:{FILE}")], false).ok().filter(|r| r.0).and_then(|r| parse(&r.1));
+        if let Some(c) = read(t) {
+            return c;
+        }
+        // Fichier abîmé : on reprend le dernier état lisible de la branche. Sans cela, la réservation suivante effaçait
+        // celles de tous les autres.
+        let (_, out, _) = self.exec(&["rev-list", "--max-count=30", t], false).unwrap_or_default();
+        out.lines().skip(1).find_map(|c| read(c.trim())).unwrap_or_default()
     }
 
     /// Réservations actuelles (après relecture en ligne si possible). Ne renvoie jamais d'erreur : hors ligne, c'est le dernier état connu.

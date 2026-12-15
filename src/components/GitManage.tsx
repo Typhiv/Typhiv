@@ -116,7 +116,7 @@ function RemoteTab({ pendingDelete }: { pendingDelete?: string }) {
               <button className="min-w-0 flex-1 truncate text-left hover:text-acc" title="Ouvrir sur github.com" onClick={() => void openExternal(r.html_url)} data-no-i18n>{r.full_name}</button>
               <span className="text-[11px] text-dim">{r.private ? "privé" : "public"}</span>
               <Btn onClick={async () => {
-                const parent = await import("@tauri-apps/plugin-dialog").then((m) => m.open({ directory: true, title: "Cloner dans quel dossier ?" }));
+                const parent = await import("../lib/dialog").then((m) => m.open({ directory: true, title: "Cloner dans quel dossier ?" }));
                 if (typeof parent !== "string") return;
                 const root = await guard(() => api.githubClone(r.clone_url, parent));
                 if (root) { close(); await rememberAccount(root, user.login); await openProjectAt(root); }

@@ -9,6 +9,7 @@ import { teamSpaces, unreadCount } from "../lib/discussions";
 import { buildTeamTree, canEnter, childrenOf, filterTree, isInvolved, pathTo, resolveSelection, teamColor, teamInitials, type TreeNode } from "../lib/team-tree";
 import { useStore } from "../store";
 import { CREATE_TEAM_URL, countProjects, countTeams, Discussions, NoTeam, OutboxLine, Privacy, Projects, Reminders, teamUnread } from "./TeamSection";
+import { AccountSelect } from "./AccountSelect";
 import { AdminBar, Members } from "./TeamAdmin";
 import { TeamTemplates } from "./TeamTemplates";
 import { Avatar, Btn, Seg, cx } from "./ui";
@@ -35,6 +36,7 @@ export function TeamsPage() {
       <header className="flex flex-wrap items-center gap-2 border-b border-line bg-pane px-4 py-2.5">
         <h1 className="text-[16px] font-semibold">Équipes</h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {user && <AccountSelect />}
           {user && <Btn kind="ghost" onClick={() => void openExternal(CREATE_TEAM_URL)} title="Une équipe est une « organisation » GitHub, gratuite">+ Créer une équipe…</Btn>}
           {user && <Btn disabled={busy || !online} title="Relire les équipes, leurs projets, leurs rappels et leurs discussions sur GitHub" onClick={refresh}>{busy ? "Actualisation…" : "↻ Actualiser"}</Btn>}
           <Btn kind="primary" onClick={closePages}>{hasProject ? "← Revenir au projet" : "← Accueil"}</Btn>

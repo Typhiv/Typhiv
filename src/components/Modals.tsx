@@ -1,10 +1,12 @@
 import { t } from "../i18n";
 import { listen } from "@tauri-apps/api/event";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { copyText } from "../lib/clipboard";
+import { isMac } from "../lib/keymap";
 import { sideBySide, type Row } from "../lib/linediff";
 import {
-  afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, saveAsTemplate, saveSettingsPatch, setIdentity,
+  afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, saveAsTemplate, saveSettingsPatch, setIdentity, toastGitError,
 } from "../actions";
 import { repoNameFrom } from "../lib/team";
 import { api, errMsg, type DeviceCode, type ExtraAccess, type LoginEvent, type Repo, type TemplateInfo } from "../api";
@@ -26,6 +28,7 @@ import { DiscussionModal } from "./Discussion";
 import { SubteamModal } from "./TeamAdmin";
 import { TeamTemplateModal } from "./TeamTemplates";
 import { canEnter } from "../lib/team-tree";
+import { splitTeamTemplates } from "../lib/team-templates";
 import { subLabel } from "../lib/discussions";
 
 const close = closeModal;
@@ -37,6 +40,7 @@ export function Modals() {
     case "prompt": return <PromptModal m={modal} />;
     case "confirm": return <ConfirmModal m={modal} />;
     case "choice": return <ChoiceModal m={modal} />;
+    case "pick-file": return <PickFileModal m={modal} />;
     case "login": return <LoginModal extra={modal.extra} thenDelete={modal.thenDelete} />;
     case "git-manage": return <GitManageModal pendingDelete={modal.pendingDelete} />;
     case "welcome-new": return <NewProjectModal initialTpl={modal.tpl} team={modal.team} sub={modal.sub} />;
@@ -63,11 +67,18 @@ export function Modals() {
 
 function PromptModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore.getState>["modal"]>, { type: "prompt" }> }) {
   const [v, setV] = useState(m.initial);
-  const done = (r: string | null) => { close(); m.resolve(r); };
+  const [dir, setDir] = useState(m.folder ?? "");
+  const done = (r: string | null) => { close(); m.resolve(r, dir); };
   return (
     <Dialog title={m.title} onClose={() => done(null)}>
       <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) done(v.trim()); }} className="space-y-3">
         <Field label={m.label}><input autoFocus value={v} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setV(e.target.value)} className="w-full px-2 py-1.5" /></Field>
+        {!!m.folders?.length && (
+          <Field label="Où le ranger"><select value={dir} onChange={(e) => setDir(e.target.value)} className="w-full px-2 py-1.5" aria-label="Où le ranger">
+            <option value="">Racine du projet</option>
+            {m.folders.map((f) => <option key={f} value={f} data-no-i18n>{f}/</option>)}
+          </select></Field>
+        )}
         <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={() => done(null)}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!v.trim()}>{m.confirm}</Btn></div>
       </form>
     </Dialog>
@@ -98,9 +109,30 @@ function ChoiceModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore.
   );
 }
 
+function PickFileModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore.getState>["modal"]>, { type: "pick-file" }> }) {
+  const [q, setQ] = useState("");
+  const done = (r: string | null) => { close(); m.resolve(r); };
+  const shown = m.files.filter((f) => f.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <Dialog title={m.title} onClose={() => done(null)}>
+      <form onSubmit={(e) => { e.preventDefault(); if (shown[0]) done(shown[0]); }}>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un fichier…" className="mb-2 w-full px-2 py-1.5" />
+        <div className="max-h-72 overflow-auto rounded border border-line" data-files>
+          {!shown.length && <div className="px-3 py-2 text-dim">Aucun fichier de ce genre dans le projet.</div>}
+          {shown.slice(0, 200).map((f) => (
+            <button key={f} type="button" data-no-i18n onClick={() => done(f)} className="block w-full break-words px-3 py-1 text-left [overflow-wrap:anywhere] hover:bg-raise">{f}</button>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={() => done("")}>Importer un fichier…</Btn><Btn type="button" kind="ghost" onClick={() => done(null)}>Annuler</Btn></div>
+      </form>
+    </Dialog>
+  );
+}
+
 function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: string }) {
   const settings = useStore((s) => s.settings);
   const [code, setCode] = useState<DeviceCode | null>(null);
+  const [copied, setCopied] = useState(false);
   const [clientId, setClientId] = useState(settings.github_client_id ?? "");
   const [token, setToken] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -123,6 +155,7 @@ function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: s
       if (clientId.trim() !== (settings.github_client_id ?? "")) await saveSettingsPatch({ github_client_id: clientId.trim() || null });
       const c = await api.githubLoginStart(extra);
       setCode(c);
+      setCopied(await copyText(c.user_code)); // avant d'ouvrir le navigateur : ensuite, Typhive n'est plus au premier plan
       void openExternal(c.verification_uri);
     } catch (e) { setErr(errMsg(e)); }
   };
@@ -140,9 +173,9 @@ function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: s
       {tab === "device" ? (
         code ? (
           <div className="space-y-3 text-center">
-            <p className="text-dim">Saisissez ce code sur la page GitHub qui vient de s'ouvrir :</p>
+            <p className="text-dim">{copied ? (isMac ? "Le code est déjà copié : sur la page GitHub qui vient de s'ouvrir, cliquez dans la première case et faites Cmd+V." : "Le code est déjà copié : sur la page GitHub qui vient de s'ouvrir, cliquez dans la première case et faites Ctrl+V.") : "Saisissez ce code sur la page GitHub qui vient de s'ouvrir :"}</p>
             <div className="select-all rounded bg-raise py-3 font-mono text-2xl tracking-widest" data-no-i18n>{code.user_code}</div>
-            <Btn onClick={() => { void navigator.clipboard?.writeText(code.user_code).then(() => toast("success", "Code copié")).catch(() => toast("error", "Copie impossible : sélectionnez le code et faites Ctrl+C")); }}>Copier le code</Btn>
+            <Btn onClick={() => void copyText(code.user_code).then((ok) => { setCopied(ok); if (ok) toast("success", "Code copié"); else toast("error", "Copie impossible : sélectionnez le code et faites Ctrl+C"); })}>{copied ? "Copier à nouveau" : "Copier le code"}</Btn>
             <button className="text-acc hover:underline" onClick={() => void openExternal(code.verification_uri)}>{code.verification_uri}</button>
             <p className="text-[11px] text-dim">En attente de votre validation…</p>
             <Btn kind="ghost" onClick={() => { void api.githubLoginCancel(); setCode(null); }}>Annuler</Btn>
@@ -248,7 +281,23 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
     }
   }, [online]);
   const pick = async () => { const d = await openDialog({ directory: true, title: t("Dossier parent") }); if (typeof d === "string") setParent(d); };
-  const cards: TemplateInfo[] = [{ id: "", name: "Projet vide", description: "Une page A4 et un titre, rien d'autre.", source: "", preview: null, author: null }, ...(extra ? [extra] : []), ...tpls];
+  const { team: ofTeam, others } = useMemo(() => splitTeamTemplates(tpls, where, sub), [tpls, where, sub]);
+  const cards: TemplateInfo[] = [{ id: "", name: "Projet vide", description: "Une page A4 et un titre, rien d'autre.", source: "", preview: null, author: null }, ...(extra ? [extra] : []), ...others];
+  // Dans une équipe, on part de son modèle (celui de la sous-équipe d'abord), tant que la personne n'a rien choisi elle-même.
+  const chosen = useRef(!!initialTpl);
+  const choose = (id: string) => { chosen.current = true; setTpl(id); };
+  const first = ofTeam[0]?.id ?? "";
+  useEffect(() => { if (!chosen.current) setTpl(first); }, [first]);
+  const card = (c: TemplateInfo) => (
+    <div key={c.id} role="radio" onContextMenu={(e) => { if (!c.id) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, t: c }); }} aria-checked={tpl === c.id} tabIndex={0} onClick={() => choose(c.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), choose(c.id))}
+      className={cx("group relative cursor-pointer rounded border p-2 text-left", tpl === c.id ? "border-acc bg-acc/10" : "border-line hover:bg-raise")}>
+      {c.preview && <img src={c.preview} alt="" className="mb-1 h-20 w-full rounded bg-white object-contain" />}
+      <div className="text-[12px] font-medium" data-no-i18n={c.id && !c.id.startsWith("bundled:") ? "" : undefined}>{c.name}</div>
+      <div className="line-clamp-2 text-[11px] text-dim" data-no-i18n={c.id && !c.id.startsWith("bundled:") ? "" : undefined}>{c.description}</div>
+      {c.id && c.source && <div className="mt-0.5 text-[10px] text-dim" data-no-i18n>{c.source === "Inclus" || c.source === "Mes modèles" ? t(c.source) : c.source}</div>}
+      {c.id.startsWith("mine:") && <button type="button" title="Supprimer ce modèle" className="absolute right-1 top-1 hidden text-dim hover:text-bad group-hover:block" onClick={(e) => { e.stopPropagation(); void remove(c.id); }}>✕</button>}
+    </div>
+  );
   const remove = async (id: string) => { await api.templateDelete(id).catch((e) => toast("error", errMsg(e))); setTpls(await api.templateList()); if (tpl === id) setTpl(""); };
   return (
     <Dialog title="Nouveau projet" wide>
@@ -267,23 +316,21 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
         {where && name.trim() && repoNameFrom(name.trim()) !== name.trim() && <div className="-mt-2 text-[11px] text-dim" data-no-i18n>{t("Nom sur GitHub : {name}", { name: repoNameFrom(name.trim()) })}</div>}
         <div>
           <div className="mb-1 flex items-center text-[12px] text-dim">Modèle{refreshing && <span className="ml-2">· mise à jour de la liste…</span>}</div>
-          <div className="grid max-h-56 grid-cols-2 gap-2 overflow-auto sm:grid-cols-3" role="radiogroup" aria-label="Modèle">
-            {cards.map((c) => (
-              <div key={c.id} role="radio" onContextMenu={(e) => { if (!c.id) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, t: c }); }} aria-checked={tpl === c.id} tabIndex={0} onClick={() => setTpl(c.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setTpl(c.id))}
-                className={cx("group relative cursor-pointer rounded border p-2 text-left", tpl === c.id ? "border-acc bg-acc/10" : "border-line hover:bg-raise")}>
-                {c.preview && <img src={c.preview} alt="" className="mb-1 h-20 w-full rounded bg-white object-contain" />}
-                <div className="text-[12px] font-medium" data-no-i18n={c.id && !c.id.startsWith("bundled:") ? "" : undefined}>{c.name}</div>
-                <div className="line-clamp-2 text-[11px] text-dim" data-no-i18n={c.id && !c.id.startsWith("bundled:") ? "" : undefined}>{c.description}</div>
-                {c.id && c.source && <div className="mt-0.5 text-[10px] text-dim" data-no-i18n>{c.source === "Inclus" || c.source === "Mes modèles" ? t(c.source) : c.source}</div>}
-                {c.id.startsWith("mine:") && <button type="button" title="Supprimer ce modèle" className="absolute right-1 top-1 hidden text-dim hover:text-bad group-hover:block" onClick={(e) => { e.stopPropagation(); void remove(c.id); }}>✕</button>}
+          <div className="max-h-72 space-y-2 overflow-auto" role="radiogroup" aria-label="Modèle">
+            {where && (
+              <div className="rounded border border-acc/40 p-2" data-team-templates>
+                <div className="mb-1.5 text-[12px] font-medium">📐 Modèles de l'équipe</div>
+                {ofTeam.length > 0 ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{ofTeam.map(card)}</div>
+                  : !refreshing && <p className="text-[11px] text-dim">Cette équipe n'a pas encore de modèle. Un administrateur peut en ajouter dans la page « Équipes », carte « Modèles ».</p>}
               </div>
-            ))}
+            )}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{cards.map(card)}</div>
           </div>
         </div>
         <Field label="Emplacement"><div className="flex gap-1"><input value={parent} onChange={(e) => setParent(e.target.value)} className="min-w-0 flex-1 px-2 py-1.5 font-mono text-[12px]" /><Btn type="button" onClick={() => void pick()}>Parcourir…</Btn></div></Field>
         <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim() || !parent || busy}>{busy ? (isUniId(tpl) ? "Téléchargement du modèle…" : "Création…") : "Créer"}</Btn></div>
       </form>
-      {menu && <TemplateMenu menu={menu} onClose={() => setMenu(null)} onUse={(t) => setTpl(t.id)} onChanged={() => { void api.templateList().then(setTpls); if (menu.t.id === tpl) setTpl(""); }} />}
+      {menu && <TemplateMenu menu={menu} onClose={() => setMenu(null)} onUse={(t) => choose(t.id)} onChanged={() => { void api.templateList().then(setTpls); if (menu.t.id === tpl) setTpl(""); }} />}
     </Dialog>
   );
 }
@@ -537,7 +584,7 @@ function PublishModal({ root, owner, sub: sub0 }: { root: string; owner?: string
   const go = async () => {
     if (ref.current) return;
     ref.current = true; setBusy(true);
-    const r = await guard(() => api.githubPublish(root, name.trim(), priv, desc, own || null, (own && sub) || null));
+    const r = await api.githubPublish(root, name.trim(), priv, desc, own || null, (own && sub) || null).catch((e) => { toastGitError(root, e); return undefined; });
     ref.current = false; setBusy(false);
     if (r) { close(); toast("success", r.note ?? `Publié : ${r.repo.full_name}`); await refreshGit(root); const u = useStore.getState().user; if (u) await rememberAccount(root, u.login); if (own) void loadTeams(true); }
   };

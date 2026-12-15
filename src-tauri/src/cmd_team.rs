@@ -325,6 +325,14 @@ pub async fn team_template_save(state: S<'_>, org: String, sub: Option<String>, 
     templates_of(&state, org, sub).await
 }
 
+/// La personne connectée gère-t-elle les modèles de cet espace (administrateur, ou responsable de la sous-équipe) ?
+#[tauri::command]
+pub async fn team_templates_manager(state: S<'_>, org: String, sub: Option<String>) -> Result<bool> {
+    let gh = GitHub::new(require_token(&state).await?);
+    let who = gh.user().await?.login;
+    team_templates::manages(&gh, &org, sub.as_deref(), &who).await
+}
+
 /// Retire un modèle de l'équipe.
 #[tauri::command]
 pub async fn team_template_remove(state: S<'_>, org: String, sub: Option<String>, id: String) -> Result<Vec<TemplateInfo>> {

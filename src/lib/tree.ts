@@ -22,6 +22,23 @@ export function buildTree(entries: Entry[]): TreeNode[] {
   return roots;
 }
 
+const simple = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Filtre de la liste : garde les fichiers dont le nom contient `query` (accents et majuscules ignorés) avec les dossiers
+ * qui les contiennent. Un dossier dont le nom correspond garde tout son contenu.
+ */
+export function filterTree(nodes: TreeNode[], query: string): TreeNode[] {
+  const q = simple(query.trim());
+  if (!q) return nodes;
+  const keep = (list: TreeNode[]): TreeNode[] => list.flatMap((n) => {
+    if (simple(n.name).includes(q)) return [n];
+    const children = keep(n.children);
+    return children.length ? [{ ...n, children }] : [];
+  });
+  return keep(nodes);
+}
+
 /** Aplatit l'arbre en tenant compte des dossiers repliés. */
 export function flatten(nodes: TreeNode[], collapsed: Set<string>): TreeNode[] {
   const out: TreeNode[] = [];

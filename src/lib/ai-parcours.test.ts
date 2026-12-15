@@ -1,0 +1,287 @@
+// Parcours de l'assistant IA avec un faux moteur : arrêter une réponse, choisir les fichiers lus, annuler ce qu'on a accepté,
+// expliquer une erreur, demander quelque chose sur un passage sélectionné.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, type AiRequest } from "../api";
+import { explainQuestion } from "../actions/fixes";
+import { ProblemsPanel } from "../components/Shell";
+import { DE } from "../i18n/de";
+import { EN } from "../i18n/en";
+import { AiBubbleForTest, AiPanel, askAi, FilePicker, stopAi, undoAccepted } from "../panels/AiPanel";
+import { emptyProject, useStore, type Project } from "../store";
+import { contextTokens, loadChats, pickedFiles, SELECTION_ACTIONS, SELECTION_MAX, scopeOf, selectionQuestion, toSend, withPicked, type AiMsg } from "./ai";
+import { applyEdit } from "./ai-edits";
+import { clearReviews, decide, mayAccept, reviewKey } from "./ai-review";
+import { makeUndo, undoPlace } from "./ai-undo";
+import { installFakeApi, type FakeDisk } from "./fake-api";
+
+const ROOT = "C:/Projets/labo";
+const initial = useStore.getState();
+let disk: FakeDisk;
+let asked: { req: AiRequest; answer: (s: string) => void; fail: (e: Error) => void }[];
+const wait = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+const block = (f: string, a: string, b: string) => `Pourquoi : test.\n<<<<<<< ${f}\n${a}${a && "\n"}=======\n${b}${b && "\n"}>>>>>>>`;
+const prefs = (p: Record<string, unknown>) => useStore.setState((s) => ({ settings: { ...s.settings, autosave: false, prefs: { aiEnabled: true, aiAgent: false, ...p } } }));
+const chat = () => { const d = loadChats(ROOT); return d.chats.find((c) => c.id === d.current)!; };
+const project = () => useStore.getState().projects[ROOT]!;
+const text = (f: string) => project().buffers[f] ?? disk.files.get(f);
+
+beforeEach(async () => {
+  (globalThis as { window?: unknown }).window ??= new EventTarget();
+  clearReviews();
+  disk = installFakeApi({ "main.typ": "= Labo\n\nTexte un.\n\nTexte deux.\n", "intro.typ": "= Intro\n\nBonjour.\n", "annexe.typ": "= Annexe\n", "mesures.csv": "a,b\n" });
+  asked = [];
+  vi.spyOn(api, "aiChat").mockImplementation((req) => new Promise((ok, ko) => asked.push({ req, answer: ok, fail: ko })));
+  useStore.setState({ projects: { [ROOT]: { ...emptyProject(ROOT), main: "main.typ", active: "main.typ", tabs: ["main.typ", "intro.typ"], tree: await api.listTree(ROOT) } }, toasts: [], online: true, modal: null });
+  prefs({});
+});
+afterEach(() => { useStore.setState({ projects: initial.projects, settings: initial.settings, toasts: [], modal: null, panel: initial.panel }); vi.restoreAllMocks(); });
+
+describe("bouton « Arrêter »", () => {
+  it("coupe la réponse, ignore celle qui arriverait trop tard, et laisse poser une autre question tout de suite", async () => {
+    expect(askAi(ROOT, "Écris un roman")).toBe(true);
+    await wait();
+    const first = asked[0]!;
+    const stop = vi.spyOn(api, "aiStop").mockResolvedValue(true);
+    stopAi(ROOT, chat().id);
+    expect(stop).toHaveBeenCalledWith(first.req.requestId);
+    expect(chat().msgs.at(-1)).toMatchObject({ stopped: true, error: true });
+    // Une autre question part aussitôt (pas « l'IA répond déjà »).
+    expect(askAi(ROOT, "Plutôt un titre")).toBe(true);
+    await wait();
+    expect(asked).toHaveLength(2);
+    expect(asked[1]!.req.requestId).not.toBe(first.req.requestId);
+    // L'IA sait que la première a été arrêtée.
+    expect(asked[1]!.req.messages.map((m) => m.content)).toEqual([expect.stringContaining("Écris un roman\n[Demande arrêtée"), "Plutôt un titre"]);
+    first.answer("ROMAN");                    // réponse en retard de la question arrêtée : ignorée
+    first.fail(new Error("Réponse arrêtée."));
+    await wait();
+    expect(JSON.stringify(chat().msgs)).not.toContain("ROMAN");
+    asked[1]!.answer("= Titre");
+    await wait();
+    expect(chat().msgs.map((m) => m.content)).toEqual(["Écris un roman", "Réponse arrêtée.", "Plutôt un titre", "= Titre"]);
+    stopAi(ROOT, chat().id); // plus rien à arrêter : sans effet
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(chat().msgs).toHaveLength(4);
+  });
+
+  it("une pièce jointe dont la question a été arrêtée n'a pas été lue : elle repart avec la question suivante", () => {
+    const msgs: AiMsg[] = [
+      { role: "user", content: "vieux", files: ["C:/a.pdf"] }, { role: "assistant", content: "Notes sur a.pdf" },
+      { role: "user", content: "Résume", files: ["C:/b.pdf"] }, { role: "assistant", content: "Réponse arrêtée.", error: true, stopped: true },
+      { role: "user", content: "En 3 lignes" },
+    ];
+    const sent = toSend(msgs);
+    expect(sent.at(-1)).toEqual({ role: "user", content: "En 3 lignes", files: ["C:/b.pdf"] });
+    expect(sent[0]!.content).toContain("déjà lue(s) : a.pdf");
+    expect(sent[2]!.files).toBeUndefined();
+    expect(sent[2]!.content).not.toContain("déjà lue");
+  });
+
+  it("la réponse arrêtée s'affiche sobrement, avec « Réessayer »", () => {
+    const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: { role: "assistant", content: "Réponse arrêtée.", error: true, stopped: true }, root: ROOT, chatId: "c", index: 1, onRetry: () => {} }));
+    expect(html).toContain("data-stopped");
+    expect(html).toContain("Réessayer");
+    expect(html).not.toContain("text-bad");
+  });
+});
+
+describe("choisir les fichiers que l'IA lit", () => {
+  const request = async (q = "Que penses-tu du plan ?") => { askAi(ROOT, q); await wait(); return asked.at(-1)!.req; };
+
+  it("fichiers cochés : seulement ceux-là (pas le fichier ouvert), plus ceux cités dans la question", async () => {
+    prefs({ aiScope: "picked", aiPicked: { [ROOT]: ["annexe.typ", "supprime.typ"], "C:/autre": ["main.typ"] } });
+    const r = await request("Regarde aussi intro.typ");
+    expect(r).toMatchObject({ scope: "file", onlyListed: true, mentioned: ["intro.typ", "annexe.typ"] });
+  });
+
+  it("onglets ouverts : les onglets seulement", async () => {
+    prefs({ aiScope: "tabs" });
+    expect(await request()).toMatchObject({ scope: "file", onlyListed: true, mentioned: ["main.typ", "intro.typ"] });
+  });
+
+  it("tout le projet, fichier ouvert, aucun : comme avant", async () => {
+    expect(await request()).toMatchObject({ scope: "project", onlyListed: false, mentioned: [] });
+    stopAi(ROOT, chat().id); prefs({ aiScope: "file" });
+    expect(await request()).toMatchObject({ scope: "file", onlyListed: false, active: "main.typ" });
+    stopAi(ROOT, chat().id); prefs({ aiScope: "none" });
+    expect(await request("lis intro.typ")).toMatchObject({ scope: "none", rootPath: null, mentioned: [] });
+    expect(scopeOf({ aiScope: "n'importe quoi" })).toBe("project");
+  });
+
+  it("le choix est gardé par projet, sans les images ni les fichiers disparus", () => {
+    const p = { aiPicked: withPicked({ aiPicked: { X: ["a.typ"] } }, "Y", ["b.typ", "logo.png", "parti.typ"]) };
+    expect(pickedFiles(p, "X", ["a.typ", "b.typ"])).toEqual(["a.typ"]);
+    expect(pickedFiles(p, "Y", ["a.typ", "b.typ", "logo.png"])).toEqual(["b.typ"]);
+    expect(pickedFiles({ aiPicked: "abîmé" }, "Y", ["b.typ"])).toEqual([]);
+  });
+
+  it("la taille envoyée est estimée avant l'envoi : cocher un seul fichier coûte bien moins que tout le projet", () => {
+    const tree = [["main.typ", 35_000], ["intro.typ", 3_500], ["gros.csv", 90_000], ["logo.png", 900_000]].map(([path, size]) => ({ path: path as string, size: size as number, is_dir: false }));
+    const x = { active: "main.typ", tabs: ["main.typ", "intro.typ"], picked: ["intro.typ"], cited: [] as string[] };
+    expect(contextTokens("project", tree, x)).toBe(11_000);     // ni l'image, ni les grosses données
+    expect(contextTokens("picked", tree, x)).toBe(1_000);
+    expect(contextTokens("tabs", tree, x)).toBe(11_000);
+    expect(contextTokens("file", tree, x)).toBe(10_000);
+    expect(contextTokens("file", tree, { ...x, cited: ["intro.typ"] })).toBe(11_000);
+    expect(contextTokens("none", tree, x)).toBe(0);
+  });
+
+  it("le panneau propose les cinq choix et la liste à cocher", () => {
+    prefs({ aiScope: "picked", aiPicked: { [ROOT]: ["annexe.typ"] } });
+    Object.assign(useStore.getInitialState(), { settings: useStore.getState().settings, projects: useStore.getState().projects });
+    const html = renderToStaticMarkup(createElement(AiPanel, { project: project() as Project }));
+    for (const s of ["tout le projet", "le fichier ouvert", "les onglets ouverts", "les fichiers que je coche", "aucun fichier"]) expect(html).toContain(s);
+    expect(html).toContain("1 fichier coché : changer…");
+    expect(html).toContain("data-tokens");
+    const list = renderToStaticMarkup(createElement(FilePicker, { root: ROOT, project: project(), picked: ["annexe.typ"], onClose: () => {} }));
+    expect(list.match(/type="checkbox"/g)).toHaveLength(4);
+    expect(list.match(/checked=""/g)).toHaveLength(1);
+  });
+});
+
+describe("annuler une modification acceptée", () => {
+  it("retrouve l'endroit même si le texte a changé autour, et refuse de deviner", () => {
+    const before = "= A\n\nUn mot.\n\nUn autre.\n\nFin.\n";
+    const e = { file: "a.typ", search: "Un mot.", replace: "Deux mots." };
+    const u = makeUndo(before, e)!;
+    const done = applyEdit(before, e);
+    const after = done.ok ? done.text : "";
+    const back = (t: string) => { const p = undoPlace(t, u); return p && t.slice(0, p.from) + p.insert + t.slice(p.to); };
+    expect(back(after)).toBe(before);
+    expect(back("// nouveau\n" + after.replace("Fin.", "Fin !"))).toBe("// nouveau\n" + before.replace("Fin.", "Fin !"));
+    expect(back(after.replace("Deux mots.", "Trois mots."))).toBeNull();     // retouché depuis
+    expect(back("Deux mots. Deux mots.")).toBeNull();                        // deux endroits possibles
+    expect(back(before)).toBeNull();                                         // déjà remis (Ctrl+Z)
+  });
+
+  it("une suppression est remise au bon endroit ; un ajout à la fin est retiré ; fins de ligne Windows comprises", () => {
+    const before = "Début du texte assez long.\r\nÀ SUPPRIMER\r\nSuite du texte assez longue.";
+    const u = makeUndo(before, { file: "a", search: "À SUPPRIMER", replace: "" })!;
+    const now = "Début du texte assez long.\n\nSuite du texte assez longue.";
+    const p = undoPlace(now, u)!;
+    expect(now.slice(0, p.from) + p.insert + now.slice(p.to)).toBe(before.replace(/\r\n/g, "\n"));
+    expect(undoPlace("Tout autre chose.", u)).toBeNull();
+    const add = makeUndo("a\nb", { file: "a", search: "", replace: "= Fin" })!;
+    const q = undoPlace("a\nb\n= Fin", add)!;
+    expect("a\nb\n= Fin".slice(0, q.from) + q.insert + "a\nb\n= Fin".slice(q.to)).toBe("a\nb");
+  });
+
+  /** Accepte comme le panneau : question éventuelle (qui note aussi de quoi annuler), application, décision. */
+  const reply = async (content: string) => { askAi(ROOT, "fais-le"); await wait(); asked.at(-1)!.answer(content); await wait(80); return { id: chat().id, index: chat().msgs.length - 1 }; };
+  const acceptInFile = async (id: string, index: number, i: number, e: { file: string; search: string; replace: string }) => {
+    expect(await mayAccept(ROOT, reviewKey(id, index, i))).toBe(true);
+    const r = applyEdit(text(e.file) ?? null, e);
+    if (!r.ok) throw new Error(r.reason);
+    if (text(e.file) === undefined) { await api.createFile(ROOT, e.file, r.text); disk.files.set(e.file, r.text); useStore.setState((s) => ({ projects: { ...s.projects, [ROOT]: { ...s.projects[ROOT]!, tree: [...s.projects[ROOT]!.tree, { path: e.file, is_dir: false, kind: "typst", size: 1 }] } } })); }
+    else useStore.setState((s) => ({ projects: { ...s.projects, [ROOT]: { ...s.projects[ROOT]!, buffers: { ...s.projects[ROOT]!.buffers, [e.file]: r.text }, saved: { ...s.projects[ROOT]!.saved, [e.file]: disk.files.get(e.file)! } } } }));
+    decide(ROOT, reviewKey(id, index, i), "ok");
+  };
+
+  it("« Tout annuler » remet les textes de tous les fichiers et met le fichier créé à la corbeille", async () => {
+    const edits = [
+      { file: "main.typ", search: "Texte un.", replace: "TEXTE UN." }, { file: "main.typ", search: "Texte deux.", replace: "TEXTE DEUX." },
+      { file: "intro.typ", search: "Bonjour.", replace: "" }, { file: "nouveau.typ", search: "", replace: "= Nouveau" },
+    ];
+    const { id, index } = await reply(edits.map((e) => block(e.file, e.search, e.replace)).join("\n"));
+    const before = { main: text("main.typ"), intro: text("intro.typ") };
+    for (const [i, e] of edits.entries()) await acceptInFile(id, index, i, e);
+    expect(text("main.typ")).toContain("TEXTE UN.");
+    expect(chat().msgs[index]!.edits).toEqual(["ok", "ok", "ok", "ok"]);
+    const n = await undoAccepted(ROOT, id, index, [0, 1, 2, 3]);
+    expect(n).toBe(4);
+    expect(text("main.typ")).toBe(before.main);
+    expect(text("intro.typ")).toBe(before.intro);
+    expect(disk.trash).toContain("nouveau.typ");
+    expect(chat().msgs[index]!.edits).toEqual(["undone", "undone", "undone", "undone"]);
+    expect(useStore.getState().toasts.some((x) => x.text.startsWith("Pas annulées"))).toBe(false);
+    // Rien de tout cela n'est envoyé à l'IA, sauf l'état.
+    askAi(ROOT, "suite"); await wait();
+    expect(JSON.stringify(asked.at(-1)!.req.messages)).not.toContain('"undo"');
+  });
+
+  it("un passage réécrit à la main depuis n'est pas touché, et c'est dit", async () => {
+    const e = { file: "intro.typ", search: "Bonjour.", replace: "Bonsoir." };
+    const { id, index } = await reply(block(e.file, e.search, e.replace));
+    await acceptInFile(id, index, 0, e);
+    const mine = "= Intro\n\nBonne nuit à tous.\n";
+    useStore.setState((s) => ({ projects: { ...s.projects, [ROOT]: { ...s.projects[ROOT]!, buffers: { ...s.projects[ROOT]!.buffers, "intro.typ": mine } } } }));
+    expect(await undoAccepted(ROOT, id, index, [0])).toBe(0);
+    expect(text("intro.typ")).toBe(mine);
+    expect(chat().msgs[index]!.edits).toEqual(["ok"]);
+    expect(useStore.getState().toasts.some((x) => x.text.startsWith("Pas annulées : 1"))).toBe(true);
+  });
+
+  it("un fichier créé puis retouché à la main n'est pas jeté", async () => {
+    const { id, index } = await reply(block("nouveau.typ", "", "= Nouveau"));
+    await acceptInFile(id, index, 0, { file: "nouveau.typ", search: "", replace: "= Nouveau" });
+    disk.files.set("nouveau.typ", "= Nouveau\nMon travail.");
+    expect(await undoAccepted(ROOT, id, index, [0])).toBe(0);
+    expect(disk.trash).toEqual([]);
+    expect(disk.files.get("nouveau.typ")).toContain("Mon travail.");
+  });
+
+  it("les boutons apparaissent seulement sur ce qui est accepté", () => {
+    const content = [block("a.typ", "x", "y"), block("b.typ", "x", "y"), block("c.typ", "x", "y")].join("\n");
+    const html = (edits: ("ok" | "undone" | "todo")[]) => renderToStaticMarkup(createElement(AiBubbleForTest, { m: { role: "assistant", content, edits }, root: ROOT, chatId: "c", index: 1 }));
+    expect(html(["ok", "ok", "undone"]).match(/data-undo=/g)).toHaveLength(2);
+    expect(html(["ok", "ok", "undone"])).toContain("data-undo-all");
+    expect(html(["ok", "ok", "undone"])).toContain("↶ Annulée");
+    expect(html(["ok", "todo", "todo"])).not.toContain("data-undo-all");
+    expect(html(["todo", "todo", "todo"])).not.toContain("data-undo=");
+  });
+});
+
+describe("expliquer une erreur, demander sur une sélection", () => {
+  const d = { severity: "error" as const, file: "intro.typ", line: 3, column: 1, end_line: 3, end_column: 2, message: "unknown variable: distance", hints: ["try quotes"] };
+
+  it("« Expliquer » envoie l'erreur en mode débogage, avec le modèle normal, et ouvre le panneau", async () => {
+    useStore.setState((s) => ({ panel: "files", sidebarOpen: false, projects: { ...s.projects, [ROOT]: { ...s.projects[ROOT]!, compile: { ...s.projects[ROOT]!.compile, diagnostics: [d] } } } }));
+    askAi(ROOT, explainQuestion(d, "main.typ"), { debug: true });
+    await wait();
+    const r = asked[0]!.req;
+    expect(r.debug).toBe(true);
+    expect(r.model).toBe("gemini-flash-latest");
+    expect(r.problems).toContain("erreur intro.typ:3:1 : unknown variable: distance");
+    expect(r.messages.at(-1)!.content).toBe("Explique simplement cette erreur et corrige-la : intro.typ:3 : unknown variable: distance (try quotes)");
+    expect(useStore.getState()).toMatchObject({ panel: "ai", sidebarOpen: true });
+  });
+
+  it("le bouton est dans la liste des problèmes seulement si l'assistant est activé", () => {
+    const html = (on: boolean) => {
+      prefs({ aiEnabled: on });
+      const s = useStore.getState();
+      Object.assign(useStore.getInitialState(), { settings: s.settings, problemsOpen: true, panes: [ROOT], focus: 0, projects: { [ROOT]: { ...project(), compile: { ...project().compile, diagnostics: [d] } } } });
+      return renderToStaticMarkup(createElement(ProblemsPanel));
+    };
+    expect(html(true)).toContain("data-explain");
+    expect(html(false)).not.toContain("data-explain");
+  });
+
+  it("assistant désactivé ou hors ligne : rien ne part, et c'est dit", async () => {
+    prefs({ aiEnabled: false });
+    expect(askAi(ROOT, "x")).toBe(false);
+    prefs({}); useStore.setState({ online: false });
+    expect(askAi(ROOT, "x")).toBe(false);
+    await wait();
+    expect(asked).toEqual([]);
+    expect(useStore.getState().toasts).toHaveLength(2);
+  });
+
+  it("clic droit : la question contient le fichier, les lignes et le passage ; un passage énorme est coupé", () => {
+    const tr = (k: string, v: Record<string, string | number>) => k.replace(/\{(\w+)\}/g, (_, x: string) => String(v[x]));
+    const s = { file: "intro.typ", text: "Bonjour $x$.", line1: 3, line2: 4 };
+    for (const [a] of SELECTION_ACTIONS) {
+      const q = selectionQuestion(a, s, tr);
+      expect(q).toContain("« intro.typ » (lignes 3–4)");
+      expect(q).toContain("```typst\nBonjour $x$.\n```");
+    }
+    expect(selectionQuestion("shorten", { ...s, text: "a".repeat(SELECTION_MAX * 2) }, tr).length).toBeLessThan(SELECTION_MAX + 300);
+  });
+
+  it("les nouvelles phrases données par t() sont traduites", () => {
+    const tr = (dict: Record<string, string>) => (k: string) => { expect(dict[k], k).toBeTruthy(); return dict[k]!; };
+    for (const dict of [EN, DE]) for (const [a, label] of SELECTION_ACTIONS) { expect(dict[label], label).toBeTruthy(); selectionQuestion(a, { file: "a", text: "b", line1: 1, line2: 1 }, tr(dict)); }
+  });
+});

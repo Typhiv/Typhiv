@@ -8,6 +8,7 @@ import { askConfirm, toast, useStore } from "../store";
 import { requireOnline } from "./base";
 import { loadPeople, loadTeams, openTeams, sendOutbox } from "./team";
 
+export const SHOW_UP_MS = [1000, 2000, 4000]; // nouvelles lectures, si la sous-équipe n'apparaît pas encore
 const allowed = new Set<string>(); // comptes dont l'autorisation est déjà vérifiée
 
 /** L'autorisation GitHub est-elle là ? Sinon, explique et propose de la donner. */
@@ -38,7 +39,16 @@ async function reread(org: string) {
 export async function changeTeam(org: string, op: OrgOp): Promise<OrgDone | null> {
   if (!(await mayManage())) return null;
   const done = await api.teamAdmin(org, op).catch((e) => { toast("error", errMsg(e)); return null; });
-  if (done) await reread(org);
+  if (!done) return null;
+  await reread(org);
+  // GitHub met parfois quelques secondes à montrer une sous-équipe neuve ou renommée : sans cela, la page la croyait disparue.
+  if (op.kind === "create_team" || op.kind === "edit_team") {
+    for (const wait of SHOW_UP_MS) {
+      if (!done.sub || findSub(org, done.sub)) break;
+      await new Promise((r) => setTimeout(r, wait));
+      await reread(org);
+    }
+  }
   return done;
 }
 
@@ -56,6 +66,11 @@ export async function addMember(org: string, sub: string | null, who: string, ad
 export async function setAdmin(org: string, login: string, admin: boolean) {
   if (admin && !(await askConfirm({ title: "Nommer administrateur ?", message: t("{who} pourra tout faire dans l'équipe : voir et supprimer tous les projets, ajouter et retirer des membres, y compris vous.", { who: login }), confirm: "Nommer administrateur" }))) return;
   if (await changeTeam(org, { kind: "set_member", who: login, admin })) toast("success", "Rôle mis à jour");
+}
+
+/** Nomme (ou non) une personne responsable de la sous-équipe : elle en gère les modèles, et ses membres sur GitHub. */
+export async function setManager(org: string, sub: string, who: string, manager: boolean) {
+  if (await changeTeam(org, { kind: "set_team_role", sub, login: who, manager })) toast("success", "Rôle mis à jour");
 }
 
 export async function removeMember(org: string, sub: string | null, login: string) {
