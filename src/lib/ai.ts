@@ -16,6 +16,8 @@ export interface AiPreset {
   needsKey: boolean;
   /** Modèle plus léger du même service, pour les questions simples (choix automatique : économise le quota et les jetons). */
   light?: string;
+  /** Modèle du même service qui voit les images, quand le modèle normal ne les voit pas : pris pour lire un PDF ou une image. */
+  sees?: string;
   /** Où obtenir une clé (ou installer le service). */
   link: string;
   /** Phrase courte affichée dans les réglages. */
@@ -39,10 +41,8 @@ export const AI_PRESETS: AiPreset[] = [
     note: "Gratuit avec limite. « openrouter/free » choisit tout seul un modèle gratuit disponible ; la liste des modèles « :free » change souvent." },
   { id: "groq", group: "free", label: "Groq", kind: "openai", base: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", needsKey: true, link: "https://console.groq.com/keys",
     note: "Gratuit avec une limite par minute et par jour. Très rapide, mais ses modèles gratuits connaissent moins bien Typst." },
-  { id: "github", group: "free", label: "GitHub Models", kind: "openai", base: "https://models.github.ai/inference", model: "openai/gpt-4.1-mini", needsKey: true, link: "https://github.com/settings/personal-access-tokens/new",
-    note: "Gratuit avec limite, avec votre compte GitHub : créez un jeton avec le droit « Models » et collez-le comme clé." },
   // Modèle par défaut léger : les gros restent souvent sans réponse avec l'offre gratuite. Nom vérifié le 15.12.2026 (liste publique https://integrate.api.nvidia.com/v1/models) ; jamais essayé avec une vraie clé.
-  { id: "nvidia", group: "free", label: "NVIDIA (Nemotron)", kind: "openai", base: "https://integrate.api.nvidia.com/v1", model: "nvidia/nemotron-3.5-lightning-30b-a3b", needsKey: true, link: "https://build.nvidia.com",
+  { id: "nvidia", group: "free", label: "NVIDIA (Nemotron)", kind: "openai", base: "https://integrate.api.nvidia.com/v1", model: "nvidia/nemotron-3.5-lightning-30b-a3b", sees: "nvidia/nemotron-3.5-super-vl-120b-a12b", needsKey: true, link: "https://build.nvidia.com",
     note: "Les modèles Nemotron de NVIDIA, par le service officiel de NVIDIA (pas les sites « non officiels »). Clé gratuite pour essayer avec un compte NVIDIA Developer, avec une limite ; vérifiez les conditions sur le site." },
   // ── Gratuits, sur l'ordinateur (hors ligne, sans limite) ──
   { id: "ollama", group: "local", label: "Ollama", kind: "ollama", base: "", model: "qwen2.5-coder:7b", needsKey: false, link: "https://ollama.com/download",
@@ -112,6 +112,8 @@ export interface AiMsg {
   error?: boolean;
   /** Une modification était demandée, et l'IA n'en a proposé aucune, même relancée (affiché, jamais envoyé). */
   nothing?: boolean;
+  /** Réponse coupée par le service (trop longue) : il manque la fin (affiché, jamais envoyé). */
+  cut?: boolean;
   /** Correction trouvée par Typhive sans IA, peut-être dans un fichier que l'IA n'a pas le droit de lire : ses lignes ne partent jamais. */
   local?: boolean;
   /** Ce message dit que l'utilisateur a arrêté la réponse (bouton « Arrêter »). */
@@ -145,7 +147,7 @@ export interface AiChats { chats: AiChat[]; current: string | null }
 
 export const MAX_CHATS = 30;
 /** Messages envoyés au service à chaque question (les plus récents) : au-delà, la conversation coûte cher et ralentit. */
-export const SENT_MSGS = 20;
+export const SENT_MSGS = 60;
 /** Les derniers messages partent en entier ; dans les plus anciens, les blocs de modification sont résumés en une ligne. */
 export const FULL_MSGS = 2;
 
@@ -241,6 +243,7 @@ export function pickModel(cfg: { preset: AiPreset; model: string }, question: st
   const { preset, model } = cfg;
   // Corriger ou traduire un texte : le modèle choisi dans les réglages suffit (le modèle léger aussi, et il est plus rapide).
   if (opts.quick) return model;
+  if (opts.auto && opts.files && preset.sees && model === preset.model) return preset.sees;
   if (!opts.auto || !preset.light || (model !== preset.model && model !== preset.light)) return model;
   const strong = model === preset.light ? preset.model : model;
   // Mode débogage : toujours le modèle normal (comprendre une erreur demande plus de réflexion).
@@ -250,6 +253,17 @@ export function pickModel(cfg: { preset: AiPreset; model: string }, question: st
 
 const TEXT_WORK = /corrig|correc|orthograph|grammai|syntax|\brelis|\brelire|relecture|fautes?\b|reformul|raccourci|tradui|proofread|spelling|grammar|rephras|shorten|translat|korrigier|rechtschreib|grammatik|\bformulier|umformulier|\bkürze|übersetz/i;
 const NEEDS_TOOLS = /compil|erreur|\berrors?\b|fehler(?!frei)|tou(?:t|s) les? (?:projet|document|fichier|chapitre)|toutes? les? (?:page|section|partie)|whole (?:project|document)|all (?:files|chapters)|ganze[ns]? (?:projekt|dokument)|tableau|\btable|tabelle|figure|image|bild|graphi|diagram|courbe|[ée]quation|(?<!re)formule|gleichung|biblio|citation|\bmise en page|layout|\bpages?\b|\bseite|fonction|function|\bajoute|\bcrée|\bcree|\badd\b|\bcreate|hinzu|erstelle/i;
+
+/** L'utilisateur parle lui-même d'anciennes versions : c'est déjà son accord pour que l'IA les lise. */
+export const asksPast = (q: string) => /(?:ancien(?:ne)?s?|vieil+es?|précédentes?|precedentes?|dernières?|autres?)\s+versions?|versions?\s+(?:précédente|precedente|ancienne|antérieure|anterieure|d['’](?:avant|hier|il y a)|de\s+git|git\b|du\s+\d)|historique\s+(?:de\s+)?(?:git|(?:des\s+)?versions?)|\bgit\b|\bcommits?\b|(?:previous|older?|earlier|last)\s+versions?|version\s+history|(?:frühere|alte|vorherige|letzte)n?\s+version(?:en)?|versionsverlauf/i.test(q);
+
+/** « Erreurs d'orthographe », « spelling errors », « Tippfehler » : des fautes de langue, pas des erreurs de compilation. */
+const LANGUAGE_ERRORS = /\b(?:erreurs?\s+(?:(?:d['’]\s*|de\s+(?:la\s+)?)(?:orthograph\w*|grammaire|fran[çc]ais|anglais|allemand|langue|langage|frappe|conjugaison|accords?|ponctuation|style|typographie|vocabulaire)|orthographiques?|grammaticales?|typographiques?|linguistiques?)|(?:spelling|grammar|grammatical|typing|typographical|punctuation|language)(?:\s+(?:and|or|&)\s+(?:spelling|grammar|grammatical|typing|punctuation))?\s+errors?|errors?\s+(?:in|of)\s+(?:the\s+)?(?:spelling|grammar|punctuation)|(?:rechtschreib|grammatik|tipp|schreib|komma|sprach|zeichensetzungs)fehlern?|fehlern?\s+in\s+der\s+(?:rechtschreibung|grammatik|zeichensetzung))/gi;
+
+/** Tout le document, et non le fichier ouvert : « traduis le rapport », « les fautes du document », « everywhere ». */
+const WHOLE = /(?:\b(?:les?|du|des|aux?|mon|ma|mes|ce|cette|notre|votre|the|this|my|our|whole|entire|das|dem|des|dieses?|mein\w*|unser\w*|ganzen?s?)\s+|\bl['’]|\bla\s+)(?:projet|document|rapport|mémoire|memoire|thèse|these|dossier|livre|manuel|project|report|thesis|essay|paper|book|projekt|dokument|bericht|arbeit|buch)(?:e?s)?(?![\p{L}\p{N}])|\bpartout\b|\beverywhere\b|\bthroughout\b|überall/iu;
+/** Une partie seulement (« l'introduction du rapport ») : c'est un passage, pas tout le document. */
+const ONE_PART = /\b(?:intro(?:duction)?|conclusion|résumé|abstract|summary|partie|chapitre|section|paragraphe|phrase|titre|passage|chapter|paragraph|sentence|title|heading|einleitung|zusammenfassung|fazit|kapitel|abschnitt|absatz|satz|titel)(?![\p{L}\p{N}])/iu;
 
 /** L'utilisateur demande-t-il de CHANGER un fichier (et non une explication) ? Une réponse sans proposition est alors suspecte. */
 export function wantsEdit(question: string): boolean {
@@ -263,15 +277,19 @@ export function wantsEdit(question: string): boolean {
 /**
  * Demande courte sur un texte (corriger, reformuler, raccourcir, traduire, expliquer un passage) : une seule réponse suffit.
  * Tout le reste (mise en page, erreurs, plusieurs fichiers…) passe par les étapes, plus lentes mais plus sûres.
+ * `several` : l'IA peut lire un projet de plusieurs fichiers. « Traduis le rapport » les concerne alors tous, pas seulement celui
+ * qui est ouvert (le seul joint à une demande courte).
  */
-export function isQuickText(question: string, opts: { files: number; debug?: boolean }): boolean {
+export function isQuickText(question: string, opts: { files: number; debug?: boolean; several?: boolean }): boolean {
   if (opts.files || opts.debug) return false;
   const cut = question.indexOf("```typst\n");
   // Seule la demande compte : ni le passage, ni les noms de fichiers (« tableaux.typ »).
-  const ask = (cut < 0 ? question : question.slice(0, cut)).replace(/«[^»]*»|“[^”]*”|„[^“]*“|[^\s]+\.\w{2,4}\b/g, " ");
+  const ask = (cut < 0 ? question : question.slice(0, cut)).replace(/«[^»]*»|“[^”]*”|„[^“]*“|[^\s]+\.\w{2,4}\b/g, " ").replace(LANGUAGE_ERRORS, " orthographe ");
   if (ask.trim().length > 300 || NEEDS_TOOLS.test(ask)) return false;
+  if (asksPast(ask)) return false;
   // Modifications ratées à refaire : les fichiers doivent être relus.
   if (/n'ont pas pu être|could not be applied|konnten nicht/.test(ask)) return false;
+  if (opts.several && cut < 0 && WHOLE.test(ask) && !ONE_PART.test(ask)) return false;
   return TEXT_WORK.test(ask) || (cut >= 0 && /expliqu|explain|erklär/i.test(ask));
 }
 
@@ -281,6 +299,8 @@ export function isQuickText(question: string, opts: { files: number; debug?: boo
  */
 export function isFixRequest(question: string, debug: boolean): boolean {
   const q = question.trim();
+  // « Corrige les erreurs d'orthographe » : c'est l'IA qui relit, il n'y a rien à réparer dans le code.
+  if (q.search(LANGUAGE_ERRORS) >= 0) return false;
   if (q.length > 400 || /pourquoi|\bwhy\b|warum|comment (?:faire|je)|\bajoute|\badd\b|hinzu|tradui|translat|reformul|rephras/i.test(q)) return false;
   return /\b(?:corrige|répare|repare|résou|resou|fix|solve|repair|behebe?|korrigier)/i.test(q) && (debug || /\bbugs?\b|erreur|\berrors?\b|fehler|compil|kompil/i.test(q));
 }
@@ -290,7 +310,20 @@ export const isHello = (q: string) => /^\W*(?:(?:petit )?(?:essai|test)|bonjour|
 
 /** Service surchargé, en panne, ou quota de CE modèle épuisé : l'autre modèle du service (normal / léger) peut répondre. */
 export function otherModel(preset: AiPreset, model: string, error: string): string | null {
-  if (!preset.light || !/HTTP (?:429|5\d\d) /.test(error)) return null;
+  // Modèle pris par Typhive pour voir les images : au moindre refus (sauf la clé), retour au modèle normal, avec le texte du PDF.
+  if (preset.sees && model === preset.sees && model !== preset.model && /HTTP (?!401)\d{3} /.test(error)) return preset.model;
+  if (!/HTTP (?:429|5\d\d) /.test(error) && !error.includes(TOO_SLOW)) return null;
+  return siblingModel(preset, model);
+}
+/** Début du message « le service n'a rien répondu » (même texte que `TOO_SLOW` dans ai.rs). */
+export const TOO_SLOW = "Le service d'IA n'a pas répondu à temps";
+/**
+ * L'autre modèle du même service (normal / léger). Modèle choisi à la main dans un service gratuit : le modèle conseillé
+ * du service. null : il n'y en a pas (service payant : jamais un modèle que l'utilisateur n'a pas choisi).
+ */
+export function siblingModel(preset: AiPreset, model: string): string | null {
+  if (model !== preset.model && model !== preset.light) return preset.group === "free" && preset.model ? preset.model : null;
+  if (!preset.light) return null;
   return model === preset.light ? preset.model : model === preset.model ? preset.light : null;
 }
 
@@ -305,7 +338,15 @@ export function seconds(ms: number): string {
 
 const storeKey = (root: string) => `typhive.ai.chats:${root}`;
 
+/** Discussions que le stockage, plein, a refusées : gardées en mémoire jusqu'à la fermeture de Typhive (par stockage, puis par projet). */
+const unsaved = new WeakMap<object, Map<string, AiChats>>();
+let storageAlert: (() => void) | null = null;
+/** Le panneau indique ici comment prévenir que les discussions ne peuvent plus être enregistrées. */
+export function setStorageAlert(f: (() => void) | null) { storageAlert = f; }
+
 export function loadChats(root: string, storage: Pick<Storage, "getItem"> = localStorage): AiChats {
+  const kept = unsaved.get(storage)?.get(root);
+  if (kept) return kept;
   try {
     const v = JSON.parse(storage.getItem(storeKey(root)) ?? "null") as AiChats | null;
     if (v && Array.isArray(v.chats)) {
@@ -333,8 +374,17 @@ export function saveDraft(root: string, text: string, storage: Pick<Storage, "se
   try { if (text) storage.setItem(draftKey(root), text); else storage.removeItem(draftKey(root)); } catch { /* stockage plein : le brouillon reste à l'écran */ }
 }
 
+/** Enregistre les discussions. Stockage plein : rien n'est effacé ni perdu, elles restent en mémoire et l'utilisateur est prévenu (une fois). */
 export function saveChats(root: string, data: AiChats, storage: Pick<Storage, "setItem"> = localStorage) {
-  try { storage.setItem(storeKey(root), JSON.stringify(data)); } catch { /* stockage plein : la discussion reste à l'écran */ }
+  const kept = unsaved.get(storage);
+  try {
+    storage.setItem(storeKey(root), JSON.stringify(data));
+    kept?.delete(root);
+  } catch {
+    const known = kept?.has(root);
+    if (kept) kept.set(root, data); else unsaved.set(storage, new Map([[root, data]]));
+    if (!known) storageAlert?.();
+  }
 }
 
 export function newChat(data: AiChats, now = Date.now()): AiChats {
@@ -382,14 +432,24 @@ export function toSend(msgs: AiMsg[]): { role: string; content: string; files?: 
   return out.map((m, i) => {
     const old = i < out.length - FULL_MSGS;
     const content = m.role === "assistant" && (old || m.local) ? shortReply(m) : m.content;
-    // Pièces jointes : envoyées avec la dernière question seulement (l'IA en a gardé des notes dans sa réponse).
+    // Pièces jointes : toujours avec la dernière question (voir `earlierFiles` pour celles d'avant).
     if (i === last && unread.length) return { role: m.role, content, files: unread };
     if (m.files?.length && i < first) {
       const names = m.files.map((f) => f.split(/[\\/]/).pop()).join(", ");
-      return { role: m.role, content: `${content}\n[Pièce(s) jointe(s) déjà lue(s) : ${names}]` };
+      return { role: m.role, content: `${content}\n[Pièce(s) jointe(s) à cette question : ${names}]` };
     }
     return { role: m.role, content };
   });
+}
+
+/**
+ * Pièces jointes des questions d'avant, à redonner avec la dernière : l'IA ne se souvient de rien entre deux questions.
+ * Sans elles, elle cherchait en vain dans le projet un PDF « déjà lu » (8 minutes perdues, vu le 16.12.2026).
+ */
+export function earlierFiles(msgs: AiMsg[], now: string[] = []): string[] {
+  const all = [...new Set(msgs.filter((m) => !m.error).slice(-SENT_MSGS).flatMap((m) => (m.role === "user" ? m.files ?? [] : [])))];
+  const room = 5 - now.length;
+  return room > 0 ? all.filter((f) => !now.includes(f)).slice(-room) : [];
 }
 
 // ───────────── clic droit sur une sélection ─────────────

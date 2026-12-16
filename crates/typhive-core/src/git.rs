@@ -339,14 +339,27 @@ impl Git {
     }
 
     pub fn status(&self) -> Result<Status> {
-        if !self.is_repo() {
-            return Ok(Status::default());
-        }
-        let raw = self.run(&["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"])?;
+        // Deux lancements de Git, en même temps, au lieu de six à la suite : chacun prend jusqu'à une demi-seconde sous
+        // Windows (antivirus), et on attend cette réponse pour fermer un projet.
+        let (raw, cfg) = std::thread::scope(|s| {
+            let cfg = s.spawn(|| self.exec(&["config", "-z", "--get-regexp", r"^(user\.(name|email)|remote\.origin\.url)$"], false));
+            (self.exec(&["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"], false), cfg.join())
+        });
+        let raw = match raw {
+            Ok((true, out, _)) => out,
+            Ok((false, out, err)) if self.is_repo() => return Err(Error::Git(clean_error(if err.trim().is_empty() { &out } else { &err }))),
+            _ => return Ok(Status::default()),
+        };
+        let cfg = match cfg {
+            Ok(Ok((_, out, _))) => out,
+            _ => String::new(),
+        };
+        // La dernière valeur gagne (réglage du projet après celui de l'ordinateur).
+        let value = |key: &str| cfg.split('\0').filter_map(|e| e.split_once('\n')).filter(|(k, _)| *k == key).last().map(|(_, v)| v.trim()).filter(|v| !v.is_empty());
         let mut st = parse_status(&raw);
-        st.has_remote = self.remote_url().is_some();
-        st.in_merge = self.in_merge();
-        st.identity_missing = self.identity().is_none();
+        st.has_remote = value("remote.origin.url").is_some();
+        st.in_merge = if self.root.join(".git").is_dir() { self.root.join(".git/MERGE_HEAD").is_file() } else { self.in_merge() };
+        st.identity_missing = value("user.name").is_none() || value("user.email").is_none();
         Ok(st)
     }
 
@@ -416,12 +429,21 @@ impl Git {
     }
 
     pub fn log(&self, limit: usize) -> Result<Vec<Commit>> {
+        self.log_of(limit, None)
+    }
+
+    /// Versions qui ont changé ce fichier (même supprimé depuis) ; `None` : toutes.
+    pub fn log_of(&self, limit: usize, path: Option<&str>) -> Result<Vec<Commit>> {
         if !self.has_commits() {
             return Ok(vec![]);
         }
         let n = limit.to_string();
         let format = format!("--format={LOG_FORMAT}");
-        let raw = self.run(&["log", "-n", &n, &format])?;
+        let mut args = vec!["--literal-pathspecs", "log", "-n", &n, &format];
+        if let Some(p) = path {
+            args.extend(["--", p]);
+        }
+        let raw = self.run(&args)?;
         let unpushed: Option<std::collections::HashSet<String>> =
             match self.exec(&["rev-list", "@{upstream}..HEAD"], false) {
                 Ok((true, out, _)) => Some(out.lines().map(|l| l.trim().to_string()).collect()),

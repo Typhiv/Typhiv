@@ -110,7 +110,7 @@ par l'éditeur (Ctrl+Z les annule). L'IA reçoit aussi les erreurs de compilatio
 L'IA reçoit la version de Typst, le fichier principal, les paquets utilisés, la partie où se trouve le curseur, et les consignes
 écrites dans `consignes-ia.md` (racine du projet, partagé par Git).
 Services : Google Gemini (gratuit avec limite, par défaut), copier-coller avec une IA web (sans clé), Ollama et LM Studio
-(sur l'ordinateur, 100 % gratuits, hors ligne), Groq, OpenRouter `:free`, Mistral, Cerebras, GitHub Models (gratuits avec limite),
+(sur l'ordinateur, 100 % gratuits, hors ligne), Groq, OpenRouter `:free`, Mistral, Cerebras (gratuits avec limite),
 Claude (repli automatique sur un autre modèle en cas de refus), OpenAI, DeepSeek, Grok, et tout service compatible OpenAI.
 Chaque projet peut choisir son service. « Modèles disponibles » demande au service la liste de ses modèles.
 Les clés vont dans le trousseau du système (sinon un fichier privé), jamais dans le projet.

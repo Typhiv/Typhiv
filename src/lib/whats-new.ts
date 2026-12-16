@@ -6,6 +6,17 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.3.9", items: [
+    "Assistant IA : sa réponse et sa réflexion s'affichent en direct, avec un bouton pour l'arrêter.",
+    "Assistant IA : un PDF annoté peut être joint, et l'IA lit aussi ses commentaires. Elle propose en une fois toutes les corrections sûres, et dit ce qu'elle n'a pas fait.",
+    "Assistant IA : si un modèle gratuit est lent ou surchargé, un autre prend le relais tout seul.",
+    "Assistant IA : il demande votre accord avant de lire un fichier non autorisé ou d'anciennes versions du projet.",
+    "Assistant IA : une réponse écrite en LaTeX au lieu de Typst est refaite, et les tableaux sont plus lisibles (bouton « ⤢ Agrandir »).",
+    "GitHub Models a été fermé par GitHub : il n'est plus dans la liste des services d'IA.",
+    "Nouvelle page « Corbeille » sur l'accueil : retrouvez un fichier ou un dossier supprimé d'un projet et remettez-le à sa place.",
+    "Accueil : les icônes de la barre de gauche se déplacent à la souris. Le panneau de gauche d'un projet s'élargit en tirant son bord.",
+    "Fermer un projet est plus rapide.",
+  ] },
   { version: "0.3.8", items: [
     "Assistant IA : s'il annonce une modification sans la proposer vraiment, Typhive le relance avec plus de réflexion ; s'il ne propose toujours rien, c'est dit clairement.",
     "Assistant IA : une erreur simple (étiquette mal écrite, parenthèse oubliée…) est d'abord cherchée par Typhive lui-même, sans internet et presque aussitôt ; l'IA n'est appelée que s'il ne trouve pas.",

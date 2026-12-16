@@ -10,6 +10,7 @@ import {
 } from "../actions";
 import { repoNameFrom } from "../lib/team";
 import { api, errMsg, type DeviceCode, type ExtraAccess, type LoginEvent, type Repo, type TemplateInfo } from "../api";
+import { renderMarkdown } from "../lib/markdown";
 import { toast, useStore } from "../store";
 import { Btn, Field, cx, timeAgo } from "./ui";
 import { isUniId, prettyName, uniId } from "../lib/universe";
@@ -33,6 +34,18 @@ import { subLabel } from "../lib/discussions";
 
 const close = closeModal;
 
+/** Réponse de l'IA en grand : les tableaux ont enfin la place. */
+function AiReplyModal({ text }: { text: string }) {
+  const html = useMemo(() => renderMarkdown(text), [text]);
+  return (
+    <Dialog title="Réponse de l'IA" wide="full">
+      <div className="md ai-md select-text text-[14px]" dangerouslySetInnerHTML={{ __html: html }}
+        onClick={(e) => { const a = (e.target as HTMLElement).closest("a[data-ext]"); if (a) { e.preventDefault(); void openExternal(a.getAttribute("href")!); } }} />
+      <div className="mt-4 text-right"><Btn onClick={close}>Fermer</Btn></div>
+    </Dialog>
+  );
+}
+
 export function Modals() {
   const modal = useStore((s) => s.modal);
   if (!modal) return null;
@@ -54,6 +67,7 @@ export function Modals() {
     case "team-template": return <TeamTemplateModal org={modal.org} sub={modal.sub} tpl={modal.tpl} />;
     case "subteam": return <SubteamModal org={modal.org} sub={modal.sub} parent={modal.parent} />;
     case "help": return <HelpModal onClose={close} />;
+    case "ai-reply": return <AiReplyModal text={modal.text} />;
     case "whats-new": return <WhatsNewModal news={modal.news} />;
     case "my-templates": return <MyTemplates />;
     case "save-template": return <SaveTemplateModal root={modal.root} />;

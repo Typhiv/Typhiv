@@ -18,14 +18,17 @@ let loading: Promise<void> | null = null;
 
 /** Ouvre la page « Équipes », sur une organisation et une sous-équipe si on les donne (sinon : le dernier choix). */
 export function openTeams(org?: string | null, sub: string | null = null) {
-  useStore.setState((s) => ({ teamsPage: { open: true, org: org ?? s.teamsPage.org, sub: org ? sub : s.teamsPage.sub }, contactsOpen: false, noticesOpen: false }));
+  useStore.setState((s) => ({ teamsPage: { open: true, org: org ?? s.teamsPage.org, sub: org ? sub : s.teamsPage.sub }, contactsOpen: false, trashOpen: false, noticesOpen: false }));
 }
 
 /** Ouvre la page « Mes contacts ». */
-export const openContacts = () => useStore.setState((s) => ({ contactsOpen: true, teamsPage: { ...s.teamsPage, open: false }, noticesOpen: false }));
+export const openContacts = () => useStore.setState((s) => ({ contactsOpen: true, trashOpen: false, teamsPage: { ...s.teamsPage, open: false }, noticesOpen: false }));
 
-/** Referme la page ouverte par-dessus les projets (« Équipes » ou « Mes contacts »). */
-export const closePages = () => useStore.setState((s) => ({ contactsOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
+/** Ouvre la page « Corbeille » (accueil). */
+export const openTrash = () => useStore.setState((s) => ({ trashOpen: true, contactsOpen: false, teamsPage: { ...s.teamsPage, open: false }, noticesOpen: false }));
+
+/** Referme la page ouverte par-dessus les projets (« Équipes », « Mes contacts » ou « Corbeille »). */
+export const closePages = () => useStore.setState((s) => ({ contactsOpen: false, trashOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
 
 /** Les membres changent rarement : relus sur GitHub au plus toutes les 10 minutes (sauf « Actualiser »). */
 const PEOPLE_MS = 10 * 60_000;

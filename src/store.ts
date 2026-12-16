@@ -102,6 +102,7 @@ export type Modal =
   | { type: "ready"; root: string }
   | { type: "save-template"; root: string }
   | { type: "help" }
+  | { type: "ai-reply"; text: string }
   | { type: "whats-new"; news: News[] }
   | { type: "my-templates" }
   | { type: "clean-comments"; root: string }
@@ -133,6 +134,8 @@ interface State {
   teamTemplates: Record<string, TemplateInfo[]>;
   /** Page « Mes contacts » ouverte ? (jamais en même temps que la page « Équipes ») */
   contactsOpen: boolean;
+  /** Page « Corbeille » de l'accueil. */
+  trashOpen: boolean;
   /** Projets en lecture seule : dossier → nom du projet sur GitHub (voir actions/access.ts). */
   readOnly: Record<string, string>;
   /** Membres de chaque organisation (clé : son nom en minuscules). */
@@ -194,6 +197,7 @@ export const useStore = create<State>(() => ({
   teamsPage: { open: false, org: null, sub: null },
   teamTemplates: {},
   contactsOpen: false,
+  trashOpen: false,
   teamPeople: {},
   readOnly: {},
   seenTopics: {},

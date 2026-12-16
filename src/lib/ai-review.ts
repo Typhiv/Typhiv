@@ -45,6 +45,15 @@ export function removeReview(root: string, key: string) {
   emit(root);
 }
 
+/** Discussions supprimées : leurs modifications ne sont plus à relire (elles ne pourraient plus être ni rangées ni annulées). */
+export function dropReviews(root: string, chatIds: string[]) {
+  const cur = byRoot.get(root) ?? [];
+  const next = cur.filter((c) => !chatIds.includes(parseKey(c.key)?.chatId ?? ""));
+  if (next.length === cur.length) return;
+  byRoot.set(root, next);
+  emit(root);
+}
+
 export const reviewsFor = (root: string, file: string) => (byRoot.get(root) ?? []).filter((r) => r.file === file);
 export const hasReview = (root: string, key: string) => (byRoot.get(root) ?? []).some((r) => r.key === key);
 

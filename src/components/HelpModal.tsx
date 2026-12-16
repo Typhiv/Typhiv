@@ -29,7 +29,7 @@ export const TOPICS: Topic[] = [
       "Fichier principal (★) : celui que Typst compile. Les autres fichiers sont rattachés avec #include (chapitres) ou #import (bibliothèques).",
       "Glissez-déposez pour déplacer un fichier : Typhive corrige les #include qui le concernent.",
       "Outils → « Vérifier les fichiers » : repère les fichiers introuvables, ceux dont le nom est cité ailleurs (« probablement utilisés ») et ceux que rien n'utilise. Chaque ligne a un aperçu, et vous pouvez supprimer une sélection.",
-      "Supprimer un fichier ou un dossier l'envoie dans la corbeille de l'ordinateur : vous pouvez l'y récupérer en cas d'erreur.",
+      "Supprimer un fichier ou un dossier l'envoie dans la corbeille de l'ordinateur : la page « Corbeille », sur l'accueil, permet de le remettre à sa place.",
       "Outils → Archive zip, Paquets hors ligne, Sauvegardes, « Alléger les grosses images », Polices (déposez des .ttf/.otf dans le dossier fonts/).",
       "Modèles : « Enregistrer comme modèle » garde le projet comme point de départ. Les modèles se gèrent depuis la page de démarrage (« Mes modèles »).",
     ] },

@@ -855,3 +855,134 @@ async fn a_model_that_refuses_the_setting_still_answers_and_is_remembered() {
     chat_quick(Kind::Gemini, Some(&url), "m", Some("k"), "S", &conv(), &[]).await.unwrap();
     assert!(log.lock().unwrap()[2].body.contains("thinkingLevel"));
 }
+
+// ───────────── un fichier non permis ne sort jamais, sous aucune forme ─────────────
+
+/// Projet dont `secret.typ` n'est pas permis : contenu, fonction, commentaire, paquet et erreur dedans.
+fn with_secret() -> (tempfile::TempDir, Where) {
+    let d = tempfile::tempdir().unwrap();
+    for (f, t) in [
+        ("main.typ", "= Labo\n#include \"secret.typ\"\n#let visible(a) = a\n"),
+        ("intro.typ", "= Intro\n#casse-intro\n"),
+        ("secret.typ", "#import \"@preview/paquet-secret:1.0.0\": x\n/// Salaire de MOTSECRET\n#let fonction-secrete(salaire: 4200) = salaire\n= Titre MOTSECRET\n#casse\n"),
+    ] {
+        std::fs::write(d.path().join(f), t).unwrap();
+    }
+    let problems = "erreur secret.typ:5:2 : unknown variable: casse\nerreur intro.typ:2:2 : unknown variable: casse-intro";
+    let w = Where { debug: true, main: Some("main.typ".into()), active: Some("main.typ".into()), line: Some(1), problems: Some(problems.into()), ..Default::default() };
+    (d, w)
+}
+
+const SECRETS: [&str; 4] = ["MOTSECRET", "fonction-secrete", "4200", "paquet-secret"];
+
+#[test]
+fn nothing_from_a_forbidden_file_is_sent_in_any_mode() {
+    let (d, w) = with_secret();
+    let none = HashMap::new();
+    let picked = Where { only_listed: true, mentioned: vec!["intro.typ".into()], ..w.clone() };
+    // Le fichier ouvert (et principal) lui-même n'est pas coché.
+    let open = Where { active: Some("secret.typ".into()), main: Some("secret.typ".into()), line: Some(5), ..picked.clone() };
+    let readable = ["main.typ".to_string(), "intro.typ".to_string()];
+    for (name, s) in [
+        ("fichier ouvert", build_system(Some(d.path()), "fr", Scope::File, &w, &none)),
+        ("fichier ouvert, court", build_quick_system(Some(d.path()), "fr", Scope::File, &w, &none)),
+        ("fichiers cochés", build_system(Some(d.path()), "fr", Scope::File, &picked, &none)),
+        ("fichiers cochés, court", build_quick_system(Some(d.path()), "fr", Scope::File, &picked, &none)),
+        ("ouvert mais pas coché", build_system(Some(d.path()), "fr", Scope::File, &open, &none)),
+        ("ouvert mais pas coché, court", build_quick_system(Some(d.path()), "fr", Scope::File, &open, &none)),
+        ("aucun fichier", build_system(Some(d.path()), "fr", Scope::None, &w, &none)),
+        ("par étapes", build_agent_system(d.path(), "fr", &w, &readable, &none)),
+        ("par étapes, ouvert mais pas permis", build_agent_system(d.path(), "fr", &open, &readable, &none)),
+    ] {
+        for x in SECRETS {
+            assert!(!s.contains(x), "{name} : « {x} » est envoyé\n{s}");
+        }
+        // Le message de Typst reste : l'IA peut dire dans quel fichier est l'erreur, et demander de le cocher.
+        if name != "aucun fichier" {
+            assert!(s.contains("erreur secret.typ:5:2"), "{name}");
+        }
+    }
+    // Même texte non enregistré : pas envoyé non plus.
+    let ov = HashMap::from([("secret.typ".to_string(), "#let fonction-secrete(a) = a\n".to_string())]);
+    assert!(!build_agent_system(d.path(), "fr", &w, &readable, &ov).contains("fonction-secrete"));
+}
+
+#[test]
+fn allowed_files_still_give_their_functions_and_the_code_around_errors() {
+    let (d, w) = with_secret();
+    let none = HashMap::new();
+    let readable = ["main.typ".to_string(), "intro.typ".to_string()];
+    let agent = build_agent_system(d.path(), "fr", &w, &readable, &none);
+    assert!(agent.contains("visible(a) — main.typ:3") && agent.contains("Code autour de intro.typ:2"), "{agent}");
+    // Tout le projet permis : rien ne change.
+    for s in [build_system(Some(d.path()), "fr", Scope::Project, &w, &none), build_system(Some(d.path()), "fr", Scope::File, &Where { whole: true, ..w.clone() }, &none)] {
+        assert!(s.contains("fonction-secrete(salaire: 4200)") && s.contains("Code autour de secret.typ:5"), "{s}");
+    }
+    // Permis par `whole`, mais pas joint en entier : la demande reste courte.
+    let one = build_system(Some(d.path()), "fr", Scope::File, &Where { whole: true, ..w.clone() }, &none);
+    assert!(!one.contains("===== secret.typ"), "{one}");
+    // Un fichier cité dans la question est permis.
+    let cited = build_quick_system(Some(d.path()), "fr", Scope::File, &Where { mentioned: vec!["secret.typ".into()], ..w }, &none);
+    assert!(cited.contains("Code autour de secret.typ:5"), "{cited}");
+}
+
+#[test]
+fn a_forbidden_function_does_not_hide_an_allowed_one_of_the_same_name() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("a.typ"), "#let photo(cachee) = 1\n").unwrap();
+    std::fs::write(d.path().join("b.typ"), "#let photo(permise) = 1\n").unwrap();
+    let w = Where { active: Some("b.typ".into()), ..Default::default() };
+    let s = build_system(Some(d.path()), "fr", Scope::File, &w, &HashMap::new());
+    assert!(s.contains("photo(permise) — b.typ:1") && !s.contains("cachee"), "{s}");
+}
+
+// ───────────── Ollama : assez de place pour le document ─────────────
+
+#[test]
+fn ollama_gets_enough_room_and_never_an_unlimited_one() {
+    let ctx = |system: &str| prepare(Kind::Ollama, None, "llama3.2", None, system, &conv()).unwrap().body["options"]["num_ctx"].as_u64().unwrap();
+    assert_eq!(ctx("court"), 16_384);
+    assert_eq!(ctx(&"é".repeat(60_000)), 32_768, "compté en lettres, pas en octets");
+    assert_eq!(ctx(&"a".repeat(500_000)), 32_768, "la mémoire de l'ordinateur n'est pas sans fond");
+    // Les autres services n'ont pas ce réglage.
+    assert!(prepare(Kind::Openai, Some("http://x"), "m", None, "s", &conv()).unwrap().body.get("options").is_none());
+}
+
+#[test]
+fn a_big_project_fits_in_the_room_given_to_ollama() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("main.typ"), "= Début\n").unwrap();
+    for i in 0..10 {
+        std::fs::write(d.path().join(format!("chap{i}.typ")), format!("= Chapitre {i}\n{}", "Du texte assez long. ".repeat(900))).unwrap();
+    }
+    let w = Where { main: Some("main.typ".into()), active: Some("main.typ".into()), debug: true, problems: Some("erreur main.typ:1:1 : x".into()), ..Default::default() };
+    let full = build_system(Some(d.path()), "fr", Scope::Project, &w, &HashMap::new());
+    let small = build_system(Some(d.path()), "fr", Scope::Project, &Where { budget: Some(OLLAMA_BUDGET), ..w }, &HashMap::new());
+    assert!(full.chars().count() > 180_000);
+    // Consignes + fichiers + 4 096 jetons de réponse : tout tient, à 3 lettres par jeton.
+    assert!(small.chars().count() / 3 + 4096 < 32_768, "{} lettres", small.chars().count());
+    assert!(small.contains("chap9.typ"), "les fichiers laissés de côté sont nommés");
+}
+
+// ───────────── réponse coupée par le service ─────────────
+
+#[test]
+fn a_cut_answer_is_marked_for_every_service() {
+    let replies = |text: &str, cut: bool| {
+        [
+            (Kind::Ollama, json!({ "message": { "content": text }, "done_reason": if cut { "length" } else { "stop" } })),
+            (Kind::Gemini, json!({ "candidates": [{ "content": { "parts": [{ "text": text }] }, "finishReason": if cut { "MAX_TOKENS" } else { "STOP" } }] })),
+            (Kind::Claude, json!({ "content": [{ "type": "text", "text": text }], "stop_reason": if cut { "max_tokens" } else { "end_turn" } })),
+            (Kind::Openai, json!({ "choices": [{ "message": { "content": text }, "finish_reason": if cut { "length" } else { "stop" } }] })),
+        ]
+    };
+    for (k, v) in replies("Début", true) {
+        assert_eq!(parse_reply(k, &v).unwrap(), format!("Début{CUT_MARK}"), "{k:?}");
+    }
+    for (k, v) in replies("Tout", false) {
+        assert_eq!(parse_reply(k, &v).unwrap(), "Tout", "{k:?}");
+    }
+    for (k, v) in replies("", true) {
+        assert!(parse_reply(k, &v).unwrap_err().to_string().contains("coupée avant son premier mot"), "{k:?}");
+    }
+}

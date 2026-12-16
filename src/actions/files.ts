@@ -1,7 +1,7 @@
 // Fichiers et onglets : ouvrir, modifier, enregistrer (dans l'ordre), renommer, supprimer, importer.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
 import { open as openDialog } from "../lib/dialog";
-import { api, errMsg } from "../api";
+import { api, errMsg, type Trashed } from "../api";
 import { editors } from "../lib/bridge";
 import { basename, isTypst, keepExtension } from "../lib/tree";
 import { pathFrom } from "../lib/relpath";
@@ -275,7 +275,7 @@ export async function deleteEntry(root: string, path: string) {
   if (deletesInstructions(path, (p?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path))) return toast("error", "Le fichier des consignes de l'IA ne peut pas être supprimé (vous pouvez le déplacer ou le renommer : l'IA le retrouve partout). Pour ne plus l'utiliser, videz-le.");
   const ok = await askConfirm({
     title: "Mettre à la corbeille",
-    message: `Mettre « ${path} » à la corbeille ? Vous pourrez le récupérer depuis la corbeille de l'ordinateur.`,
+    message: `Mettre « ${path} » à la corbeille ? Vous pourrez le récupérer dans la Corbeille de l'accueil.`,
     confirm: "Mettre à la corbeille",
     danger: true,
   });
@@ -284,6 +284,21 @@ export async function deleteEntry(root: string, path: string) {
   forgetEntry(root, path);
   await forgetPinnedEntry(root, path);
   await reloadAll(root);
+}
+
+/** Page Corbeille : remet un fichier à sa place. */
+export async function restoreTrash(root: string, x: Trashed) {
+  if (refuseIfReadOnly(root)) return;
+  const rel = await guard(() => api.trashRestore(root, x.id));
+  if (!rel) return;
+  if (getProject(root)) await reloadAll(root);
+  toast("success", t("« {f} » est revenu dans le projet", { f: rel }));
+}
+
+/** Efface pour toujours des éléments de la corbeille (la confirmation a eu lieu sur le bouton). */
+export async function purgeTrash(root: string, ids: string[]) {
+  if (refuseIfReadOnly(root)) return;
+  await guard(() => api.trashPurge(root, ids));
 }
 
 /** Message du moteur quand la corbeille de l'ordinateur refuse (disque réseau, clé USB, Linux sans corbeille…). */

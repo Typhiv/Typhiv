@@ -116,6 +116,11 @@ fn restore_old_version_keeps_history_and_removes_later_files() {
     let log = g.log(10).unwrap();
     assert_eq!(log.len(), 3, "l'historique est conservé");
     assert_eq!(g.file_at(&first, "main.typ").unwrap(), "v1\n");
+    // Versions d'un seul fichier, même supprimé depuis ; un nom n'est jamais un motif ni une option.
+    let of = |f: &str| g.log_of(10, Some(f)).unwrap().into_iter().map(|c| c.subject).collect::<Vec<_>>();
+    assert_eq!(of("extra.typ"), ["Restaure v1", "v2"]);
+    assert_eq!(of("main.typ"), ["Restaure v1", "v2", "v1"]);
+    assert!(of("*.typ").is_empty() && of("--all").is_empty());
 }
 
 #[test]

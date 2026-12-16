@@ -1,9 +1,10 @@
 // Outils de l'IA (voir ai-agent.ts). Aucun n'écrit dans le projet : `propose_changes` prépare des modifications que
 // l'utilisateur accepte ou refuse. Seuls les fichiers permis par « Ce que l'IA peut lire » sont lisibles.
-import type { CompileOutput, CompileRequest, DocHeading, RefReport } from "../api";
+import { readChanges } from "./ai-loose";
+import type { Commit, CompileOutput, CompileRequest, DocHeading, RefReport } from "../api";
 import { describe as describeError, makeTrial, type Verdict } from "./ai-check";
 import { FAILED, type AgentTool, type ToolResult } from "./ai-agent";
-import { alreadyThere, applyEdit, cleanPath, correctEdits, locate, matchPath, parseEdits, type EditFix } from "./ai-edits";
+import { alreadyThere, applyEdit, cleanPath, correctEdits, locate, matchPath, parseEdits, samePath, type EditFix } from "./ai-edits";
 import { isReadable } from "./ai";
 
 export interface ToolEnv {
@@ -22,6 +23,14 @@ export interface ToolEnv {
   guide: (topic: string) => Promise<string>;
   refs: () => Promise<RefReport | undefined>;
   outline: () => Promise<DocHeading[]>;
+  /**
+   * Demande à l'utilisateur un accès pour cette question (`what` : phrase déjà traduite). Absent : toujours refusé.
+   */
+  ask?: (what: string) => Promise<boolean>;
+  /** L'utilisateur a parlé lui-même d'anciennes versions : pas besoin de redemander. */
+  pastAllowed?: boolean;
+  versions?: (file?: string) => Promise<Commit[]>;
+  fileAt?: (version: string, file: string) => Promise<string>;
   t: (fr: string, vars?: Record<string, string>) => string;
 }
 /** Proposition en attente : blocs au format habituel (ai-edits.ts), ajoutés à la fin de la réponse. */
@@ -42,6 +51,18 @@ const schema = (properties: Record<string, object>, required: string[] = []) => 
 const text = (description: string) => ({ type: "string", description });
 const number = (description: string) => ({ type: "integer", description });
 
+/** Lignes demandées d'un texte, coupées si elles sont trop longues. */
+function slice(name: string, whole: string, a: Record<string, unknown>): string {
+  const lines = whole.split("\n");
+  const from = int(a["from"]) ?? 1, to = Math.min(int(a["to"]) ?? lines.length, lines.length);
+  let s = lines.slice(from - 1, to).join("\n");
+  if (s.length > MAX_READ) {
+    s = s.slice(0, MAX_READ);
+    return `${name}, lignes ${from} à ${from + s.split("\n").length - 1} sur ${lines.length} (coupé : lis la suite avec from) :\n${s}`;
+  }
+  return `${name}${from > 1 || to < lines.length ? `, lignes ${from} à ${to} sur ${lines.length}` : ""} :\n${s}`;
+}
+
 /** Une modification → le bloc que le panneau sait afficher, accepter et annuler. */
 export function toBlock(c: { file: string; old: string; new: string; why: string }): string {
   const why = c.why.replace(/\s+/g, " ").trim().slice(0, 500);
@@ -57,11 +78,36 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
   let tryIt: ((changed: Record<string, string>) => Promise<Verdict>) | null = null;
   const request = (o: Record<string, string>): CompileRequest => ({ root: x.root, main: x.main!, overlay: { ...x.unsaved, ...o } });
 
-  const allowed = (raw: unknown): string => {
+  /** Accès déjà demandés pendant cette question : un refus n'est jamais redemandé. */
+  const answers = new Map<string, Promise<boolean>>();
+  const permit = (key: string, what: string): Promise<boolean> => {
+    if (!answers.has(key)) answers.set(key, x.ask ? x.ask(what).catch(() => false) : Promise.resolve(false));
+    return answers.get(key)!;
+  };
+  const pastOk = async () => {
+    if (!x.pastAllowed && !(await permit("versions", x.t("lire les anciennes versions (Git) de ce projet")))) throw new Error("l'utilisateur a refusé l'accès aux anciennes versions. N'insiste pas : continue sans, et dis ce qui te manque.");
+  };
+  /** Fichier d'une ancienne version : permis, ou supprimé depuis (il n'est alors dans aucune liste). */
+  const pastFile = async (raw: unknown): Promise<string> => {
+    const f = cleanPath(str(raw)) ?? "";
+    if (!f || !isReadable(f)) throw new Error(`« ${str(raw)} » n'est pas un fichier texte du projet.`);
+    const now = matchPath(f, x.files);
+    if (x.files.includes(now)) return allowed(now);
+    if (!(await permit(`past ${f}`, x.t("lire « {file} », qui a été supprimé", { file: f })))) throw new Error(`l'utilisateur a refusé l'accès à « ${f} ». N'insiste pas.`);
+    return f;
+  };
+
+  const allowed = async (raw: unknown): Promise<string> => {
+    // L'IA cherchait longtemps un PDF joint : ses pages sont dans la discussion, ou nulle part.
+    if (/\.(?:pdf|png|jpe?g|webp|gif)$/i.test(str(raw).trim())) {
+      throw new Error(`« ${str(raw)} » n'est pas un fichier texte : aucun outil ne le lit. Une pièce jointe est déjà dans la question, avec ses commentaires : utilise-la. Si tu ne la vois pas, ne la cherche pas dans le projet : dis tout de suite à l'utilisateur de la joindre avec 📎.`);
+    }
     const f = matchPath(cleanPath(str(raw)) ?? "", x.files);
     if (!f || !x.files.includes(f)) throw new Error(`le fichier « ${str(raw)} » n'existe pas. Fichiers lisibles : ${x.readable.slice(0, 80).join(", ")}`);
     if (!x.readable.includes(f)) {
-      throw new Error(isReadable(f) ? `l'utilisateur n'a pas permis de lire « ${f} » : demande-lui de le cocher en bas du panneau.` : `« ${f} » n'est pas un fichier texte.`);
+      if (!isReadable(f)) throw new Error(`« ${f} » n'est pas un fichier texte.`);
+      if (!(await permit(f, x.t("lire et modifier « {file} »", { file: f })))) throw new Error(`l'utilisateur n'a pas permis de lire « ${f} ». N'insiste pas : continue sans, et dis-lui ce qui te manque (il peut le cocher en bas du panneau).`);
+      if (!x.readable.includes(f)) x.readable.push(f);
     }
     return f;
   };
@@ -75,15 +121,17 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
     const message = str(args["message"]).trim();
     const ready = (s: string) => (message ? { text: s, done: message } : s);
     if (x.readOnly) throw new Error("ce projet est en lecture seule : aucune modification n'est possible. Dis-le à l'utilisateur.");
-    const list = Array.isArray(args["changes"]) ? (args["changes"] as unknown[]).filter((c): c is Record<string, unknown> => !!c && typeof c === "object") : [];
+    const list = readChanges(args["changes"]);
+    if (!list.length && typeof args["changes"] === "string" && args["changes"].trim()) throw new Error("`changes` est illisible : dans une valeur, écris \\\" pour chaque guillemet et \\n pour chaque retour à la ligne. Refais exactement les mêmes modifications, sans refaire l'analyse.");
     if (!list.length) throw new Error("`changes` est vide : donne au moins une modification { file, old, new, why }.");
     const changes = list.map((c) => ({ file: cleanPath(str(c["file"])) ?? "", old: str(c["old"]).replace(/\r\n/g, "\n"), new: str(c["new"]).replace(/\r\n/g, "\n"), why: str(c["why"]) }));
     const bad: string[] = [];
     changes.forEach((c, i) => {
       const say = (s: string) => bad.push(`modification ${i + 1} : ${s}`);
       if (!c.file) return say(`chemin refusé (« ${str(list[i]!["file"])} »).`);
-      c.file = matchPath(c.file, x.files);
-      if (x.files.includes(c.file) && !x.readable.includes(c.file)) return say(isReadable(c.file) ? `l'utilisateur n'a pas permis de toucher à « ${c.file} ».` : `« ${c.file} » n'est pas un fichier texte.`);
+      // Création : jamais redirigée vers un fichier du même nom rangé ailleurs.
+      c.file = c.old.trim() ? matchPath(c.file, x.files) : samePath(c.file, x.files);
+      if (x.files.includes(c.file) && !x.readable.includes(c.file)) return say(isReadable(c.file) ? `l'utilisateur n'a pas permis de toucher à « ${c.file} » : lis-le d'abord avec read_file, l'accès lui sera demandé.` : `« ${c.file} » n'est pas un fichier texte.`);
       if (!isReadable(c.file)) return say(`« ${c.file} » n'est pas un fichier texte.`);
       if (!x.files.includes(c.file) && c.old.trim()) return say(`« ${c.file} » n'existe pas. Pour le créer, laisse \`old\` vide.`);
       if (!c.old.trim() && !c.new.trim()) return say("`old` et `new` sont vides.");
@@ -121,6 +169,7 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
     const errs = v.errors;
     if (!errs.length) {
       if (v.sure) return ready(`${ok} Le document compile avec elles.`);
+      if (!v.old.length) return ready(`${ok} Mais rien dans le document n'utilise encore un de ces fichiers : la compilation ne prouve rien pour lui. Ne dis pas que tout compile.`);
       return `${ok} Mais le document avait déjà une erreur, toujours là, et il ne compile donc pas :\n${v.old.slice(0, 6).map((d) => describeError(d, x.main!)).join("\n")}\nSi la demande s'y rapporte, corrige-la aussi (rappelle propose_changes avec TOUTES les modifications) ; sinon, signale-la à l'utilisateur.`;
     }
     const shown = errs.slice(0, 6).map((d) => describeError(d, x.main!) + (d.hints.length ? ` (${d.hints.join(" ; ")})` : "")).join("\n");
@@ -135,15 +184,8 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
       parameters: schema({ path: text("Chemin depuis la racine du projet"), from: number("Première ligne (facultatif)"), to: number("Dernière ligne (facultatif)") }, ["path"]),
       label: (a) => x.t("Lit « {file} »", { file: str(a["path"]) }),
       run: async (a) => {
-        const f = allowed(a["path"]);
-        const lines = (await content(f)).split("\n");
-        const from = int(a["from"]) ?? 1, to = Math.min(int(a["to"]) ?? lines.length, lines.length);
-        let s = lines.slice(from - 1, to).join("\n");
-        if (s.length > MAX_READ) {
-          s = s.slice(0, MAX_READ);
-          return `${f}, lignes ${from} à ${from + s.split("\n").length - 1} sur ${lines.length} (coupé : lis la suite avec from) :\n${s}`;
-        }
-        return `${f}${from > 1 || to < lines.length ? `, lignes ${from} à ${to} sur ${lines.length}` : ""} :\n${s}`;
+        const f = await allowed(a["path"]);
+        return slice(f, await content(f), a);
       },
     },
     {
@@ -162,6 +204,34 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
           if (hits.length > MAX_HITS) return `${hits.slice(0, MAX_HITS).join("\n")}\n(et d'autres : précise la recherche)`;
         }
         return hits.length ? hits.join("\n") : "Aucun résultat dans les fichiers lisibles.";
+      },
+    },
+    {
+      name: "list_versions",
+      description: "Anciennes versions enregistrées du projet (Git), de la plus récente à la plus ancienne : numéro, date, auteur, titre. Avec path : seulement celles qui ont changé ce fichier (même supprimé depuis). Seulement si la demande parle du passé.",
+      parameters: schema({ path: text("Chemin du fichier (facultatif)") }),
+      label: () => x.t("Regarde les anciennes versions"),
+      run: async (a) => {
+        if (!x.versions) throw new Error("ce projet n'a pas d'anciennes versions.");
+        await pastOk();
+        const f = str(a["path"]).trim() ? await pastFile(a["path"]) : undefined;
+        const l = await x.versions(f).catch(() => [] as Commit[]);
+        return l.length ? l.slice(0, 40).map((c) => `${c.short} | ${c.date} | ${c.author} | ${c.subject}`).join("\n") : `Aucune version enregistrée${f ? ` de « ${f} »` : ""}.`;
+      },
+    },
+    {
+      name: "read_version",
+      description: "Lit un fichier tel qu'il était dans une ancienne version (numéro donné par list_versions). Pour remettre un ancien passage, propose-le ensuite avec propose_changes.",
+      parameters: schema({ path: text("Chemin depuis la racine du projet"), version: text("Numéro de la version"), from: number("Première ligne (facultatif)"), to: number("Dernière ligne (facultatif)") }, ["path", "version"]),
+      label: (a) => x.t("Lit une ancienne version de « {file} »", { file: str(a["path"]) }),
+      run: async (a) => {
+        const v = str(a["version"]).trim();
+        if (!/^[0-9a-f]{4,40}$/i.test(v)) throw new Error("`version` doit être un numéro donné par list_versions.");
+        if (!x.fileAt) throw new Error("ce projet n'a pas d'anciennes versions.");
+        await pastOk();
+        const f = await pastFile(a["path"]);
+        const old = await x.fileAt(v, f).catch(() => { throw new Error(`« ${f} » n'existe pas dans la version ${v} : regarde list_versions avec ce fichier.`); });
+        return slice(`${f} (ANCIENNE version ${v}, pas le texte actuel)`, old.replace(/\r\n/g, "\n"), a);
       },
     },
     {

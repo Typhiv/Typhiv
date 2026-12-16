@@ -67,7 +67,7 @@ pub struct CompileOutput {
     pub ms: u64,
     /// Nombre de mots du texte rendu (hors code).
     pub words: usize,
-    /// Essai seulement (`check`) : fichiers du projet dont Typst a lu le texte. Un fichier absent n'est pas utilisé par le document.
+    /// Essai seulement (`check`) : fichiers du projet que Typst a lus (bibliographies et données comprises). Un fichier absent n'est pas utilisé par le document.
     pub files: Vec<String>,
 }
 

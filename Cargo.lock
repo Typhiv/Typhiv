@@ -6393,7 +6393,6 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-updater",
  "tokio",
- "trash",
  "typhive-core",
 ]
 
@@ -6405,6 +6404,7 @@ dependencies = [
  "chrono",
  "comemo",
  "flate2",
+ "hayro",
  "image",
  "reqwest 0.12.28",
  "serde",
@@ -6413,7 +6413,9 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "trash",
  "typst",
+ "typst-assets",
  "typst-ide",
  "typst-kit",
  "typst-layout",

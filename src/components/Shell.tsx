@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, showNews, copyToEdit, openContacts, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, refreshRecent, saveSettingsPatch, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, refreshRecent, saveSettingsPatch, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import { onTemplatesChanged } from "../lib/template-watch";
@@ -91,12 +91,28 @@ export function orderedPanels(prefs: Record<string, unknown>): [Panel, string][]
   return out;
 }
 
+/** Boutons de l'accueil que l'on peut déplacer (préférence `homeOrder`) ; « Accueil » reste en haut. */
+const HOME = ["teams", "contacts", "trash", "snippets"] as const;
+type BarKey = Panel | (typeof HOME)[number];
+export function homeButtons(prefs: Record<string, unknown>): BarKey[] {
+  const saved = Array.isArray(prefs["homeOrder"]) ? (prefs["homeOrder"] as string[]) : [];
+  return [...new Set([...saved.filter((k) => (HOME as readonly string[]).includes(k)), ...HOME])] as BarKey[];
+}
+
+/** Nouvel ordre quand `key` est lâché à la place `to` (comptée dans `visible`). Les boutons cachés en ce moment vont à la fin. */
+export function movedOrder<K extends string>(visible: K[], all: K[], key: K, to: number): K[] {
+  const out = visible.filter((k) => k !== key);
+  out.splice(to > visible.indexOf(key) ? to - 1 : to, 0, key);
+  return [...out, ...all.filter((k) => !visible.includes(k))];
+}
+
 export function ActivityBar() {
   const prefs = useStore((s) => s.settings.prefs);
   const order = useMemo(() => orderedPanels(prefs), [prefs]);
-  const [drag, setDrag] = useState<{ key: Panel; y: number; to: number } | null>(null);
+  const [drag, setDrag] = useState<{ key: BarKey; to: number } | null>(null);
   const suppress = useRef(false);
-  const startDrag = (e: React.MouseEvent, key: Panel) => {
+  const hasProject = useStore((s) => s.panes.length > 0);
+  const startDrag = (e: React.MouseEvent, key: BarKey) => {
     if (e.button !== 0) return;
     const y0 = e.clientY;
     let moved = false;
@@ -109,7 +125,7 @@ export function ActivityBar() {
     const move = (ev: MouseEvent) => {
       if (!moved && Math.abs(ev.clientY - y0) < 6) return;
       moved = true;
-      setDrag({ key, y: ev.clientY, to: target(ev.clientY) });
+      setDrag({ key, to: target(ev.clientY) });
     };
     const up = (ev: MouseEvent) => {
       window.removeEventListener("mousemove", move);
@@ -118,13 +134,9 @@ export function ActivityBar() {
       if (!moved) return;
       suppress.current = true;
       setTimeout(() => (suppress.current = false), 0);
-      const visible = Array.from(document.querySelectorAll<HTMLElement>("[data-panel-btn]")).map((el) => el.dataset.panelBtn as Panel);
-      const to = target(ev.clientY);
-      const without = visible.filter((k) => k !== key);
-      const from = visible.indexOf(key);
-      without.splice(to > from ? to - 1 : to, 0, key);
-      const hidden = order.map((o) => o[0]).filter((k) => !visible.includes(k));
-      void setPref("panelOrder", [...without, ...hidden]);
+      const visible = Array.from(document.querySelectorAll<HTMLElement>("[data-panel-btn]")).map((el) => el.dataset.panelBtn as BarKey);
+      const all = hasProject ? order.map((o) => o[0] as BarKey) : homeButtons(prefs);
+      void setPref(hasProject ? "panelOrder" : "homeOrder", movedOrder(visible, all, key, target(ev.clientY)));
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
@@ -138,30 +150,36 @@ export function ActivityBar() {
   const changes = git && !readOnly ? git.files.length : 0;
   const local = useStore((s) => s.settings.prefs["localMode"] === true);
   const aiOn = useStore((s) => s.settings.prefs["aiEnabled"] === true);
-  const hasProject = useStore((s) => s.panes.length > 0);
   const isHome = useStore((s) => s.home);
   const teamsOpen = useStore((s) => s.teamsPage.open);
   const contactsOpen = useStore((s) => s.contactsOpen);
-  const pageOpen = teamsOpen || contactsOpen;
+  const trashOpen = useStore((s) => s.trashOpen);
+  const pageOpen = teamsOpen || contactsOpen || trashOpen;
   const signedIn = useStore((s) => !!s.user);
   const unread = useStore((s) => s.notices.reduce((k, n) => k + (n.kind === "topic" ? 1 : 0), 0));
   const names = prefs["barNames"] !== false;
-  const mark = (k: Panel, i: number) => cx(drag?.key === k && "opacity-40", drag && drag.to === i && drag.key !== k && "border-t-2 border-acc", drag && drag.to === order.length && i === order.length - 1 && "border-b-2 border-acc");
+  const show = (k: Panel) => { if (suppress.current) return; closePages(); useStore.setState(open && panel === k && !isHome && !pageOpen ? { sidebarOpen: false } : { panel: k, sidebarOpen: true, home: false }); };
+  type Item = { k: BarKey; title: string; active: boolean; badge?: number; onClick: () => void };
+  const page = (f: () => void) => () => { if (!suppress.current) f(); };
+  const pages: Partial<Record<BarKey, Item | false>> = {
+    teams: signedIn && !local && (!hasProject || teamsOpen) && { k: "teams", title: "Équipes : organigramme, projets, rappels et discussions", active: teamsOpen, badge: unread, onClick: page(() => (teamsOpen ? closePages() : openTeams())) },
+    contacts: !local && (!hasProject || contactsOpen) && { k: "contacts", title: "Mes contacts : donner un surnom à vos collègues", active: contactsOpen, onClick: page(() => (contactsOpen ? closePages() : openContacts())) },
+    // Demandé par l'utilisateur : la corbeille seulement sur l'accueil, jamais dans un projet ouvert.
+    trash: (!hasProject || trashOpen) && { k: "trash", title: "Corbeille : retrouver un fichier supprimé", active: trashOpen, onClick: page(() => (trashOpen ? closePages() : openTrash())) },
+  };
+  const tool = ([k, label]: [Panel, string]): Item => ({ k, title: k === "git" ? "Versions et synchronisation (Git)" : label, active: open && panel === k && !pageOpen, badge: k === "git" ? changes : 0, onClick: () => show(k) });
+  const list: Item[] = hasProject
+    ? order.filter(([k]) => (k !== "ai" || aiOn) && panelAllowed(k, readOnly) && !(local && (k === "git" || k === "share"))).map(tool)
+    : homeButtons(prefs).map((k) => (k === "snippets" ? tool([k, "Snippets"]) : pages[k])).filter((x): x is Item => !!x);
+  const mark = (k: BarKey, i: number) => cx(drag?.key === k && "opacity-40", drag && drag.to === i && drag.key !== k && "border-t-2 border-acc", drag && drag.to === list.length && i === list.length - 1 && "border-b-2 border-acc");
   return (
     <nav className={cx("rail", names && "has-names")}>
       <RailButton k="home" data-tour="home" title="Fermer le projet et revenir à la page de démarrage" active={hasProject ? isHome : !pageOpen && !(open && panel === "snippets")} onClick={() => void goHome()} />
       {/* Pendant qu'on écrit, la barre ne montre que les outils du projet : équipes et contacts sont sur la page d'accueil. */}
-      {signedIn && !local && (!hasProject || teamsOpen) && (
-        <RailButton k="teams" data-tour="teams" title="Équipes : organigramme, projets, rappels et discussions" active={teamsOpen} badge={unread} onClick={() => (teamsOpen ? closePages() : openTeams())} />
-      )}
-      {!local && (!hasProject || contactsOpen) && (
-        <RailButton k="contacts" data-tour="contacts" title="Mes contacts : donner un surnom à vos collègues" active={contactsOpen} onClick={() => (contactsOpen ? closePages() : openContacts())} />
-      )}
+      {hasProject && Object.values(pages).map((x) => x && <RailButton key={x.k} {...x} data-tour={x.k} />)}
       <div className="rail-tools">
-        {order.filter(([k]) => (k !== "ai" || aiOn) && panelAllowed(k, readOnly) && (hasProject ? !(local && (k === "git" || k === "share")) : k === "snippets")).map(([k, label], i) => (
-          <RailButton key={k} k={k} data-tour={k} data-panel-btn={k} title={t(k === "git" ? "Versions et synchronisation (Git)" : label) + t(" (glisser pour changer l'ordre)")} onMouseDown={(e) => startDrag(e, k)}
-            active={open && panel === k && !pageOpen} badge={k === "git" ? changes : 0} className={mark(k, i)}
-            onClick={() => { if (suppress.current) return; closePages(); useStore.setState(open && panel === k && !isHome && !pageOpen ? { sidebarOpen: false } : { panel: k, sidebarOpen: true, home: false }); }} />
+        {list.map((x, i) => (
+          <RailButton key={x.k} {...x} data-tour={x.k} data-panel-btn={x.k} title={t(x.title) + t(" (glisser pour changer l'ordre)")} onMouseDown={(e) => startDrag(e, x.k)} className={mark(x.k, i)} />
         ))}
       </div>
       <div className="rail-end">
@@ -487,7 +505,7 @@ export function CommandPalette() {
           { label: "Outils du projet (zip, polices, vérifier les fichiers…)", run: () => useStore.setState({ modal: { type: "tools", root } }) },
         ]),
         { label: "Ouverture rapide : fichier, titre, étiquette", hint: "Ctrl+P", run: () => useStore.setState({ quickOpen: true }) },
-        { label: "Réinitialiser l'ordre des panneaux", run: () => void setPref("panelOrder", null) },
+        { label: "Réinitialiser l'ordre des panneaux", run: () => void setPref("panelOrder", null).then(() => setPref("homeOrder", null)) },
         { label: "Exporter en PDF…", run: () => void exportPdf(root, "ask") },
         { label: "Exporter en PDF/A (archivage)…", run: () => void exportDoc(root, "pdfa", "ask") },
         { label: "Prêt à rendre ? (vérifier avant d'envoyer)", run: () => useStore.setState({ modal: { type: "ready", root } }) },

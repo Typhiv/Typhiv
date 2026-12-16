@@ -15,6 +15,9 @@ typst-ide = "0.15.1"
 typstyle-core = { version = "0.15.3", default-features = false }
 typst-syntax = "0.15.1"
 typst-render = "0.15.1"
+# Déjà dans typst-render : dessiner les pages d'un PDF joint AVEC ses commentaires (Typst, lui, les cache).
+hayro = { version = "0.7.1", default-features = false }
+typst-assets = "0.15"
 comemo = "0.5"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
@@ -28,6 +31,8 @@ walkdir = "2"
 tar = "0.4"
 flate2 = "1"
 chrono = "0.4"
+# Corbeille de l'ordinateur : supprimer, lister, remettre.
+trash = "5"
 
 [dev-dependencies]
 tempfile = "3"

@@ -15,6 +15,7 @@ pub mod github;
 pub mod journal;
 pub mod org_admin;
 pub mod project;
+pub mod recycle;
 pub mod session;
 pub mod spell;
 pub mod team;

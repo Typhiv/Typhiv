@@ -2,23 +2,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
 import { openExternal, openFile, refreshTree, removeEntries, setBuffer, setPref } from "../actions";
 import { currentLang } from "../i18n";
-import { findInstructions, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, splitCode, toSend, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
-import { addReviews, decide, hasReview, mayAccept, parseKey, reviewKey, setAcceptGuard, setDecider, type Review } from "../lib/ai-review";
+import { findInstructions, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
+import { addReviews, decide, dropReviews, hasReview, mayAccept, parseKey, reviewKey, setAcceptGuard, setDecider, type Review } from "../lib/ai-review";
 import { onlyCompiling, trialChecks, type EditCheck } from "../lib/ai-check";
-import { isRealAnswer, imagesRefused, runAgent, toolsRefused, withoutImages } from "../lib/ai-agent";
+import { asksLeave, isRealAnswer, imagesRefused, runAgent, toolsRefused, withoutImages } from "../lib/ai-agent";
 import { makeTools, withProposal } from "../lib/ai-tools";
 import { loadRefs } from "../actions/editing";
 import { isReadOnly } from "../lib/readonly";
 import { makeUndo, undoPlace } from "../lib/ai-undo";
 import { compileTarget } from "../actions/compile";
 import { t } from "../i18n";
-import { latexInReply, latexQuestion } from "../lib/latex-check";
-import { upsideDown, applyEdit, correctEdits, editLines, fixQuestion, matchPath, parseEdits, placeEdit, removeEdits, showAt, usefulText, type AiEdit, type EditFix, type EditState, type FailedEdit } from "../lib/ai-edits";
+import { aboutLatex, latexAdvice, latexInReply, latexQuestion } from "../lib/latex-check";
+import { addLive, addStep, newFlow, nextCall, onAiLive, shown, type AiLiveEvent, type LiveFlow } from "../lib/ai-live";
+import { upsideDown, applyEdit, correctEdits, editLines, fixQuestion, matchPath, parseEdits, placeEdit, removeEdits, samePath, CUT_MARK, takeCut, showAt, usefulText, type AiEdit, type EditFix, type EditState, type FailedEdit } from "../lib/ai-edits";
 import { editors, previews } from "../lib/bridge";
 import { renderMarkdown } from "../lib/markdown";
 import { askConfirm, askText, getProject, type Project, toast, updateProject, useStore } from "../store";
 import { Btn, cx } from "../components/ui";
 import { open as openDialog } from "../lib/dialog";
+import { race, RELAY, type Race } from "../lib/ai-relay";
 import { localRepair } from "../actions/fixes";
 import { PresetOptions, PresetSettings } from "../components/AiSettings";
 
@@ -34,6 +36,19 @@ const SITES: [string, string][] = [
 const pending = new Set<string>();
 const EVENT = "typhive-ai-chats";
 const changed = () => window.dispatchEvent(new Event(EVENT));
+
+setStorageAlert(() => toast("error", "Plus de place pour enregistrer les discussions avec l'IA : celle-ci reste visible, mais sera perdue à la fermeture de Typhive. Supprimez d'anciennes discussions pour la garder."));
+
+/**
+ * Enregistre les discussions après en avoir créé ou supprimé. Une discussion qui disparaît emporte avec elle sa réponse en cours et ses
+ * modifications en attente dans l'éditeur.
+ */
+export function storeChats(root: string, data: AiChats) {
+  const gone = loadChats(root).chats.map((c) => c.id).filter((id) => !data.chats.some((c) => c.id === id));
+  gone.forEach(cancel);
+  saveChats(root, data);
+  if (gone.length) dropReviews(root, gone);
+}
 
 // Décision prise dans l'éditeur ou le panneau (Accepter, Refuser, introuvable) : rangée dans le message de l'IA.
 setDecider((root, key, state) => {
@@ -113,7 +128,7 @@ export async function undoAccepted(root: string, chatId: string, index: number, 
 function editsOf(root: string, content: string): { text: string; edits: AiEdit[] } {
   const parsed = parseEdits(content);
   const files = (getProject(root)?.tree ?? []).filter((x) => !x.is_dir).map((x) => x.path);
-  return { text: parsed.text, edits: parsed.edits.map((e) => (e.search.trim() ? { ...e, file: matchPath(e.file, files) } : e)) };
+  return { text: parsed.text, edits: parsed.edits.map((e) => ({ ...e, file: e.search.trim() ? matchPath(e.file, files) : samePath(e.file, files) })) };
 }
 
 /** Met en relecture dans l'éditeur les modifications encore en attente d'un message de l'IA. Renvoie le 1er fichier concerné. */
@@ -194,6 +209,7 @@ function buildReq(root: string, scope: Scope, messages: { role: string; content:
     onlyListed: chosen !== null,
     scope: chosen !== null ? "file" : scope as "none" | "file" | "project", rootPath: scope === "none" ? null : root, main: p?.main ?? null, active: p?.active ?? null, line, unsaved, messages,
     problems: problemsText(p),
+    compiles: !!p && !!p.main && p.compile.done && p.compile.ok && !p.compile.busy && !p.compile.diagnostics.some((d) => d.severity === "error"),
     debug,
   };
 }
@@ -217,7 +233,7 @@ export function askAi(root: string, question: string, opts: { debug?: boolean; s
   }
   if (!s.online && !cfg.preset.offline) { toast("info", "Vous êtes hors ligne : ce service d'IA a besoin d'internet. (Ollama et LM Studio, eux, fonctionnent hors ligne.)"); return false; }
   let data = loadChats(root);
-  if (!data.current) { data = newChat(data); saveChats(root, data); }
+  if (!data.current) { data = newChat(data); storeChats(root, data); }
   if (pending.has(data.current!)) { toast("info", "L'IA répond déjà dans cette discussion : attendez sa réponse."); return false; }
   void ask(root, data.current!, question, scopeOf(prefs), [], opts.debug ?? prefs["aiDebug"] === true);
   return true;
@@ -227,24 +243,101 @@ export function askAi(root: string, question: string, opts: { debug?: boolean; s
 const running = new Map<string, string>();
 let questionNo = 0;
 
-/** « Arrêter » : coupe la réponse en cours ; on peut aussitôt poser une autre question. */
-export function stopAi(root: string, chatId: string) {
+/** Coupe la réponse en cours d'une discussion (false : il n'y en avait pas). */
+function cancel(chatId: string): boolean {
   const id = running.get(chatId);
-  if (!id) return;
+  if (!id) return false;
   running.delete(chatId);
   pending.delete(chatId);
-  void api.aiStop(id).catch(() => {});
+  live.get(chatId)?.access?.answer(false);
+  for (const call of new Set([id, ...(live.get(chatId)?.calls.keys() ?? [])])) void api.aiStop(call).catch(() => {});
+  return true;
+}
+
+/** « Arrêter » : coupe la réponse en cours ; on peut aussitôt poser une autre question. */
+export function stopAi(root: string, chatId: string) {
+  if (!cancel(chatId)) return;
   saveChats(root, addMsg(loadChats(root), chatId, { role: "assistant", content: "Réponse arrêtée.", error: true, stopped: true }));
   changed();
 }
 
 /** Réponse en cours (par discussion) : depuis quand, étapes faites (« Lit « intro.typ » »…), et l'IA réfléchit-elle en ce moment ? */
-interface Live { since: number; steps: string[]; stepMs: number[]; thinkMs: number; thinkingSince: number | null }
+interface Live { flow: LiveFlow; /** Les deux modèles du service qui peuvent répondre à cette question. */ pair?: [string, string | null]; /** Appel en cours (lib/ai-relay.ts). */ race?: Pick<Race<unknown>, "heard" | "now">; /** Autre modèle, s'il n'est pas encore lancé ; et celui qui essaie en même temps. */ other?: string | null; both?: string | null; /** Numéros des appels en cours, pour « Arrêter ». */ calls: Map<string, true>; count: number; /** Accès demandé par l'IA, en attente du clic de l'utilisateur. */ access?: { what: string; answer: (yes: boolean) => void }; since: number; steps: string[]; stepMs: number[]; thinkMs: number; thinkingSince: number | null }
 const live = new Map<string, Live>();
+/** Morceau de réponse reçu du moteur : ajouté à la discussion qui l'attend (une réponse arrêtée est ignorée). */
+export function heard(e: AiLiveEvent) {
+  for (const [chatId, id] of running) if (id === e.id.split("~")[0]) {
+    const l = live.get(chatId);
+    if (!l) continue;
+    // Deux modèles en même temps : le premier qui écrit est gardé, l'autre n'est plus affiché.
+    if (e.kind === "start" ? !l.both : l.race?.heard(e.id) !== false) addLive(l.flow, e);
+  }
+}
+/** Bouton « Essayer l'autre modèle » : il part tout de suite, et le premier des deux qui répond est gardé. */
+function swapModel(l: Live) {
+  l.race?.now();
+  changed();
+}
+/**
+ * Appelle l'IA. Si le modèle tarde (service gratuit), échoue parce qu'il est surchargé, ou si l'utilisateur le demande, l'autre
+ * modèle du même service essaie aussi ; le premier qui répond est gardé. `use` : le modèle qui sert à partir de là.
+ * `early` : false quand une longue réflexion est normale.
+ */
+async function withOther<T>(l: Live, root: string, requestId: string, alive: () => boolean, model: string, use: (m: string) => void, call: (model: string, id: string) => Promise<T>, early = true): Promise<T> {
+  const { preset } = aiConfig(useStore.getState().settings.prefs, root);
+  if (!l.pair?.includes(model)) l.pair = [model, siblingModel(preset, model)];
+  const other = l.pair[0] === model ? l.pair[1] : l.pair[0];
+  return thinking(l, async () => {
+    for (let n = 0; ; n++) {
+      l.other = other;
+      l.both = null;
+      const r = race<T>({
+        model, other, alive, early: early && preset.group === "free",
+        newId: () => (l.count++ ? `${requestId}~${l.count}` : requestId),
+        call: (m, id) => { l.calls.set(id, true); return call(m, id).finally(() => l.calls.delete(id)); },
+        stop: (id) => void api.aiStop(id).catch(() => {}),
+        helps: (e) => otherModel(preset, model, errMsg(e)) !== null,
+        onBoth: () => { l.both = other; l.other = null; changed(); },
+      });
+      l.race = r;
+      try {
+        const got = await r.result;
+        if (got.model !== model) {
+          did(l, t("{model} ne répondait pas : l'autre modèle prend le relais", { model }));
+          use(got.model);
+        }
+        return got.value;
+      } catch (e) {
+        // Tout le monde est surchargé : souvent quelques secondes seulement.
+        const pause = RELAY.pauses[n];
+        if (pause === undefined || !/HTTP 5\d\d /.test(errMsg(e)) || !alive()) throw e;
+        did(l, t("Service surchargé : nouvel essai"));
+        changed();
+        await new Promise((ok) => setTimeout(ok, pause));
+        if (!alive()) throw e;
+      } finally { l.race = undefined; l.both = null; l.other = null; }
+    }
+  });
+}
+/** L'IA demande un accès : elle attend le clic de l'utilisateur (« Arrêter » vaut un refus). */
+function askAccess(l: Live, what: string): Promise<boolean> {
+  return new Promise((ok) => {
+    l.access = { what, answer: (yes) => { l.access = undefined; ok(yes); changed(); } };
+    toast("info", t("L'IA demande l'autorisation de {what} : répondez dans le panneau de l'IA.", { what }));
+    changed();
+  });
+}
+/** Étape faite, notée dans la réponse et dans l'affichage en direct. */
+function did(l: Live, label: string) {
+  l.steps.push(label);
+  l.stepMs.push(Date.now() - l.since);
+  addStep(l.flow, label);
+}
 /** Compte le temps passé à attendre l'IA (le reste est du travail de Typhive : lire, compiler). */
 async function thinking<T>(l: Live, call: () => Promise<T>): Promise<T> {
   const at = Date.now();
   l.thinkingSince = at;
+  nextCall(l.flow);
   changed();
   try { return await call(); } finally {
     l.thinkMs += Date.now() - at;
@@ -262,7 +355,8 @@ export const forgetModelLimits = () => { noTools.clear(); noImages.clear(); };
  * Réponse où l'IA consulte le projet elle-même (lib/ai-agent.ts). null : ce modèle refuse les outils, on pose la question
  * de la façon simple.
  */
-async function agentReply(root: string, chatId: string, requestId: string, scope: Scope, base: AiRequest, l: Live): Promise<{ msg: AiMsg; redo: number } | null> {
+async function agentReply(root: string, chatId: string, requestId: string, scope: Scope, base: AiRequest, l: Live, used: (model: string) => void): Promise<{ msg: AiMsg; redo: number } | null> {
+  base = { ...base }; // le modèle peut changer en route (`withOther`)
   const p = getProject(root);
   const modelId = `${base.provider}/${base.model}`;
   if (!p || noTools.has(modelId)) return null;
@@ -273,7 +367,6 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     : [...new Set([...(base.onlyListed ? [] : active), ...(base.mentioned ?? [])])].filter((f) => files.includes(f) && isReadable(f));
   // Donnés tout de suite : le fichier ouvert, ceux cités, et les fichiers choisis s'ils sont peu nombreux. Les autres sont
   // lus par l'IA si elle en a besoin : c'est ce qui évite d'envoyer tout le projet à chaque question.
-  const joined = scope !== "project" && readable.length <= 3 ? readable : [...new Set([...cited, ...active])].filter((f) => readable.includes(f));
   const main = compileTarget(p) ?? p.main;
   const disk = new Map<string, Promise<string | null>>();
   const read = async (f: string) => {
@@ -282,12 +375,16 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     if (!disk.has(f)) disk.set(f, api.readText(root, f).catch(() => null));
     return disk.get(f)!;
   };
+  const small = async () => readable.length <= 12 && (await Promise.all(readable.map(read))).reduce((n, x) => n + (x?.length ?? 0), 0) <= JOIN_CHARS;
+  const joined = scope !== "project" && (readable.length <= 3 || await small()) ? readable : [...new Set([...cited, ...active])].filter((f) => readable.includes(f));
   const { tools, proposal, left } = makeTools({
     root, main, files, readable, unsaved: base.unsaved, readOnly: isReadOnly(root), read, t,
+    ask: (what) => (running.get(chatId) === requestId ? askAccess(l, what) : Promise.resolve(false)),
+    pastAllowed: base.messages.some((m) => m.role === "user" && asksPast(m.content.split("```")[0]!)),
+    versions: (f) => api.gitLog(root, 40, f), fileAt: (v, f) => api.gitFileAt(root, v, f),
     compile: api.checkCompile, pageImage: api.pageImage, docs: api.typstDocs, guide: api.typstGuide,
     refs: () => loadRefs(root), outline: () => (p.main ? api.outlineDocument(root, p.main, base.unsaved) : Promise.resolve([])),
   });
-  const { steps } = l;
   const wanted = !isReadOnly(root) && wantsEdit(base.messages.at(-1)?.content ?? "");
   // `redo` : corrections encore permises (celles faites par l'IA pendant ses étapes comptent).
   const finish = (text: string, tokens = 0): { msg: AiMsg; redo: number } => {
@@ -303,9 +400,10 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
       cancelled: () => running.get(chatId) !== requestId,
       proposed: () => !!proposal(),
       wanted,
-      onStep: (label) => { steps.push(label); l.stepMs.push(Date.now() - l.since); changed(); },
+      onStep: (label) => { did(l, label); changed(); },
       call: async (messages, specs, deep) => {
-        const send = (m: typeof messages) => thinking(l, () => api.aiAgentStep({ provider: base.provider, kind: base.kind, base: base.base, model: base.model, system, messages: m, tools: specs, requestId, deep }));
+        const send = (m: typeof messages) => withOther(l, root, requestId, () => running.get(chatId) === requestId && !proposal(), base.model, (x) => { base.model = x; used(x); },
+          (model, id) => api.aiAgentStep({ provider: base.provider, kind: base.kind, base: base.base, model, system, messages: m, tools: specs, requestId: id, deep }), !deep);
         if (noImages.has(modelId)) return send(withoutImages(messages));
         try { return await send(messages); } catch (e) {
           if (!messages.some((m) => m.images?.length) || !imagesRefused(errMsg(e))) throw e;
@@ -316,10 +414,11 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     });
     if (r.end === "stalled" && !proposal()) return { redo: 0, msg: { role: "assistant", content: t("L'IA n'a pas réussi à terminer sa réponse. Réessayez en demandant une chose à la fois, ou choisissez un autre modèle."), error: true } };
     const reply = finish(r.text, r.tokens);
+    if (r.cut) reply.msg.cut = true;
     // Pas de proposition par l'outil : l'IA a peut-être écrit des blocs à l'ancienne dans son texte.
     if (proposal()) return reply;
-    const msg: AiMsg = { ...reply.msg, ...(await corrected(root, r.text)) };
-    return { redo: SLOW_REDO, msg: wanted && !isRealAnswer(r.text) && !parseEdits(msg.content).edits.length ? { ...msg, nothing: true } : msg };
+    const msg: AiMsg = { ...reply.msg, ...(await corrected(root, r.cut ? r.text + CUT_MARK : r.text)) };
+    return { redo: SLOW_REDO, msg: wanted && (!isRealAnswer(r.text) || asksLeave(r.text)) && !parseEdits(msg.content).edits.length ? { ...msg, nothing: true } : msg };
   } catch (e) {
     const message = errMsg(e);
     // Des modifications étaient prêtes : elles ne sont pas perdues parce que la dernière étape a échoué.
@@ -331,10 +430,12 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
   }
 }
 
+/** Fichiers choisis donnés d'un coup à l'IA jusqu'à cette taille (lettres) : chaque fichier lu à part lui coûte une attente de plus. */
+const JOIN_CHARS = 40_000;
 /** Proposition qui ne compile pas : combien de fois l'IA la refait avant qu'on y renonce (demande courte ; les autres). */
 const QUICK_REDO = 1, SLOW_REDO = 3;
-/** Messages envoyés avec une demande courte : elle se suffit presque à elle-même. */
-const QUICK_MSGS = 3;
+/** Messages envoyés à une IA de l'ordinateur (Ollama) : sa mémoire est petite. Les autres reçoivent toute la discussion (`SENT_MSGS`). */
+const LOCAL_MSGS = 20;
 /** Les derniers messages, en commençant par une question (les services le demandent). */
 const lastOf = <T extends { role: string }>(msgs: T[], n: number) => { const l = msgs.slice(-n); while (l.length > 1 && l[0]!.role === "assistant") l.shift(); return l; };
 
@@ -346,7 +447,8 @@ async function ask(root: string, chatId: string, question: string | null, scope:
   const requestId = `${chatId}-${Date.now()}-${++questionNo}`;
   running.set(chatId, requestId);
   pending.add(chatId);
-  const l: Live = { since: Date.now(), steps: [], stepMs: [], thinkMs: 0, thinkingSince: Date.now() };
+  onAiLive(heard);
+  const l: Live = { flow: newFlow(), calls: new Map(), count: 0, since: Date.now(), steps: [], stepMs: [], thinkMs: 0, thinkingSince: Date.now() };
   live.set(chatId, l);
   changed();
   let reply: AiMsg;
@@ -367,29 +469,26 @@ async function ask(root: string, chatId: string, question: string | null, scope:
     }
   }
   try {
-    const msgs = toSend(data.chats.find((c) => c.id === chatId)?.msgs ?? []);
+    let msgs = toSend(data.chats.find((c) => c.id === chatId)?.msgs ?? []);
+    if (aiConfig(useStore.getState().settings.prefs, root).preset.kind === "ollama") msgs = lastOf(msgs, LOCAL_MSGS);
     const lastQ = msgs.at(-1);
     const prefs = useStore.getState().settings.prefs;
     // Question simple : modèle léger du service (moins de quota et de jetons) ; modifier, créer, lire un PDF : modèle normal.
-    const model = pickModel(aiConfig(prefs, root), lastQ?.content ?? "", { auto: prefs["aiAutoModel"] !== false, files: lastQ?.files?.length ?? 0, debug });
+    const model = pickModel(aiConfig(prefs, root), lastQ?.content ?? "", { auto: prefs["aiAutoModel"] !== false, files: (lastQ?.files?.length ?? 0) + earlierFiles(data.chats.find((c) => c.id === chatId)?.msgs ?? [], lastQ?.files).length, debug });
     let used = model;
     let said: Awaited<ReturnType<typeof corrected>> | null = null;
     let redo = SLOW_REDO;
     // Corriger, reformuler, traduire un texte : une seule réponse avec le fichier ouvert, au lieu de plusieurs étapes.
     // Un simple « bonjour » ou « essai » : une réponse, sans rien lire du projet.
     const hello = !lastQ?.files?.length && isHello(lastQ?.content ?? "");
-    if (hello || isQuickText(lastQ?.content ?? "", { files: lastQ?.files?.length ?? 0, debug })) {
+    const several = scope === "project" && projectFiles(root).filter((f) => /\.typ$/i.test(f)).length > 1;
+    if (hello || isQuickText(lastQ?.content ?? "", { files: lastQ?.files?.length ?? 0, debug, several })) {
       const light = pickModel(aiConfig(prefs, root), "", { auto: false, files: 0, quick: true });
-      const quick = (m: { role: string; content: string }[]) => thinking(l, () => api.aiChat({ ...buildReq(root, hello ? "none" : scope === "project" ? "file" : scope, m, used), quick: true, requestId }));
-      const sent = lastOf(msgs, hello ? 1 : QUICK_MSGS);
+      const quick = (m: { role: string; content: string }[]) => withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (x) => { used = x; },
+        (model, id) => api.aiChat({ ...buildReq(root, hello ? "none" : scope === "project" ? "file" : scope, m, model), whole: scope === "project", quick: true, requestId: id }));
+      const sent = hello ? lastOf(msgs, 1) : msgs;
       used = light;
-      const text = await quick(sent).catch((e) => {
-        // Surchargé ou quota du modèle épuisé : l'autre modèle du même service répond souvent.
-        const other = otherModel(aiConfig(prefs, root).preset, used, errMsg(e));
-        if (!other || running.get(chatId) !== requestId) throw e;
-        used = other;
-        return quick(sent);
-      });
+      const text = await quick(sent);
       if (running.get(chatId) !== requestId) return;
       if (needsTools(text)) used = model;
       else {
@@ -399,8 +498,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
         const lost = [...unplaced(root, said.content), ...(said.unsure ?? [])].sort((a, b) => a.index - b.index);
         // Passage introuvable : l'IA le refait une fois avant qu'on affiche quoi que ce soit.
         if (lost.length) {
-          l.steps.push(t("Un passage était mal recopié : l'IA le refait"));
-          l.stepMs.push(Date.now() - l.since);
+          did(l, t("Un passage était mal recopié : l'IA le refait"));
           const again = await quick([...sent.slice(-1), { role: "assistant", content: said.content }, { role: "user", content: fixQuestion(lost) }]).catch(() => "");
           if (running.get(chatId) !== requestId) return;
           const next = again ? await corrected(root, again) : null;
@@ -412,7 +510,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
     if (!said && debug && !lastQ?.files?.length && scope !== "none" && problemsText(getProject(root))?.includes("erreur ")) {
       const req = buildReq(root, scope === "project" ? "file" : scope, lastOf(msgs, 1), model, true);
       const broken = scope === "project" ? [...new Set((getProject(root)?.compile.diagnostics ?? []).filter((d) => d.severity === "error" && d.file && isReadable(d.file)).map((d) => d.file!))].slice(0, 3) : [];
-      const text = await thinking(l, () => api.aiChat({ ...req, mentioned: [...new Set([...(req.mentioned ?? []), ...broken])], quick: true, requestId }));
+      const text = await thinking(l, () => api.aiChat({ ...req, whole: scope === "project", mentioned: [...new Set([...(req.mentioned ?? []), ...broken])], quick: true, requestId }));
       if (running.get(chatId) !== requestId) return;
       const first = needsTools(text) ? null : await corrected(root, text);
       if (first && !first.unsure && parseEdits(first.content).edits.length && !unplaced(root, first.content).length) {
@@ -423,11 +521,37 @@ async function ask(root: string, chatId: string, question: string | null, scope:
       if (running.get(chatId) !== requestId) return;
     }
     if (!said) {
+      const before = earlierFiles(data.chats.find((c) => c.id === chatId)?.msgs ?? [], lastQ?.files);
+      const left = before.length ? await api.aiFilesLeft(before).catch(() => []) : [];
+      if (left.length && lastQ) {
+        const names = left.map((f) => f.split(/[\\/]/).pop()).join(", ");
+        msgs = [...msgs.slice(0, -1), { ...lastQ, content: `${lastQ.content}\n[Pièce(s) jointe(s) aux questions d'avant, redonnée(s) ici : ${names}]`, files: [...left, ...(lastQ.files ?? [])] }];
+        did(l, t("Relit « {file} »", { file: names }));
+      }
       const req = buildReq(root, scope, msgs, model, debug);
-      const r = prefs["aiAgent"] !== false && scope !== "none" ? await agentReply(root, chatId, requestId, scope, req, l) : null;
+      const r = prefs["aiAgent"] !== false && scope !== "none" ? await agentReply(root, chatId, requestId, scope, req, l, (m) => { used = m; }) : null;
       if (running.get(chatId) !== requestId) return;
       if (r) { said = r.msg; redo = r.redo; }
-      said ??= await corrected(root, await thinking(l, () => api.aiChat({ ...req, requestId })));
+      said ??= await corrected(root, await withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (m) => { used = m; }, (m, id) => api.aiChat({ ...req, model: m, requestId: id }), !debug));
+    }
+    // Elle a répondu comme si le projet était en LaTeX : ses conseils sont faux. Refaite une fois avant d'être montrée.
+    if (!said.error && !aboutLatex(lastQ?.content ?? "")) {
+      const now = said;
+      const bits = (m: AiMsg) => { const { text, edits } = editsOf(root, m.content); return latexAdvice(edits, splitCode(text), known); };
+      let known: string[] = [];
+      if (bits(now).length) known = (await api.projectFunctions(root, {}).catch(() => [])).map((f) => f.name);
+      const bad = bits(now);
+      if (bad.length && running.get(chatId) === requestId) {
+        did(l, t("L'IA s'est trompée de langage (LaTeX au lieu de Typst) : elle corrige sa réponse"));
+        const req = buildReq(root, scope, msgs, used, debug);
+        const had = editsOf(root, now.content).edits;
+        const again = [...msgs.slice(-1), { role: "assistant", content: now.content }, { role: "user", content: `${latexQuestion(bad)}\nCe projet est en Typst, pas en LaTeX. Donne de nouveau ta réponse complète à l'utilisateur, corrigée, sans parler de cette erreur : retire tout conseil qui n'a de sens qu'en LaTeX.` }];
+        const text = await withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (x) => { used = x; }, (model, id) => api.aiChat({ ...req, model, messages: again, whole: scope === "project", scope: scope === "project" ? "file" : req.scope, mentioned: [...new Set([...(req.mentioned ?? []), ...(scope === "project" ? had.map((e) => e.file).filter((f) => isReadable(f)) : [])])], requestId: id })).catch(() => "");
+        if (running.get(chatId) !== requestId) return;
+        const next = text && !needsTools(text) ? await corrected(root, text) : null;
+        // Gardée seulement si elle est vraiment meilleure, sans perdre les modifications proposées.
+        if (next && bits(next).length < bad.length && (!had.length || editsOf(root, next.content).edits.length)) said = { ...next, ...(now.tokens ? { tokens: now.tokens } : {}) };
+      }
     }
     // Toujours pas clair : le texte proposé est déjà dans le fichier, il n'y a donc rien à changer.
     if (said.unsure) {
@@ -438,13 +562,12 @@ async function ask(root: string, chatId: string, question: string | null, scope:
     if (!said.error) {
       said = await compiling(root, said, redo, async (before, problems) => {
         if (running.get(chatId) !== requestId) return null;
-        l.steps.push(t("Une modification ne compilait pas : l'IA la corrige"));
-        l.stepMs.push(Date.now() - l.since);
+        did(l, t("Une modification ne compilait pas : l'IA la corrige"));
         const again = [...msgs.slice(-1), { role: "assistant", content: before.content }, { role: "user", content: redoRequest(problems) }];
-        const req = buildReq(root, scope, msgs, model, true);
+        const req = buildReq(root, scope, msgs, used, true);
         // Les fichiers que l'IA veut changer sont joints, s'ils sont permis.
         const targets = scope === "project" ? editsOf(root, before.content).edits.map((e) => e.file).filter((f) => isReadable(f)) : [];
-        const text = await thinking(l, () => api.aiChat({ ...req, messages: again, scope: scope === "project" ? "file" : req.scope, mentioned: [...new Set([...(req.mentioned ?? []), ...targets])], requestId }));
+        const text = await withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (x) => { used = x; }, (model, id) => api.aiChat({ ...req, model, messages: again, whole: scope === "project", scope: scope === "project" ? "file" : req.scope, mentioned: [...new Set([...(req.mentioned ?? []), ...targets])], requestId: id }));
         return running.get(chatId) === requestId ? corrected(root, text) : null;
       });
       if (running.get(chatId) !== requestId) return;
@@ -492,18 +615,21 @@ function merged({ unsure: _seen, ...first }: AiMsg & { unsure?: unknown }, lost:
   const blocks = next.content.slice(Math.max(0, next.content.search(/^(?:[^\n]*pourquoi[^\n]*\n\s*)?<{7}/im)));
   const useless = (first.useless ?? 0) + (next.useless ?? 0);
   return {
-    ...kept, ...(useless ? { useless } : {}),
+    ...kept, ...(useless ? { useless } : {}), ...(next.cut ? { cut: true } : {}),
     content: parseEdits(next.content).edits.length ? `${kept.content}\n\n${blocks}`.trim() : kept.content || next.content,
     ...(kept.fixes || next.fixes ? { fixes: [...(kept.fixes ?? []), ...(next.fixes ?? []).map((f) => ({ ...f, edit: f.edit + n }))] } : {}),
   };
 }
 
 /** Réponse de l'IA dont les modifications mal placées sont rattrapées quand c'est sûr (voir `correctEdits`). */
-async function corrected(root: string, content: string): Promise<AiMsg & { unsure?: (FailedEdit & { index: number })[] }> {
+async function corrected(root: string, reply: string): Promise<AiMsg & { unsure?: (FailedEdit & { index: number })[] }> {
+  const { text: whole, cut } = takeCut(reply);
+  // Coupée dans sa première modification : il ne reste rien de valable à montrer.
+  const content = cut && !whole ? t("La réponse a été coupée avant la fin de sa première modification : il n'en reste rien d'utilisable.") : whole;
   const files = (getProject(root)?.tree ?? []).filter((x) => !x.is_dir).map((x) => x.path);
   const read = async (f: string) => getProject(root)?.buffers[f] ?? (await api.readText(root, f).catch(() => null));
   const { content: fixedContent, fixes } = await correctEdits(content, files, read).catch(() => ({ content, fixes: [] as EditFix[] }));
-  const msg: AiMsg = fixes.length ? { role: "assistant", content: fixedContent, fixes } : { role: "assistant", content };
+  const msg: AiMsg = { role: "assistant", content: fixes.length ? fixedContent : content, ...(fixes.length ? { fixes } : {}), ...(cut ? { cut } : {}) };
   // Le texte proposé est déjà dans le fichier (faute inventée par l'IA) : rien à accepter, on le dit au lieu d'une erreur rouge.
   const gone: number[] = [];
   const unsure: (FailedEdit & { index: number })[] = [];
@@ -530,8 +656,8 @@ async function compiling(root: string, said: AiMsg, tries: number, redo: (before
     redo: async (before, problems) => {
       const next = await redo(before, problems);
       if (!next || !parseEdits(next.content).edits.length) return null;
-      const { fixes: _old, ...rest } = before;
-      return { ...rest, content: next.content, ...(next.fixes ? { fixes: next.fixes } : {}) };
+      const { fixes: _old, cut: _cut, ...rest } = before;
+      return { ...rest, content: next.content, ...(next.cut ? { cut: true } : {}), ...(next.fixes ? { fixes: next.fixes } : {}) };
     },
     files: (m) => editsOf(root, m.content).edits.map((e) => e.file),
     remove: without,
@@ -629,22 +755,63 @@ async function writeRange(root: string, file: string, text: string, at: { from: 
 
 /** Ce que fait l'IA en ce moment, avec le temps qui passe : on voit qu'elle travaille, et sur quoi. */
 const SILENT_MS = 30_000;
-function LiveStatus({ l }: { l: Live | undefined }) {
-  const [, tick] = useState(0);
-  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
-  if (!l) return <span className="flex-1">L'IA réfléchit…</span>;
-  const last = l.steps.at(-1);
+/** Ce que l'IA pense et écrit, au fil de l'eau. Suit la fin du texte, sauf si on remonte pour relire. */
+function LiveBox({ flow }: { flow: LiveFlow }) {
+  const box = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useEffect(() => { const b = box.current; if (b && follow.current) b.scrollTop = b.scrollHeight; });
+  const parts = flow.parts.map((p) => ({ kind: p.kind, text: shown(p) })).filter((p) => p.text.trim());
+  if (!parts.length) return null;
   return (
+    <div ref={box} data-live-box className="max-h-64 space-y-1 overflow-auto rounded border border-line bg-raise/40 p-2 text-[11px]"
+      onScroll={(e) => { const b = e.currentTarget; follow.current = b.scrollHeight - b.scrollTop - b.clientHeight < 24; }}>
+      {parts.map((p, i) => (
+        <div key={i} data-live={p.kind} className={cx("whitespace-pre-wrap break-words [overflow-wrap:anywhere]", p.kind === "thought" && "italic text-dim", p.kind === "step" && "text-ok", p.kind === "code" && "font-mono text-acc")}>
+          {p.kind === "thought" && <span className="mr-1 not-italic">💭</span>}
+          <span data-no-i18n>{p.kind === "step" ? `✓ ${p.text}` : p.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function LiveStatus({ l, children }: { l: Live | undefined; children?: React.ReactNode }) {
+  const open = useStore((s) => s.settings.prefs["aiLive"] !== false);
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(id); }, []);
+  if (!l) return <div className="flex items-center gap-2 text-[12px] text-dim"><span className="flex-1">L'IA réfléchit…</span>{children}</div>;
+  const last = l.steps.at(-1);
+  const now = l.flow.parts.length > l.flow.mark ? l.flow.parts.at(-1)!.kind : null;
+  const quiet = l.thinkingSince !== null && Date.now() - Math.max(l.thinkingSince, l.flow.heardAt) > SILENT_MS;
+  return (
+    <div className="space-y-1 text-[12px] text-dim">
+    {open && <LiveBox flow={l.flow} />}
+    {l.access && (
+      <div className="space-y-1.5 rounded border border-acc p-2 text-fg" role="alert" data-access>
+        <p>{t("L'IA demande l'autorisation de {what}.", { what: l.access.what })}</p>
+        <p className="text-[11px] text-dim">Pour cette question seulement. Rien n'est modifié sans votre accord.</p>
+        <div className="flex gap-2">
+          <button className="rounded bg-acc px-2 py-1 text-[12px] text-[var(--on-acc)]" data-allow onClick={() => l.access?.answer(true)}>Autoriser</button>
+          <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line" data-refuse onClick={() => l.access?.answer(false)}>Refuser</button>
+        </div>
+      </div>
+    )}
+    <div className="flex items-center gap-2">
     <span className="min-w-0 flex-1" data-live-step>
       <span className="block">
-        {l.thinkingSince !== null || !last ? <span>L'IA réfléchit…</span> : <><span data-no-i18n>{last}</span>…</>}{" "}
-        <span className="tabular-nums text-fg" data-elapsed data-no-i18n>{seconds(Date.now() - l.since)}</span>
+        {l.thinkingSince !== null || !last ? (now === "text" || now === "code" ? <span>L'IA écrit…</span> : <span>L'IA réfléchit…</span>) : <><span data-no-i18n>{last}</span>…</>}{" "}
+        <span className="whitespace-nowrap tabular-nums text-fg" data-elapsed data-no-i18n>{seconds(Date.now() - l.since)}</span>
       </span>
       {l.thinkingSince !== null && last && <span className="block truncate text-[11px]" data-no-i18n>✓ {last}{l.steps.length > 1 ? ` (${l.steps.length})` : ""}</span>}
-      {l.thinkingSince !== null && Date.now() - l.thinkingSince > SILENT_MS && (
+      {l.both && <span className="block text-[11px]" data-both>{t("Réponse lente : {model} essaie en même temps, le premier prêt est gardé.", { model: l.both })}</span>}
+      {quiet && !l.both && (
         <span className="block text-[11px] text-warn" data-silent>Le service n'a encore rien renvoyé : il est peut-être surchargé. Vous pouvez arrêter et choisir un autre modèle avec ⚙.</span>
       )}
+      {quiet && l.other && <button className="mt-0.5 rounded bg-raise px-1.5 py-0.5 text-[11px] text-acc hover:bg-line" data-swap title={t("Continuer cette question avec {model}", { model: l.other })} onClick={() => swapModel(l)}>Essayer l'autre modèle</button>}
     </span>
+    <button className="shrink-0 rounded bg-raise px-1.5 py-0.5 text-[11px] hover:bg-line" data-live-toggle title="Montrer ou cacher ce que l'IA écrit pendant qu'elle travaille" onClick={() => void setPref("aiLive", !open)}>{open ? "Masquer" : "Voir en direct"}</button>
+    {children}
+    </div>
+    </div>
   );
 }
 
@@ -701,9 +868,9 @@ function AiChatView({ project }: { project: Project }) {
   const diags = useStore((s) => s.projects[root]?.compile.diagnostics);
   const errors = useMemo(() => (diags ?? []).filter((d) => d.severity === "error").length, [diags]);
 
-  const update = (d: AiChats) => { saveChats(root, d); setData(d); };
+  const update = (d: AiChats) => { storeChats(root, d); setData(d); };
   const canSend = online || !!cfg.preset.offline || web;
-  const chatId = () => { if (chat) return chat.id; const d = newChat(data); update(d); return d.current!; };
+  const chatId = () => { if (chat) return chat.id; const d = newChat(loadChats(root)); update(d); return d.current!; };
 
   const copyPrompt = async (msgs: { role: string; content: string }[]) => {
     try {
@@ -825,11 +992,11 @@ function AiChatView({ project }: { project: Project }) {
 
       {/* Discussions : ouvrir, créer, supprimer */}
       <div className="mb-2 flex items-center gap-1">
-        <button className="min-w-0 flex-1 truncate rounded bg-raise px-2 py-1 text-left text-[12px] hover:bg-line" onClick={() => setList(!list)} title="Voir toutes les discussions de ce projet">
-          <span data-no-i18n>{chat?.title || "Nouvelle discussion"}</span> <span className="text-dim">▾</span>
+        <button className="flex min-w-0 flex-1 items-center gap-1 rounded bg-raise px-2 py-1 text-left text-[12px] hover:bg-line" aria-expanded={list} onClick={() => setList(!list)} title="Voir toutes les discussions de ce projet">
+          <span className="min-w-0 flex-1 truncate" data-no-i18n>{chat?.title || "Nouvelle discussion"}</span><span className="shrink-0" data-chat-arrow>▾</span>
         </button>
         <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line disabled:opacity-40" title="Renommer cette discussion" aria-label="Renommer cette discussion" disabled={!chat} onClick={() => void rename()}>✎</button>
-        <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line" title="Commencer une nouvelle discussion" aria-label="Nouvelle discussion" onClick={() => { update(newChat(data)); setList(false); }}>＋</button>
+        <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line" title="Commencer une nouvelle discussion" aria-label="Nouvelle discussion" onClick={() => { update(newChat(loadChats(root))); setList(false); }}>＋</button>
         <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line hover:text-bad disabled:opacity-40" title="Supprimer cette discussion" aria-label="Supprimer cette discussion" disabled={!chat} onClick={() => void removeChat()}>🗑</button>
       </div>
       {list && (
@@ -837,11 +1004,11 @@ function AiChatView({ project }: { project: Project }) {
           {data.chats.length === 0 && <p className="p-2 text-[12px] text-dim">Aucune discussion pour l'instant.</p>}
           {data.chats.map((c) => (
             <div key={c.id} className={cx("flex items-center gap-1 px-2 py-1 text-[12px] hover:bg-raise", c.id === data.current && "bg-raise")}>
-              <button className="min-w-0 flex-1 truncate text-left" onClick={() => { update({ ...data, current: c.id }); setList(false); }}>
+              <button className="min-w-0 flex-1 truncate text-left" onClick={() => { update({ ...loadChats(root), current: c.id }); setList(false); }}>
                 <span data-no-i18n>{c.title || "Nouvelle discussion"}</span>
               </button>
               {pending.has(c.id) && <span className="text-dim">…</span>}
-              <button className="text-dim hover:text-bad" title="Supprimer cette discussion" aria-label="Supprimer cette discussion" onClick={() => update(deleteChat(data, c.id))}>✕</button>
+              <button className="text-dim hover:text-bad" title="Supprimer cette discussion" aria-label="Supprimer cette discussion" onClick={() => update(deleteChat(loadChats(root), c.id))}>✕</button>
             </div>
           ))}
         </div>
@@ -864,10 +1031,9 @@ function AiChatView({ project }: { project: Project }) {
             onAsk={i !== chat.msgs.length - 1 || busy ? undefined : web ? setText : canSend ? (q) => void ask(root, chat.id, q, scope) : undefined} />
         ))}
         {busy && chat && (
-          <div className="flex items-center gap-2 text-[12px] text-dim">
-            <LiveStatus l={live.get(chat.id)} />
+          <LiveStatus l={live.get(chat.id)}>
             <button className="shrink-0 rounded border border-bad/50 px-2 py-0.5 text-[11px] text-bad hover:bg-raise" data-stop title="Couper la réponse en cours" onClick={() => stopAi(root, chat.id)}>■ Arrêter</button>
-          </div>
+          </LiveStatus>
         )}
         {errors > 0 && !busy && <button className="w-full rounded border border-bad/50 px-2 py-1 text-left text-[12px] text-bad hover:bg-raise" onClick={fixErrors}
           title="Mode débogage Typst : l'IA reçoit le code autour de chaque erreur et un guide des erreurs fréquentes">{errors === 1 ? "1 erreur de compilation : demander à l'IA de la corriger" : `${errors} erreurs de compilation : demander à l'IA de les corriger`}</button>}
@@ -995,6 +1161,9 @@ function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; r
   }
   return (
     <div className="space-y-1.5 text-[12px]">
+      {(parsed!.text.length > 500 || /^\s*\|.*\|\s*$/m.test(parsed!.text)) && (
+        <button className="float-right ml-2 rounded bg-raise px-1.5 py-0.5 text-[11px] text-dim hover:bg-line hover:text-fg" data-enlarge title="Lire cette réponse dans une grande fenêtre" onClick={() => useStore.setState({ modal: { type: "ai-reply", text: parsed!.text } })}>⤢ Agrandir</button>
+      )}
       {splitCode(parsed!.text).map((p, i) => p.type === "text"
         ? <div key={i} className="md ai-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.text) }}
             onClick={(e) => { const a = (e.target as HTMLElement).closest("a[data-ext]"); if (a) { e.preventDefault(); void openExternal(a.getAttribute("href")!); } }} />
@@ -1008,6 +1177,12 @@ function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; r
       {m.model && <p className="text-[10px] text-dim" data-model title="Modèle qui a répondu"><span data-no-i18n>{m.model}</span>{m.ms !== undefined && <span data-time title={t("{think} à attendre l'IA, {own} de travail de Typhive (lire, compiler)", { think: seconds(m.thinkMs ?? 0), own: seconds(m.ms - (m.thinkMs ?? 0)) })}> · {t("réponse en {time}", { time: seconds(m.ms) })}</span>}{m.tokens ? <> · {t("{n} jetons", { n: m.tokens.toLocaleString() })}</> : null}</p>}
       {m.nothing && <p className="text-[11px] text-warn" data-nothing>L'IA n'a proposé aucune modification : rien n'a changé dans vos fichiers, même si sa réponse dit le contraire.</p>}
       {parsed!.edits.length > 0 && <EditsCard edits={parsed!.edits} states={m.edits} fixes={m.fixes} checks={m.checks} root={root} chatId={chatId} index={index} onFix={onFix} onAsk={onAsk} />}
+      {m.cut && (
+        <div className="rounded border border-warn/60 px-2 py-1 text-[11px]" data-cut>
+          <p className="text-warn">⚠ Réponse coupée : elle était trop longue pour ce modèle, il manque la fin. Les modifications montrées sont entières, mais il peut en manquer.</p>
+          {onAsk && <button className="mt-0.5 text-acc hover:underline" onClick={() => onAsk(t("Ta réponse a été coupée. Donne seulement la suite, sans refaire les modifications déjà proposées."))}>Demander la suite</button>}
+        </div>
+      )}
       {!!m.useless && <p className="rounded border border-line px-2 py-1 text-[11px] text-dim" data-useless>{m.useless === 1 ? "1 correction inutile écartée : votre fichier contient déjà le texte proposé." : t("{n} corrections inutiles écartées : votre fichier contient déjà les textes proposés.", { n: String(m.useless) })}</p>}
       {m.dropped && m.dropped.length > 0 && (
         <div className="rounded border border-warn/60 px-2 py-1 text-[11px]" data-dropped>
@@ -1041,6 +1216,8 @@ function whyQuestion(e: AiEdit): string {
 
 /** Pour les tests : l'attente en cours, et une bulle de réponse seule. */
 export const LiveStatusForTest = LiveStatus;
+export const accessForTest = (chatId: string) => live.get(chatId)?.access;
+export const swapForTest = (chatId: string) => swapModel(live.get(chatId)!);
 export const AiBubbleForTest = Bubble;
 
 const STATE_LABEL: Record<Exclude<EditState, "todo">, string> = {
@@ -1102,7 +1279,7 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
             : <p className="px-2 pt-0.5 text-[11px] text-dim" data-why-missing>L'IA n'a pas expliqué cette modification.
                 {onAsk && <> <button className="text-acc hover:underline" onClick={() => onAsk(whyQuestion(e))}>Lui demander pourquoi</button></>}</p>}
           {st(i) === "todo" && checks?.[i] === null && <p className="px-2 text-[11px] text-ok" data-check="ok">{todo.length > 1 ? "✓ Essai réussi : le document compile avec toutes ces modifications." : "✓ Essai réussi : le document compile avec cette modification."}</p>}
-          {st(i) === "todo" && checks?.[i] === false && <p className="px-2 text-[11px] text-warn" data-check="unsure">Pas vérifiable : le document avait déjà une erreur ailleurs, et elle est toujours là. Corrigez-la d'abord (mode 🐞).</p>}
+          {st(i) === "todo" && checks?.[i] === false && <p className="px-2 text-[11px] text-warn" data-check="unsure">Pas vérifiable : une erreur était déjà là avant cette modification (corrigez-la d'abord, mode 🐞), ou le document n'utilise pas ce fichier.</p>}
           {st(i) === "todo" && typeof checks?.[i] === "string" && (
             <div className="px-2 text-[11px] text-bad" data-check="fail">
               <p>{t("✗ Essai raté : avec cette modification, le document ne compile plus ({err}).", { err: checks[i]! })}</p>
@@ -1122,16 +1299,13 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
                 : t("≈ L'IA avait mal recopié le passage : Typhive a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.")}
             </p>
           ))}
-          {st(i) === "todo" && e.search.trim() && !e.replace.trim() && (
-            <p className="px-2 text-[11px] text-dim">Si ce passage n'est pas dans le fichier, il sera ajouté à la fin (en vert dans le code) au lieu d'être supprimé.</p>
-          )}
           <pre className={cx("max-h-48 cursor-pointer overflow-auto whitespace-pre-wrap break-words px-2 py-1 text-[11px] leading-snug hover:bg-raise/60", (st(i) === "missing" || st(i) === "ambiguous") && "opacity-50")} title="Ouvrir le fichier à l'endroit de cette modification"
             onClick={() => { if (!window.getSelection()?.toString()) void showEdit(root, e, key(i), st(i)); }}>
             {editLines(e).map((l, k) => (
               <div key={k} className={l.kind === "del" ? "bg-bad/15 line-through decoration-bad/60" : l.kind === "add" ? "bg-ok/15" : "text-dim"}>{l.kind === "del" ? "− " : l.kind === "add" ? "+ " : "  "}{l.text || " "}</div>
             ))}
           </pre>
-          {(st(i) === "missing" || st(i) === "ambiguous") && <div className="flex gap-1 px-2 pb-1"><InsertBtn root={root} text={usefulText(e)} /><CopyBtn text={usefulText(e)} /></div>}
+          {(st(i) === "missing" || st(i) === "ambiguous") && e.replace.trim() && <div className="flex gap-1 px-2 pb-1"><InsertBtn root={root} text={usefulText(e)} /><CopyBtn text={usefulText(e)} /></div>}
         </div>
       ))}
       {failed.length > 0 && onFix && (

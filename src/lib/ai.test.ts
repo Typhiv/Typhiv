@@ -262,7 +262,7 @@ describe("économie de jetons et fichiers cités", () => {
       { role: "user" as const, content: "Et la page 2 ?", files: ["C:/Docs/capture.png"] },
     ];
     const sent = toSend(msgs);
-    expect(sent[0]).toEqual({ role: "user", content: "Résume\n[Pièce(s) jointe(s) déjà lue(s) : cours.pdf]" });
+    expect(sent[0]).toEqual({ role: "user", content: "Résume\n[Pièce(s) jointe(s) à cette question : cours.pdf]" });
     expect(sent[2]).toEqual({ role: "user", content: "Et la page 2 ?", files: ["C:/Docs/capture.png"] });
   });
 });
@@ -288,6 +288,19 @@ describe("demande courte sur un texte (une seule réponse)", () => {
   it("mise en page, erreurs, tout le projet, création : non, il faut les outils", () => {
     for (const s of ["corrige l'erreur de compilation", "corrige le tableau", "corrige tout le projet", "traduis tous les fichiers", "ajoute un paragraphe et corrige les fautes", "corrige la mise en page", "corrige l'équation", "bonjour", "c'est quoi #set ?", "corrige " + "x".repeat(300)]) expect(quick(s), s).toBe(false);
     expect([quick("corrige", { files: 1 }), quick("corrige", { debug: true })]).toEqual([false, false]);
+  });
+  it("« erreurs d'orthographe » : des fautes de langue, donc une demande courte", () => {
+    for (const s of ["corrige les erreurs d'orthographe", "corrige les erreurs de grammaire et d'orthographe", "corrige les erreurs d’accord", "corrige les erreurs de français", "fix the spelling errors", "fix the spelling and grammar errors", "korrigiere die Rechtschreibfehler", "korrigiere die Tippfehler"]) expect(quick(s), s).toBe(true);
+    for (const s of ["corrige les erreurs d'orthographe et l'erreur de compilation", "corrige les erreurs", "korrigiere die Fehler", "fix the errors"]) expect(quick(s), s).toBe(false);
+  });
+  it("tout le document, dans un projet de plusieurs fichiers : pas seulement le fichier ouvert", () => {
+    for (const s of ["traduis le rapport en anglais", "corrige les fautes du document", "corrige l'orthographe de mon mémoire", "traduis la thèse", "corrige les fautes partout", "translate the report into French", "proofread my thesis", "übersetze das Dokument ins Englische", "korrigiere die Rechtschreibung im ganzen Bericht"]) {
+      expect(quick(s, { several: true }), s).toBe(false);
+      if (!/ganze/.test(s)) expect(quick(s), s).toBe(true); // un seul fichier, ou l'IA n'a droit qu'au fichier ouvert : une réponse suffit
+    }
+    for (const s of ["corrige l'orthographe", "relis ce texte", "traduis l'introduction du rapport", "raccourcis la conclusion du mémoire", "reformule ce paragraphe", "traduis ce fichier en anglais", "corrige les fautes de la page de garde".replace("page de garde", "légende")]) expect(quick(s, { several: true }), s).toBe(true);
+    // Clic droit sur un passage qui parle « du rapport » : toujours une demande courte.
+    expect(quick("Traduis en anglais ce passage de « a.typ » (lignes 1–2) :\n```typst\nLe but du rapport.\n```", { several: true })).toBe(true);
   });
   it("clic droit sur un passage : rapide quel que soit son contenu, dans les trois langues", () => {
     const s = { file: "chap/tableaux.typ", text: "#table[erreur]\n" + "long ".repeat(500), line1: 1, line2: 9 };

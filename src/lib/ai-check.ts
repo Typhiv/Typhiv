@@ -6,7 +6,7 @@ import { applyEdit, type AiEdit, type EditState } from "./ai-edits";
 
 /**
  * Résultat pour une modification : null = l'essai compile ; texte = la première nouvelle erreur ; false = impossible à
- * vérifier (le document avait déjà une erreur, qui est toujours là).
+ * vérifier (une erreur était déjà là et y est toujours, ou rien n'utilise ce fichier).
  */
 export type EditCheck = string | null | false;
 
@@ -21,7 +21,7 @@ export function newErrors(base: CompileOutput, trial: CompileOutput, main: strin
 
 export const describe = (d: Diag, main: string) => `${d.file ?? main}:${d.line} : ${d.message}`;
 
-/** Ce que donne un essai : nouvelles erreurs, et le document compile-t-il VRAIMENT (sinon : erreurs d'avant, toujours là) ? */
+/** Ce que donne un essai : nouvelles erreurs, le résultat est-il PROUVÉ, et les erreurs d'avant, toujours là. */
 export interface Verdict { errors: Diag[]; sure: boolean; old: Diag[] }
 
 /** Erreurs normales quand un chapitre est compilé tout seul : ses renvois visent d'autres fichiers du document. */
@@ -30,7 +30,8 @@ const ALONE_OK = /does not exist in the document|does not contain a bibliography
 /**
  * Essai d'un ensemble de fichiers changés. Compiler le document principal ne suffit pas dans deux cas : le fichier changé n'y
  * est pas utilisé (Typst ne le lit même pas), ou le document avait déjà une erreur (Typst s'arrête avant). Le fichier est
- * alors compilé aussi tout seul. Cas courant (le document compile et lit tous les fichiers changés) : UNE seule compilation.
+ * alors compilé aussi tout seul. `sure` demande une preuve pour CHAQUE fichier changé : lu par une compilation sans erreur
+ * (un .bib ou un .csv que rien ne lit n'a donc pas été vérifié). Cas courant (le document compile et lit tous les fichiers changés) : UNE seule compilation.
  */
 export function makeTrial(x: { root: string; main: string; unsaved: Record<string, string>; compile: (req: CompileRequest) => Promise<CompileOutput> }): (changed: Record<string, string>) => Promise<Verdict> {
   const run = (main: string, changed: Record<string, string>) => x.compile({ root: x.root, main, overlay: { ...x.unsaved, ...changed } });
@@ -41,17 +42,18 @@ export function makeTrial(x: { root: string; main: string; unsaved: Record<strin
     const old = errors(trial);
     const bad = old.length ? newErrors(await base(x.main), trial, x.main) : [];
     if (bad.length) return { errors: bad, sure: false, old: [] };
-    const others = Object.keys(changed).filter((f) => f !== x.main && /\.typ$/i.test(f));
-    let checked = others.length > 0 && Object.keys(changed).every((f) => others.includes(f));
-    for (const f of others) {
-      if (!old.length && trial.files?.includes(f)) continue; // déjà compilé avec le document
+    const proved = new Set<string>(old.length ? [] : [x.main, ...(trial.files ?? [])]);
+    const kept = [...old];
+    for (const f of Object.keys(changed).filter((f) => f !== x.main && /\.typ$/i.test(f))) {
+      if (proved.has(f)) continue; // déjà compilé avec le document
       const alone = await run(f, changed);
       const left = errors(alone).filter((d) => !ALONE_OK.test(d.message));
       const fresh = left.length ? newErrors(await base(f), alone, f).filter((d) => left.includes(d)) : [];
       if (fresh.length) return { errors: fresh, sure: false, old };
-      if (left.length) checked = false;
+      if (left.length) kept.push(...left);
+      else for (const g of [f, ...(alone.files ?? [])]) proved.add(g);
     }
-    return { errors: [], sure: !old.length || checked, old };
+    return { errors: [], sure: Object.keys(changed).every((f) => proved.has(f)), old: kept };
   };
 }
 
@@ -67,13 +69,14 @@ export interface TrialInput {
   compile: (req: CompileRequest) => Promise<CompileOutput>;
 }
 
-/** Plus de modifications que cela dans une réponse : on n'essaie que l'ensemble (sans chercher laquelle casse). */
-const ONE_BY_ONE = 8;
+/** Compilations au plus pour trouver les modifications fautives d'une réponse (très longue et très fautive). */
+const MAX_TRIALS = 60;
 
 /**
  * Essaie les modifications encore « à décider ». Renvoie, pour chacune, null (ça compile) ou la nouvelle erreur ;
  * undefined pour celles déjà décidées ou qui ne s'appliquent pas (passage introuvable : déjà signalé autrement).
- * Une seule compilation si tout va bien ; sinon une par modification, pour savoir laquelle casse le document.
+ * Une seule compilation si tout va bien. Sinon, la liste est coupée en deux, encore et encore, jusqu'aux modifications
+ * fautives (une seule sur 30 : une dizaine de compilations) : les autres compilent ENSEMBLE et sont gardées.
  */
 export async function trialChecks(x: TrialInput): Promise<(EditCheck | undefined)[]> {
   const out: (EditCheck | undefined)[] = x.edits.map(() => undefined);
@@ -102,19 +105,47 @@ export async function trialChecks(x: TrialInput): Promise<(EditCheck | undefined
   if (!todo.length) return out;
   const trial = makeTrial(x);
   const result = (v: Verdict): EditCheck => (v.errors.length ? describe(v.errors[0]!, x.main) : v.sure ? null : false);
-  const together = await applyAll(todo);
-  const all = together ? await trial(together) : null;
-  if (all && (!all.errors.length || todo.length > ONE_BY_ONE)) {
-    for (const i of todo) out[i] = result(all);
-    return out;
+  let good: number[] = [];
+  let proof: Verdict | null = null; // dernier essai réussi : celui de toutes les modifications de `good`
+  let left = MAX_TRIALS;
+  /** Essaie `ids` avec celles déjà gardées ; null : elles ne s'appliquent pas toutes ensemble. */
+  const attempt = async (ids: number[]): Promise<Verdict | null> => {
+    const all = [...good, ...ids].sort((a, b) => a - b);
+    const changed = await applyAll(all);
+    if (!changed) return null;
+    left--;
+    const v = await trial(changed);
+    if (!v.errors.length) { good = all; proof = v; }
+    return v;
+  };
+  /** Nombre de modifications gardées quand celle-ci a échoué : essayée de nouveau s'il y en a eu d'autres depuis. */
+  const failedAt = new Map<number, number>();
+  const search = async (ids: number[]): Promise<void> => {
+    const v = await attempt(ids);
+    if (v && !v.errors.length) return;
+    if (ids.length === 1 || left <= 0) {
+      for (const i of ids) {
+        // Incompatible avec une autre (même passage) : ce qu'elle donne toute seule.
+        out[i] = result(v ?? await trial((await applyAll([i]))!));
+        if (typeof out[i] === "string") failedAt.set(i, good.length);
+      }
+      return;
+    }
+    const half = ids.length >> 1;
+    await search(ids.slice(0, half));
+    await search(ids.slice(half));
+  };
+  await search(todo);
+  // Une modification peut citer ce qu'une AUTRE, gardée après elle, ajoute (un tableau et son renvoi).
+  for (let again = true; again;) {
+    again = false;
+    for (const [i, n] of [...failedAt]) {
+      if (n === good.length || left <= 0) continue;
+      const v = await attempt([i]);
+      if (v && !v.errors.length) { failedAt.delete(i); again = true; } else failedAt.set(i, good.length);
+    }
   }
-  let someAlone = false;
-  for (const i of todo) {
-    out[i] = result(await trial((await applyAll([i]))!));
-    if (typeof out[i] === "string") someAlone = true;
-  }
-  // Chacune passe seule mais pas ensemble (deux modifications incompatibles) : on le dit pour toutes.
-  if (!someAlone && all) for (const i of todo) out[i] = result(all);
+  if (proof) for (const i of good) out[i] = result(proof);
   return out;
 }
 

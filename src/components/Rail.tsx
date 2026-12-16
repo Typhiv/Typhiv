@@ -6,13 +6,14 @@ import type { Panel } from "../store";
 import { GIT_ORANGE, GitLogo } from "./GitLogo";
 import { Icon, ICONS, cx } from "./ui";
 
-type RailKey = Panel | "home" | "teams" | "contacts" | "bell" | "theme" | "settings" | "help";
+type RailKey = Panel | "home" | "teams" | "contacts" | "trash" | "bell" | "theme" | "settings" | "help";
 
 /** Nom court, couleur (variable --team-N ; `null` : gris). Deux voisins n'ont jamais la même couleur dans l'ordre de départ. */
 export const RAIL: Record<RailKey, { name: string; color: number | null }> = {
   home: { name: "Accueil", color: 5 },
   teams: { name: "Équipes", color: 4 },
   contacts: { name: "Contacts", color: 6 },
+  trash: { name: "Corbeille", color: 1 },
   files: { name: "Fichiers", color: 0 },
   search: { name: "Recherche", color: 5 },
   git: { name: "Versions", color: 3 },

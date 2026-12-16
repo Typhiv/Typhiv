@@ -171,6 +171,10 @@ select, input, textarea { background: var(--bg); color: var(--fg); border: 1px s
 .ai-md code, .ai-md pre, .ai-md th { background: var(--raise); color: var(--fg); }
 .ai-md a { color: var(--acc); } .ai-md blockquote { color: var(--dim); border-color: var(--line); }
 .ai-md th, .ai-md td { border-color: var(--line); }
+/* Tableau : les mots ne sont jamais coupés ; s'il est trop large, il défile tout seul de gauche à droite. */
+.ai-md table { display: block; max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+.ai-md th, .ai-md td { min-width: 6em; vertical-align: top; text-align: left; }
+.ai-md td:last-child { min-width: 14em; }
 
 /* Modifications proposées par l'IA, dans l'éditeur : ancien texte barré en rouge, nouveau texte en vert dessous. */
 .cm-ai-del { background: color-mix(in srgb, var(--bad) 22%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 70%, transparent); }

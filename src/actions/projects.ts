@@ -28,7 +28,7 @@ import { loadProjectSnippets } from "./snippets";
 export async function openProjectAt(root: string, pane?: number, opts?: { remember?: boolean }) {
   const main = await guard(() => api.openProject(root, opts?.remember !== false));
   if (main === undefined) { void refreshRecent(); return; } // dossier supprimé entre-temps : il quitte la liste
-  useStore.setState((s) => ({ home: false, contactsOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
+  useStore.setState((s) => ({ home: false, contactsOpen: false, trashOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
   void loadProjectSnippets(root);
   void loadProjectWords(root);
   {
@@ -248,7 +248,7 @@ async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | 
  * seule : le panneau Snippets (le seul qui s'ouvre sans projet) et les notifications se referment aussi.
  */
 export async function goHome() {
-  useStore.setState((s) => ({ contactsOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
+  useStore.setState((s) => ({ contactsOpen: false, trashOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
   const { panes } = useStore.getState();
   for (const root of [...new Set(panes)]) {
     if (!(await leaveProject(root))) return;

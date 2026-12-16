@@ -58,9 +58,14 @@ pub(crate) struct AiRequest {
     #[serde(default)]
     problems: Option<String>,
     #[serde(default)]
+    compiles: bool,
+    #[serde(default)]
     mentioned: Vec<String>,
     #[serde(default)]
     only_listed: bool,
+    /// Tout le projet est permis, même si un seul fichier est joint (demande courte).
+    #[serde(default)]
+    whole: bool,
     #[serde(default)]
     debug: bool,
     /// Numéro de la question, pour pouvoir l'arrêter (bouton « Arrêter »).
@@ -78,7 +83,7 @@ pub(crate) struct AiRequest {
 }
 
 pub(crate) async fn ai_system(req: &AiRequest) -> Result<String> {
-    let w = typhive_core::ai::Where { debug: req.debug, only_listed: req.only_listed, mentioned: req.mentioned.clone(), main: req.main.clone(), active: req.active.clone(), line: req.line, problems: req.problems.clone() };
+    let w = typhive_core::ai::Where { debug: req.debug, only_listed: req.only_listed, whole: req.whole, budget: (req.kind == typhive_core::ai::Kind::Ollama).then_some(typhive_core::ai::OLLAMA_BUDGET), mentioned: req.mentioned.clone(), main: req.main.clone(), active: req.active.clone(), line: req.line, problems: req.problems.clone(), compiles: req.compiles };
     let (root_path, scope, unsaved, lang) = (req.root_path.clone(), req.scope, req.unsaved.clone(), req.lang.clone());
     if let (Some(readable), Some(root)) = (req.readable.clone(), root_path.clone()) {
         return blocking(move || Ok(typhive_core::ai::build_agent_system(std::path::Path::new(&root), &lang, &w, &readable, &unsaved))).await;
@@ -91,7 +96,7 @@ pub(crate) async fn ai_system(req: &AiRequest) -> Result<String> {
 
 /// Envoie une conversation au service choisi, avec le contexte du projet demandé.
 #[tauri::command]
-pub async fn ai_chat(state: S<'_>, req: AiRequest) -> Result<String> {
+pub async fn ai_chat(app: tauri::AppHandle, state: S<'_>, req: AiRequest) -> Result<String> {
     let key = if typhive_core::ai::valid_provider(&req.provider) { ai_key(&state.store, &req.provider) } else { None };
     // Préparation comprise : « Arrêter » marche dès le départ, même pendant la lecture d'un gros projet.
     let call = async {
@@ -101,13 +106,19 @@ pub async fn ai_chat(state: S<'_>, req: AiRequest) -> Result<String> {
             let pauses = [std::time::Duration::from_secs(1)];
             return typhive_core::ai::chat_quick(req.kind, req.base.as_deref(), &req.model, key.as_deref(), &system, &req.messages, &pauses).await;
         }
-        typhive_core::ai::chat(req.kind, req.base.as_deref(), &req.model, key.as_deref(), &system, &req.messages).await
+        typhive_core::ai::chat_with(req.kind, req.base.as_deref(), &req.model, key.as_deref(), &system, &req.messages, &[std::time::Duration::from_secs(1)]).await
     };
     let Some(id) = req.request_id.clone() else { return call.await };
     let stop = AI_RUNNING.start(&id);
-    let out = typhive_core::ai::until_stopped(call, stop).await;
+    let out = typhive_core::ai::until_stopped(typhive_core::ai::watched(live(app, &id), call), stop).await;
     AI_RUNNING.done(&id);
     out
+}
+
+/// Pièces jointes d'une discussion qui existent encore (les autres ont été déplacées ou supprimées).
+#[tauri::command]
+pub async fn ai_files_left(files: Vec<String>) -> Result<Vec<String>> {
+    blocking(move || Ok(files.into_iter().filter(|f| std::path::Path::new(f).is_file()).collect())).await
 }
 
 /// Consignes de départ du mode « l'IA consulte le projet elle-même » (une fois par question).
@@ -134,12 +145,13 @@ pub(crate) struct AiStepRequest {
 
 /// Une étape : le modèle répond, ou demande des outils (exécutés par l'interface, sans jamais rien écrire).
 #[tauri::command]
-pub async fn ai_agent_step(state: S<'_>, req: AiStepRequest) -> Result<typhive_core::ai::AgentStep> {
+pub async fn ai_agent_step(app: tauri::AppHandle, state: S<'_>, req: AiStepRequest) -> Result<typhive_core::ai::AgentStep> {
     let key = if typhive_core::ai::valid_provider(&req.provider) { ai_key(&state.store, &req.provider) } else { None };
-    let pauses = [std::time::Duration::from_secs(3), std::time::Duration::from_secs(8)];
+    // Un seul nouvel essai : ensuite l'interface passe à l'autre modèle, puis fait les pauses (src/lib/ai-relay.ts).
+    let pauses = [std::time::Duration::from_secs(1)];
     let call = typhive_core::ai::step_with(req.kind, req.base.as_deref(), &req.model, key.as_deref(), &req.system, &req.messages, &req.tools, &pauses, req.deep);
     let stop = AI_RUNNING.start(&req.request_id);
-    let out = typhive_core::ai::until_stopped(call, stop).await;
+    let out = typhive_core::ai::until_stopped(typhive_core::ai::watched(live(app, &req.request_id), call), stop).await;
     AI_RUNNING.done(&req.request_id);
     out
 }
@@ -154,6 +166,41 @@ pub async fn typst_docs(query: String) -> Result<Option<String>> {
 #[tauri::command]
 pub async fn typst_guide(topic: String) -> Result<String> {
     Ok(typhive_core::typst_guide::chapter(&topic))
+}
+
+/// Morceau de réponse montré pendant que l'IA écrit (même forme dans src/lib/ai-live.ts).
+#[derive(Clone, serde::Serialize)]
+struct AiLive {
+    id: String,
+    kind: &'static str,
+    text: String,
+}
+
+/// Envoie à l'interface ce que l'IA écrit, par petits paquets (un message par lettre ralentirait l'affichage).
+fn live(app: tauri::AppHandle, id: &str) -> typhive_core::ai::Watcher {
+    use tauri::Emitter;
+    let id = id.to_string();
+    let waiting = std::sync::Mutex::new((std::time::Instant::now(), "start", String::new()));
+    std::sync::Arc::new(move |kind, text| {
+        let mut w = waiting.lock().unwrap_or_else(|e| e.into_inner());
+        let send = |kind, text: String| { let _ = app.emit("ai-live", AiLive { id: id.clone(), kind, text }); };
+        if kind == "start" {
+            w.2.clear();
+            return send(kind, String::new());
+        }
+        if w.1 != kind {
+            let old = std::mem::take(&mut w.2);
+            if !old.is_empty() {
+                send(w.1, old);
+            }
+            w.1 = kind;
+        }
+        w.2.push_str(text);
+        if w.0.elapsed().as_millis() >= 80 {
+            w.0 = std::time::Instant::now();
+            send(kind, std::mem::take(&mut w.2));
+        }
+    })
 }
 
 static AI_RUNNING: std::sync::LazyLock<typhive_core::ai::Running> = std::sync::LazyLock::new(Default::default);

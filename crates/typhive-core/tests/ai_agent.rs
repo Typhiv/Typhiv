@@ -81,6 +81,20 @@ async fn each_step_asks_for_less_thinking_and_works_without_the_setting() {
 }
 
 #[tokio::test]
+async fn gemini_that_refuses_minimal_thinking_gets_low_not_full() {
+    let ok = json!({ "candidates": [{ "content": { "parts": [{ "text": "ok" }] } }] });
+    let no = json!({ "error": { "code": 400, "message": "Thinking level MINIMAL is not supported for this model. Please retry with other thinking level." } });
+    let (url, log) = serve(vec![(400, no.clone()), (200, ok.clone()), (200, ok.clone()), (400, no.clone()), (400, no), (200, ok)]);
+    let msgs = [user("?")];
+    for m in ["flash-a", "flash-a", "flash-b"] {
+        assert_eq!(step(Kind::Gemini, Some(&url), m, Some("k"), "S", &msgs, &tools(), &[]).await.unwrap().text, "ok");
+    }
+    let levels: Vec<Value> = log.lock().unwrap().iter().map(|r| r["generationConfig"]["thinkingConfig"]["thinkingLevel"].clone()).collect();
+    // Retenu pour la suite ; si « low » est refusé aussi, la demande part sans réglage.
+    assert_eq!(levels, [json!("minimal"), json!("low"), json!("low"), json!("minimal"), json!("low"), Value::Null]);
+}
+
+#[tokio::test]
 async fn claude_tool_use_round_trip() {
     let content = json!([
         { "type": "thinking", "thinking": "", "signature": "SIG" },
@@ -249,7 +263,7 @@ fn only_allowed_files_are_given_and_the_rest_is_listed() {
     assert!(s.contains("===== main.typ =====\n= Pas encore enregistré"), "{s}");
     assert!(!s.contains("Intro permise") && !s.contains("Rien à voir"), "seulement nommés : économie de jetons");
     assert!(s.contains("read_file si la demande les concerne : intro.typ"), "{s}");
-    assert!(s.contains("n'a PAS permis de lire") && s.contains(": secret.typ"), "{s}");
+    assert!(s.contains("n'a PAS encore permis de lire") && s.contains(": secret.typ"), "{s}");
     assert!(s.contains("logo.png") && s.contains("propose_changes"));
     assert!(!s.contains("<<<<<<<"), "pas l'ancienne façon d'écrire les modifications");
     // L'ancien mode garde ses blocs.

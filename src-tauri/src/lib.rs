@@ -97,7 +97,7 @@ pub fn run() {
             cmd_app::file_dialog, cmd_app::read_external_text, cmd_app::write_external_text,
             // projets et fichiers
             cmd_projects::create_project, cmd_projects::open_project, cmd_projects::list_tree, cmd_projects::read_text, cmd_projects::read_blob, cmd_projects::write_text, cmd_projects::create_file, cmd_projects::create_dir,
-            cmd_projects::delete_entry, cmd_projects::open_in_system, cmd_projects::rename_entry, cmd_projects::import_paths, cmd_projects::get_main_file, cmd_projects::set_main_file,
+            cmd_projects::delete_entry, cmd_projects::trash_lists, cmd_projects::trash_restore, cmd_projects::trash_purge, cmd_projects::open_in_system, cmd_projects::rename_entry, cmd_projects::import_paths, cmd_projects::get_main_file, cmd_projects::set_main_file,
             cmd_projects::search_project, cmd_projects::replace_project, cmd_projects::project_duplicate, cmd_projects::project_relocate, cmd_projects::project_rename_right, cmd_projects::project_template_get, cmd_projects::project_template_set,
             cmd_document::save_pasted_image, cmd_projects::zip_export, cmd_projects::zip_import,
             // modèles (personnels, dépôts GitHub, catalogue Typst Universe)
@@ -128,7 +128,8 @@ pub fn run() {
             cmd_team::team_list, cmd_team::team_subteam, cmd_team::team_people, cmd_team::team_can_manage, cmd_team::team_admin, cmd_team::team_clone, cmd_team::team_reminder,
             cmd_team::team_templates, cmd_team::team_templates_refresh, cmd_team::team_template_save, cmd_team::team_template_remove, cmd_team::team_templates_manager, cmd_team::team_template_copy, cmd_team::team_topic_new, cmd_team::team_messages, cmd_team::team_reply, cmd_team::team_topic_open,
             // assistant IA (facultatif, désactivé par défaut)
-            cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_save_pasted, cmd_ai::ai_stop, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
+            cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_save_pasted, cmd_ai::ai_stop,
+            cmd_ai::ai_files_left, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Typhive");

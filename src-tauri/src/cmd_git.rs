@@ -68,8 +68,8 @@ pub async fn git_commit(root_path: String, subject: String, body: String) -> Res
 }
 
 #[tauri::command]
-pub async fn git_log(root_path: String, limit: usize) -> Result<Vec<Commit>> {
-    blocking(move || Git::new(root(&root_path)).log(limit)).await
+pub async fn git_log(root_path: String, limit: usize, path: Option<String>) -> Result<Vec<Commit>> {
+    blocking(move || Git::new(root(&root_path)).log_of(limit, path.as_deref())).await
 }
 
 #[tauri::command]

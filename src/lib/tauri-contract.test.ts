@@ -156,9 +156,14 @@ describe("contrat interface ⇄ Rust", () => {
 
   it("chaque évènement envoyé par Rust (connexion GitHub, avancement de la mise à jour) est écouté sous le même nom", () => {
     const emitted = [...SHELL_RS.matchAll(/\.emit\("([^"]+)"/g)].map((m) => m[1]).sort();
-    const listened = ["../components/Modals.tsx", "../actions/app.ts"].flatMap((f) => [...read(f).matchAll(/listen<[^>]*>\("([^"]+)"/g)].map((m) => m[1]));
-    expect(emitted).toEqual(["github-login", "update-progress"]);
+    const listened = ["../components/Modals.tsx", "../actions/app.ts", "../lib/ai-live.ts"].flatMap((f) => [...read(f).matchAll(/listen<[^>]*>\("([^"]+)"/g)].map((m) => m[1]));
+    expect(emitted).toEqual(["ai-live", "github-login", "update-progress"]);
     for (const e of emitted) expect(listened).toContain(e);
+  });
+
+  it("réponse de l'IA en direct : mêmes champs des deux côtés", () => {
+    expect(rustFields(SHELL_RS, "AiLive")).toEqual(["id", "kind", "text"]);
+    expect(read("../lib/ai-live.ts")).toContain('interface AiLiveEvent { id: string; kind: "start" | "thought" | "text" | "code"; text: string }');
   });
 
   it("l'avancement de la mise à jour : même champ des deux côtés (percent)", () => {

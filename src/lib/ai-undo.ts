@@ -29,8 +29,11 @@ export function undoPlace(text: string, info: UndoInfo): { from: number; to: num
   // L'éditeur travaille toujours avec des fins de ligne simples, même si le fichier du disque avait celles de Windows.
   const lf = (s: string) => (text.includes("\r") ? s : s.replace(/\r\n/g, "\n"));
   const u = { old: lf(info.old), neu: lf(info.neu), pre: lf(info.pre), post: lf(info.post) };
-  for (const n of [AROUND, 40, 20, 8, 0]) {
-    const pre = n ? u.pre.slice(-n) : "", post = u.post.slice(0, n);
+  const tries = [AROUND, 40, 20, 8].map((n) => ({ n, pre: u.pre.slice(-n), post: u.post.slice(0, n) }));
+  // Le texte a changé d'un seul côté : l'autre côté suffit s'il est assez long. Sans rien autour, on ne devine pas : la même
+  // phrase peut exister ailleurs, écrite par l'utilisateur.
+  for (const [pre, post] of [[u.pre.slice(-20), ""], ["", u.post.slice(0, 20)]] as const) if ((pre + post).trim().length >= 8) tries.push({ n: 0, pre, post });
+  for (const { n, pre, post } of tries) {
     const needle = pre + u.neu + post;
     // Passage supprimé par l'IA : sans texte autour, rien ne dit où le remettre.
     if (!needle.trim() || (!u.neu.trim() && n < 20)) return null;

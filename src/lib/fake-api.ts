@@ -17,6 +17,8 @@ export interface FakeDisk {
   writes: [string, string][];
   /** Entrées envoyées à la corbeille de l'ordinateur (les suppressions définitives n'y sont pas). */
   trash: string[];
+  /** Contenu de la corbeille : identifiant → [chemin, fichiers]. */
+  trashed: Map<string, [string, Map<string, string>]>;
   /** La corbeille refuse (disque réseau, clé USB…), comme le vrai moteur : seule la suppression définitive marche. */
   trashRefused?: boolean;
 }
@@ -50,7 +52,7 @@ export function installMemoryStorage() {
 
 export function installFakeApi(initial: Record<string, string>): FakeDisk {
   installMemoryStorage();
-  const disk: FakeDisk = { files: new Map(Object.entries(initial)), dirs: new Set(), main: null, failWrite: new Set(), calls: [], writes: [], trash: [] };
+  const disk: FakeDisk = { files: new Map(Object.entries(initial)), dirs: new Set(), main: null, failWrite: new Set(), calls: [], writes: [], trash: [], trashed: new Map() };
   const allDirs = () => {
     const out = new Set(disk.dirs);
     for (const f of disk.files.keys()) {
@@ -95,10 +97,20 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
     deleteEntry: async (_r: string, p: string, permanent = false) => {
       if (!exists(p)) throw new Error(`« ${p} » n'existe pas`);
       if (!permanent && disk.trashRefused) throw new Error(`La corbeille de l'ordinateur n'a pas accepté « ${p} » : pas de corbeille sur ce disque`);
-      if (!permanent) disk.trash.push(p);
+      if (!permanent) { disk.trash.push(p); disk.trashed.set(`id${disk.trash.length}`, [p, new Map([...disk.files].filter(([f]) => inside(f, p)))]); }
       for (const f of [...disk.files.keys()]) if (inside(f, p)) disk.files.delete(f);
       for (const d of [...disk.dirs]) if (inside(d, p)) disk.dirs.delete(d);
     },
+    trashLists: async (roots: string[]) => roots.map(() => [...disk.trashed].map(([id, [rel]]) => ({ id, rel, deleted: 1_790_000_000 }))),
+    trashRestore: async (_r: string, id: string) => {
+      const x = disk.trashed.get(id);
+      if (!x) throw new Error("Cet élément n'est plus dans la corbeille.");
+      if (exists(x[0])) throw new Error(`« ${x[0]} » existe déjà dans le projet : renommez-le d'abord, puis recommencez.`);
+      for (const [f, v] of x[1]) disk.files.set(f, v);
+      disk.trashed.delete(id);
+      return x[0];
+    },
+    trashPurge: async (_r: string, ids: string[]) => ids.filter((i) => disk.trashed.delete(i)).length,
     renameEntry: async (_r: string, a: string, b: string) => {
       if (!exists(a)) throw new Error(`« ${a} » n'existe pas`);
       if (exists(b)) throw new Error(`« ${b} » existe déjà`);

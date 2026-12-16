@@ -108,6 +108,9 @@ describe("corriger un bug", () => {
   it("une question, ou une autre demande, va toujours à l'IA", () => {
     for (const q of ["corrige mon bug", "corrige moi le bug svp  de mon code", "répare l'erreur", "fix the error", "behebe den Fehler"]) expect(isFixRequest(q, false), q).toBe(true);
     expect(isFixRequest("corrige", true)).toBe(true);
+    // Des fautes de langue ne sont pas des erreurs de compilation, même en mode 🐞.
+    for (const q of ["corrige les erreurs d'orthographe", "corrige les erreurs de grammaire", "corrige les erreurs de français", "corrige les erreurs d’accord", "corrige mes erreurs de frappe", "fix the spelling errors", "fix the grammar and spelling errors", "korrigiere die Rechtschreibfehler", "behebe die Tippfehler"]) expect([isFixRequest(q, false), isFixRequest(q, true)], q).toEqual([false, false]);
+    for (const q of ["corrige les erreurs de compilation", "corrige l'erreur de syntaxe", "fix the compile errors", "behebe die Fehler"]) expect(isFixRequest(q, false), q).toBe(true);
     for (const q of ["corrige l'orthographe", "pourquoi ce bug ?", "ajoute un tableau et corrige l'erreur", "c'est quoi une erreur ?"]) expect(isFixRequest(q, false), q).toBe(false);
   });
 

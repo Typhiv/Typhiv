@@ -78,6 +78,19 @@ export function parseEdits(src: string): { text: string; edits: AiEdit[] } {
   return { text: clean, edits };
 }
 
+/** Ajouté par le moteur à la fin d'une réponse coupée par le service (même texte que `CUT_MARK` dans ai.rs). */
+export const CUT_MARK = "[[typhive:reponse-coupee]]";
+
+/** Réponse sans la marque « coupée » ni le bloc resté inachevé (il n'est pas valable), et l'était-elle ? */
+export function takeCut(reply: string): { text: string; cut: boolean } {
+  const at = reply.lastIndexOf(CUT_MARK);
+  if (at < 0 || reply.slice(at + CUT_MARK.length).trim()) return { text: reply, cut: false };
+  const body = reply.slice(0, at).trimEnd();
+  let open = -1;
+  for (const m of body.matchAll(/^(<{7}|>{7})/gm)) open = m[1]![0] === "<" ? m.index! : -1;
+  return { text: (open < 0 ? body : takeWhy(body.slice(0, open)).rest).trim(), cut: true };
+}
+
 /**
  * Ligne comparée « à l'œil », comme la recopie une IA : espaces (même insécables) réduits à un seul, espaces autour de « » ignorés,
  * apostrophes et guillemets typographiques confondus avec les droits, « … » avec « ... ».
@@ -142,17 +155,26 @@ export function matchPath(file: string, files: string[]): string {
   return byName.length === 1 ? byName[0]! : file;
 }
 
+/**
+ * Fichier visé par une CRÉATION (première partie vide) : seulement le même chemin, à la casse près (Windows ne fait pas la différence).
+ * Un fichier du même nom dans un autre dossier n'est pas celui que l'IA veut créer.
+ */
+export function samePath(file: string, files: string[]): string {
+  if (files.includes(file)) return file;
+  const same = files.filter((f) => f.toLowerCase() === file.toLowerCase());
+  return same.length === 1 ? same[0]! : file;
+}
+
 const appendAt = (text: string, add: string) => ({ from: text.length, to: text.length, insert: (text === "" || text.endsWith("\n") ? "" : "\n") + add });
 
 /**
- * Où placer une modification dans un texte. Cas rattrapé : certains modèles (versions « lite ») inversent les deux parties
- * et mettent le NOUVEAU texte au-dessus de ======= en laissant le bas vide. Si ce texte est introuvable, c'est un ajout :
- * il est proposé à la fin du fichier (en vert), plutôt qu'une suppression impossible.
+ * Où placer une modification dans un texte. Première partie vide : ajout à la fin. Une suppression dont le passage est
+ * introuvable reste « introuvable » : on n'écrit jamais dans le fichier un texte que l'IA voulait enlever. (Les blocs remplis à
+ * l'envers par certains modèles sont réécrits en ajout avant l'affichage, par `correctEdits`.)
  */
 export function placeEdit(text: string, e: AiEdit): { from: number; to: number; insert: string } | "missing" | "ambiguous" {
   if (!e.search.trim()) return appendAt(text, e.replace);
   const r = locate(text, e.search);
-  if (r === "missing" && !e.replace.trim()) return appendAt(text, e.search);
   if (typeof r === "string") return r;
   return { from: r.from, to: r.to, insert: e.replace };
 }
@@ -163,7 +185,7 @@ export const usefulText = (e: AiEdit) => (e.replace.trim() ? e.replace : e.searc
 /** Applique une modification à un texte (null : le fichier n'existe pas encore). */
 export function applyEdit(text: string | null, e: AiEdit): { ok: true; text: string; from: number; to: number } | { ok: false; reason: "missing" | "ambiguous" } {
   if (text === null) return e.search.trim() ? { ok: false, reason: "missing" } : { ok: true, text: e.replace, from: 0, to: 0 };
-  // Première partie vide sur un fichier existant : ajout à la fin (voir aussi placeEdit pour les blocs inversés).
+  // Première partie vide sur un fichier existant : ajout à la fin.
   const r = placeEdit(text, e);
   if (typeof r === "string") return { ok: false, reason: r };
   return { ok: true, text: text.slice(0, r.from) + r.insert + text.slice(r.to), from: r.from, to: r.to };
@@ -311,6 +333,12 @@ const words = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).fi
  * en moins). Prudent : il faut au moins 80 % de ressemblance, et nettement plus que tout autre endroit du fichier.
  */
 export function fuzzyLocate(text: string, search: string): { from: number; to: number } | null {
+  const r = fuzzy(text, search);
+  return r && !r.rival ? { from: r.from, to: r.to } : null;
+}
+
+/** Le passage le plus ressemblant ; `rival` : un autre endroit lui ressemble presque autant (on ne devine pas lequel). */
+function fuzzy(text: string, search: string): { from: number; to: number; rival: boolean } | null {
   const want = search.replace(/\r/g, "").split("\n").map(looseLine).filter(Boolean);
   const target = want.join("\n");
   if (!want.length || want.length > 40 || target.length > 4000 || target.length < 12) return null;
@@ -340,12 +368,26 @@ export function fuzzyLocate(text: string, search: string): { from: number; to: n
   const best = scored[0];
   // Une ligne Typst est souvent un paragraphe entier : l'IA n'en cite qu'une phrase ou deux.
   const part = want.length === 1 ? fuzzySentence(text, lines, want[0]!) : null;
-  if (part && part.sim > (best?.sim ?? 0)) return part.rival ? null : { from: part.from, to: part.to };
+  if (part && part.sim > (best?.sim ?? 0)) return { from: part.from, to: part.to, rival: part.rival };
   if (!best || best.sim < 0.8) return null;
   // Un autre endroit presque aussi ressemblant (et qui ne chevauche pas le premier) : on ne devine pas.
   const rival = scored.find((c) => c !== best && (c.i + c.n <= best.i || c.i >= best.i + best.n));
-  if (rival && rival.sim > best.sim - 0.1) return null;
-  return { from: lines[best.i]!.start, to: lines[best.i + best.n - 1]!.end };
+  return { from: lines[best.i]!.start, to: lines[best.i + best.n - 1]!.end, rival: !!rival && rival.sim > best.sim - 0.1 };
+}
+
+const REMOVAL = /supprim|suppression|enl[eè]v|retir|effac|en trop|inutile|superflu|redondan|doublon|en double|répét|\bdelet|\bremov|redundan|duplicat|unnecessary|lösch|entfern|überflüssig|doppelt/i;
+
+/**
+ * Bloc sans nouveau texte dont le passage est introuvable : l'IA voulait-elle SUPPRIMER un passage (mal recopié, ou déjà parti),
+ * plutôt qu'ajouter un texte mis du mauvais côté ? Oui si sa raison le dit, si un passage du fichier y ressemble, ou si au moins
+ * la moitié de ces lignes y sont déjà.
+ */
+export function isLostRemoval(text: string, e: AiEdit): boolean {
+  if (REMOVAL.test(e.why ?? "") || fuzzy(text, e.search)) return true;
+  const here = new Set(text.split("\n").map(looseLine));
+  const want = e.search.split("\n").map(looseLine).filter(Boolean);
+  const size = (l: string[]) => l.reduce((n, x) => n + x.length, 0);
+  return size(want.filter((l) => here.has(l))) * 2 >= size(want);
 }
 
 /** Même recherche à l'intérieur des lignes : une ou plusieurs phrases qui se suivent (85 % de ressemblance au moins). */
@@ -404,8 +446,9 @@ export interface EditFix { edit: number; kind: "moved" | "approx" | "reversed" |
  *   le fichier ouvert) : la modification vise ce fichier-là ;
  * - passage mal recopié mais très ressemblant à un seul endroit du fichier : le vrai texte remplace la copie (la partie rouge
  *   montre alors exactement ce qui sera remplacé, à vérifier avant d'accepter).
- * - bloc « à l'envers » (nouveau texte au-dessus de =======, rien en dessous, et ce texte n'est nulle part) : réécrit comme un
- *   ajout à la fin du fichier, pour que le panneau le montre en vert, comme l'éditeur, au lieu de le barrer en rouge.
+ * - bloc « à l'envers » (nouveau texte au-dessus de =======, rien en dessous, et rien de tel dans le fichier) : réécrit comme un
+ *   ajout à la fin du fichier, pour que le panneau le montre en vert, comme l'éditeur, au lieu de le barrer en rouge. Une
+ *   suppression mal recopiée n'en est pas un (voir `isLostRemoval`) : elle reste « introuvable », et l'IA peut la refaire.
  * Sinon, rien ne change (la modification sera marquée « introuvable »).
  */
 export async function correctEdits(content: string, files: string[], read: (file: string) => Promise<string | null>): Promise<{ content: string; fixes: EditFix[] }> {
@@ -419,8 +462,7 @@ export async function correctEdits(content: string, files: string[], read: (file
     if (!raw.search.trim()) continue;
     const e = { ...raw, file: matchPath(raw.file, files) };
     const text = files.includes(e.file) ? await get(e.file) : null;
-    // Trouvé (même plusieurs fois) dans le fichier nommé : rien à rattraper. On regarde le passage lui-même, pas `placeEdit`,
-    // qui transforme déjà un bloc à l'envers en ajout (sans le dire).
+    // Trouvé (même plusieurs fois) dans le fichier nommé : rien à rattraper.
     if (text !== null && locate(text, e.search) !== "missing") continue;
     // Le texte proposé est déjà en place : rien à rattraper (et surtout pas « à peu près »).
     if (text !== null && alreadyThere(text, e)) {
@@ -443,7 +485,7 @@ export async function correctEdits(content: string, files: string[], read: (file
     }
     // Rien en dessous de ======= : jamais de rapprochement « à peu près » (il ferait supprimer un passage ressemblant).
     if (!e.replace.trim()) {
-      if (text !== null) {
+      if (text !== null && !isLostRemoval(text, e)) {
         out = rewriteEdit(out, i, { file: e.file, search: "", replace: e.search });
         fixes.push({ edit: i, kind: "reversed" });
       }

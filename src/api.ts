@@ -31,11 +31,15 @@ export interface AiRequest {
   line: number | null;
   /** Erreurs de compilation actuelles, en texte (null : aucune). */
   problems: string | null;
+  /** Le document entier compile en ce moment, sans erreur. */
+  compiles?: boolean;
   unsaved: Record<string, string>;
   /** Fichiers du projet cités dans la question : toujours joints. */
   mentioned?: string[];
   /** L'utilisateur a choisi les fichiers à lire : seuls ceux de `mentioned` sont joints. */
   onlyListed?: boolean;
+  /** L'IA a le droit de lire tout le projet, même si un seul fichier est joint (demande courte). */
+  whole?: boolean;
   /** Numéro de la question, pour pouvoir l'arrêter (`aiStop`). */
   requestId?: string;
   /** Mode « Débogage Typst » : guide des erreurs fréquentes et code autour de chaque erreur. */
@@ -188,6 +192,9 @@ export interface Heading { level: number; title: string; line: number }
 const c = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   refuses(cmd, args) ? Promise.reject(new Error(READ_ONLY)) : trackGit(cmd, () => announceTemplates(cmd, invoke<T>(cmd, args)));
 
+/** Élément de la corbeille venant du projet ; `deleted` : secondes depuis 1970 (0 : inconnu). */
+export interface Trashed { id: string; rel: string; deleted: number }
+
 export const api = {
   appInfo: () => c<AppInfo>("app_info"),
   logEvent: (level: string, message: string) => c<void>("log_event", { level, message }).catch(() => {}),
@@ -212,6 +219,10 @@ export const api = {
   writeText: (rootPath: string, rel: string, content: string) => c<void>("write_text", { rootPath, rel, content }),
   createFile: (rootPath: string, rel: string, content: string) => c<void>("create_file", { rootPath, rel, content }),
   createDir: (rootPath: string, rel: string) => c<void>("create_dir", { rootPath, rel }),
+  /** Fichiers supprimés de ce projet, encore dans la corbeille de l'ordinateur. */
+  trashLists: (roots: string[]) => c<Trashed[][]>("trash_lists", { roots }),
+  trashRestore: (rootPath: string, id: string) => c<string>("trash_restore", { rootPath, id }),
+  trashPurge: (rootPath: string, ids: string[]) => c<number>("trash_purge", { rootPath, ids }),
   /** À la corbeille de l'ordinateur ; `permanent` : suppression définitive (seulement si la corbeille a refusé). */
   deleteEntry: (rootPath: string, rel: string, permanent = false) => c<void>("delete_entry", { rootPath, rel, permanent }),
   openInSystem: (rootPath: string, rel: string) => c<void>("open_in_system", { rootPath, rel }),
@@ -296,7 +307,8 @@ export const api = {
   gitUnstage: (rootPath: string, paths: string[]) => c<void>("git_unstage", { rootPath, paths }),
   gitDiscard: (rootPath: string, path: string) => c<void>("git_discard", { rootPath, path }),
   gitCommit: (rootPath: string, subject: string, body: string) => c<string>("git_commit", { rootPath, subject, body }),
-  gitLog: (rootPath: string, limit: number) => c<Commit[]>("git_log", { rootPath, limit }).then(readable),
+  /** `path` : seulement les versions qui ont changé ce fichier. */
+  gitLog: (rootPath: string, limit: number, path?: string) => c<Commit[]>("git_log", { rootPath, limit, path }).then(readable),
   gitDiff: (rootPath: string, path: string, staged: boolean) => c<string>("git_diff", { rootPath, path, staged }),
   gitCreateTag: (rootPath: string, name: string, commit: string, message: string | null) =>
     c<void>("git_create_tag", { rootPath, name, commit, message }),
@@ -332,6 +344,8 @@ export const api = {
   /** Image d'une page (PNG en base64) et nombre de pages ; l'aperçu n'est pas touché. */
   pageImage: (request: CompileRequest, page: number) => c<[string, number]>("page_image", { request, page }),
   /** Coupe la réponse en cours (la connexion au service est fermée). */
+  /** Parmi ces pièces jointes, celles qui existent encore. */
+  aiFilesLeft: (files: string[]) => c<string[]>("ai_files_left", { files }),
   aiStop: (requestId: string) => c<boolean>("ai_stop", { requestId }),
   /** Image collée dans la question : rangée hors du projet, renvoie son chemin (pour la joindre). */
   fileDialog: (ask: DialogAsk) => c<string[] | null>("file_dialog", { ask }),

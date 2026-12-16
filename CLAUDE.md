@@ -68,7 +68,7 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
   l'aperçu) : sinon l'IA la refait (1 fois pour une demande courte, 3 sinon), puis elle est retirée (`dropped`, affiché avec l'erreur). Ne jamais afficher « ça compile » sans preuve
   (fichier non utilisé par le document, ou erreur déjà là : `false` = pas vérifiable).
   Guide « comment coder en Typst » : `typst_guide.rs` (pièges joints à chaque question, chapitres par l'outil `typst_guide`) ; chaque exemple est compilé par un test. Pièces jointes (PDF, images,
-  choisies par l'utilisateur, hors du projet) envoyées une seule fois avec leur question (`load_attachments`, `toSend`) : formats Gemini /
+  choisies par l'utilisateur, hors du projet) redonnées avec chaque nouvelle question de la discussion, sauf demande courte sur un texte (`load_attachments`, `toSend`, `earlierFiles` : sans elles, l'IA cherchait 8 min un PDF « déjà lu ») : formats Gemini /
   Claude / OpenAI / Ollama écrits d'après la documentation, jamais essayés contre les vrais services. Modèle léger automatique : `pickModel`.
   Mode débogage 🐞 : `DEBUG_CASES` (ai.rs), chaque erreur et sa correction sont compilées par un test. « Arrêter » : `requestId` + `ai_stop`
   (ferme la connexion ; le service peut quand même compter les jetons déjà utilisés). Fichiers lus au choix : `Scope` (ai.ts), `only_listed` (ai.rs).
@@ -80,18 +80,39 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
 - Débogage, dans cet ordre : `localRepair` (`src/actions/fixes.ts` : corrections en un clic essayées en mémoire, montrées seulement si TOUT le document compile),
   puis une seule réponse rapide de l'IA (gardée si elle compile), puis les étapes. Essai d'une proposition : UNE compilation dans le cas courant
   (`CompileOutput.files` dit quels fichiers Typst a lus) ; ne pas en rajouter, c'était plus long que la réponse de l'IA.
-- Réflexion réduite à chaque étape aussi (`send_light`) ; pleine réflexion (`deep`) seulement après une réponse sans proposition alors qu'une modification
-  était demandée (`wantsEdit`, `isRealAnswer`), ou après une proposition refusée. Vu avec le vrai NVIDIA : « j'ai ajouté le paragraphe » sans rien proposer.
+- Réflexion réduite à chaque étape aussi (`send_light`) ; pleine réflexion (`deep`, une étape à la fois) seulement après DEUX réponses sans proposition alors qu'une modification
+  était demandée (`wantsEdit`, `isRealAnswer`, `asksLeave`), ou après une proposition refusée. Premier rappel : précis (`HOW`) et sans longue réflexion (en pleine réflexion, nemotron hésitait 2 min pour une correction sur dix, vu le 16.12.2026). Vu avec le vrai NVIDIA : « j'ai ajouté le paragraphe » sans rien proposer.
+- IA, fichier non permis : rien n'en sort (contenu, fonctions, paquets, code autour d'une erreur), sauf son nom et les messages d'erreur de Typst ;
+  tout passe par `Where::allows` (ai.rs) ou `readable` (étapes). `whole` : tout le projet est permis, mais un seul fichier est joint.
+  Réponse coupée par le service : `CUT_MARK` (même texte dans ai.rs et ai-edits.ts). Ollama : place demandée par `ollama_ctx`, contenu limité
+  par `OLLAMA_BUDGET` (jamais essayé avec un vrai Ollama). Suppression introuvable : jamais transformée en ajout si elle ressemble à une suppression
+  (`isLostRemoval`) ; création de fichier : jamais redirigée vers un autre dossier (`samePath`).
+- IA en direct (`ai_live.rs`, `src/lib/ai-live.ts`, préférence `aiLive`) : réponse demandée au fil de l'eau puis recollée au format habituel ; évènement `ai-live`.
+  Formats des quatre services essayés contre un faux serveur seulement ; un service qui refuse est redemandé d'un bloc. Seul un silence de 5 min arrête l'attente.
+- PDF joint (`ai_pdf.rs`) : NVIDIA refuse les PDF (vu en décembre 2026) : pages envoyées en images (20 au plus), dessinées par `hayro` (déjà dans Typst) avec
+  les commentaires du PDF, que Typst cache ; leur texte est joint pour tous les services sauf Ollama. Images refusées (nemotron-lightning ne les voit pas ; filtre « content safety screening » de minimax, vu le 16.12.2026) : redemandé une fois avec le TEXTE du PDF
+  (`pictures_or_text`, `attachments_as_text`), et retenu. Le passage sous un surlignage est joint au commentaire (`marked`). Autre refus du filtre : jamais redemandé, message clair (`filtered`).
+- Modèle lent ou surchargé (`src/lib/ai-relay.ts`, `withOther` dans AiPanel) : après 10 s de silence (services gratuits seulement), l'autre modèle du service part en parallèle et le
+  premier qui écrit est gardé, l'autre arrêté ; pas de durée limite. Vu le 16.12.2026 : 124 s d'attente avec minimax (NVIDIA), 175 s avec gemini-flash-lite, puis « surchargé ». Service payant : jamais deux demandes
+  sans que l'utilisateur le veuille. Jamais en parallèle pour une pleine réflexion (`deep`). Gemini qui refuse « minimal » : « low » (`LOW_ONLY`).
+- Propositions mal emballées (guillemets de `P_"fr"` non protégés, liste envoyée en texte, JSON écrit dans la réponse) : relues par `src/lib/ai-loose.ts`, en entier ou pas du tout ; elles passent ensuite par les contrôles habituels (passage exact, compilation).
+- GitHub Models : fermé par GitHub le 30 juillet 2026, retiré de la liste (son adresse répond « OK » à tout) ; ne pas le remettre. Message pour un service qui ne répond pas comme une IA : `NOT_AI` (ai.rs).
+- NVIDIA : un PDF joint (aussi plus tôt dans la discussion) passe par `sees` (nemotron-3.5-super-vl, vu dans la liste publique le 16.12.2026, jamais essayé avec une vraie clé) ; refus ou lenteur : modèle normal.
+- Réponse en LaTeX (`latexAdvice`, explications comprises) : refaite une fois avant d'être montrée, sauf si la question parle de LaTeX (`aboutLatex`). L'IA sait si le document compile (`Where::compiles`).
+- Page Corbeille (`recycle.rs`, `components/Trash.tsx`) : seulement sur l'accueil, jamais dans un projet ouvert (demandé par l'utilisateur) ; seulement ce qui vient des projets récents et épinglés, lu dans la corbeille de l'ordinateur ; essayé avec la vraie corbeille de Windows, impossible sur Mac, jamais essayé sous Linux.
+- `Git::status` : deux lancements de Git en parallèle, pas plus (chacun prend jusqu'à 0,5 s sous Windows, et fermer un projet l'attend).
 - Fenêtres de choix de fichier : passer par `src/lib/dialog.ts` (commande `file_dialog`), jamais par `@tauri-apps/plugin-dialog` : ce module plantait
   sans répondre (« RecvError », vu chez l'utilisateur en décembre 2026, cause jamais trouvée).
 - IA par étapes : boucle `src/lib/ai-agent.ts`, outils `src/lib/ai-tools.ts` (aucun n'écrit : `propose_changes` produit les blocs habituels),
   formats des services `crates/typhive-core/src/ai_agent.rs`, documentation Typst hors ligne `typst_docs.rs`, image d'une page `Engine::page_image`.
   Un fichier non permis n'est jamais lu (`readable`). Service ou modèle sans outils : retour automatique à l'ancienne méthode (`toolsRefused`).
   Formats écrits d'après la documentation, testés contre un faux serveur seulement. Adapté de DBV (MIT) : garder la mention dans `docs/licences-tierces.md`.
+- Demande d'accès de l'IA (demandée par l'utilisateur) : `read_file` sur un fichier non permis, ou `list_versions` / `read_version` (anciennes versions Git), affiche « Autoriser / Refuser » dans le panneau
+  (`ask` dans ai-tools.ts, `askAccess` dans AiPanel), pour cette question seulement ; un refus n'est jamais redemandé. L'utilisateur parle lui-même d'anciennes versions (`asksPast`) : accordé d'office.
 - Corrections en un clic : `src/lib/quick-fix.ts` + `src/lib/quick-fix.cases.json` (chaque cas est compilé par `tests/quick_fix.rs`).
 - Présentation (F5) : `src/lib/page-loader.ts` prépare les pages voisines ; une préparation commencée n'est jamais jetée.
-- Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `cmd_projects::delete_entry`) ;
-  si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille Windows / macOS / Linux jamais essayée par un test.
+- Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `recycle.rs`) ;
+  si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille macOS / Linux jamais essayée par un test.
 - Fichiers de plus de 100 Mo (`git_repair.rs`) : laissés hors des versions (`.git/info/exclude`), « Réparer l'envoi » réécrit seulement les versions
   pas encore envoyées et garde l'ancien historique sous `refs/typhive/avant-reparation`. Testé contre un faux serveur, pas contre un vrai GitHub.
 - Vitesse de compilation : `world.rs` garde entre deux compilations les fichiers inchangés (taille + date) et le texte déjà analysé (`Source::replace`).

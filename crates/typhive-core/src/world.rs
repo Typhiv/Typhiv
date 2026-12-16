@@ -258,6 +258,8 @@ pub struct ProjectWorld {
     root: PathBuf,
     /// Textes de CETTE compilation : ils ne bougent plus, même si l'on continue à taper (clics dans l'aperçu, infobulles…).
     sources: std::sync::Mutex<HashMap<FileId, Source>>,
+    /// Autres fichiers lus par CETTE compilation (images, bibliographies, données).
+    data: std::sync::Mutex<std::collections::HashSet<FileId>>,
     time: Time,
 }
 
@@ -272,6 +274,7 @@ impl ProjectWorld {
             files: FileStore::new(ProjectLoader { root: FsRoot::new(root.to_path_buf()), overlay }),
             root: root.to_path_buf(),
             sources: Default::default(),
+            data: Default::default(),
             time: Time::system(),
         })
     }
@@ -301,11 +304,13 @@ impl ProjectWorld {
         Ok(source)
     }
 
-    /// Fichiers du projet dont Typst a demandé le texte (document principal, `#include`, `#import`).
+    /// Fichiers du projet que Typst a lus (document principal, `#include`, `#import`, bibliographies, données, images).
     pub fn read_files(&self) -> Vec<String> {
-        let mut out: Vec<String> = self.sources.lock().unwrap_or_else(|e| e.into_inner()).keys()
-            .filter(|id| matches!(id.root(), VirtualRoot::Project)).map(|id| file_label(*id)).collect();
+        let mut ids: Vec<FileId> = self.sources.lock().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
+        ids.extend(self.data.lock().unwrap_or_else(|e| e.into_inner()).iter().copied());
+        let mut out: Vec<String> = ids.into_iter().filter(|id| matches!(id.root(), VirtualRoot::Project)).map(file_label).collect();
         out.sort();
+        out.dedup();
         out
     }
 
@@ -341,7 +346,9 @@ impl World for ProjectWorld {
     }
 
     fn file(&self, id: FileId) -> FileResult<Bytes> {
-        self.files.file(id)
+        let bytes = self.files.file(id)?;
+        self.data.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
+        Ok(bytes)
     }
 
     fn font(&self, index: usize) -> Option<Font> {

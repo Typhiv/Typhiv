@@ -5,10 +5,14 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type AiStepRequest, type CompileRequest } from "../api";
 import { refsCache } from "./bridge";
-import { AiBubbleForTest, LiveStatusForTest, askAi, forgetModelLimits, stopAi } from "../panels/AiPanel";
+import { newFlow } from "./ai-live";
+import { AiBubbleForTest, LiveStatusForTest, askAi, heard, forgetModelLimits, stopAi, swapForTest, accessForTest } from "../panels/AiPanel";
 import { emptyProject, useStore } from "../store";
-import { loadChats, otherModel, presetById, wantsEdit } from "./ai";
-import { FAILED, imagesRefused, MAX_STEPS, runAgent, textCalls, toolsRefused, type AgentMsg, type AgentStep, type AgentTool } from "./ai-agent";
+import { DE } from "../i18n/de";
+import { EN } from "../i18n/en";
+import { asksPast, isQuickText, addMsg, earlierFiles, loadChats, newChat, saveChats, type AiMsg, otherModel, presetById, siblingModel, TOO_SLOW, wantsEdit } from "./ai";
+import { asksLeave, FAILED, imagesRefused, MAX_STEPS, runAgent, textCalls, toolsRefused, type AgentMsg, type AgentStep, type AgentTool } from "./ai-agent";
+import { forgetSlow, RELAY } from "./ai-relay";
 import { parseEdits } from "./ai-edits";
 import { clearReviews } from "./ai-review";
 import { GUIDE_TOPICS, makeTools, toBlock, withProposal, type ToolEnv } from "./ai-tools";
@@ -62,7 +66,7 @@ describe("boucle de l'IA", () => {
     const cut = { ...use("lire", {}), cut: true };
     await runAgent({ messages: q, call: model(cut, say("ok")).call, tools: [tool("lire", async () => { ran = true; return ""; })] });
     expect(ran).toBe(false); // un appel coupé n'est jamais exécuté
-    expect((await runAgent({ messages: q, call: model({ ...say("Long texte"), cut: true }).call, tools: [] })).text).toBe("Long texte");
+    expect(await runAgent({ messages: q, call: model({ ...say("Long texte"), cut: true }).call, tools: [] })).toMatchObject({ text: "Long texte", cut: true });
   });
 
   it("annonce une modification sans la faire : un seul rappel, sauf si la proposition existe", async () => {
@@ -75,14 +79,18 @@ describe("boucle de l'IA", () => {
     expect((await runAgent({ messages: q, call: model(say("La capitale est Berne.")).call, tools: [] })).steps).toBe(1);
   });
 
-  it("modification demandée, réponse qui prétend l'avoir faite (vrai cas NVIDIA) : relancée une fois, en pleine réflexion", async () => {
+  it("modification demandée, réponse qui prétend l'avoir faite (vrai cas NVIDIA) : relancée avec un rappel précis, puis en pleine réflexion", async () => {
     const deep: boolean[] = [], asked: string[] = [];
     const replies = [say("J'ai ajouté le paragraphe demandé. Le tout compile."), use("propose_changes", {}), say("Voilà.")];
     let made = false;
     const tools = [tool("propose_changes", async () => { made = true; return "ok"; })];
     const call = async (m: AgentMsg[], _: unknown, d: boolean) => { deep.push(d); asked.push(m.at(-1)!.content); return replies.shift()!; };
     expect(await runAgent({ messages: q, call, tools, wanted: true, proposed: () => made })).toMatchObject({ text: "Voilà.", end: "done" });
-    expect(deep).toEqual([false, true, true]);
+    expect(deep).toEqual([false, false, false]); // elle sait déjà quoi changer : pas de longue réflexion
+    // Toujours rien : pleine réflexion, une seule fois et pour une seule étape.
+    const more: boolean[] = [], list = [say("C'est ajouté."), say("C'est vraiment ajouté."), use("lire", {}), say("Fini.")];
+    await runAgent({ messages: q, call: async (_m, _s, d) => { more.push(d); return list.shift()!; }, tools: [tool("lire", async () => "x")], wanted: true, proposed: () => false });
+    expect(more).toEqual([false, false, true, false]);
     expect(asked[1]).toContain("AUCUNE modification n'existe");
     // Toujours rien après la relance : on n'insiste pas (il manque peut-être une information).
     const m = model(say("C'est fait."), say("Je ne peux pas."), say("jamais"));
@@ -95,6 +103,18 @@ describe("boucle de l'IA", () => {
     const after: boolean[] = [], seq = [use("propose_changes", {}), say("fin")];
     await runAgent({ messages: q, call: async (_m, _s, d) => { after.push(d); return seq.shift()!; }, tools: [tool("propose_changes", async () => `${FAILED}ne compile pas`)] });
     expect(after).toEqual([false, true]);
+  });
+
+  it("bonne liste, puis « voulez-vous que je les lance ? » (vrai cas NVIDIA) : elle doit proposer tout de suite", async () => {
+    let made = false;
+    const tools = [tool("propose_changes", async () => { made = true; return { text: "prêt", done: "Voici." }; })];
+    const m = model(say("1. Orthographe : asynchrone. 2. Pronom.\nSouhaitez-vous que je lance ces modifications maintenant ?"), use("propose_changes", {}));
+    expect(await runAgent({ messages: q, call: m.call, tools, wanted: true, proposed: () => made })).toMatchObject({ text: "Voici.", steps: 2 });
+    const asked = m.seen[1]!.at(-1)!.content;
+    for (const x of ["vient de Typhive", "toutes les corrections sûres", "search_project", "permission"]) expect(asked).toContain(x);
+    for (const s of ["Voulez-vous que je lance ces modifications ?", "Veux-tu que je les applique ?", "Dois-je continuer ?", "Would you like me to apply them?", "Soll ich die Änderungen vornehmen?"]) expect(asksLeave(s), s).toBe(true);
+    // Un vrai choix à faire : c'est une vraie question.
+    for (const s of ["Voulez-vous 380 V ou 400 V ?", "Dans quel chapitre ?", "Voulez-vous que le tableau soit centré ?", "Rien à corriger."]) expect(asksLeave(s), s).toBe(false);
   });
 
   it("reconnaît une demande de modification", () => {
@@ -179,6 +199,51 @@ function env(over: Partial<ToolEnv> = {}) {
 const change = (file: string, old: string, neu: string, why = "parce que") => ({ changes: [{ file, old, new: neu, why }] });
 
 describe("outils de l'IA", () => {
+  it("demande l'accès : accordé, refusé (jamais redemandé), anciennes versions, fichier supprimé", async () => {
+    const asked: string[] = [];
+    let yes = true;
+    const commit = { hash: "abcdef1234", short: "abcdef1", subject: "Avant refonte", body: "", author: "Alex", email: "", date: "2026-12-01", tags: [], unpushed: false };
+    const past: Partial<ToolEnv> = {
+      ask: async (w) => { asked.push(w); return yes; },
+      versions: async (f) => (f === "intro.typ" ? [] : [commit]),
+      fileAt: async (v, f) => { if (f === "main.typ" || f === "perdu.typ") return `vieux ${f} ${v}\r\nfin`; throw new Error("x"); },
+    };
+    const a = env({ ...past, readable: ["main.typ", "intro.typ"] });
+    expect(await a.run("read_file", { path: "secret.typ" })).toContain("caché");
+    expect(await a.run("propose_changes", { ...change("secret.typ", "caché", "montré"), message: "ok" })).toContain("prête");
+    expect(await a.run("list_versions")).toBe("abcdef1 | 2026-12-01 | Alex | Avant refonte");
+    expect(await a.run("read_version", { path: "main.typ", version: "abcdef1" })).toBe("main.typ (ANCIENNE version abcdef1, pas le texte actuel) :\nvieux main.typ abcdef1\nfin");
+    expect(await a.run("read_version", { path: "perdu.typ", version: "abcdef1" })).toContain("vieux perdu.typ");
+    expect(await a.run("list_versions", { path: "intro.typ" })).toContain("Aucune version");
+    expect(asked).toEqual(["lire et modifier « secret.typ »", "lire les anciennes versions (Git) de ce projet", "lire « perdu.typ », qui a été supprimé"]);
+    for (const version of ["--output=x", "HEAD", "abc", ""]) await expect(a.run("read_version", { path: "main.typ", version })).rejects.toThrow("numéro");
+    await expect(a.run("read_version", { path: "../hors.typ", version: "abcdef1" })).rejects.toThrow();
+    await expect(a.run("read_file", { path: "logo.png" })).rejects.toThrow("pas un fichier texte");
+
+    yes = false; asked.length = 0;
+    const b = env({ ...past, readable: ["main.typ"] });
+    for (let i = 0; i < 2; i++) {
+      await expect(b.run("read_file", { path: "secret.typ" })).rejects.toThrow("N'insiste pas");
+      await expect(b.run("list_versions")).rejects.toThrow("refusé");
+      await expect(b.run("read_version", { path: "main.typ", version: "abcdef1" })).rejects.toThrow("refusé");
+    }
+    expect(asked).toHaveLength(2);
+    await expect(b.run("search_project", { query: "caché" })).resolves.toContain("Aucun résultat");
+
+    // L'utilisateur en a parlé : les versions sont lisibles, mais pas un fichier non permis.
+    asked.length = 0;
+    const c = env({ ...past, pastAllowed: true, readable: ["main.typ"] });
+    expect(await c.run("read_version", { path: "main.typ", version: "abcdef1" })).toContain("vieux main.typ");
+    expect(asked).toEqual([]);
+    await expect(c.run("read_version", { path: "secret.typ", version: "abcdef1" })).rejects.toThrow("pas permis");
+  });
+
+  it("phrases qui parlent d'anciennes versions", () => {
+    for (const q of ["Compare avec l'ancienne version", "remets la version précédente de l'intro", "regarde dans git", "reprends le texte de la version d'hier", "use the previous version", "Zeig die alte Version"]) expect(asksPast(q), q).toBe(true);
+    for (const q of ["Corrige la conclusion", "Décris l'historique du moteur", "Quelle version de Typst ?", "une version plus courte", "le rapport avant demain"]) expect(asksPast(q), q).toBe(false);
+    expect(isQuickText("corrige l'intro comme dans l'ancienne version", { files: 0 })).toBe(false);
+  });
+
   it("lit et cherche, seulement dans les fichiers permis", async () => {
     const x = env();
     expect(await x.run("read_file", { path: "intro.typ" })).toBe("intro.typ :\n= Intro\nTexte.\n");
@@ -245,10 +310,20 @@ describe("outils de l'IA", () => {
     await no2(change(".git/config.txt", "", "x"), "chemin refusé");
     await no2(change("absent.typ", "a", "b"), "n'existe pas");
     await no2(change("main.typ", "Bonjour.", "=======\n"), "ne peut pas commencer");
-    await no2({ changes: "n'importe quoi" }, "vide");
+    await no2({ changes: "n'importe quoi" }, "illisible");
     await no2({}, "vide");
     expect(y.proposal()).toBeNull();
     await expect(env({ readOnly: true }).run("propose_changes", change("main.typ", "Bonjour.", "x"))).rejects.toThrow("lecture seule");
+  });
+
+  it("créer un fichier qui porte le nom d'un autre, dans un autre dossier : c'est bien un nouveau fichier", async () => {
+    const x = env();
+    expect(await x.run("propose_changes", change("annexes/intro.typ", "", "= Annexe"))).toContain("prête(s)");
+    expect(parseEdits(x.proposal()!.blocks).edits).toMatchObject([{ file: "annexes/intro.typ", search: "", replace: "= Annexe" }]);
+    expect(x.compiled[0]!.overlay).toEqual({ "annexes/intro.typ": "= Annexe" }); // l'essai porte sur le bon fichier
+    // Une modification (et non une création) au dossier mal deviné retrouve toujours le fichier existant.
+    await x.run("propose_changes", change("annexes/intro.typ", "Texte.", "Autre texte."));
+    expect(parseEdits(x.proposal()!.blocks).edits[0]!.file).toBe("intro.typ");
   });
 
   it("une erreur de compilation revient à l'IA ; corrigée, seule la bonne version reste", async () => {
@@ -312,7 +387,7 @@ const answered = () => until(() => last().role === "assistant", "réponse de l'I
 describe("parcours dans le panneau", () => {
   beforeEach(async () => {
     (globalThis as { window?: unknown }).window ??= new EventTarget();
-    clearReviews(); forgetModelLimits(); delete refsCache[ROOT];
+    clearReviews(); forgetModelLimits(); forgetSlow(); Object.assign(RELAY, { after: 10_000, soon: 1_500, pauses: [3_000, 8_000] }); delete refsCache[ROOT];
     disk = installFakeApi({ "main.typ": "= Labo\n\nTexte un.\n", "intro.typ": "= Intro\n\nBonjour.\n", "annexe.typ": "= Annexe\n" });
     steps = [];
     vi.spyOn(api, "aiAgentSystem").mockResolvedValue("CONSIGNES");
@@ -323,12 +398,220 @@ describe("parcours dans le panneau", () => {
   });
   afterEach(() => { setLocked(ROOT, false); useStore.setState({ projects: initial.projects, settings: initial.settings, toasts: [], modal: null, panel: initial.panel }); vi.restoreAllMocks(); });
 
+  it("réponse par étapes coupée par le service : c'est dit", async () => {
+    askAi(ROOT, "Que dit l'intro ?");
+    (await step(1)).answer({ ...say("Elle dit bon"), cut: true });
+    await answered();
+    expect(last()).toMatchObject({ cut: true, content: "Elle dit bon" });
+  });
+
+  describe("modèle qui ne répond plus", () => {
+    const slow = () => new Error(`${TOO_SLOW} : il est sans doute surchargé.`);
+    it("l'autre modèle reprend à la même étape, et termine la question", async () => {
+      prefs({ aiProvider: "gemini" });
+      askAi(ROOT, "Que dit l'intro ?");
+      (await step(1)).answer(use("read_file", { path: "main.typ" }));
+      const two = await step(2);
+      const first = two.req.model;
+      two.fail(slow());
+      const three = await step(3);
+      expect(three.req.model).toBe(siblingModel(presetById("gemini"), first));
+      expect(three.req.messages).toEqual(two.req.messages); // rien n'est refait
+      three.answer(use("read_file", { path: "main.typ" }, "c2"));
+      const four = await step(4);
+      expect(four.req.model).toBe(three.req.model);
+      four.answer(say("Elle dit bonjour."));
+      await answered();
+      expect(last()).toMatchObject({ content: "Elle dit bonjour.", model: three.req.model });
+      expect(last().steps).toContain(`${first} ne répondait pas : l'autre modèle prend le relais`);
+    });
+
+    it("les deux sont muets : erreur claire, sans tourner en rond ; un modèle sans « jumeau » : erreur aussitôt", async () => {
+      prefs({ aiProvider: "gemini" });
+      askAi(ROOT, "Que dit l'intro ?");
+      (await step(1)).fail(slow()); (await step(2)).fail(slow());
+      await answered();
+      expect([steps.length, last().error]).toEqual([2, true]);
+      prefs({ aiProvider: "nvidia" });
+      askAi(ROOT, "Que dit l'intro ?");
+      (await step(3)).fail(slow());
+      await until(() => chat().msgs.length === 4, "deuxième erreur");
+      expect(steps).toHaveLength(3);
+    });
+
+    it("bouton proposé seulement après un long silence ; « Arrêter » reste un arrêt", async () => {
+      const html = (ms: number, other: string | null) => renderToStaticMarkup(createElement(LiveStatusForTest, { l: { flow: newFlow(), calls: new Map(), count: 0, other, since: Date.now() - ms, steps: [], stepMs: [], thinkMs: 0, thinkingSince: Date.now() - ms } }));
+      expect([html(5_000, "b"), html(60_000, null), html(60_000, "b")].map((h) => h.includes("data-swap"))).toEqual([false, false, true]);
+      vi.spyOn(api, "aiStop").mockResolvedValue(true);
+      prefs({ aiProvider: "gemini" });
+      askAi(ROOT, "Que dit l'intro ?");
+      const one = await step(1);
+      stopAi(ROOT, chat().id);
+      one.fail(new Error("Réponse arrêtée."));
+      await new Promise((r) => setTimeout(r, 60));
+      expect(steps).toHaveLength(1);
+      // Demandé par l'utilisateur : l'autre modèle part aussitôt, sans couper le premier ; le premier qui répond est gardé.
+      askAi(ROOT, "Que dit l'intro ?");
+      const two = await step(2);
+      swapForTest(chat().id);
+      const three = await step(3);
+      expect(three.req.model).not.toBe(two.req.model);
+      expect(three.req.requestId).not.toBe(two.req.requestId);
+      three.answer(say("Réponse du second."));
+      await until(() => last().content === "Réponse du second.", "réponse du second");
+      expect(api.aiStop).toHaveBeenLastCalledWith(two.req.requestId);
+      two.answer(say("Trop tard."));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(last()).toMatchObject({ content: "Réponse du second.", model: three.req.model });
+    });
+
+    it("modèle lent : l'autre part tout seul ; le premier qui écrit est gardé et affiché ; « Arrêter » coupe les deux", async () => {
+      const stop = vi.spyOn(api, "aiStop").mockResolvedValue(true);
+      RELAY.after = RELAY.soon = 20;
+      // Modèle choisi à la main chez NVIDIA : le modèle conseillé du service l'aide.
+      prefs({ aiProvider: "nvidia", aiModels: { nvidia: "minimaxai/minimax-m3.1-flash" } });
+      askAi(ROOT, "Que dit l'intro ?");
+      const one = await step(1), two = await step(2);
+      expect([one.req.model, two.req.model]).toEqual(["minimaxai/minimax-m3.1-flash", presetById("nvidia").model]);
+      heard({ id: one.req.requestId, kind: "text", text: "Je commence" }); // le lent se réveille le premier
+      expect(stop).toHaveBeenCalledWith(two.req.requestId);
+      heard({ id: two.req.requestId, kind: "text", text: "PERDU" });
+      one.answer(say("Je commence et je finis."));
+      await answered();
+      expect(last()).toMatchObject({ content: "Je commence et je finis.", model: one.req.model });
+
+      askAi(ROOT, "Et la suite ?");
+      const three = await step(3), four = await step(4);
+      stop.mockClear();
+      stopAi(ROOT, chat().id);
+      expect(stop.mock.calls.map((c) => c[0]).sort()).toEqual([three.req.requestId, four.req.requestId].sort());
+      three.fail(new Error("Réponse arrêtée.")); four.fail(new Error("Réponse arrêtée."));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(steps).toHaveLength(4);
+
+      // Service payant : jamais deux demandes sans que l'utilisateur le veuille.
+      prefs({ aiProvider: "claude" });
+      askAi(ROOT, "Que dit l'intro ?");
+      (await step(5));
+      await new Promise((r) => setTimeout(r, 60));
+      expect(steps).toHaveLength(5);
+    });
+
+    it("tous surchargés : redemandé après une courte pause, puis erreur", async () => {
+      RELAY.pauses = [10];
+      prefs({ aiProvider: "gemini" });
+      askAi(ROOT, "Que dit l'intro ?");
+      const busy = () => new Error("Surchargé.\n--\nHTTP 503 : busy");
+      for (const n of [1, 2, 3, 4]) (await step(n)).fail(busy());
+      await answered();
+      expect([steps.length, last().error]).toEqual([4, true]);
+      askAi(ROOT, "Que dit l'intro ?");
+      (await step(5)).fail(busy()); (await step(6)).fail(busy());
+      (await step(7)).answer(say("Enfin."));
+      await until(() => last().content === "Enfin.", "réponse");
+    });
+
+    it("PDF joint à une question d'avant : redonné à l'IA dans la suite, sauf pour une simple correction de texte", async () => {
+      const left = vi.spyOn(api, "aiFilesLeft").mockImplementation(async (f) => f.filter((x) => !x.includes("supprimé")));
+      const d = newChat(loadChats(ROOT));
+      const old: AiMsg[] = [{ role: "user", content: "Regarde", files: ["C:/Docs/annoté.pdf", "C:/Docs/supprimé.pdf"] }, { role: "assistant", content: "Vu." }];
+      saveChats(ROOT, old.reduce((x, m) => addMsg(x, d.current!, m), d));
+      askAi(ROOT, "Ajoute les remarques du professeur");
+      const one = await step(1);
+      const q = one.req.messages.at(-1)!;
+      expect(q.files).toEqual(["C:/Docs/annoté.pdf"]);
+      expect(q.content).toContain("redonnée(s) ici : annoté.pdf");
+      one.answer(use("read_file", { path: "annoté.pdf" }));
+      const two = await step(2);
+      expect(two.req.messages.some((m) => m.files?.length)).toBe(true); // à chaque étape
+      expect(two.req.messages.at(-1)!.content).toContain("ne la cherche pas");
+      two.answer(say("J'ai besoin d'une précision ?"));
+      await until(() => chat().msgs.length === 4, "réponse");
+      expect(last().steps![0]).toBe("Relit « annoté.pdf »");
+      left.mockClear();
+      askAi(ROOT, "corrige l'orthographe");
+      await until(() => chat().msgs.length === 6, "réponse courte");
+      expect(left).not.toHaveBeenCalled();
+      expect(earlierFiles([{ role: "user", content: "", files: ["1", "2", "3", "4"] }], ["4", "5"])).toEqual(["1", "2", "3"]);
+    });
+
+    it("changer d'IA en route : la nouvelle reçoit toute la discussion, aussi pour une petite correction ; « ＋ » repart de zéro", async () => {
+      const said = (c: AiMsg[]) => c.reduce((d, m) => addMsg(d, d.current!, m), newChat(loadChats(ROOT)));
+      saveChats(ROOT, said(Array.from({ length: 24 }, (_, i): AiMsg => ({ role: i % 2 ? "assistant" : "user", content: i ? `message ${i}` : "Je veux un ton formel" }))));
+      prefs({ aiProvider: "gemini" });
+      askAi(ROOT, "Que penses-tu du plan ?");
+      (await step(1)).answer(say("Bien."));
+      await until(() => chat().msgs.length === 26, "réponse");
+      prefs({ aiProvider: "nvidia" });
+      askAi(ROOT, "Et l'intro ?");
+      const two = await step(2);
+      expect(two.req.provider).toBe("nvidia");
+      expect(two.req.messages.map((m) => m.content)).toEqual(expect.arrayContaining(["Je veux un ton formel", "Que penses-tu du plan ?", "Bien."]));
+      two.answer(say("Bien aussi."));
+      await until(() => chat().msgs.length === 28, "réponse");
+      askAi(ROOT, "corrige l'orthographe");
+      await until(() => chat().msgs.length === 30, "réponse courte");
+      expect(vi.mocked(api.aiChat).mock.calls.at(-1)![0].messages[0]!.content).toBe("Je veux un ton formel");
+      saveChats(ROOT, newChat(loadChats(ROOT)));
+      askAi(ROOT, "Que dit l'intro ?");
+      expect((await step(3)).req.messages).toHaveLength(1);
+    });
+
+    it("demande d'accès dans le panneau : l'IA attend le clic ; « Arrêter » vaut un refus", async () => {
+      const log = vi.spyOn(api, "gitLog").mockResolvedValue([]);
+      askAi(ROOT, "Pourquoi ce passage a changé ?");
+      (await step(1)).answer(use("list_versions", {}));
+      await until(() => !!accessForTest(chat().id), "demande");
+      expect([steps.length, log.mock.calls.length]).toEqual([1, 0]);
+      const html = renderToStaticMarkup(createElement(LiveStatusForTest, { l: { flow: newFlow(), calls: new Map(), count: 0, since: 0, steps: [], stepMs: [], thinkMs: 0, thinkingSince: null, access: accessForTest(chat().id)! } }));
+      expect(html).toContain("lire les anciennes versions (Git) de ce projet");
+      expect(html).toContain("data-allow");
+      accessForTest(chat().id)!.answer(true);
+      const two = await step(2);
+      expect(log).toHaveBeenCalledWith(ROOT, 40, undefined);
+      two.answer(say("Rien trouvé."));
+      await answered();
+
+      askAi(ROOT, "Encore ?");
+      (await step(3)).answer(use("list_versions", {}));
+      await until(() => !!accessForTest(chat().id), "demande");
+      log.mockClear();
+      stopAi(ROOT, chat().id);
+      await new Promise((r) => setTimeout(r, 50));
+      expect([steps.length, log.mock.calls.length]).toEqual([3, 0]);
+
+      askAi(ROOT, "Compare avec l'ancienne version"); // il en parle : pas de question
+      (await step(4)).answer(use("list_versions", {}));
+      (await step(5)).answer(say("ok"));
+      expect(log).toHaveBeenCalledTimes(1);
+    });
+
+    it("plusieurs petits fichiers choisis : donnés d'un coup, sans étape pour les lire", async () => {
+      prefs({ aiScope: "picked", aiPicked: { [ROOT]: ["main.typ", "intro.typ", "annexe.typ", "a.typ", "b.typ"] } });
+      for (const f of ["a.typ", "b.typ"]) await api.writeText(ROOT, f, "= Petit\n");
+      const tree = await api.listTree(ROOT);
+      useStore.setState((s) => ({ projects: { [ROOT]: { ...s.projects[ROOT]!, tree } } }));
+      askAi(ROOT, "Que dit l'intro ?");
+      (await step(1)).answer(say("ok"));
+      await answered();
+      expect(vi.mocked(api.aiAgentSystem).mock.calls[0]![0].mentioned).toHaveLength(5);
+    });
+
+    it("mêmes mots que le moteur, et phrases traduites", () => {
+      expect(readFileSync("crates/typhive-core/src/ai.rs", "utf8")).toContain(`TOO_SLOW: &str = "${TOO_SLOW}`);
+      for (const k of ["{model} ne répondait pas : l'autre modèle prend le relais", "Essayer l'autre modèle", "Continuer cette question avec {model}", "Service surchargé : nouvel essai", "Réponse lente : {model} essaie en même temps, le premier prêt est gardé."]) for (const d of [EN, DE]) expect(d[k], k).toBeTruthy();
+    });
+  });
+
   it("l'IA prétend avoir modifié, même relancée : c'est dit clairement", async () => {
     askAi(ROOT, "Ajoute un paragraphe dans l'intro");
     (await step(1)).answer(say("J'ai ajouté le paragraphe. Tout compile."));
     const two = await step(2);
-    expect(two.req.deep).toBe(true);
+    expect(two.req.deep).toBe(false);
     two.answer(say("Le paragraphe est ajouté."));
+    const three = await step(3);
+    expect(three.req.deep).toBe(true);
+    three.answer(say("Le paragraphe est ajouté."));
     await answered();
     expect(last()).toMatchObject({ nothing: true });
     expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: last(), root: ROOT, chatId: "c", index: 1 }))).toContain("data-nothing");
@@ -338,7 +621,7 @@ describe("parcours dans le panneau", () => {
     askAi(ROOT, "Change le bonjour de l'intro");
     (await step(1)).answer(use("read_file", { path: "intro.typ" }));
     const two = await step(2);
-    expect(two.req).toMatchObject({ system: "CONSIGNES", requestId: steps[0]!.req.requestId });
+    expect(two.req).toMatchObject({ system: "CONSIGNES", requestId: expect.stringContaining(steps[0]!.req.requestId) });
     expect(two.req.messages.at(-1)!.content).toContain("Bonjour.");
     two.answer(use("propose_changes", change("intro.typ", "Bonjour.", "Bonsoir.")));
     (await step(3)).answer(say("J'ai rendu l'accueil plus formel."));
@@ -371,10 +654,23 @@ describe("parcours dans le panneau", () => {
     askAi(ROOT, "relis ce texte et corrige la syntaxe");
     await answered();
     expect([steps.length, vi.mocked(api.aiChat).mock.calls.length]).toEqual([0, 1]);
-    expect(vi.mocked(api.aiChat).mock.calls[0]![0]).toMatchObject({ quick: true, scope: "file", active: "main.typ", model: "gemini-flash-lite-latest" });
+    expect(vi.mocked(api.aiChat).mock.calls[0]![0]).toMatchObject({ quick: true, scope: "file", whole: true, active: "main.typ", model: "gemini-flash-lite-latest" });
     expect(last()).toMatchObject({ model: "gemini-flash-lite-latest", ms: expect.any(Number) });
     expect(parseEdits(last().content).edits).toHaveLength(1);
     expect(disk.writes).toEqual([]);
+  });
+
+  it("« traduis le rapport » : tout le projet (avec les outils), pas seulement le fichier ouvert", async () => {
+    askAi(ROOT, "traduis le rapport en anglais");
+    (await step(1)).answer(say("Rien à corriger."));
+    await answered();
+    expect(api.aiChat).not.toHaveBeenCalled();
+    // L'IA réglée sur le fichier ouvert : lui seul, en une réponse.
+    vi.mocked(api.aiChat).mockResolvedValue("Rien à traduire.");
+    prefs({ aiScope: "file" });
+    askAi(ROOT, "traduis le rapport en anglais");
+    await until(() => last().content === "Rien à traduire.", "réponse courte");
+    expect(steps).toHaveLength(1);
   });
 
   describe("demande courte : jamais de fausse modification", () => {
@@ -438,7 +734,7 @@ describe("parcours dans le panneau", () => {
       await answered();
       expect(calls().map((c) => c.model)).toEqual(["gemini-flash-latest", "gemini-flash-lite-latest"]);
       expect(last().model).toBe("gemini-flash-lite-latest");
-      expect([otherModel(presetById("gemini"), "gemini-flash-lite-latest", "x\n--\nHTTP 429 : q"), otherModel(presetById("gemini"), "gemini-flash-latest", "x\n--\nHTTP 401 : q"), otherModel(presetById("nvidia"), "z-ai/glm-5.3-flash", "x\n--\nHTTP 429 : q")]).toEqual(["gemini-flash-latest", null, null]);
+      expect([otherModel(presetById("gemini"), "gemini-flash-lite-latest", "x\n--\nHTTP 429 : q"), otherModel(presetById("gemini"), "gemini-flash-latest", "x\n--\nHTTP 401 : q"), otherModel(presetById("nvidia"), "z-ai/glm-5.3-flash", "x\n--\nHTTP 429 : q")]).toEqual(["gemini-flash-latest", null, presetById("nvidia").model]);
     });
   });
 
@@ -452,7 +748,7 @@ describe("parcours dans le panneau", () => {
   });
 
   it("service muet : prévenu après 30 secondes, pas avant", () => {
-    const html = (ms: number) => renderToStaticMarkup(createElement(LiveStatusForTest, { l: { since: Date.now() - ms, steps: [], stepMs: [], thinkMs: 0, thinkingSince: Date.now() - ms } }));
+    const html = (ms: number) => renderToStaticMarkup(createElement(LiveStatusForTest, { l: { flow: newFlow(), calls: new Map(), count: 0, since: Date.now() - ms, steps: [], stepMs: [], thinkMs: 0, thinkingSince: Date.now() - ms } }));
     expect(html(12_000)).not.toContain("data-silent");
     expect(html(98_000)).toMatch(/1 min 38 s[^]*data-silent/);
   });
@@ -565,6 +861,8 @@ describe("parcours dans le panneau", () => {
     const one = await step(1);
     expect(vi.mocked(api.aiAgentSystem).mock.calls[0]![0]).toMatchObject({ mentioned: ["intro.typ"], readable: ["intro.typ"] });
     one.answer(use("read_file", { path: "main.typ" }));
+    await until(() => !!accessForTest(chat().id), "demande d'accès");
+    accessForTest(chat().id)!.answer(false);
     expect((await step(2)).req.messages.at(-1)!.content).toContain("n'a pas permis de lire « main.typ »");
     stopAi(ROOT, chat().id);
     prefs({ aiScope: "none" });
@@ -610,6 +908,7 @@ describe("parcours dans le panneau", () => {
     expect(parseEdits(last().content)).toMatchObject({ text: expect.stringContaining("Limite atteinte pour ce service."), edits: [{ replace: "Texte deux." }] });
     askAi(ROOT, "Encore");
     (await step(3)).fail(new Error("Limite atteinte pour ce service.\n--\nHTTP 429 : x"));
+    (await step(4)).fail(new Error("Limite atteinte pour ce service.\n--\nHTTP 429 : x")); // l'autre modèle, pareil
     await answered();
     expect(last()).toMatchObject({ error: true, content: expect.stringContaining("429") });
   });

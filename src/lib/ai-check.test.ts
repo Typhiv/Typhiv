@@ -104,6 +104,62 @@ describe("compilation d'essai avant d'accepter", () => {
     expect(calls).toEqual([]);
   });
 
+  describe("beaucoup de modifications, une seule mauvaise", () => {
+    const many = (n: number, bad: Record<number, string>) => {
+      const lines = Array.from({ length: n }, (_, i) => `Ligne numéro ${i}.`);
+      return { text: lines.join("\n") + "\n", reply: lines.map((l, i) => block("long.typ", l, bad[i] ?? `Ligne corrigée ${i}.`)).join("\n") };
+    };
+    const go = async (n: number, bad: Record<number, string>) => {
+      const x = many(n, bad);
+      FILES["long.typ"] = x.text; FILES["main.typ"] = '#include "resultats.typ"\n#include "long.typ"\n';
+      try { return await run(x.reply); } finally { delete FILES["long.typ"]; FILES["main.typ"] = '#include "resultats.typ"\n'; }
+    };
+
+    it("seule la fautive est désignée, sans compiler trente fois", async () => {
+      const { r, calls } = await go(30, { 17: "Voir @tab:absent." });
+      expect(r.flatMap((c, i) => (c === null ? [] : [i]))).toEqual([17]);
+      expect(r[17]).toContain("tab:absent");
+      expect(calls.length).toBeLessThan(16);
+    });
+
+    it("trois fautives éparpillées : les vingt-sept autres restent", async () => {
+      const { r } = await go(30, { 0: "@tab:a1", 13: "@tab:a2", 29: "@tab:a3" });
+      expect(r.flatMap((c, i) => (c === null ? [] : [i]))).toEqual([0, 13, 29]);
+    });
+
+    it("une bonne modification qui cite ce qu'une autre ajoute plus loin reste, même à côté d'une mauvaise", async () => {
+      const { r } = await go(12, { 1: "Voir @tab:neuf.", 5: "@tab:absent", 11: "#table() <tab:neuf>" });
+      expect(r.flatMap((c, i) => (c === null ? [] : [i]))).toEqual([5]);
+    });
+
+    it("toutes mauvaises : le nombre de compilations reste limité", async () => {
+      const { r, calls } = await go(100, Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i, `@tab:x${i}`])));
+      expect(r.every((c) => typeof c === "string")).toBe(true);
+      expect(calls.length).toBeLessThan(70);
+    });
+  });
+
+  it("chacune passe seule, mais pas les deux ensemble : la première reste", async () => {
+    const edits = parseEdits([block("main.typ", '#include "resultats.typ"', '#include "resultats.typ"\nUn.'), block("resultats.typ", "Texte.", "Deux.")].join("\n")).edits;
+    const compile = async (req: CompileRequest): Promise<CompileOutput> => {
+      const clash = !!req.overlay["main.typ"] && !!req.overlay["resultats.typ"];
+      return { ok: !clash, superseded: false, pages: [], diagnostics: clash ? [diag("main.typ", "conflit")] : [], ms: 1, words: 0, files: ["main.typ", "resultats.typ"] };
+    };
+    expect(await trialChecks({ root: "C:/p", main: "main.typ", unsaved: {}, edits, states: [], read: async (f) => FILES[f] ?? null, compile })).toEqual([null, "main.typ:1 : conflit"]);
+  });
+
+  it("jamais « ça compile » sans preuve : fichier que rien ne lit, ou qui avait déjà une erreur", async () => {
+    FILES["seul.typ"] = '#import "absent.typ": x\nTexte.\n'; FILES["refs.bib"] = "@book{a}\n"; FILES["notes.csv"] = "a,b\n";
+    try {
+      expect((await run(block("seul.typ", "Texte.", "Autre."))).r).toEqual([false]);       // pas lu par le document, erreur déjà là
+      expect((await run(block("notes.csv", "a,b", "a,b,c"))).r).toEqual([false]);          // rien ne lit ce fichier
+      const read = (files: string[]) => async (): Promise<CompileOutput> => ({ ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0, files });
+      const bib = (files: string[]) => trialChecks({ root: "C:/p", main: "main.typ", unsaved: {}, edits: parseEdits(block("refs.bib", "@book{a}", "@book{b}")).edits, states: [], read: async (f) => FILES[f] ?? null, compile: read(files) });
+      expect(await bib(["main.typ", "refs.bib"])).toEqual([null]);                         // lu par le document : prouvé
+      expect(await bib(["main.typ"])).toEqual([false]);
+    } finally { for (const f of ["seul.typ", "refs.bib", "notes.csv"]) delete FILES[f]; }
+  });
+
   it("un nouveau fichier créé par l'IA est compris dans l'essai", async () => {
     const reply = [block("annexe.typ", "", "= Annexe\n@tab:mesures"), block("main.typ", '#include "resultats.typ"', '#include "resultats.typ"\n#include "annexe.typ"')].join("\n");
     const { r, calls } = await run(reply);

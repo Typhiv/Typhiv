@@ -1,5 +1,6 @@
 // Parcours de l'assistant IA avec un faux moteur : arrêter une réponse, choisir les fichiers lus, annuler ce qu'on a accepté,
 // expliquer une erreur, demander quelque chose sur un passage sélectionné.
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,11 +9,11 @@ import { explainQuestion } from "../actions/fixes";
 import { ProblemsPanel } from "../components/Shell";
 import { DE } from "../i18n/de";
 import { EN } from "../i18n/en";
-import { AiBubbleForTest, AiPanel, askAi, FilePicker, stopAi, undoAccepted } from "../panels/AiPanel";
+import { AiBubbleForTest, AiPanel, askAi, FilePicker, stopAi, storeChats, undoAccepted } from "../panels/AiPanel";
 import { emptyProject, useStore, type Project } from "../store";
-import { contextTokens, loadChats, pickedFiles, SELECTION_ACTIONS, SELECTION_MAX, scopeOf, selectionQuestion, toSend, withPicked, type AiMsg } from "./ai";
-import { applyEdit } from "./ai-edits";
-import { clearReviews, decide, mayAccept, reviewKey } from "./ai-review";
+import { contextTokens, deleteChat, loadChats, newChat, pickedFiles, SELECTION_ACTIONS, SELECTION_MAX, scopeOf, selectionQuestion, toSend, withPicked, type AiMsg } from "./ai";
+import { applyEdit, CUT_MARK, parseEdits, takeCut } from "./ai-edits";
+import { clearReviews, decide, mayAccept, reviewKey, reviewsFor } from "./ai-review";
 import { makeUndo, undoPlace } from "./ai-undo";
 import { installFakeApi, type FakeDisk } from "./fake-api";
 
@@ -74,9 +75,9 @@ describe("bouton « Arrêter »", () => {
     ];
     const sent = toSend(msgs);
     expect(sent.at(-1)).toEqual({ role: "user", content: "En 3 lignes", files: ["C:/b.pdf"] });
-    expect(sent[0]!.content).toContain("déjà lue(s) : a.pdf");
+    expect(sent[0]!.content).toContain("à cette question : a.pdf");
     expect(sent[2]!.files).toBeUndefined();
-    expect(sent[2]!.content).not.toContain("déjà lue");
+    expect(sent[2]!.content).not.toContain("jointe");
   });
 
   it("la réponse arrêtée s'affiche sobrement, avec « Réessayer »", () => {
@@ -156,6 +157,16 @@ describe("annuler une modification acceptée", () => {
     expect(back(before)).toBeNull();                                         // déjà remis (Ctrl+Z)
   });
 
+  it("la même phrase écrite ailleurs par l'utilisateur n'est jamais touchée ; un seul côté reconnu suffit", () => {
+    const before = "= Début du rapport\n\nUn mot.\n\nLa suite du rapport est ici.\n";
+    const u = makeUndo(before, { file: "a.typ", search: "Un mot.", replace: "Deux mots." })!;
+    expect(undoPlace("= Autre texte\n\nrien à voir\n\nDeux mots.\n\nToujours rien.\n", u)).toBeNull();
+    for (const t of ["= Début du rapport\n\nDeux mots. Et une phrase de plus.", "Tout a changé avant. Deux mots.\n\nLa suite du rapport est ici.\n"]) {
+      const p = undoPlace(t, u)!;
+      expect(t.slice(0, p.from) + p.insert + t.slice(p.to)).toBe(t.replace("Deux mots.", "Un mot."));
+    }
+  });
+
   it("une suppression est remise au bon endroit ; un ajout à la fin est retiré ; fins de ligne Windows comprises", () => {
     const before = "Début du texte assez long.\r\nÀ SUPPRIMER\r\nSuite du texte assez longue.";
     const u = makeUndo(before, { file: "a", search: "À SUPPRIMER", replace: "" })!;
@@ -230,6 +241,89 @@ describe("annuler une modification acceptée", () => {
     expect(html(["ok", "ok", "undone"])).toContain("↶ Annulée");
     expect(html(["ok", "todo", "todo"])).not.toContain("data-undo-all");
     expect(html(["todo", "todo", "todo"])).not.toContain("data-undo=");
+  });
+});
+
+describe("discussions supprimées, stockage plein", () => {
+  it("supprimer une discussion retire ses modifications en attente de l'éditeur, pas celles des autres", async () => {
+    askAi(ROOT, "fais-le"); await wait(); asked.at(-1)!.answer(block("main.typ", "Texte un.", "A.")); await wait(80);
+    const first = chat().id;
+    storeChats(ROOT, newChat(loadChats(ROOT)));
+    askAi(ROOT, "fais-le"); await wait(); asked.at(-1)!.answer(block("main.typ", "Texte deux.", "B.")); await wait(80);
+    expect(reviewsFor(ROOT, "main.typ").map((r) => r.replace)).toEqual(["A.", "B."]);
+    storeChats(ROOT, deleteChat(loadChats(ROOT), first));
+    expect(reviewsFor(ROOT, "main.typ").map((r) => r.replace)).toEqual(["B."]);
+  });
+
+  it("supprimer une discussion pendant que l'IA répond : la réponse est coupée, rien n'arrive ensuite", async () => {
+    const stop = vi.spyOn(api, "aiStop").mockResolvedValue(true);
+    askAi(ROOT, "fais-le"); await wait();
+    storeChats(ROOT, deleteChat(loadChats(ROOT), chat().id));
+    expect(stop).toHaveBeenCalledWith(asked[0]!.req.requestId);
+    asked[0]!.answer(block("main.typ", "Texte un.", "A.")); await wait(80);
+    expect(reviewsFor(ROOT, "main.typ")).toEqual([]);
+    expect(loadChats(ROOT).chats).toEqual([]);
+  });
+
+  it("stockage plein : la réponse reste là, on est prévenu une fois, et tout est enregistré dès qu'il y a de la place", async () => {
+    askAi(ROOT, "Un"); await wait();
+    const write = localStorage.setItem;
+    localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+    asked[0]!.answer("Réponse précieuse"); await wait(50);
+    expect(chat().msgs.at(-1)!.content).toBe("Réponse précieuse");
+    askAi(ROOT, "Deux"); await wait(); asked[1]!.answer("Encore une"); await wait(50);
+    expect(chat().msgs.map((m) => m.content)).toEqual(["Un", "Réponse précieuse", "Deux", "Encore une"]);
+    const warned = useStore.getState().toasts.filter((x) => x.text.startsWith("Plus de place"));
+    expect(warned).toHaveLength(1);
+    for (const dict of [EN, DE]) expect(dict[warned[0]!.text]).toBeTruthy();
+    localStorage.setItem = write;
+    const id = chat().id;
+    storeChats(ROOT, newChat(loadChats(ROOT)));
+    expect(JSON.parse(localStorage.getItem(`typhive.ai.chats:${ROOT}`)!).chats.find((c: { id: string }) => c.id === id).msgs).toHaveLength(4);
+  });
+});
+
+describe("réponse coupée par le service", () => {
+  it("c'est dit, les modifications entières restent, le bloc inachevé disparaît", async () => {
+    askAi(ROOT, "fais-le"); await wait();
+    asked[0]!.answer(`Voilà.\n\n${block("main.typ", "Texte un.", "Mieux.")}\n\nPourquoi : suite.\n<<<<<<< main.typ\nTexte deux.\n=======\nTexte co\n\n${CUT_MARK}`);
+    await wait(80);
+    const m = chat().msgs.at(-1)!;
+    expect(m.cut).toBe(true);
+    expect(parseEdits(m.content)).toMatchObject({ text: "Voilà.", edits: [{ replace: "Mieux." }] });
+    expect(m.content).not.toMatch(/Texte co|typhive:/);
+    const asks: string[] = [];
+    const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m, root: ROOT, chatId: "c", index: 1, onAsk: (q: string) => void asks.push(q) }));
+    expect(html).toContain("data-cut");
+    expect(html).toContain("Demander la suite");
+  });
+
+  it("coupée dans sa première modification : pas de bulle vide, et rien à accepter", async () => {
+    askAi(ROOT, "fais-le"); await wait();
+    asked[0]!.answer(`Pourquoi : x.\n<<<<<<< main.typ\nTexte un.\n=======\nMi${CUT_MARK}`); await wait(80);
+    expect(chat().msgs.at(-1)).toMatchObject({ cut: true, content: expect.stringContaining("coupée avant la fin") });
+    expect(reviewsFor(ROOT, "main.typ")).toEqual([]);
+  });
+
+  it("une réponse entière n'est pas touchée ; la marque est celle du moteur ; les phrases sont traduites", () => {
+    const whole = block("a.typ", "x", "y");
+    expect(takeCut(whole)).toEqual({ text: whole, cut: false });
+    expect(takeCut(`Le texte ${CUT_MARK} cité au milieu`).cut).toBe(false);
+    expect(readFileSync("crates/typhive-core/src/ai.rs", "utf8")).toContain(`CUT_MARK: &str = "\\n\\n${CUT_MARK}"`);
+    for (const k of ["La réponse a été coupée avant la fin de sa première modification : il n'en reste rien d'utilisable.", "Demander la suite",
+      "⚠ Réponse coupée : elle était trop longue pour ce modèle, il manque la fin. Les modifications montrées sont entières, mais il peut en manquer.",
+      "Ta réponse a été coupée. Donne seulement la suite, sans refaire les modifications déjà proposées.",
+      "La réponse de l'IA a été coupée avant son premier mot : la demande est trop longue pour ce modèle. Demandez une chose à la fois, ou changez de modèle.",
+      "Pas vérifiable : une erreur était déjà là avant cette modification (corrigez-la d'abord, mode 🐞), ou le document n'utilise pas ce fichier."]) for (const dict of [EN, DE]) expect(dict[k], k).toBeTruthy();
+  });
+});
+
+describe("créer un fichier qui porte le nom d'un autre", () => {
+  it("« annexes/intro.typ » est créé ; « intro.typ » n'est pas touché", async () => {
+    askAi(ROOT, "fais-le"); await wait(); asked[0]!.answer(block("annexes/intro.typ", "", "= Annexe")); await wait(80);
+    expect(reviewsFor(ROOT, "intro.typ")).toEqual([]); // rien à ajouter au fichier existant
+    const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: chat().msgs.at(-1)!, root: ROOT, chatId: chat().id, index: 1 }));
+    expect(html).toContain("annexes/intro.typ");
   });
 });
 

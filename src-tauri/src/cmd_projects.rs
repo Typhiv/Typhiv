@@ -236,9 +236,26 @@ pub async fn delete_entry(root_path: String, rel: String, permanent: bool) -> Re
             return project::delete(&r, &rel);
         }
         let p = project::deletable(&r, &rel)?;
-        trash::delete(&p).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur n'a pas accepté « {rel} » : {e}")))
+        typhive_core::recycle::delete(&p).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur n'a pas accepté « {rel} » : {e}")))
     })
     .await
+}
+
+/// Fichiers supprimés de ces projets (une liste par projet) et encore dans la corbeille de l'ordinateur.
+#[tauri::command]
+pub async fn trash_lists(roots: Vec<String>) -> Result<Vec<Vec<typhive_core::recycle::Trashed>>> {
+    blocking(move || typhive_core::recycle::lists(&roots.iter().map(|r| root(r).to_path_buf()).collect::<Vec<_>>())).await
+}
+
+#[tauri::command]
+pub async fn trash_restore(root_path: String, id: String) -> Result<String> {
+    blocking(move || typhive_core::recycle::restore(&root(&root_path), &id)).await
+}
+
+/// Efface pour toujours (seulement des éléments qui viennent de ce projet).
+#[tauri::command]
+pub async fn trash_purge(root_path: String, ids: Vec<String>) -> Result<usize> {
+    blocking(move || typhive_core::recycle::purge(&root(&root_path), &ids)).await
 }
 
 #[tauri::command]

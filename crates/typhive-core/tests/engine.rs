@@ -337,6 +337,12 @@ fn trial_compile_says_which_files_were_read() {
     // Un fichier qui n'est plus inclus n'est plus annoncé, même si les essais d'avant le lisaient.
     assert_eq!(files(&[("main.typ", "#include \"b.typ\"\n")]), ["b.typ", "main.typ"]);
     assert_eq!(files(&[("a.typ", "sans import"), ("seul.typ", "changé")]), ["a.typ", "b.typ", "main.typ"]);
+    // Bibliographies et données aussi, même la deuxième fois : sinon une modification de ces fichiers ne serait jamais prouvée.
+    std::fs::write(d.path().join("refs.bib"), "@book{a, title={T}, author={A}, year={2020}}").unwrap();
+    std::fs::write(d.path().join("seul.csv"), "1,2").unwrap();
+    for _ in 0..2 {
+        assert_eq!(files(&[("main.typ", "@a\n#bibliography(\"refs.bib\")\n")]), ["main.typ", "refs.bib"]);
+    }
     assert!(e.compile(&req(d.path(), "main.typ", HashMap::new())).files.is_empty(), "rien de plus à envoyer à chaque lettre tapée");
 }
 

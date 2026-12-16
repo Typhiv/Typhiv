@@ -133,7 +133,18 @@ describe("bloc rempli à l'envers (nouveau texte au-dessus, rien en dessous)", (
     expect(r.fixes).toEqual([]);
     const near = `<<<<<<< conclusion.typ\nL'essai à vide a permis d'isoler les pertes de la machine électrique.\n=======\n>>>>>>>`;
     const r2 = await correctEdits(near, Object.keys(conc), async (f) => conc[f] ?? null);
-    expect(r2.fixes).toEqual([{ edit: 0, kind: "reversed" }]); // ajouté (visible, refusable), pas une suppression devinée
+    expect(r2).toEqual({ content: near, fixes: [] }); // ni deviné, ni ajouté au fichier : « introuvable », l'IA peut le refaire
+    expect(applyEdit(OLD, parseEdits(near).edits[0]!)).toEqual({ ok: false, reason: "missing" });
+  });
+
+  it("suppression déjà faite, ou mal recopiée : son texte n'est jamais ajouté à la fin du fichier", async () => {
+    const lost = async (search: string, why = "") => (await correctEdits(`${why && `Pourquoi : ${why}\n`}<<<<<<< conclusion.typ\n${search}\n=======\n>>>>>>>`, Object.keys(conc), async (f) => conc[f] ?? null)).fixes;
+    for (const why of ["cette phrase est en trop.", "je supprime ce passage.", "remove the duplicate sentence.", "diesen Satz entfernen."]) expect(await lost("Phrase qui n'existe plus du tout ici.", why), why).toEqual([]);
+    // Deux endroits aussi ressemblants : on ne sait pas lequel, mais ce n'est pas un nouveau texte.
+    conc["conclusion.typ"] = "Le moteur A tourne à vide ici.\n\nLe moteur B tourne à vide ici.\n";
+    try { expect(await lost("Le moteur C tourne à vide ici.")).toEqual([]); } finally { conc["conclusion.typ"] = OLD; }
+    // La moitié des lignes est déjà là (une ligne en trop au milieu, par exemple).
+    expect(await lost("L'essai à vide a permis d'isoler les pertes de la machine.\nUne autre ligne inventée par le modèle.")).toEqual([]);
   });
 });
 

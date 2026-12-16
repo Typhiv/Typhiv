@@ -131,7 +131,7 @@ describe("affichage", () => {
   });
 });
 
-import { matchPath, placeEdit, usefulText } from "./ai-edits";
+import { matchPath, placeEdit, samePath, usefulText } from "./ai-edits";
 
 describe("réponses imparfaites de l'IA", () => {
   const files = ["main.typ", "chapitres/03-design.typ", "chapitres/04-tests.typ", "a/x.typ", "b/x.typ"];
@@ -143,11 +143,17 @@ describe("réponses imparfaites de l'IA", () => {
     expect(matchPath("c/x.typ", files)).toBe("c/x.typ");
     expect(matchPath("nouveau.typ", files)).toBe("nouveau.typ");
   });
-  it("bloc inversé (nouveau texte en haut, bas vide) : devient un ajout à la fin, pas une suppression", () => {
+  it("création : jamais envoyée vers un fichier du même nom rangé ailleurs", () => {
+    expect(samePath("annexes/03-design.typ", files)).toBe("annexes/03-design.typ");
+    expect(samePath("Chapitres/03-Design.typ", files)).toBe("chapitres/03-design.typ"); // le même fichier pour Windows
+    expect(samePath("main.typ", files)).toBe("main.typ");
+  });
+  it("suppression : passage présent, enlevé ; passage introuvable, signalé et surtout pas ajouté au fichier", () => {
     const doc = "= Intro\nTexte\n";
-    const inv = { file: "a.typ", search: "== Architecture\n#figure(image(\"x.png\"))", replace: "" };
-    expect(placeEdit(doc, inv)).toEqual({ from: doc.length, to: doc.length, insert: inv.search });
-    expect(placeEdit("sans fin", inv)).toEqual({ from: 8, to: 8, insert: "\n" + inv.search });
+    const gone = { file: "a.typ", search: "== Architecture\n#figure(image(\"x.png\"))", replace: "" };
+    expect(placeEdit(doc, gone)).toBe("missing");
+    // Un ajout (haut vide) va à la fin, sur sa propre ligne.
+    expect(placeEdit("sans fin", { file: "a.typ", search: "", replace: "Suite" })).toEqual({ from: 8, to: 8, insert: "\nSuite" });
     // Une vraie suppression d'un passage présent reste une suppression.
     expect(placeEdit(doc, { file: "a.typ", search: "Texte", replace: "" })).toEqual({ from: 8, to: 13, insert: "" });
     // Passage introuvable AVEC un nouveau texte : toujours signalé.
