@@ -5,7 +5,7 @@
 //! demande le jeton ici : s'il arrive à sa fin, il est échangé contre un neuf, sans rien demander à l'utilisateur.
 //!
 //! Points délicats, tous testés dans `tests/session.rs` :
-//! - une clé ne sert qu'**une fois** : deux actions en même temps (ou deux fenêtres de Typhive) ne doivent pas l'utiliser
+//! - une clé ne sert qu'**une fois** : deux actions en même temps (ou deux fenêtres de Typhiv) ne doivent pas l'utiliser
 //!   deux fois, d'où le verrou dans le programme, le verrou de fichier entre programmes, et la relecture après attente ;
 //! - sans internet, on ne perd rien : la clé est gardée et on réessaiera ;
 //! - un jeton sans date de fin (ancienne connexion, jeton personnel) marche comme avant.
@@ -31,7 +31,7 @@ pub struct Renewal {
     pub client_id: String,
     /// Fin du jeton d'accès (secondes Unix, horloge de cet ordinateur).
     pub expires_at: i64,
-    /// Derniers caractères du jeton d'accès auquel cette clé correspond : si une ancienne version de Typhive a enregistré un autre jeton
+    /// Derniers caractères du jeton d'accès auquel cette clé correspond : si une ancienne version de Typhiv a enregistré un autre jeton
     /// entre-temps, la clé ne le concerne pas.
     pub access_tail: String,
 }
@@ -111,7 +111,7 @@ async fn exchange(web: &str, r: &Renewal, now: i64) -> Result<Exchange> {
     }
 }
 
-/// Verrou entre plusieurs Typhive ouverts. Impossible à poser (disque, droits) : on continue sans.
+/// Verrou entre plusieurs Typhiv ouverts. Impossible à poser (disque, droits) : on continue sans.
 async fn file_lock(dir: &Path) -> Option<std::fs::File> {
     let _ = std::fs::create_dir_all(dir);
     let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("github-refresh.lock")).ok()?;

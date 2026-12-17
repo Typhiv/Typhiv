@@ -122,7 +122,7 @@ export async function deleteSubteam(org: string, sub: string) {
   walk(sub);
   const message = [
     inside.length ? t("Les sous-équipes qu'elle contient seront supprimées avec elle : {names}.", { names: inside.join(", ") }) : "",
-    t("Les projets et les membres restent dans l'équipe. Les rappels et les discussions de la sous-équipe ne seront plus visibles dans Typhive."),
+    t("Les projets et les membres restent dans l'équipe. Les rappels et les discussions de la sous-équipe ne seront plus visibles dans Typhiv."),
   ].filter(Boolean).join(" ");
   if (!(await askConfirm({ title: t("Supprimer la sous-équipe « {name} » ?", { name: s.name }), message, confirm: "Supprimer", danger: true }))) return;
   if (!(await changeTeam(org, { kind: "delete_team", sub }))) return;

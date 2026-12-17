@@ -1,4 +1,4 @@
-// Commentaires qui vous visent : « // @momo : relis ce paragraphe ». Typhive prévient la personne visée (dans sa cloche) ;
+// Commentaires qui vous visent : « // @momo : relis ce paragraphe ». Typhiv prévient la personne visée (dans sa cloche) ;
 // rien n'est envoyé à personne et personne ne sait qui a ouvert quoi. Règles sans effet de bord, testées seules.
 import type { CommentItem } from "../api";
 import type { Directory } from "./directory";

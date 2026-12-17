@@ -1,11 +1,16 @@
-# Typhive — instructions pour Claude Code
+# Typhiv — instructions pour Claude Code
 
-Typhive est une alternative **locale et gratuite** à l'éditeur web de Typst.
+Typhiv est une alternative **locale et gratuite** à l'éditeur web de Typst.
 Pile : Tauri 2 + cœur Rust `crates/typhive-core` + React / TypeScript / Tailwind v4 + CodeMirror 6.
 Typst 0.15.1 est embarqué. Collaboration par Git / GitHub. Doit fonctionner **hors ligne**.
 
 L'utilisateur parle **français**. Réponds en français, simplement, sans jargon : il ne programme pas.
 Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un vrai GitHub.
+
+**Nom** : l'application s'appelle **Typhiv**, sans « e » (elle s'appelait Typhive jusqu'à la 0.3.9 ; dépôt `Typhiv/Typhiv`, organisation GitHub `Typhiv`, depuis le 17 décembre 2026).
+Les noms techniques gardent l'ancien nom, car ils retrouvent les données des utilisateurs : `identifier` (`app.typhive.desktop`), trousseau `typhive`, dossiers `.typhive/`,
+branche `typhive-claims`, dépôts `typhive-equipe…`, clés `typhive-…` du stockage, variables `TYPHIVE_…`, crate `typhive-core`, `MARK` (git_repair.rs), code de mise à jour du `.msi` (`upgradeCode`).
+Ne jamais les « corriger ». L'installateur remplace l'ancien Typhive : `src-tauri/windows/ancien-nom.nsh`. L'application de connexion GitHub est une **OAuth App** (`Ov23li…`), pas une GitHub App (`Iv23…`).
 
 ## Règles à ne jamais enfreindre
 - Le texte de l'interface est écrit **en français dans le code** ; les traductions anglaise et allemande
@@ -44,6 +49,12 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
   `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (secrets).
 - Les tests de la construction GitHub sont non bloquants : un échec s'affiche en rouge mais n'arrête pas la publication.
 
+## Microsoft Store
+Paquet MSIX non signé (Microsoft le signe) : `npm.cmd run build:store` sur l'ordinateur, ou fichier « paquet-microsoft-store » en bas de la page de la construction GitHub.
+Manifeste et icônes : `src-tauri/windows/store/` (identité donnée par Partner Center : ne jamais la changer) ; script : `scripts/store-msix.mjs` (0.4.0 → 1.4.0.0, le Store refuse un 0 en tête).
+Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Store et coupe la mise à jour intégrée. Textes de la fiche : `docs/store/fiche.md` ; confidentialité : `docs/confidentialite.md`
+(à tenir à jour si une fonction envoie autre chose). Le Store exige le bouton « Signaler cette réponse » de l'IA et sa déclaration : ne pas l'enlever.
+
 ## Pièges connus
 - Quand l'utilisateur extrait une archive par-dessus son dossier, les fichiers **supprimés** restent chez lui
   (c'est ainsi que `FocusMode.tsx` a cassé la construction). Quand tu supprimes un fichier, dis-le-lui explicitement.
@@ -53,7 +64,7 @@ Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un 
 - Catalogue des modèles officiels (Typst Universe) : format et adresses écrits de mémoire, jamais testés contre le vrai
   réseau ; en cas de souci, voir `crates/typhive-core/src/universe.rs` (`parse_index`, `thumb`, `archive`).
 - Espace « Équipe » (organisations GitHub, rappels dans `<équipe>/typhive-equipe/rappels.json`) : jamais testé contre un vrai GitHub ;
-  une organisation qui restreint les applications tierces cache ses dépôts privés à Typhive tant qu'un administrateur ne l'a pas autorisé.
+  une organisation qui restreint les applications tierces cache ses dépôts privés à Typhiv tant qu'un administrateur ne l'a pas autorisé.
   Sous-équipes (teams GitHub, dépôt `typhive-equipe-<sous-équipe>`) et discussions (issues de ces dépôts) : jamais testées contre un vrai GitHub non plus.
   Page « Équipes » (organigramme, membres, teams fermées) et projets en lecture seule (`src/lib/readonly.ts`) : testés contre un faux serveur, pas contre un vrai GitHub.
   Outils d'administrateur (`org_admin.rs`, autorisation `admin:org`), renommage sur GitHub et choix automatique du compte : testés contre un faux serveur seulement ; déplacement vers un autre disque jamais essayé avec un vrai second disque.

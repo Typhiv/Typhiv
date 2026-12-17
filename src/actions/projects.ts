@@ -278,7 +278,7 @@ export async function reloadFiles(root: string) {
 }
 
 let lastFocusRefresh = 0;
-/** Retour dans Typhive (après avoir ajouté un fichier avec l'explorateur…) : les projets ouverts sont relus, sans bruit. */
+/** Retour dans Typhiv (après avoir ajouté un fichier avec l'explorateur…) : les projets ouverts sont relus, sans bruit. */
 export function refreshTreesOnFocus(now = Date.now()) {
   if (now - lastFocusRefresh < 2000) return;
   lastFocusRefresh = now;

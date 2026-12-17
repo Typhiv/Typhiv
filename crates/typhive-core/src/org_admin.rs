@@ -93,7 +93,7 @@ impl GitHub {
             403 => {
                 let v: serde_json::Value = r.json().await.unwrap_or_default();
                 let why = v["message"].as_str().unwrap_or("");
-                Err(Error::GitHub(format!("GitHub refuse ce changement : il faut être administrateur de l'équipe, et avoir autorisé Typhive à la gérer. {why}").trim().to_string()))
+                Err(Error::GitHub(format!("GitHub refuse ce changement : il faut être administrateur de l'équipe, et avoir autorisé Typhiv à la gérer. {why}").trim().to_string()))
             }
             404 => Err(Error::GitHub("GitHub ne trouve pas cette personne, cette sous-équipe ou ce projet (ou vous n'avez pas le droit de le gérer).".into())),
             _ => check(r).await,

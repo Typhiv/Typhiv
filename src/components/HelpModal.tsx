@@ -8,7 +8,7 @@ interface Topic { id: string; title: string; body: (string | { steps: string[] }
 
 export const TOPICS: Topic[] = [
   { id: "start", title: "Premiers pas", body: [
-    "Typhive est un éditeur Typst qui fonctionne sur votre ordinateur, même sans Internet. Vous écrivez à gauche, le document s'affiche à droite et se met à jour tout seul.",
+    "Typhiv est un éditeur Typst qui fonctionne sur votre ordinateur, même sans Internet. Vous écrivez à gauche, le document s'affiche à droite et se met à jour tout seul.",
     { steps: ["Cliquez sur « Nouveau projet » (ou ouvrez un dossier qui contient déjà un fichier .typ).", "Écrivez dans l'éditeur. Les erreurs sont soulignées, avec une explication en français.", "Exportez en PDF, PNG ou SVG depuis la barre du haut."] },
     "La barre de gauche ouvre les panneaux, chacun avec sa couleur et son nom : Fichiers, Recherche, Versions (Git), Snippets, Symboles, Biblio (bibliographie), Commentaires, Orthographe, Plan, Format (mise en forme) et Partage. Glissez une icône pour changer l'ordre ; les noms se cachent dans les Réglages. En bas : notifications, thème clair/sombre, Réglages et cette aide.",
   ] },
@@ -27,7 +27,7 @@ export const TOPICS: Topic[] = [
     "Le panneau Fichiers montre le dossier du projet. Un projet = un dossier ordinaire sur votre ordinateur : vous pouvez l'ouvrir aussi avec l'Explorateur.",
     { steps: [
       "Fichier principal (★) : celui que Typst compile. Les autres fichiers sont rattachés avec #include (chapitres) ou #import (bibliothèques).",
-      "Glissez-déposez pour déplacer un fichier : Typhive corrige les #include qui le concernent.",
+      "Glissez-déposez pour déplacer un fichier : Typhiv corrige les #include qui le concernent.",
       "Outils → « Vérifier les fichiers » : repère les fichiers introuvables, ceux dont le nom est cité ailleurs (« probablement utilisés ») et ceux que rien n'utilise. Chaque ligne a un aperçu, et vous pouvez supprimer une sélection.",
       "Supprimer un fichier ou un dossier l'envoie dans la corbeille de l'ordinateur : la page « Corbeille », sur l'accueil, permet de le remettre à sa place.",
       "Outils → Archive zip, Paquets hors ligne, Sauvegardes, « Alléger les grosses images », Polices (déposez des .ttf/.otf dans le dossier fonts/).",
@@ -40,14 +40,14 @@ export const TOPICS: Topic[] = [
       "Version = une photo du projet à un instant donné. Dans le panneau Git : donnez un titre court puis « Enregistrer cette version ».",
       "Historique = l'album des versions. « Comparer… » montre les différences, « Revenir à cette version » restaure un état précédent sans rien effacer.",
       "Envoyer (push) dépose vos versions sur GitHub ; Récupérer (pull) ramène celles de vos collègues.",
-      "Conflit = deux personnes ont modifié la même ligne. Typhive montre les deux versions et vous choisissez.",
+      "Conflit = deux personnes ont modifié la même ligne. Typhiv montre les deux versions et vous choisissez.",
     ] },
-    "Se connecter : « Se connecter à GitHub » affiche un code à coller sur github.com/login/device. Votre mot de passe n'est jamais vu par Typhive ; l'accès est gardé dans le trousseau du système. Plusieurs comptes sont possibles : changez de compte dans le panneau Partage, et Typhive retient celui à utiliser pour chaque projet.",
-    "Plusieurs comptes GitHub : à l'ouverture d'un projet, Typhive passe tout seul sur celui de vos comptes qui peut le modifier.",
+    "Se connecter : « Se connecter à GitHub » affiche un code à coller sur github.com/login/device. Votre mot de passe n'est jamais vu par Typhiv ; l'accès est gardé dans le trousseau du système. Plusieurs comptes sont possibles : changez de compte dans le panneau Partage, et Typhiv retient celui à utiliser pour chaque projet.",
+    "Plusieurs comptes GitHub : à l'ouverture d'un projet, Typhiv passe tout seul sur celui de vos comptes qui peut le modifier.",
     "Renommer ou déplacer un projet : menu « Dossier ▾ », ou au survol d'un projet sur la page d'accueil. « Renommer partout » change à la fois le dossier de l'ordinateur et le projet sur GitHub ; les copies de vos collègues suivent toutes seules. Un projet qui est sur GitHub ne peut être renommé que par son administrateur ; chacun peut déplacer sa copie.",
     "Commentaires : écrivez « // @ » pour choisir une personne. Seules les personnes connues comptent : vos contacts (« Mes contacts », dans la barre de gauche de la page d'accueil), les membres de vos équipes et les auteurs du projet. Tout autre « @mot » reste un simple commentaire.",
     "Partager : panneau Partage → « Publier sur GitHub », puis invitez vos collaborateurs par leur nom GitHub. Ils reçoivent une invitation (la cloche). Cliquez sur ✋ à côté d'un fichier pour dire « je travaille dessus ».",
-    "Versions automatiques : Réglages → Général, Typhive prend lui-même une photo toutes les X minutes. Elles restent sur votre ordinateur tant que vous ne cliquez pas sur « Envoyer ».",
+    "Versions automatiques : Réglages → Général, Typhiv prend lui-même une photo toutes les X minutes. Elles restent sur votre ordinateur tant que vous ne cliquez pas sur « Envoyer ».",
     "Gérer Git et GitHub (page de démarrage ou menu Dossier) : voir la taille des historiques, les alléger, nettoyer les fichiers non suivis, débrancher un projet de GitHub, ou supprimer un dépôt en ligne (le vôtre uniquement, après autorisation). Débrancher ne supprime rien : les fichiers et les versions restent sur votre ordinateur.",
     "Mode local : Réglages → Général, masque Git et le partage si vous travaillez seul. Les sauvegardes automatiques les remplacent.",
     "Le Client ID est l'identifiant public de l'application chez GitHub (ce n'est pas un mot de passe). S'il n'est pas inclus dans votre version, collez-le dans Réglages → Général.",
@@ -57,7 +57,7 @@ export const TOPICS: Topic[] = [
     "Plusieurs organisations : chacune a sa carte en haut de la page, avec ses propres sous-équipes, projets, rappels et discussions. Rien n'est mélangé entre elles.",
     "Modèles d'équipe : chaque équipe et chaque sous-équipe a ses modèles, sur la page « Équipes ». Tout membre peut les utiliser et en ajouter (un de ses modèles, ou un projet) ; seuls la personne qui l'a ajouté et les administrateurs peuvent changer ou supprimer un modèle. Hors ligne, les modèles déjà vus restent utilisables.",
     "Administrateur d'une équipe : sur la page « Équipes », invitez ou retirez des membres, créez, renommez, déplacez ou supprimez des sous-équipes, et confiez-leur des projets. GitHub demande votre accord une seule fois, au premier changement.",
-    "Projet en lecture seule : si GitHub ne vous laisse que lire un projet, Typhive l'ouvre sans les outils de modification. Vous pouvez parcourir les fichiers, compiler, exporter le PDF, voir l'historique et récupérer la dernière version. « Faire ma copie modifiable » crée une copie à vous, séparée de l'original.",
+    "Projet en lecture seule : si GitHub ne vous laisse que lire un projet, Typhiv l'ouvre sans les outils de modification. Vous pouvez parcourir les fichiers, compiler, exporter le PDF, voir l'historique et récupérer la dernière version. « Faire ma copie modifiable » crée une copie à vous, séparée de l'original.",
   ] },
   { id: "spell", title: "Orthographe et grammaire", body: [
     "L'orthographe est vérifiée pendant que vous écrivez, hors ligne : les dictionnaires français, anglais et allemand sont inclus. Les mots fautifs sont soulignés ; clic droit pour corriger, ignorer ou ajouter au dictionnaire. Seul le texte est vérifié, pas le code.",
@@ -79,12 +79,12 @@ export const TOPICS: Topic[] = [
     ] },
   ] },
   { id: "offline", title: "Sans Internet", body: [
-    "Typhive fonctionne hors ligne : édition, aperçu, export, orthographe, versions Git locales. Seuls GitHub, la grammaire en ligne et le téléchargement des paquets Typst demandent une connexion.",
-    "Avant un voyage : Outils → « Paquets Typst hors ligne » → « Paquets utilisés par ce projet ». Si tout est déjà téléchargé, Typhive vous le dit : rien d'autre à faire.",
+    "Typhiv fonctionne hors ligne : édition, aperçu, export, orthographe, versions Git locales. Seuls GitHub, la grammaire en ligne et le téléchargement des paquets Typst demandent une connexion.",
+    "Avant un voyage : Outils → « Paquets Typst hors ligne » → « Paquets utilisés par ce projet ». Si tout est déjà téléchargé, Typhiv vous le dit : rien d'autre à faire.",
   ] },
   { id: "zotero", title: "Utiliser Zotero", body: [
     "Dans Zotero, installez l'extension Better BibTeX, clic droit sur votre collection → « Exporter la collection… » → format « Better BibTeX », cochez « Garder à jour », et enregistrez le fichier sous le nom refs.bib dans le dossier de votre projet.",
-    "À chaque nouvelle source ajoutée dans Zotero, le fichier se met à jour ; Typhive le relit dès que vous revenez dans sa fenêtre. Le panneau Bibliographie montre alors toutes vos clés (@clé).",
+    "À chaque nouvelle source ajoutée dans Zotero, le fichier se met à jour ; Typhiv le relit dès que vous revenez dans sa fenêtre. Le panneau Bibliographie montre alors toutes vos clés (@clé).",
   ] },
 ];
 

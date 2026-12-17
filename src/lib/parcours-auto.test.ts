@@ -1,4 +1,4 @@
-// Ce que Typhive fait tout seul pendant qu'on travaille : mode simple (version + envoi toutes les N minutes),
+// Ce que Typhiv fait tout seul pendant qu'on travaille : mode simple (version + envoi toutes les N minutes),
 // versions automatiques, sauvegardes locales. Règle d'or : une tâche automatique ne fait jamais surgir de fenêtre, ne
 // perd rien, n'affiche pas d'erreur pour une simple coupure de réseau, et ne publie jamais la vraie adresse e-mail.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,7 +114,7 @@ describe("mode simple : version et envoi automatiques", () => {
     expect(toasts().some((t) => t.startsWith("success:") && t.includes("film.mp4"))).toBe(true);
   });
 
-  it("un collègue envoie juste entre la récupération et l'envoi : Typhive récupère et recommence, sans message", async () => {
+  it("un collègue envoie juste entre la récupération et l'envoi : Typhiv récupère et recommence, sans message", async () => {
     await setup({ gitSimple: true });
     setBuffer(ROOT, "main.typ", "= Rapport\nMoi");
     vi.mocked(api.gitPush).mockImplementationOnce(async () => {

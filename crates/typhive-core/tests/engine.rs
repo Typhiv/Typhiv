@@ -393,7 +393,7 @@ fn typing_many_edits_gives_the_same_document_as_a_fresh_start() {
     assert!(out.ok);
 }
 
-/// Un fichier changé en dehors de Typhive (image remplacée, chapitre récupéré d'un collègue) est vu, même à taille égale.
+/// Un fichier changé en dehors de Typhiv (image remplacée, chapitre récupéré d'un collègue) est vu, même à taille égale.
 #[test]
 fn files_changed_on_disk_are_always_seen() {
     let d = project();

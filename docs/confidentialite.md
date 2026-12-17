@@ -1,0 +1,73 @@
+# Confidentialité · Privacy · Datenschutz
+
+**[English](#english)** · **[Deutsch](#deutsch)** · Français — 17.12.2026
+
+Typhiv est un éditeur gratuit et libre. Il n'a **ni compte, ni publicité, ni statistiques** : son auteur ne reçoit aucune information sur vous ou vos documents.
+
+**Sur votre ordinateur.** Vos documents restent dans vos dossiers. Vos réglages et un journal d'erreurs sont gardés dans votre dossier personnel. Les connexions (GitHub, clés d'IA) sont gardées dans le coffre sécurisé du système.
+
+**Sur internet, selon ce que vous utilisez.** Les échanges passent par des connexions chiffrées, directement entre votre ordinateur et le service :
+
+| Fonction | Ce qui est envoyé | À qui |
+|---|---|---|
+| Connexion et partage GitHub (facultatif) | Votre projet, votre nom et votre e-mail de version Git, vos discussions d'équipe | GitHub |
+| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page | Le service d'IA que vous choisissez |
+| Grammaire en ligne (facultatif, désactivé au départ) | Le texte à vérifier | LanguageTool, ou votre propre serveur |
+| Recherche d'une référence par DOI | Le numéro DOI | doi.org |
+| Modèles et paquets Typst, mises à jour | Le nom de ce qui est téléchargé | Typst, GitHub ou Microsoft Store |
+
+Comme pour tout site internet, ces services voient aussi votre adresse IP, et suivent leurs propres règles. Une IA ou un serveur de grammaire installé chez vous peut être utilisé sans rien envoyer sur internet.
+
+**Vos choix.** Vous pouvez refuser, couper ou retirer chaque connexion dans les Réglages, effacer vos discussions avec l'IA, et supprimer vos fichiers quand vous voulez. Ce qui a été envoyé à GitHub ou à une IA se consulte et se supprime auprès de ce service.
+
+**Si vous nous écrivez.** « Signaler un problème par mail » prépare un e-mail dans votre messagerie, avec la version de Typhiv et la fin du journal d'erreurs. Vous le voyez avant, et rien ne part sans vous. Il sert seulement à vous répondre et à corriger le problème ; vous pouvez demander qu'il soit effacé.
+
+**Contact :** [ouvrir une demande](https://github.com/Typhiv/Typhiv/issues) (publique), ou Aide → « Signaler un problème par mail » dans Typhiv (privé).
+
+## English
+
+Typhiv is a free, open-source editor. It has **no account, no ads and no analytics**: its author receives no information about you or your documents.
+
+**On your computer.** Your documents stay in your folders. Settings and an error log are kept in your user folder. Sign-ins (GitHub, AI keys) are kept in the system's secure store.
+
+**On the internet, depending on what you use.** Data travels over encrypted connections, directly between your computer and the service:
+
+| Feature | What is sent | To whom |
+|---|---|---|
+| GitHub sign-in and sharing (optional) | Your project, your Git name and e-mail, your team discussions | GitHub |
+| AI assistant (optional, off by default) | Your question, the texts you allow, the files you attach, sometimes the image of a page | The AI service you choose |
+| Online grammar check (optional, off by default) | The text to check | LanguageTool, or your own server |
+| Reference lookup by DOI | The DOI number | doi.org |
+| Typst templates and packages, updates | The name of what is downloaded | Typst, GitHub or Microsoft Store |
+
+As with any website, these services also see your IP address, and follow their own policies. An AI or grammar server installed on your own computer can be used without sending anything over the internet.
+
+**Your choices.** You can refuse, turn off or remove each connection in Settings, delete your AI conversations, and delete your files at any time. Data sent to GitHub or an AI service can be viewed and deleted with that service.
+
+**If you write to us.** “Report a problem by email” prepares an e-mail in your own mail app, with the Typhiv version and the end of the error log. You see it first, and nothing is sent without you. It is used only to answer you and fix the problem; you can ask for it to be deleted.
+
+**Contact:** [open an issue](https://github.com/Typhiv/Typhiv/issues) (public), or Help → “Report a problem by email” in Typhiv (private).
+
+## Deutsch
+
+Typhiv ist ein kostenloser, quelloffener Editor. Er hat **kein Konto, keine Werbung und keine Statistiken**: Der Autor erhält keine Informationen über Sie oder Ihre Dokumente.
+
+**Auf Ihrem Computer.** Ihre Dokumente bleiben in Ihren Ordnern. Einstellungen und ein Fehlerprotokoll liegen in Ihrem Benutzerordner. Anmeldungen (GitHub, KI-Schlüssel) liegen im sicheren Speicher des Systems.
+
+**Im Internet, je nachdem, was Sie nutzen.** Die Daten gehen verschlüsselt direkt von Ihrem Computer an den Dienst:
+
+| Funktion | Was gesendet wird | An wen |
+|---|---|---|
+| GitHub-Anmeldung und Teilen (freiwillig) | Ihr Projekt, Ihr Git-Name und Ihre E-Mail, Ihre Team-Diskussionen | GitHub |
+| KI-Assistent (freiwillig, anfangs aus) | Ihre Frage, die erlaubten Texte, angehängte Dateien, manchmal das Bild einer Seite | Der von Ihnen gewählte KI-Dienst |
+| Online-Grammatikprüfung (freiwillig, anfangs aus) | Der zu prüfende Text | LanguageTool oder Ihr eigener Server |
+| Literatursuche per DOI | Die DOI-Nummer | doi.org |
+| Typst-Vorlagen und -Pakete, Updates | Der Name des Downloads | Typst, GitHub oder Microsoft Store |
+
+Wie bei jeder Website sehen diese Dienste auch Ihre IP-Adresse und haben eigene Regeln. Eine KI oder ein Grammatikserver auf Ihrem eigenen Computer funktioniert, ohne etwas ins Internet zu senden.
+
+**Ihre Wahl.** Sie können jede Verbindung in den Einstellungen ablehnen, ausschalten oder entfernen, Ihre KI-Gespräche löschen und Ihre Dateien jederzeit löschen. Was an GitHub oder eine KI gesendet wurde, lässt sich bei diesem Dienst einsehen und löschen.
+
+**Wenn Sie uns schreiben.** „Problem per E-Mail melden“ bereitet eine E-Mail in Ihrem Mailprogramm vor, mit der Typhiv-Version und dem Ende des Fehlerprotokolls. Sie sehen sie vorher, nichts geht ohne Sie ab. Sie dient nur dazu, Ihnen zu antworten und das Problem zu beheben; Sie können ihre Löschung verlangen.
+
+**Kontakt:** [Issue öffnen](https://github.com/Typhiv/Typhiv/issues) (öffentlich) oder Hilfe → „Problem per E-Mail melden“ in Typhiv (privat).

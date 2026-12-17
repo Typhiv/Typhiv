@@ -1,4 +1,4 @@
-// Extensions CodeMirror propres à Typhive.
+// Extensions CodeMirror propres à Typhiv.
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 

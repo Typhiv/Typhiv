@@ -10,6 +10,7 @@ const FILES = ["release.yml", "watch-upstream.yml"];
 const NODE24: Record<string, number> = {
   "actions/checkout": 5,
   "actions/setup-node": 5,
+  "actions/upload-artifact": 6,
   "peter-evans/create-pull-request": 8,
   "actions/github-script": 8,
 };
@@ -32,7 +33,7 @@ describe("fichiers de publication GitHub", () => {
     const y = read("release.yml");
     const start = y.indexOf("tauri-apps/tauri-action@");
     expect(start).toBeGreaterThan(0);
-    const withBlock = y.slice(y.indexOf("with:", start));
+    const withBlock = y.slice(y.indexOf("with:", start)).split(/^ {6}(?:- |#)/m)[0]!; // sans les étapes suivantes
     const keys = [...withBlock.matchAll(/^ {10}([A-Za-z]+):/gm)].map((m) => m[1]);
     // Réglages de tauri-action v0 (action.yml officiel, vérifié le 6 décembre 2026).
     const known = ["releaseId", "tagName", "releaseName", "releaseBody", "releaseDraft", "prerelease", "releaseCommitish", "projectPath",
@@ -42,5 +43,23 @@ describe("fichiers de publication GitHub", () => {
     expect(keys.length).toBeGreaterThan(4);
     expect(keys.filter((k) => !known.includes(k!))).toEqual([]);
     expect(keys).toContain("includeUpdaterJson");
+  });
+});
+
+describe("paquet du Microsoft Store", () => {
+  const file = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
+
+  it("numéro accepté par le Store : jamais 0 en tête, 0 à la fin, toujours croissant", async () => {
+    const { storeVersion } = (await import(/* @vite-ignore */ new URL("../../scripts/store-msix.mjs", import.meta.url).href)) as { storeVersion: (v: string) => string };
+    expect(["0.4.0", "0.4.12", "1.0.0"].map(storeVersion)).toEqual(["1.4.0.0", "1.4.12.0", "2.0.0.0"]);
+    expect(() => storeVersion("v0.4")).toThrow();
+  });
+
+  it("manifeste : identité de Partner Center, bon programme, aucune autre autorisation", () => {
+    const m = file("src-tauri/windows/store/AppxManifest.xml");
+    const main = (JSON.parse(file("src-tauri/tauri.conf.json")) as { mainBinaryName: string }).mainBinaryName;
+    expect(m).toContain('Identity Name="AmauryWailliez.Typhiv" Publisher="CN=600DA0E2-3863-4F16-A8C8-1B5470A1C649" Version="@VERSION@"');
+    expect(m).toContain(`Executable="${main}.exe"`);
+    expect([...m.matchAll(/Capability Name="(\w+)"/g)].map((x) => x[1])).toEqual(["internetClient", "runFullTrust"]);
   });
 });

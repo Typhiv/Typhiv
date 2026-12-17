@@ -169,7 +169,7 @@ function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: s
       if (clientId.trim() !== (settings.github_client_id ?? "")) await saveSettingsPatch({ github_client_id: clientId.trim() || null });
       const c = await api.githubLoginStart(extra);
       setCode(c);
-      setCopied(await copyText(c.user_code)); // avant d'ouvrir le navigateur : ensuite, Typhive n'est plus au premier plan
+      setCopied(await copyText(c.user_code)); // avant d'ouvrir le navigateur : ensuite, Typhiv n'est plus au premier plan
       void openExternal(c.verification_uri);
     } catch (e) { setErr(errMsg(e)); }
   };
@@ -197,7 +197,7 @@ function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: s
         ) : (
           <div className="space-y-3">
             {builtin ? (
-              <p className="text-[12px] text-dim">Un navigateur va s'ouvrir : GitHub vous demandera de confirmer un code. Aucun mot de passe n'est saisi dans Typhive.</p>
+              <p className="text-[12px] text-dim">Un navigateur va s'ouvrir : GitHub vous demandera de confirmer un code. Aucun mot de passe n'est saisi dans Typhiv.</p>
             ) : (
               <>
                 <Field label="Client ID de votre OAuth App GitHub (Device Flow activé)">

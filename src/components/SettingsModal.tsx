@@ -65,9 +65,9 @@ function General() {
         <select value={String(connectionDays(s.prefs))} onChange={(e) => void setPref(GITHUB_DAYS_PREF, Number(e.target.value))} className="px-2 py-1">
           <option value="1">1 jour</option><option value="7">1 semaine</option><option value="30">1 mois</option><option value="91">3 mois</option><option value="183">6 mois (par défaut)</option><option value="0">Sans limite</option>
         </select>
-        <span className="mt-1 block text-[12px] text-dim">Durée maximale, comptée depuis votre dernière connexion. Ensuite, Typhive vous demande de vous reconnecter ; votre travail reste sur l'ordinateur. GitHub coupe aussi de lui-même une connexion qui n'a pas servi pendant 6 mois.</span></span></label>
+        <span className="mt-1 block text-[12px] text-dim">Durée maximale, comptée depuis votre dernière connexion. Ensuite, Typhiv vous demande de vous reconnecter ; votre travail reste sur l'ordinateur. GitHub coupe aussi de lui-même une connexion qui n'a pas servi pendant 6 mois.</span></span></label>
       <div className="rounded bg-raise p-2 text-[12px] text-dim">
-        Typhive {info?.version} ({info?.profile === "dev" ? "développement" : "version finale"}) · Typst {info?.typst}<br />
+        Typhiv {info?.version} ({info?.profile === "dev" ? "développement" : "version finale"}) · Typst {info?.typst}<br />
         {info?.git ? `${info.git}${info.git_bundled ? " (inclus dans l'application)" : " (installé sur l'ordinateur)"}` : "Git introuvable"}
         {up && <div className="mt-1 text-warn">Typst {up.latest} est disponible. <button className="text-acc underline" onClick={() => void openExternal(up.url)}>Voir la version</button></div>}
       </div>
@@ -75,7 +75,7 @@ function General() {
         <textarea rows={2} defaultValue={((s.prefs["templateRepos"] ?? []) as string[]).join("\n")} placeholder="mon-ecole/modeles-typst" className="w-full px-2 py-1.5 font-mono text-[12px]"
           onBlur={(e) => void setPref("templateRepos", e.target.value.split("\n").map((l) => l.trim()).filter(Boolean))} />
       </Field>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={s.prefs["templateDefaultRepo"] !== false} onChange={(e) => void setPref("templateDefaultRepo", e.target.checked)} /> Inclure les modèles officiels de Typhive</label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={s.prefs["templateDefaultRepo"] !== false} onChange={(e) => void setPref("templateDefaultRepo", e.target.checked)} /> Inclure les modèles officiels de Typhiv</label>
       <label className={cx("flex items-start gap-2", s.prefs["spellEnabled"] === false && "opacity-50")}><input type="checkbox" className="mt-1" disabled={s.prefs["spellEnabled"] === false} checked={s.prefs["spellEnabled"] !== false && s.prefs["grammarOn"] === true} onChange={(e) => { const wanted = e.target.checked; void (async () => {
         if (wanted) {
           const ok = await askConfirm({ title: "Correction de grammaire en ligne", message: "Pour vérifier la grammaire, le texte de vos documents (sans le code) est envoyé au service LanguageTool (languagetool.org) via Internet. N'activez pas cette option pour un document confidentiel. Vous pouvez aussi indiquer votre propre serveur LanguageTool ci-dessous.", confirm: "Activer" });
@@ -87,7 +87,7 @@ function General() {
       {s.prefs["grammarOn"] === true && <Field label="Serveur LanguageTool (facultatif)"><input defaultValue={typeof s.prefs["grammarUrl"] === "string" ? (s.prefs["grammarUrl"] as string) : ""} placeholder="https://api.languagetool.org/v2/check" className="w-full px-2 py-1.5 font-mono text-[12px]" onBlur={(e) => void setPref("grammarUrl", e.target.value.trim())} /></Field>}
       {info?.updater && (
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={s.prefs["autoUpdate"] !== false} onChange={(e) => void setPref("autoUpdate", e.target.checked)} /> Rechercher les mises à jour de Typhive</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={s.prefs["autoUpdate"] !== false} onChange={(e) => void setPref("autoUpdate", e.target.checked)} /> Rechercher les mises à jour de Typhiv</label>
           <Btn onClick={() => void checkAppUpdate(true)}>Vérifier maintenant</Btn>
         </div>
       )}

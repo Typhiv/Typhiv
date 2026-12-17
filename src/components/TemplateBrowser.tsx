@@ -74,7 +74,7 @@ interface Card { id: string; name: string; description: string; source: string; 
 
 const PAGE = 24;
 
-/** « Modèles officiels » : ceux livrés avec Typhive + le catalogue de Typst, avec recherche et aperçu de la première page. */
+/** « Modèles officiels » : ceux livrés avec Typhiv + le catalogue de Typst, avec recherche et aperçu de la première page. */
 export function OfficialTemplates({ tpls }: { tpls: TemplateInfo[] }) {
   const online = useStore((s) => s.online);
   const [cat, setCat] = useState<UniCatalog | null>(null);

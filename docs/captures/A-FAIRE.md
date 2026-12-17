@@ -1,7 +1,7 @@
 # Captures d'écran à faire pour la page de présentation
 
 Enregistrez chaque capture dans ce dossier (`docs/captures/`), avec exactement ce nom, au format PNG.
-Fenêtre de Typhive en grand, thème clair, un vrai document joli (pas de nom ni d'e-mail personnel visible).
+Fenêtre de Typhiv en grand, thème clair, un vrai document joli (pas de nom ni d'e-mail personnel visible).
 Outil Windows : **Win + Maj + S**, puis enregistrer l'image.
 
 | Fichier | Ce qu'on doit voir |

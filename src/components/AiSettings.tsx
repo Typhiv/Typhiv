@@ -15,7 +15,7 @@ export function AiSettings() {
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={cfg.enabled} onChange={(e) => void setPref("aiEnabled", e.target.checked)} />
         <span>Activer l'assistant IA
-          <span className="block text-[12px] text-dim">Ajoute un panneau « Assistant IA » à gauche. L'IA lit seulement les fichiers texte du projet ouvert. Quand elle propose des modifications, vous les acceptez ou les refusez une par une (ou toutes d'un coup) : rien ne change sans votre accord. Tout le reste de Typhive fonctionne sans elle, et hors ligne.</span>
+          <span className="block text-[12px] text-dim">Ajoute un panneau « Assistant IA » à gauche. L'IA lit seulement les fichiers texte du projet ouvert. Quand elle propose des modifications, vous les acceptez ou les refusez une par une (ou toutes d'un coup) : rien ne change sans votre accord. Tout le reste de Typhiv fonctionne sans elle, et hors ligne.</span>
         </span>
       </label>
       {cfg.enabled && (

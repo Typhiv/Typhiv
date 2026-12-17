@@ -111,7 +111,7 @@ describe("boucle de l'IA", () => {
     const m = model(say("1. Orthographe : asynchrone. 2. Pronom.\nSouhaitez-vous que je lance ces modifications maintenant ?"), use("propose_changes", {}));
     expect(await runAgent({ messages: q, call: m.call, tools, wanted: true, proposed: () => made })).toMatchObject({ text: "Voici.", steps: 2 });
     const asked = m.seen[1]!.at(-1)!.content;
-    for (const x of ["vient de Typhive", "toutes les corrections sûres", "search_project", "permission"]) expect(asked).toContain(x);
+    for (const x of ["vient de Typhiv", "toutes les corrections sûres", "search_project", "permission"]) expect(asked).toContain(x);
     for (const s of ["Voulez-vous que je lance ces modifications ?", "Veux-tu que je les applique ?", "Dois-je continuer ?", "Would you like me to apply them?", "Soll ich die Änderungen vornehmen?"]) expect(asksLeave(s), s).toBe(true);
     // Un vrai choix à faire : c'est une vraie question.
     for (const s of ["Voulez-vous 380 V ou 400 V ?", "Dans quel chapitre ?", "Voulez-vous que le tableau soit centré ?", "Rien à corriger."]) expect(asksLeave(s), s).toBe(false);

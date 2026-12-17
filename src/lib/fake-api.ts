@@ -111,6 +111,17 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
       return x[0];
     },
     trashPurge: async (_r: string, ids: string[]) => ids.filter((i) => disk.trashed.delete(i)).length,
+    replaceFile: async (_r: string, p: string, source: string, permanent = false) => {
+      if (!exists(p)) throw new Error(`« ${p} » n'existe pas`);
+      if (!permanent && disk.trashRefused) throw new Error(`La corbeille de l'ordinateur n'a pas accepté « ${p} » : pas de corbeille sur ce disque`);
+      const path = p.replace(/[^.]+$/, source.split(".").pop()!);
+      if (!permanent) disk.trash.push(p);
+      disk.files.delete(p);
+      disk.files.set(path, `contenu de ${source}`);
+      const changed: string[] = [];
+      if (path !== p) for (const [f, t] of disk.files) if (f.endsWith(".typ") && t.includes(p)) { disk.files.set(f, t.replaceAll(p, path)); changed.push(f); }
+      return { path, changed };
+    },
     renameEntry: async (_r: string, a: string, b: string) => {
       if (!exists(a)) throw new Error(`« ${a} » n'existe pas`);
       if (exists(b)) throw new Error(`« ${b} » existe déjà`);

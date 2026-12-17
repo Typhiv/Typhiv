@@ -9,7 +9,7 @@
 //   compile    compilation, aperçu, export, liens aperçu ⇄ code
 //   access     projets « lecture seule » : droits sur GitHub, verrou, copie modifiable
 //   git        versions, envoi et récupération, étiquettes, conflits, sauvegardes
-//   auto       ce que Typhive fait tout seul (mode simple, versions et sauvegardes automatiques)
+//   auto       ce que Typhiv fait tout seul (mode simple, versions et sauvegardes automatiques)
 //   github     comptes GitHub
 //   claims     réservations « ✋ je travaille sur ce fichier »
 //   mentions   commentaires qui vous visent (« // @vous : … ») annoncés dans la cloche

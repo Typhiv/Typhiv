@@ -223,7 +223,7 @@ export async function renameEntry(root: string, path: string) {
   const isDir = getProject(root)?.tree.some((e) => e.path === path && e.is_dir) ?? false;
   const target = keepExtension(path, typed, isDir);
   if (target === path && typed === path) return;
-  if (target !== typed) toast("info", t("L'extension a été gardée : « {f} ». Sans elle, Typhive ne reconnaîtrait plus le fichier.", { f: basename(target) }));
+  if (target !== typed) toast("info", t("L'extension a été gardée : « {f} ». Sans elle, Typhiv ne reconnaîtrait plus le fichier.", { f: basename(target) }));
   if (target === path) return;
   if (renameLosesInstructions(path, target)) return toast("error", "Gardez le nom « consignes-ia.md » : sous un autre nom, l'IA ne retrouverait plus vos consignes. Vous pouvez en revanche le déplacer dans n'importe quel dossier.");
   await doRename(root, path, target);
@@ -243,6 +243,15 @@ async function doRename(root: string, path: string, target: string, undo = true)
   if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été déplacé.");
   const changed = await guard(() => api.renameEntry(root, path, target));
   if (!changed) return;
+  await followRename(root, path, target);
+  await reloadAll(root);
+  const msg = changed.length ? `Déplacé · références mises à jour dans ${changed.length} fichier(s)` : "Déplacé";
+  if (undo) toast("success", msg, { label: "Annuler", run: () => void doRename(root, target, path, false) });
+  else toast("success", "Remis comme avant");
+}
+
+/** Onglets, fichiers épinglés… suivent un chemin qui vient de changer sur le disque. */
+async function followRename(root: string, path: string, target: string) {
   const map = (x: string) => (x === path ? target : x.startsWith(path + "/") ? target + x.slice(path.length) : x);
   updateProject(root, (p) => {
     const remap = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [map(k), v]));
@@ -250,10 +259,35 @@ async function doRename(root: string, path: string, target: string, undo = true)
   });
   await followSpellOffRename(root, path, target);
   await followPinnedRename(root, path, target);
+}
+
+const PICTURES = ["png", "jpg", "jpeg", "svg", "pdf", "gif", "webp"];
+
+/** Bouton « Remplacer » d'une image ou d'un PDF : le fichier choisi prend son nom et sa place, l'ancien va à la corbeille. */
+export async function replacePicture(root: string, path: string) {
+  if (refuseIfReadOnly(root)) return;
+  const source = await openDialog({ title: t("Choisir le fichier qui prend la place de « {f} »", { f: basename(path) }), filters: [{ name: t("Images et PDF"), extensions: PICTURES }] });
+  if (!source) return;
+  // Si le format change, les références sont réécrites sur le disque : une frappe pas encore enregistrée serait écrasée.
+  if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été remplacé.");
+  const done = await guard(async () => {
+    try {
+      return await api.replaceFile(root, path, source);
+    } catch (e) {
+      if (!errMsg(e).startsWith(TRASH_REFUSED)) throw e;
+      return (await askPermanent(path)(errMsg(e))) ? await api.replaceFile(root, path, source, true) : undefined;
+    }
+  });
+  if (!done) return;
+  if (done.path !== path) await followRename(root, path, done.path);
   await reloadAll(root);
-  const msg = changed.length ? `Déplacé · références mises à jour dans ${changed.length} fichier(s)` : "Déplacé";
-  if (undo) toast("success", msg, { label: "Annuler", run: () => void doRename(root, target, path, false) });
-  else toast("success", "Remis comme avant");
+  // L'image ouverte est relue, et le document recalculé même si la liste des fichiers n'a pas changé.
+  updateProject(root, (p) => ({ rev: { ...p.rev, [done.path]: (p.rev[done.path] ?? 0) + 1 } }));
+  requestCompile(root, true);
+  scheduleGitRefresh(root);
+  toast("success", done.path === path
+    ? t("« {f} » est remplacé. L'ancien fichier est dans la corbeille.", { f: basename(path) })
+    : t("Remplacé. Le format a changé : le fichier s'appelle maintenant « {f} », et le code a été mis à jour.", { f: basename(done.path) }));
 }
 
 /** Retire des onglets et des tampons tout ce qui se trouve sous `path` (après suppression sur le disque). */

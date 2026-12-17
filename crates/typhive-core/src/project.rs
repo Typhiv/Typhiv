@@ -69,7 +69,7 @@ pub fn is_history_path(rel: &str) -> bool {
 /// Chemin qu'un utilisateur peut modifier : dans le projet, et jamais dans l'historique Git.
 fn user_path(root: &Path, rel: &str) -> Result<PathBuf> {
     if is_history_path(rel) {
-        return Err(Error::msg("Le dossier .git contient l'historique du projet : Typhive ne le modifie jamais directement."));
+        return Err(Error::msg("Le dossier .git contient l'historique du projet : Typhiv ne le modifie jamais directement."));
     }
     resolve(root, rel)
 }
@@ -396,6 +396,54 @@ fn normalize(path: &str) -> String {
 }
 
 /// Copie des fichiers ou dossiers externes (bureau, etc.) dans le projet, sans écraser l'existant.
+/// Image ou PDF remplacé : son chemin (l'extension suit le nouveau fichier) et les fichiers Typst mis à jour.
+#[derive(Debug, Serialize)]
+pub struct Replaced {
+    pub path: String,
+    pub changed: Vec<String>,
+}
+
+/// Met le contenu de `source` à la place de l'image ou du PDF `rel` : même dossier, même nom. Si le format change
+/// (png → jpg), l'extension suit et les références du code aussi : Typst lit le format dans l'extension.
+/// `discard` fait disparaître l'ancien fichier (corbeille) ; s'il refuse, rien n'est changé.
+pub fn replace_file(root: &Path, rel: &str, source: &Path, discard: impl FnOnce(&Path) -> Result<()>) -> Result<Replaced> {
+    let rel = normalize(&rel.replace('\\', "/"));
+    let old = user_path(root, &rel)?;
+    if !old.is_file() {
+        return Err(Error::msg(format!("« {rel} » n'existe pas")));
+    }
+    let picture = |p: &str| matches!(kind_of(p), "image" | "pdf");
+    if !picture(&rel) || !picture(&source.to_string_lossy()) {
+        return Err(Error::msg("Choisissez une image (PNG, JPG, GIF, SVG, WebP) ou un PDF."));
+    }
+    if matches!((std::fs::canonicalize(&old), std::fs::canonicalize(source)), (Ok(a), Ok(b)) if a == b) {
+        return Err(Error::msg("C'est déjà ce fichier : choisissez-en un autre."));
+    }
+    let ext = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let same_format = |a: &str, b: &str| a == b || (matches!(a, "jpg" | "jpeg") && matches!(b, "jpg" | "jpeg"));
+    let new_ext = ext(source);
+    let path = if same_format(&ext(&old), &new_ext) { rel.clone() } else { format!("{}.{new_ext}", rel.rsplit_once('.').map_or(rel.as_str(), |(stem, _)| stem)) };
+    if path != rel && user_path(root, &path)?.exists() {
+        return Err(Error::msg(format!("« {path} » existe déjà")));
+    }
+    // Le nouveau contenu est lu et écrit à côté avant de toucher à l'ancien : fichier illisible ou disque plein, rien n'est perdu.
+    let bytes = std::fs::read(source)?;
+    if bytes.is_empty() {
+        return Err(Error::msg("Ce fichier est vide : choisissez-en un autre."));
+    }
+    let tmp = old.with_file_name(format!(".typhive-remplacement-{}", std::process::id()));
+    if let Err(e) = std::fs::write(&tmp, &bytes).map_err(Error::from).and_then(|_| discard(&old)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    if std::fs::rename(&tmp, &old).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        crate::fsx::write_atomic(&old, &bytes)?;
+    }
+    let changed = if path == rel { vec![] } else { rename(root, &rel, &path)? };
+    Ok(Replaced { path, changed })
+}
+
 pub fn import_paths(root: &Path, dest_dir: &str, sources: &[PathBuf]) -> Result<Vec<String>> {
     let dest = resolve(root, dest_dir)?;
     std::fs::create_dir_all(&dest)?;
@@ -785,6 +833,41 @@ pub fn outline_document(root: &Path, main: &str, overrides: &std::collections::H
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_is_replaced_under_the_same_name() {
+        let (d, src) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let r = d.path();
+        std::fs::create_dir_all(r.join("figures")).unwrap();
+        std::fs::write(r.join("figures/a.png"), "ancien").unwrap();
+        std::fs::write(r.join("main.typ"), "#image(\"figures/a.png\")").unwrap();
+        for (n, c) in [("x.PNG", "png"), ("x.jpg", "jpg"), ("x.JPEG", "jpeg"), ("x.pdf", "pdf"), ("vide.png", ""), ("x.txt", "t")] {
+            std::fs::write(src.path().join(n), c).unwrap();
+        }
+        let gone = |p: &Path| -> Result<()> { Ok(std::fs::remove_file(p)?) };
+        let read = |p: &str| std::fs::read_to_string(r.join(p)).unwrap();
+        let x = replace_file(r, "figures/a.png", &src.path().join("x.PNG"), gone).unwrap();
+        assert_eq!((x.path.as_str(), x.changed.len(), read("figures/a.png").as_str()), ("figures/a.png", 0, "png"));
+        // Refus : l'ancien reste, aucun fichier temporaire ne traîne.
+        assert!(replace_file(r, "figures/a.png", &src.path().join("x.pdf"), |_| Err(Error::msg("non"))).is_err());
+        for bad in ["vide.png", "x.txt", "absent.png"] {
+            assert!(replace_file(r, "figures/a.png", &src.path().join(bad), gone).is_err(), "{bad}");
+        }
+        assert!(replace_file(r, "figures/a.png", &r.join("figures/a.png"), gone).is_err());
+        assert!(replace_file(r, "main.typ", &src.path().join("x.pdf"), gone).is_err());
+        assert!(replace_file(r, "../a.png", &src.path().join("x.PNG"), gone).is_err());
+        assert_eq!(read("figures/a.png"), "png");
+        assert_eq!(std::fs::read_dir(r.join("figures")).unwrap().count(), 1);
+        // Autre format : l'extension suit, dans le code aussi ; jpg et jpeg sont le même format.
+        let x = replace_file(r, "figures/a.png", &src.path().join("x.jpg"), gone).unwrap();
+        assert_eq!((x.path.as_str(), x.changed), ("figures/a.jpg", vec!["main.typ".to_string()]));
+        assert_eq!(read("main.typ"), "#image(\"figures/a.jpg\")");
+        assert_eq!(replace_file(r, "figures/a.jpg", &src.path().join("x.JPEG"), gone).unwrap().path, "figures/a.jpg");
+        // Le nouveau nom est déjà pris : refusé, rien ne change.
+        std::fs::write(r.join("figures/a.pdf"), "autre").unwrap();
+        assert!(replace_file(r, "figures/a.jpg", &src.path().join("x.pdf"), gone).is_err());
+        assert_eq!((read("figures/a.jpg").as_str(), read("figures/a.pdf").as_str()), ("jpeg", "autre"));
+    }
 
     fn tmp() -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();

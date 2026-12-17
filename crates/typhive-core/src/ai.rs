@@ -398,7 +398,7 @@ async fn with_files<M: Send + 'static>(kind: Kind, base: Option<&str>, mut msgs:
     .map_err(|_| Error::msg("La pièce jointe n'a pas pu être préparée."))?
 }
 
-/// PDF déjà refusés en images : (service et modèle) ou (service, modèle et fichiers). Retenu jusqu'à la fermeture de Typhive.
+/// PDF déjà refusés en images : (service et modèle) ou (service, modèle et fichiers). Retenu jusqu'à la fermeture de Typhiv.
 static TEXT_ONLY: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
 
 /// Envoie une demande avec ses pièces jointes. Pages d'un PDF refusées en images (le modèle ne les voit pas, ou le filtre de
@@ -470,7 +470,7 @@ pub fn less_thinking(kind: Kind, p: &Prepared) -> Option<Prepared> {
     Some(q)
 }
 
-/// Modèles qui refusent ce réglage (retenu jusqu'à la fermeture de Typhive, pour ne pas perdre un aller-retour à chaque fois).
+/// Modèles qui refusent ce réglage (retenu jusqu'à la fermeture de Typhiv, pour ne pas perdre un aller-retour à chaque fois).
 static NO_LEVEL: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
 
 /// Modèles Gemini qui refusent la réflexion « minimale » mais acceptent « faible ».
@@ -564,7 +564,7 @@ pub fn usage_text(kind: Kind, v: &Value) -> String {
 /// Erreur, et faut-il réessayer ?
 struct Retry(Error, bool);
 
-/// Adresses qui refusent de répondre au fil de l'eau (retenu jusqu'à la fermeture de Typhive).
+/// Adresses qui refusent de répondre au fil de l'eau (retenu jusqu'à la fermeture de Typhiv).
 static NO_STREAM: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
 /// Réponse au fil de l'eau : `wait` ne compte que les silences ; ceci n'est qu'un garde-fou.
 const LIVE_MAX: Duration = Duration::from_secs(6 * 3600);
@@ -1212,7 +1212,7 @@ pub fn system_prompt(lang: &str, info: &str, context: &str) -> String {
 /// Consignes d'une demande courte : juste ce qu'il faut pour corriger un texte (ni guide Typst, ni maths, ni fonctions du projet).
 /// Moins à lire, donc une réponse plus rapide.
 pub fn build_quick_system(root: Option<&Path>, lang: &str, scope: Scope, w: &Where, overrides: &HashMap<String, String>) -> String {
-    let mut s = format!("Tu es l'assistant de Typhive, un éditeur de documents Typst. Réponds vite et brièvement.{}", language_rule(lang));
+    let mut s = format!("Tu es l'assistant de Typhiv, un éditeur de documents Typst. Réponds vite et brièvement.{}", language_rule(lang));
     let Some(r) = root.filter(|_| scope != Scope::None) else { return s };
     let context = if w.only_listed { chosen_context(r, &w.mentioned, overrides, w.budget()) } else { project_context_for(r, scope, w.active.as_deref(), &w.mentioned, overrides, w.budget()) };
     s.push_str(QUICK_BLOCKS);
@@ -1243,7 +1243,7 @@ si la phrase du fichier est déjà juste, n'en parle pas.\n\
 Garde le code Typst tel quel (#fonctions, @références, <étiquettes>, $maths$) ; jamais de LaTeX ni de Markdown.\n";
 
 /// Règles valables dans tous les modes.
-const COMMON_RULES: &str = "Tu es l'assistant de Typhive, un éditeur de documents Typst. Tu aides à écrire, corriger et mettre en forme ce document.\n\
+const COMMON_RULES: &str = "Tu es l'assistant de Typhiv, un éditeur de documents Typst. Tu aides à écrire, corriger et mettre en forme ce document.\n\
 Règles :\n\
 - Écris uniquement du Typst valide (jamais de LaTeX ni de Markdown à la place du Typst), y compris dans les équations (voir « Maths en Typst » plus bas).\n\
 - Ce projet est en TYPST, pas en LaTeX : n'explique rien non plus avec du LaTeX. \\text{}, \\frac, #section, #textbf, #begin, #newpage n'existent PAS en Typst : \

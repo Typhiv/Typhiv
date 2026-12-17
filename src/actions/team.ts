@@ -140,7 +140,7 @@ export function loadTeams(refresh = true): Promise<void> {
 
 /**
  * Ouvre un projet de l'équipe : la copie déjà présente sur l'ordinateur, sinon on la télécharge d'abord en un clic
- * (dans Documents\Typhive, sous un nom libre).
+ * (dans Documents\Typhiv, sous un nom libre).
  */
 export async function openTeamProject(repo: TeamRepo) {
   if (repo.local_path) {

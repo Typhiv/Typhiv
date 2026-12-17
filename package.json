@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "build:fast": "tauri build --bundles nsis",
+    "build:store": "npm run build:fast && node scripts/store-msix.mjs",
     "prepare:git": "node scripts/fetch-mingit.mjs"
   },
   "dependencies": {

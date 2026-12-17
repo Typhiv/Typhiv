@@ -140,16 +140,16 @@ describe("dictionnaire et snippets du projet, partagés par Git", () => {
   const SNIP = ".vscode/typst.code-snippets";
 
   it("après une récupération, les mots ajoutés par un collègue sont connus, et ajouter un mot ne les efface pas", async () => {
-    await setup({ "main.typ": "M", [DICT]: JSON.stringify({ fr: ["Typhive"] }) });
-    await until(() => isKnown(ROOT, "fr", "Typhive"), "dictionnaire chargé");
-    git.nextPull = { conflicts: {}, disk: { [DICT]: JSON.stringify({ fr: ["Typhive", "Zorglub"] }) } };
+    await setup({ "main.typ": "M", [DICT]: JSON.stringify({ fr: ["Typhiv"] }) });
+    await until(() => isKnown(ROOT, "fr", "Typhiv"), "dictionnaire chargé");
+    git.nextPull = { conflicts: {}, disk: { [DICT]: JSON.stringify({ fr: ["Typhiv", "Zorglub"] }) } };
     await gitPull(ROOT);
     await until(() => isKnown(ROOT, "fr", "Zorglub"), "mot du collègue connu après la récupération");
     await addWord(ROOT, "fr", "Bidule", "project");
-    expect(JSON.parse(disk.files.get(DICT)!)).toEqual({ fr: ["Bidule", "Typhive", "Zorglub"] });
+    expect(JSON.parse(disk.files.get(DICT)!)).toEqual({ fr: ["Bidule", "Typhiv", "Zorglub"] });
   });
 
-  it("fichier du dictionnaire changé sur le disque sans que Typhive le sache : ajouter ou retirer un mot garde les autres", async () => {
+  it("fichier du dictionnaire changé sur le disque sans que Typhiv le sache : ajouter ou retirer un mot garde les autres", async () => {
     await setup({ "main.typ": "M", [DICT]: JSON.stringify({ fr: ["Alpha"] }) });
     await until(() => isKnown(ROOT, "fr", "Alpha"), "dictionnaire chargé");
     disk.files.set(DICT, JSON.stringify({ fr: ["Alpha", "Bêta"], en: ["Gamma"] }));

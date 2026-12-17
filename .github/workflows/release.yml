@@ -1,4 +1,4 @@
-# Publie les installateurs Typhive (Windows, macOS, Linux) quand on pousse une étiquette « v1.2.3 ».
+# Publie les installateurs Typhiv (Windows, macOS, Linux) quand on pousse une étiquette « v1.2.3 ».
 #   git tag v0.1.0 && git push origin v0.1.0
 # Une version « brouillon » est créée sur GitHub : relisez-la puis cliquez sur « Publish release ».
 #
@@ -117,7 +117,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "Typhive ${{ github.ref_name }}"
+          releaseName: "Typhiv ${{ github.ref_name }}"
           releaseBody: "Téléchargez l'installateur de votre système ci-dessous (Windows : .msi ou .exe, macOS : .dmg, Linux : .AppImage ou .deb)."
           releaseDraft: true
           prerelease: false
@@ -125,3 +125,14 @@ jobs:
           # (l'ancien « uploadUpdaterJson » n'existe pas : il était ignoré, et seul le réglage par défaut faisait le travail).
           includeUpdaterJson: true
           args: ${{ matrix.args }} ${{ hashFiles('updater.conf.json') != '' && '--config updater.conf.json' || '' }}
+      # Paquet du Microsoft Store (non signé : Microsoft le signe). Il n'est PAS mis dans la page des versions, car il ne s'installe
+      # pas d'un double-clic : on le télécharge en bas de la page de cette construction, puis on l'envoie dans Partner Center.
+      - name: Paquet du Microsoft Store
+        if: matrix.platform == 'windows-latest'
+        run: node scripts/store-msix.mjs
+      - uses: actions/upload-artifact@v6
+        if: matrix.platform == 'windows-latest'
+        with:
+          name: paquet-microsoft-store
+          path: target/release/bundle/msix/*.msix
+          if-no-files-found: error

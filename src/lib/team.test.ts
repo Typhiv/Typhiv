@@ -107,6 +107,6 @@ describe("traductions de l'espace Équipe", () => {
     }
     expect(translate("Date invalide : « 31/12 » (attendu : AAAA-MM-JJ).", "en")).toBe("Invalid date: “31/12” (expected: YYYY-MM-DD).");
     expect(translate("Rappel trop long (500 caractères au plus).", "de")).toBe("Erinnerung zu lang (höchstens 500 Zeichen).");
-    expect(translate("GitHub refuse de créer un projet dans l'équipe « labo » : un administrateur de l'équipe doit autoriser les membres à créer des dépôts, ou Typhive doit être autorisé pour cette équipe.", "en")).toContain("team “labo”");
+    expect(translate("GitHub refuse de créer un projet dans l'équipe « labo » : un administrateur de l'équipe doit autoriser les membres à créer des dépôts, ou Typhiv doit être autorisé pour cette équipe.", "en")).toContain("team “labo”");
   });
 });

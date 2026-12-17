@@ -63,7 +63,7 @@ describe("i18n", () => {
       if (k !== "Relations") expect(translate(k, "en"), `EN : ${k}`).not.toBe(k);
       expect(translate(k, "de"), `DE : ${k}`).not.toBe(k);
     }
-    expect(translate("Seuls vos propres dépôts peuvent être supprimés depuis Typhive : « a/b » appartient à un autre compte.", "en")).toContain("belongs to another account");
+    expect(translate("Seuls vos propres dépôts peuvent être supprimés depuis Typhiv : « a/b » appartient à un autre compte.", "en")).toContain("belongs to another account");
     expect(translate("Cette sauvegarde est illisible, le projet n'a pas été modifié (zip).", "de")).toContain("nicht lesbar");
   });
 });

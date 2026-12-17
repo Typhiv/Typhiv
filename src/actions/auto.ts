@@ -1,4 +1,4 @@
-// Ce que Typhive fait tout seul : mode simple de Git, versions automatiques, synchronisation et sauvegardes périodiques.
+// Ce que Typhiv fait tout seul : mode simple de Git, versions automatiques, synchronisation et sauvegardes périodiques.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
 import { api, errMsg } from "../api";
 import { makeSchedule } from "../lib/schedule";
@@ -12,7 +12,7 @@ import { okDespiteErrors, loadConflicts, pushAfterOthers, refreshGit, gitPull, g
 
 // ───────────────────────── Git en mode simple ─────────────────────────
 
-/** Mode simple : Typhive enregistre les versions et les envoie tout seul, toutes les N minutes. */
+/** Mode simple : Typhiv enregistre les versions et les envoie tout seul, toutes les N minutes. */
 export const simpleMode = () => useStore.getState().settings.prefs["gitSimple"] === true;
 export const simpleMinutes = () => { const n = Number(useStore.getState().settings.prefs["gitSimpleMin"] ?? 10); return n > 0 ? n : 10; };
 export const SIMPLE_SUBJECT = "Version automatique";
@@ -32,7 +32,7 @@ async function ensureIdentity(root: string, silent = false): Promise<boolean> {
     if (!silent) ask();
     else if (!warnedIdentity.has(root)) {
       warnedIdentity.add(root);
-      toast("info", "Pour créer des versions automatiquement, Typhive a besoin de votre nom (il apparaît dans l'historique). Rien n'est perdu : vos fichiers restent enregistrés sur l'ordinateur.", { label: "Indiquer mon nom", run: ask });
+      toast("info", "Pour créer des versions automatiquement, Typhiv a besoin de votre nom (il apparaît dans l'historique). Rien n'est perdu : vos fichiers restent enregistrés sur l'ordinateur.", { label: "Indiquer mon nom", run: ask });
     }
     return false;
   }
@@ -45,7 +45,7 @@ const lastSimple = new Map<string, number>();
 /** Projets pour lesquels « pas connecté à GitHub » a déjà été dit pendant cette session (synchronisation automatique). */
 const warnedSignedOut = new Set<string>();
 /** Même phrase que le cœur Rust (git.rs, NOT_SIGNED_IN) : une seule traduction pour les deux. */
-export const NOT_SIGNED_IN = "Vous n'êtes pas connecté à GitHub dans Typhive : connectez-vous pour envoyer et récupérer votre travail. Rien n'est perdu, votre travail reste enregistré sur l'ordinateur.";
+export const NOT_SIGNED_IN = "Vous n'êtes pas connecté à GitHub dans Typhiv : connectez-vous pour envoyer et récupérer votre travail. Rien n'est perdu, votre travail reste enregistré sur l'ordinateur.";
 
 /**
  * Synchronisation en un clic : enregistre les fichiers, crée une version s'il y a des modifications, récupère celles des
@@ -79,7 +79,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
     let made = false;
     if (g.files.length) {
       made = await stageAll(root, !opts.silent, g.files.map((f) => f.path));
-      if (made) await api.gitCommit(root, opts.subject ?? SIMPLE_SUBJECT, "Version enregistrée automatiquement par Typhive.");
+      if (made) await api.gitCommit(root, opts.subject ?? SIMPLE_SUBJECT, "Version enregistrée automatiquement par Typhiv.");
     }
     const online = useStore.getState().online;
     // Personne n'est connecté à GitHub : Git ne pourrait pas envoyer. On garde la version sur l'ordinateur et on le dit simplement.
@@ -144,7 +144,7 @@ export async function setSimpleMode(on: boolean) {
   if (on) {
     // On repart du moment présent : la première synchronisation automatique a lieu après le délai choisi.
     for (const root of useStore.getState().panes) lastSimple.set(root, Date.now());
-    toast("success", t("Mode simple activé : Typhive enregistre et envoie votre travail toutes les {n} minutes.", { n: simpleMinutes() }));
+    toast("success", t("Mode simple activé : Typhiv enregistre et envoie votre travail toutes les {n} minutes.", { n: simpleMinutes() }));
   }
 }
 
@@ -195,7 +195,7 @@ export async function autoVersionTick() {
       if (!g.is_repo || g.in_merge || g.identity_missing || g.files.length === 0) continue;
       if (!(await saveAll(root))) continue;
       if (!(await stageAll(root, false, g.files.map((f) => f.path)))) { lastAuto.set(root, Date.now()); continue; }
-      await api.gitCommit(root, AUTO_VERSION_SUBJECT, "Version enregistrée automatiquement par Typhive.");
+      await api.gitCommit(root, AUTO_VERSION_SUBJECT, "Version enregistrée automatiquement par Typhiv.");
       lastAuto.set(root, Date.now());
       await refreshGit(root);
     } catch { /* conflit, dépôt verrouillé : on réessaiera */ }

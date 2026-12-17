@@ -66,7 +66,7 @@ describe("suivi des opérations Git", () => {
     expect(visibleGitJobs(list, t0 + 5000)).toEqual([{ label: "A", seconds: 5, git: true }]);
     expect(visibleGitJobs(list, t0 + 5300)).toEqual([{ label: "A", seconds: 5, git: true }, { label: "B", seconds: 0, git: false }]);
     expect(activityTitle(visibleGitJobs(list, t0 + 5000))).toBe("Git travaille…");
-    expect(activityTitle(visibleGitJobs(list, t0 + 5300))).toBe("Typhive travaille…");
+    expect(activityTitle(visibleGitJobs(list, t0 + 5300))).toBe("Typhiv travaille…");
   });
 
   it("branché sur les vraies commandes : un téléchargement ou un envoi passe par la fenêtre, une lecture non", async () => {
@@ -94,13 +94,13 @@ describe("suivi des opérations Git", () => {
 });
 
 describe("fenêtre « Git travaille… »", () => {
-  it("export PDF ou modèle (pas Git) : la fenêtre s'intitule « Typhive travaille… »", async () => {
+  it("export PDF ou modèle (pas Git) : la fenêtre s'intitule « Typhiv travaille… »", async () => {
     const p = pending<number>();
     invoke.mockImplementation(() => p.promise);
     const run = api.exportPdf({ root: "C:/p", main: "main.typ", overlay: {} }, "C:/p/these.pdf");
     const since = gitJobs()[0].since;
     const html = show(since + 3000);
-    expect(html).toContain("Typhive travaille…");
+    expect(html).toContain("Typhiv travaille…");
     expect(html).toContain("Export du document en PDF…");
     expect(html).not.toContain("Git travaille");
     p.resolve(12);

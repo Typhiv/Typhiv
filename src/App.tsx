@@ -77,7 +77,7 @@ function AppMain() {
 
   useEffect(() => { void init(); }, []);
 
-  // Retour dans Typhive : un fichier ajouté à la main dans le dossier (image…) apparaît sans rien faire.
+  // Retour dans Typhiv : un fichier ajouté à la main dans le dossier (image…) apparaît sans rien faire.
   useEffect(() => {
     const onFocus = () => refreshTreesOnFocus();
     window.addEventListener("focus", onFocus);

@@ -28,7 +28,7 @@ function contextOf(root: string, path: string, closed: Record<string, string> = 
   };
 }
 
-/** Ce que Typhive sait corriger lui-même pour cette erreur du fichier `path` (rien dans un projet en lecture seule). */
+/** Ce que Typhiv sait corriger lui-même pour cette erreur du fichier `path` (rien dans un projet en lecture seule). */
 export function fixesFor(root: string, path: string, text: string, list: Diag[]): QuickFix[][] {
   if (isReadOnly(root) || text.length > MAX_TEXT || !list.length || !path.endsWith(".typ")) return list.map(() => []);
   const ctx = contextOf(root, path);

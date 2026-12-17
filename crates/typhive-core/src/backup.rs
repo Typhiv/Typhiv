@@ -1,5 +1,5 @@
 //! Sauvegardes locales automatiques (pour travailler sans Git) : les N dernières versions d'un projet,
-//! stockées en zip dans le dossier de données de Typhive.
+//! stockées en zip dans le dossier de données de Typhiv.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};

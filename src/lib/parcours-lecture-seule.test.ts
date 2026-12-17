@@ -80,7 +80,7 @@ describe("ouvrir un projet en lecture seule", () => {
   it("hors ligne ou GitHub en panne : on garde ce qu'on savait, dans les deux sens", async () => {
     await openProjectAt(ROOT);
     await until(() => vi.mocked(api.githubRepoInfo).mock.calls.length > 0, "vérification");
-    useStore.setState({ panes: [], projects: {}, readOnly: {}, teams: null, online: false }); // Typhive relancé sans internet
+    useStore.setState({ panes: [], projects: {}, readOnly: {}, teams: null, online: false }); // Typhiv relancé sans internet
     await openProjectAt(ROOT);
     expect(useStore.getState().readOnly[ROOT]).toBe("labo/guide");
     useStore.setState({ online: true });

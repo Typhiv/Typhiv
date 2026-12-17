@@ -1,5 +1,5 @@
 // Brouillon de l'assistant IA : la question en cours d'écriture survit quand on passe à un autre panneau
-// (Snippets…), à un autre projet, ou qu'on ferme Typhive.
+// (Snippets…), à un autre projet, ou qu'on ferme Typhiv.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

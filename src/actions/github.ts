@@ -26,7 +26,7 @@ export async function verifyGithub(hadAccount: boolean) {
       if (ok) {
         useStore.setState({ user: ok });
         void loadAccounts();
-        toast("info", t("La connexion du compte GitHub « {dead} » a expiré : Typhive utilise maintenant « {ok} ».", { dead: dead ?? "?", ok: ok.login }),
+        toast("info", t("La connexion du compte GitHub « {dead} » a expiré : Typhiv utilise maintenant « {ok} ».", { dead: dead ?? "?", ok: ok.login }),
           { label: "Se reconnecter", run: () => useStore.setState({ modal: { type: "login" } }) });
         return;
       }
@@ -60,7 +60,7 @@ export async function afterLogin() {
 }
 
 /**
- * Plusieurs comptes connectés : à l'ouverture d'un projet, Typhive passe tout seul sur celui qui peut le modifier (ou au
+ * Plusieurs comptes connectés : à l'ouverture d'un projet, Typhiv passe tout seul sur celui qui peut le modifier (ou au
  * moins le lire), et s'en souvient. Sans réponse de GitHub, ou si aucun compte n'y a accès, rien ne change.
  */
 export async function chooseAccount(root: string) {
@@ -73,7 +73,7 @@ export async function chooseAccount(root: string) {
   await switchAccount(best, true);
   if (useStore.getState().user?.login.toLowerCase() !== best.toLowerCase()) return;
   await rememberAccount(root, best);
-  toast("info", t("Ce projet appartient à votre compte « {login} » : Typhive l'utilise maintenant.", { login: best }));
+  toast("info", t("Ce projet appartient à votre compte « {login} » : Typhiv l'utilise maintenant.", { login: best }));
 }
 
 export async function rememberAccount(root: string, login: string | null) {
@@ -90,7 +90,7 @@ export async function switchAccount(login: string, silent = false) {
     if (back) {
       useStore.setState({ user: back });
       await loadAccounts();
-      toast("error", t("La connexion du compte GitHub « {dead} » a expiré : Typhive reste sur « {ok} ». Pour utiliser « {dead} », reconnectez-le.", { dead: login, ok: back.login }),
+      toast("error", t("La connexion du compte GitHub « {dead} » a expiré : Typhiv reste sur « {ok} ». Pour utiliser « {dead} », reconnectez-le.", { dead: login, ok: back.login }),
         { label: "Se reconnecter", run: () => useStore.setState({ modal: { type: "login" } }) });
       return;
     }

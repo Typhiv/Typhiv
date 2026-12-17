@@ -96,7 +96,7 @@ describe("au démarrage", () => {
 describe("fenêtre « Quoi de neuf »", () => {
   it("montre le numéro de chaque version et ses nouveautés, avec un bouton « Compris »", () => {
     const html = renderToStaticMarkup(createElement(WhatsNewModal, { news: NEWS.slice(0, 1) }));
-    expect(html).toContain("Quoi de neuf dans Typhive");
+    expect(html).toContain("Quoi de neuf dans Typhiv");
     expect(html).toContain(`Version ${NEWS[0].version}`);
     for (const item of NEWS[0].items) expect(html).toContain(item.replace(/'/g, "&#x27;"));
     expect(html).toContain("Compris");

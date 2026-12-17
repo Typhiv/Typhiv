@@ -3,7 +3,7 @@ name = "typhive-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Moteur de Typhive : compilation Typst, Git, GitHub, fichiers (sans dépendance à Tauri)"
+description = "Moteur de Typhiv : compilation Typst, Git, GitHub, fichiers (sans dépendance à Tauri)"
 
 [dependencies]
 typst = "0.15.1"

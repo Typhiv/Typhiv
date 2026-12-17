@@ -72,7 +72,7 @@ export function SharePanel({ project }: { project: Project }) {
             <option value="__add">Ajouter un autre compte…</option>
           </select>
         </div>
-        <label className="flex items-center gap-2 text-[12px]" title="À chaque ouverture de ce projet, Typhive passera automatiquement sur ce compte">
+        <label className="flex items-center gap-2 text-[12px]" title="À chaque ouverture de ce projet, Typhiv passera automatiquement sur ce compte">
           <input type="checkbox" checked={projectLogin?.toLowerCase() === user.login.toLowerCase()} onChange={(e) => void rememberAccount(root, e.target.checked ? user.login : null)} />
           Utiliser ce compte pour ce projet
         </label>

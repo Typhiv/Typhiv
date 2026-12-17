@@ -227,6 +227,8 @@ export const api = {
   deleteEntry: (rootPath: string, rel: string, permanent = false) => c<void>("delete_entry", { rootPath, rel, permanent }),
   openInSystem: (rootPath: string, rel: string) => c<void>("open_in_system", { rootPath, rel }),
   renameEntry: (rootPath: string, old: string, newPath: string) => c<string[]>("rename_entry", { rootPath, old, new: newPath }),
+  /** Image ou PDF remplacé par `source` : même nom, même dossier (l'extension suit le format). */
+  replaceFile: (rootPath: string, rel: string, source: string, permanent = false) => c<{ path: string; changed: string[] }>("replace_file", { rootPath, rel, source, permanent }),
   importPaths: (rootPath: string, dest: string, sources: string[]) => c<string[]>("import_paths", { rootPath, dest, sources }),
   getMainFile: (rootPath: string) => c<string | null>("get_main_file", { rootPath }),
   setMainFile: (rootPath: string, rel: string) => c<void>("set_main_file", { rootPath, rel }),

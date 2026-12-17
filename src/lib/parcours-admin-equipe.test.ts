@@ -126,7 +126,7 @@ describe("à l'écran", () => {
     try { return renderToStaticMarkup(createElement(c as Parameters<typeof createElement>[0])); } finally { Object.assign(init, saved); }
   };
   const page = () => html(TeamsPage);
-  it("page de l'équipe : chaque projet dit à quelle sous-équipe il est confié, et les dépôts de Typhive sont expliqués", () => {
+  it("page de l'équipe : chaque projet dit à quelle sous-équipe il est confié, et les dépôts de Typhiv sont expliqués", () => {
     const repo = (name: string) => ({ name, full_name: `labo/${name}`, description: null, can_write: true, can_admin: false, local_path: null, clone_url: "", pushed_at: null, html_url: "" });
     const data = team({ repos: [repo("essai_2"), repo("these")] as never, subteams: [sub("a", { repos: ["Labo/these"] }), sub("b")] });
     useStore.setState({ teams: { teams: [data], fetched_at: null, error: null } as never });
@@ -176,7 +176,7 @@ describe("le bon compte GitHub", () => {
     vi.mocked(api.githubSwitch).mockImplementation(async (l) => acc(l) as never);
     vi.mocked(api.githubAccounts).mockResolvedValue({ active: "ecole", accounts: [acc("perso"), acc("ecole")], over: [] } as never);
   };
-  it("ouvert avec le mauvais compte : Typhive passe sur le bon, le dit, et s'en souvient", async () => {
+  it("ouvert avec le mauvais compte : Typhiv passe sur le bon, le dit, et s'en souvient", async () => {
     open("perso");
     vi.mocked(api.githubBestAccount).mockResolvedValue("ecole");
     await chooseAccount(root);

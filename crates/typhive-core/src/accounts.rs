@@ -109,7 +109,7 @@ impl Store {
     }
 
     // ── durée maximale de connexion (Réglages) ──
-    // Les dates sont à part de accounts.json : une ancienne version de Typhive, qui le réécrit, ne les efface pas.
+    // Les dates sont à part de accounts.json : une ancienne version de Typhiv, qui le réécrit, ne les efface pas.
 
     fn sign_ins(&self) -> std::collections::BTreeMap<String, i64> {
         std::fs::read_to_string(self.dir().join("github-sign-ins.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()

@@ -1,4 +1,4 @@
-// L'IA travaille par étapes : elle demande un outil (lire, chercher, proposer, regarder la page…), Typhive l'exécute et lui
+// L'IA travaille par étapes : elle demande un outil (lire, chercher, proposer, regarder la page…), Typhiv l'exécute et lui
 // rend le résultat, jusqu'à sa réponse. Boucle adaptée de « DBV Typst Editor » (src/ai/agentLoop.js),
 // Copyright (c) 2026 David Bueno Vallejo, licence MIT. Fonctions pures : le modèle et les outils sont donnés par l'appelant.
 
@@ -30,7 +30,7 @@ const LAST_STEP = "Tu as utilisé toutes tes étapes. Réponds maintenant à l'u
  * Suite donnée aux deux rappels. Vu avec NVIDIA (16.12.2026) : bonne liste de corrections, puis « voulez-vous que je les lance ? » ;
  * relancée en pleine réflexion, deux minutes à hésiter (« est-ce que l'utilisateur se plaint ? ») pour UNE correction sur dix.
  */
-const HOW = " Ce message vient de Typhive, pas de l'utilisateur. Ne demande pas la permission : il verra chaque modification et l'acceptera ou la refusera."
+const HOW = " Ce message vient de Typhiv, pas de l'utilisateur. Ne demande pas la permission : il verra chaque modification et l'acceptera ou la refusera."
   + " Ne recommence pas l'analyse : reprends ta liste et mets dans UN SEUL appel toutes les corrections sûres, dans tous les fichiers."
   + " Les fichiers donnés plus haut entre « ===== » sont complets : copie `old` directement depuis eux. Un passage que tu n'y trouves pas se cherche avec search_project."
   + " Ce qui demande un choix ou un calcul incertain : ne le change pas, dis-le dans `message`.";

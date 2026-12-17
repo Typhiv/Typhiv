@@ -1,4 +1,4 @@
-//! Typhive core : tout ce qui n'est pas de l'interface.
+//! Typhiv core : tout ce qui n'est pas de l'interface.
 //! Ce crate ne dépend pas de Tauri, il est donc testable seul (`cargo test -p typhive-core`).
 
 pub mod accounts;

@@ -25,7 +25,7 @@ pub fn init(dir: &Path) {
         log("PLANTAGE", &info.to_string());
         previous(info);
     }));
-    log("INFO", &format!("Démarrage de Typhive {} sur {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
+    log("INFO", &format!("Démarrage de Typhiv {} sur {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
 }
 
 pub fn path() -> Option<PathBuf> {

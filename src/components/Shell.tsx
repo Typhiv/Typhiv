@@ -46,7 +46,7 @@ export function Toasts() {
 
 /**
  * Petite fenêtre « Git travaille… » (en bas, au centre) pendant un téléchargement, un envoi, une publication… qui dure
- * (« Typhive travaille… » pour un export, un modèle, une archive).
+ * (« Typhiv travaille… » pour un export, un modèle, une archive).
  * Elle ne bloque rien : on peut continuer à écrire. Elle disparaît d'elle-même à la fin (le résultat arrive en notification).
  */
 export function GitActivity({ at }: { at?: number }) {
@@ -215,7 +215,7 @@ export function NoticesPanel() {
   return (
     <div className="fixed bottom-10 left-14 z-[65] max-h-[70vh] w-[360px] overflow-auto rounded-lg border border-line bg-pane p-2 shadow-2xl" role="dialog" aria-label="Notifications">
       <div className="flex items-center gap-2 px-2 py-1"><span className="text-[13px] font-semibold">Notifications</span><RefreshBtn className="ml-auto" /><button className="text-dim hover:text-fg" aria-label="Fermer" onClick={() => useStore.setState({ noticesOpen: false })}>✕</button></div>
-      {notices.length === 0 && <div className="px-2 py-3 text-[12px] text-dim">Rien de nouveau. Typhive vérifie les invitations, les nouvelles versions et les fichiers réservés par vos collaborateurs toutes les 2 minutes et chaque fois que vous revenez sur la fenêtre. Ces annonces disparaissent une fois synchronisé. Le bouton « Actualiser » le fait tout de suite.</div>}
+      {notices.length === 0 && <div className="px-2 py-3 text-[12px] text-dim">Rien de nouveau. Typhiv vérifie les invitations, les nouvelles versions et les fichiers réservés par vos collaborateurs toutes les 2 minutes et chaque fois que vous revenez sur la fenêtre. Ces annonces disparaissent une fois synchronisé. Le bouton « Actualiser » le fait tout de suite.</div>}
       {notices.map((n) => (
         <div key={n.id} className="mb-1 rounded bg-raise p-2">
           <div className="text-[12px] font-medium" data-no-i18n>{n.title}</div>
@@ -353,10 +353,10 @@ export function Banners() {
   const [hidden, setHidden] = useState(false);
   return (
     <>
-      {info && !info.git && <div className="bg-bad/15 px-3 py-1.5 text-bad">Git est introuvable : l'historique et le partage sont désactivés. Installez Git puis relancez Typhive.</div>}
+      {info && !info.git && <div className="bg-bad/15 px-3 py-1.5 text-bad">Git est introuvable : l'historique et le partage sont désactivés. Installez Git puis relancez Typhiv.</div>}
       {up && !hidden && (
         <div className="flex items-center gap-2 bg-warn/15 px-3 py-1.5 text-warn">
-          Typst {up.latest} est sorti (vous avez {up.current}). Il sera inclus dans la prochaine mise à jour de Typhive.
+          Typst {up.latest} est sorti (vous avez {up.current}). Il sera inclus dans la prochaine mise à jour de Typhiv.
           <button className="underline" onClick={() => void openExternal(up.url)}>Notes de version</button>
           <button className="ml-auto" onClick={() => setHidden(true)}>✕</button>
         </div>
@@ -401,7 +401,7 @@ export function Welcome() {
   const [tpls, setTpls] = useState<TemplateInfo[]>([]);
   const online = useStore((s) => s.online);
   const load = () => api.templateList().then(setTpls).catch(() => {});
-  // Un projet supprimé (dans l'Explorateur, par exemple) quitte la liste : à l'ouverture de l'accueil, et au retour dans Typhive.
+  // Un projet supprimé (dans l'Explorateur, par exemple) quitte la liste : à l'ouverture de l'accueil, et au retour dans Typhiv.
   useEffect(() => {
     const look = () => void refreshRecent();
     look();
@@ -420,7 +420,7 @@ export function Welcome() {
     <div className="flex-1 overflow-auto p-8">
       <div className="mx-auto w-full max-w-3xl space-y-5">
         <div>
-          <h1 className="text-3xl font-semibold">Typhive</h1>
+          <h1 className="text-3xl font-semibold">Typhiv</h1>
           <p className="mt-1 text-dim">Éditeur Typst local, avec Git et GitHub intégrés. Vos fichiers restent sur votre ordinateur.</p>
         </div>
         <GithubCard />
@@ -487,7 +487,7 @@ export function CommandPalette() {
       { label: "Basculer le thème", run: toggleTheme },
       { label: "Se connecter à GitHub", run: () => useStore.setState({ modal: { type: "login" } }) },
       { label: "Réglages", run: () => useStore.setState({ modal: { type: "settings" } }) },
-      { label: "Quoi de neuf ? (nouveautés de Typhive)", run: showNews },
+      { label: "Quoi de neuf ? (nouveautés de Typhiv)", run: showNews },
     ];
     const pins = pinnedFolders({ [PINNED_PREF]: pinnedRaw });
     pinnedLabels(pins).forEach((name, i) => list.push({ label: t("Ouvrir le dossier épinglé : {name}", { name }), run: () => void openProjectAt(pins[i]!) }));

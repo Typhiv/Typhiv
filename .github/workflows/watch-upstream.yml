@@ -2,7 +2,7 @@
 # Si Typst change : met à jour, lance les tests et ouvre une « pull request » (ou une « issue » si les tests échouent).
 # Si Git change : ouvre une pull request pour republier (MinGit est téléchargé à chaque build).
 # Il suffit ensuite de fusionner la PR puis de pousser une étiquette (git tag v0.2.0 && git push origin v0.2.0) :
-# le workflow « Publier une version » fabrique le .exe, et les utilisateurs reçoivent la mise à jour dans Typhive.
+# le workflow « Publier une version » fabrique le .exe, et les utilisateurs reçoivent la mise à jour dans Typhiv.
 name: Surveiller Typst et Git
 
 on:
@@ -48,7 +48,7 @@ jobs:
             - Git for Windows (MinGit) : ${{ steps.up.outputs.git_version }}
 
             **Après fusion** : poussez une étiquette `vX.Y.Z` pour publier le nouvel installateur ;
-            les utilisateurs recevront la mise à jour automatiquement dans Typhive.
+            les utilisateurs recevront la mise à jour automatiquement dans Typhiv.
       - name: Signaler un échec d'adaptation
         if: steps.up.outputs.typst_new == 'true' && steps.test.outcome == 'failure'
         uses: actions/github-script@v8
@@ -56,4 +56,4 @@ jobs:
           script: |
             const v = "${{ steps.up.outputs.typst_version }}";
             await github.rest.issues.create({ ...context.repo, title: `Typst ${v} : adaptation du code nécessaire`,
-              body: "Une nouvelle version de Typst est sortie mais les tests échouent avec elle (l'API a probablement changé). Typhive reste sur l'ancienne version, sans risque. Voir le journal de l'exécution : " + `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` });
+              body: "Une nouvelle version de Typst est sortie mais les tests échouent avec elle (l'API a probablement changé). Typhiv reste sur l'ancienne version, sans risque. Voir le journal de l'exécution : " + `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` });

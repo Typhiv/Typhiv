@@ -1,4 +1,4 @@
-//! Espace « Équipe » : une équipe Typhive est une organisation GitHub (gratuite). On y retrouve tous les projets de
+//! Espace « Équipe » : une équipe Typhiv est une organisation GitHub (gratuite). On y retrouve tous les projets de
 //! l'équipe, et des rappels internes (« rendre le chapitre 2 vendredi ») que seuls les membres voient.
 //!
 //! Les rappels sont rangés dans un fichier `rappels.json` d'un petit dépôt privé de l'équipe, `typhive-equipe`, créé
@@ -323,7 +323,7 @@ pub fn space_repo(sub: Option<&str>) -> String {
     }
 }
 
-/// Dépôt technique de Typhive (rappels, discussions) : jamais présenté comme un projet.
+/// Dépôt technique de Typhiv (rappels, discussions) : jamais présenté comme un projet.
 pub fn is_space_repo(name: &str) -> bool {
     let n = name.to_lowercase();
     n == TEAM_REPO || n.starts_with(&format!("{TEAM_REPO}-"))
@@ -611,8 +611,8 @@ pub async fn fetch_people(gh: &GitHub, org: &str, slugs: &[String], owner: bool)
 pub async fn ensure_space(gh: &GitHub, org: &str, sub: Option<&str>) -> Result<()> {
     let repo = space_repo(sub);
     let desc = match sub {
-        None => "Rappels et discussions de l'équipe (Typhive)".to_string(),
-        Some(slug) => format!("Rappels et discussions de la sous-équipe {slug} (Typhive)"),
+        None => "Rappels et discussions de l'équipe (Typhiv)".to_string(),
+        Some(slug) => format!("Rappels et discussions de la sous-équipe {slug} (Typhiv)"),
     };
     match gh.create_org_repo(org, &repo, true, &desc, true).await {
         Ok(_) => {

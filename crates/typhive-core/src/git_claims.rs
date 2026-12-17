@@ -108,9 +108,9 @@ impl Git {
             let idx = index.to_string_lossy().into_owned();
             self.plumb(&["update-index", "--add", "--cacheinfo", &format!("100644,{blob},{FILE}")], &[("GIT_INDEX_FILE", &idx)])?;
             let tree = self.plumb(&["write-tree"], &[("GIT_INDEX_FILE", &idx)])?.trim().to_string();
-            let who = if author.trim().is_empty() { "Typhive" } else { author.trim() };
+            let who = if author.trim().is_empty() { "Typhiv" } else { author.trim() };
             let envs = [("GIT_AUTHOR_NAME", who), ("GIT_AUTHOR_EMAIL", "typhive@users.noreply.github.com"), ("GIT_COMMITTER_NAME", who), ("GIT_COMMITTER_EMAIL", "typhive@users.noreply.github.com")];
-            let mut args = vec!["commit-tree".to_string(), tree, "-m".into(), "Typhive : réservations de fichiers".into()];
+            let mut args = vec!["commit-tree".to_string(), tree, "-m".into(), "Typhiv : réservations de fichiers".into()];
             if let Some(p) = parent {
                 args.push("-p".into());
                 args.push(p.clone());

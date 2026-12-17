@@ -1,4 +1,4 @@
-// Fichier ajouté à la main dans le dossier du projet (image collée avec l'explorateur…) : il doit apparaître dans Typhive.
+// Fichier ajouté à la main dans le dossier du projet (image collée avec l'explorateur…) : il doit apparaître dans Typhiv.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installFakeApi, type FakeDisk } from "./fake-api";
 import { refreshTreesOnFocus, reloadFiles } from "../actions";
@@ -26,7 +26,7 @@ describe("relire les fichiers du projet", () => {
     expect(useStore.getState().toasts.at(-1)?.text).toBe("La liste des fichiers était déjà à jour.");
   });
 
-  it("revenir dans Typhive relit tout seul les projets ouverts (pas plus d'une fois toutes les 2 secondes)", async () => {
+  it("revenir dans Typhiv relit tout seul les projets ouverts (pas plus d'une fois toutes les 2 secondes)", async () => {
     disk.files.set("images/photo.jpg", "JPG");
     refreshTreesOnFocus(1_000_000);
     await wait();

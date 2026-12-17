@@ -111,7 +111,7 @@ fn bin() -> std::ffi::OsString {
 }
 
 /// Version de Git (texte de `git --version`) une fois trouvée : le programme n'est plus relancé ensuite.
-/// Tant que Git est introuvable, on réessaie à chaque demande (l'utilisateur peut l'installer pendant que Typhive tourne).
+/// Tant que Git est introuvable, on réessaie à chaque demande (l'utilisateur peut l'installer pendant que Typhiv tourne).
 static VERSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 fn no_window(c: &mut Command) {
@@ -270,7 +270,7 @@ impl Git {
             if let Some((maj, min)) = git_version() {
                 if (maj, min) < (2, 31) {
                     return Err(Error::Git(format!(
-                        "Votre version de Git ({maj}.{min}) est trop ancienne pour se connecter à GitHub depuis Typhive : installez Git 2.31 ou plus récent."
+                        "Votre version de Git ({maj}.{min}) est trop ancienne pour se connecter à GitHub depuis Typhiv : installez Git 2.31 ou plus récent."
                     )));
                 }
             }
@@ -883,13 +883,13 @@ struct Rule {
     friendly: &'static str,
 }
 
-/// Message quand personne n'est connecté à GitHub dans Typhive (repris tel quel par l'interface).
-pub const NOT_SIGNED_IN: &str = "Vous n'êtes pas connecté à GitHub dans Typhive : connectez-vous pour envoyer et récupérer votre travail. Rien n'est perdu, votre travail reste enregistré sur l'ordinateur.";
+/// Message quand personne n'est connecté à GitHub dans Typhiv (repris tel quel par l'interface).
+pub const NOT_SIGNED_IN: &str = "Vous n'êtes pas connecté à GitHub dans Typhiv : connectez-vous pour envoyer et récupérer votre travail. Rien n'est perdu, votre travail reste enregistré sur l'ordinateur.";
 
 /// Les règles sont essayées dans l'ordre : les plus précises d'abord.
 const RULES: &[Rule] = &[
     Rule { any: &["dubious ownership"], not: &[], friendly: "Git refuse ce dossier car il appartient à un autre utilisateur de l'ordinateur." },
-    // Aucun accès GitHub n'a été donné à Git (personne n'est connecté dans Typhive) : Git a voulu demander un identifiant.
+    // Aucun accès GitHub n'a été donné à Git (personne n'est connecté dans Typhiv) : Git a voulu demander un identifiant.
     Rule { any: &["Cannot prompt", "user interactivity has been disabled", "could not read Username", "could not read Password", "terminal prompts disabled"],
         not: &[], friendly: NOT_SIGNED_IN },
     Rule { any: &["Invalid username or password", "Authentication failed", "Authentication required", "Bad credentials", "Permission denied (publickey)",
@@ -911,7 +911,7 @@ const RULES: &[Rule] = &[
     Rule { any: &["remote rejected", "pre-receive hook declined", "hook declined", "failed to push some refs"], not: &[],
         friendly: "GitHub a refusé l'envoi à cause d'une règle du dépôt en ligne (voir le détail technique ci-dessous pour la raison exacte)." },
     Rule { any: &["divergent branches", "Need to specify how to reconcile", "Not possible to fast-forward"], not: &[], friendly: "Votre copie et celle de GitHub ont toutes deux changé : cliquez sur « Récupérer » pour les fusionner." },
-    Rule { any: &["Automatic merge failed", "CONFLICT ("], not: &[], friendly: "Deux versions modifient les mêmes lignes : résolvez le conflit (Typhive affiche les deux versions côte à côte)." },
+    Rule { any: &["Automatic merge failed", "CONFLICT ("], not: &[], friendly: "Deux versions modifient les mêmes lignes : résolvez le conflit (Typhiv affiche les deux versions côte à côte)." },
     Rule { any: &["unrelated histories"], not: &[], friendly: "Ce dossier et le dépôt distant n'ont pas d'historique commun : ils ne peuvent pas être fusionnés tels quels." },
     Rule { any: &["would be overwritten", "Your local changes"], not: &[], friendly: "Des modifications non enregistrées empêchent cette action : enregistrez une version (ou annulez les modifications) puis réessayez." },
     Rule { any: &["Please tell me who you are", "unable to auto-detect email", "empty ident name"], not: &[], friendly: "Votre nom et votre adresse e-mail ne sont pas encore configurés : renseignez-les dans le panneau Git." },
@@ -925,7 +925,7 @@ const RULES: &[Rule] = &[
         friendly: "GitHub rencontre un problème temporaire (ou la connexion a été coupée) : réessayez dans un instant." },
     Rule { any: &["not a git repository"], not: &[], friendly: "Ce dossier n'est pas suivi par Git : initialisez Git d'abord." },
     Rule { any: &["nothing to commit", "no changes added to commit"], not: &[], friendly: "Il n'y a rien à enregistrer : aucun fichier n'a changé." },
-    Rule { any: &["index.lock", ".lock': File exists"], not: &[], friendly: "Un autre programme utilise ce dépôt Git en ce moment, ou un verrou est resté après une coupure. Réessayez dans quelques minutes : Typhive enlève tout seul un verrou oublié depuis plus de 10 minutes." },
+    Rule { any: &["index.lock", ".lock': File exists"], not: &[], friendly: "Un autre programme utilise ce dépôt Git en ce moment, ou un verrou est resté après une coupure. Réessayez dans quelques minutes : Typhiv enlève tout seul un verrou oublié depuis plus de 10 minutes." },
 ];
 
 /// Texte brut de Git → message clair en français. Le texte d'origine de Git est conservé après `\n--\n`
@@ -1073,7 +1073,7 @@ mod tests {
 
     #[test]
     fn missing_sign_in_says_so_plainly() {
-        // Ce que Git écrit quand Typhive ne lui a donné aucun accès GitHub (personne n'est connecté).
+        // Ce que Git écrit quand Typhiv ne lui a donné aucun accès GitHub (personne n'est connecté).
         let raw = "Cannot prompt because user interactivity has been disabled.\nfatal: could not read Username for 'https://github.com': terminal prompts disabled\n";
         let e = clean_error(raw);
         let (main, detail) = e.split_once("\n--\n").expect("détail conservé");

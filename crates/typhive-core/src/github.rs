@@ -70,7 +70,7 @@ pub struct RepoPermissions {
     pub pull: bool,
 }
 
-/// Organisation GitHub (une « équipe » dans Typhive).
+/// Organisation GitHub (une « équipe » dans Typhiv).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Org {
     pub login: String,
@@ -436,7 +436,7 @@ impl GitHub {
         let r = self.req(reqwest::Method::POST, &format!("/orgs/{org}/repos")).json(&body).send().await?;
         if r.status().as_u16() == 403 {
             return Err(Error::GitHub(format!(
-                "GitHub refuse de créer un projet dans l'équipe « {org} » : un administrateur de l'équipe doit autoriser les membres à créer des dépôts, ou Typhive doit être autorisé pour cette équipe."
+                "GitHub refuse de créer un projet dans l'équipe « {org} » : un administrateur de l'équipe doit autoriser les membres à créer des dépôts, ou Typhiv doit être autorisé pour cette équipe."
             )));
         }
         Ok(check(r).await?.json().await?)
@@ -816,7 +816,7 @@ impl GitHub {
         // Garde-fou côté moteur (et pas seulement dans l'interface) : seuls les dépôts du compte connecté peuvent être supprimés.
         let me = self.user().await?;
         if !me.login.eq_ignore_ascii_case(owner) {
-            return Err(Error::GitHub(format!("Seuls vos propres dépôts peuvent être supprimés depuis Typhive : « {owner}/{repo} » appartient à un autre compte.")));
+            return Err(Error::GitHub(format!("Seuls vos propres dépôts peuvent être supprimés depuis Typhiv : « {owner}/{repo} » appartient à un autre compte.")));
         }
         let r = self.req(reqwest::Method::DELETE, &format!("/repos/{owner}/{repo}")).send().await?;
         if r.status().as_u16() == 403 {

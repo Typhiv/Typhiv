@@ -43,7 +43,7 @@ pub(crate) fn account_token(store: &Store, login: &str) -> Option<String> {
     keyring_token(login).or_else(|| store.load_account_token_file(login))
 }
 
-/// Clé de renouvellement d'un compte : dans le trousseau, à part du jeton (une ancienne version de Typhive, qui ne la
+/// Clé de renouvellement d'un compte : dans le trousseau, à part du jeton (une ancienne version de Typhiv, qui ne la
 /// connaît pas, continue ainsi de lire le jeton).
 fn renewal_entry(login: &str) -> Option<keyring::Entry> {
     keyring::Entry::new(KEYRING_SERVICE, &format!("{KEYRING_USER}-renewal:{}", login.to_ascii_lowercase())).ok()

@@ -95,22 +95,22 @@ describe("liste des équipes", () => {
 
 describe("ouvrir un projet de l'équipe", () => {
   it("déjà sur l'ordinateur : il s'ouvre directement, sans téléchargement", async () => {
-    await openTeamProject(repo("memoire", { local_path: "C:/Docs/Typhive/memoire" }));
-    expect(vi.mocked(api.openProject).mock.calls[0]![0]).toBe("C:/Docs/Typhive/memoire");
+    await openTeamProject(repo("memoire", { local_path: "C:/Docs/Typhiv/memoire" }));
+    expect(vi.mocked(api.openProject).mock.calls[0]![0]).toBe("C:/Docs/Typhiv/memoire");
     expect(api.teamClone).not.toHaveBeenCalled();
   });
 
   it("pas encore sur l'ordinateur : téléchargé en un clic puis ouvert, et noté comme présent", async () => {
     useStore.setState({ teams: out([team()]) });
     vi.mocked(api.teamList).mockResolvedValue(out([team()]) as never);
-    vi.mocked(api.teamClone).mockImplementation(async () => { await sleep(10); return "C:/Docs/Typhive/memoire"; });
+    vi.mocked(api.teamClone).mockImplementation(async () => { await sleep(10); return "C:/Docs/Typhiv/memoire"; });
     const p = openTeamProject(repo("memoire"));
     await until(() => toasts().some((x) => x.includes("Téléchargement de « memoire »")), "message d'attente");
     await p;
     expect(vi.mocked(api.teamClone).mock.calls).toEqual([["https://github.com/labo/memoire.git", "memoire"]]);
-    expect(vi.mocked(api.openProject).mock.calls[0]![0]).toBe("C:/Docs/Typhive/memoire");
+    expect(vi.mocked(api.openProject).mock.calls[0]![0]).toBe("C:/Docs/Typhiv/memoire");
     expect(toasts().some((x) => x.includes("Téléchargement"))).toBe(false);
-    await until(() => useStore.getState().teams!.teams[0]!.repos[0]!.local_path === "C:/Docs/Typhive/memoire", "projet noté comme présent");
+    await until(() => useStore.getState().teams!.teams[0]!.repos[0]!.local_path === "C:/Docs/Typhiv/memoire", "projet noté comme présent");
   });
 
   it("téléchargement impossible : message clair, rien n'est ouvert", async () => {
@@ -132,8 +132,8 @@ describe("créer un projet dans l'équipe", () => {
   it("le projet est envoyé dans l'équipe, en privé, sous un nom accepté par GitHub", async () => {
     vi.mocked(api.githubPublish).mockResolvedValue({ repo: { name: "x", full_name: "labo/x", private: true, html_url: "", clone_url: "", description: null }, pushed: true, note: null } as never);
     vi.mocked(api.teamList).mockResolvedValue(out([team()]) as never);
-    expect(await publishToTeam("C:/Docs/Typhive/Mémoire final", "labo", "Mémoire final")).toBe(true);
-    expect(vi.mocked(api.githubPublish).mock.calls).toEqual([["C:/Docs/Typhive/Mémoire final", "Memoire-final", true, "", "labo", null]]);
+    expect(await publishToTeam("C:/Docs/Typhiv/Mémoire final", "labo", "Mémoire final")).toBe(true);
+    expect(vi.mocked(api.githubPublish).mock.calls).toEqual([["C:/Docs/Typhiv/Mémoire final", "Memoire-final", true, "", "labo", null]]);
     expect(toasts()).toEqual(["success: Projet créé dans l'équipe « labo » : tous ses membres le voient."]);
   });
 

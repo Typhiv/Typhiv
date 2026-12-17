@@ -10,7 +10,7 @@ import { topicKey } from "./discussions";
 
 const KEY = "typhive-team-outbox:camille";
 
-// Le stockage de l'ordinateur (celui de la fenêtre de Typhive) : Node récent en a un ; sinon on en installe un en mémoire.
+// Le stockage de l'ordinateur (celui de la fenêtre de Typhiv) : Node récent en a un ; sinon on en installe un en mémoire.
 beforeAll(() => {
   if (typeof globalThis.localStorage?.getItem === "function") return;
   const mem = new Map<string, string>();
@@ -92,7 +92,7 @@ afterEach(async () => {
   useStore.setState({ toasts: [], user: null, teams: null, outbox: [], online: true });
 });
 
-/** Simule une fermeture puis réouverture de Typhive : la mémoire est vidée, seule la copie sur l'ordinateur reste. */
+/** Simule une fermeture puis réouverture de Typhiv : la mémoire est vidée, seule la copie sur l'ordinateur reste. */
 async function restart() {
   useStore.setState({ user: null, outbox: [], online: false });
   await sendOutbox();
@@ -130,7 +130,7 @@ describe("hors ligne, puis retour d'internet", () => {
     expect(toasts().at(-1)).toBe("success: 5 envoi(s) gardé(s) hors ligne sont partis vers l'équipe.");
   });
 
-  it("la boîte survit à la fermeture de Typhive, puis part au retour d'internet", async () => {
+  it("la boîte survit à la fermeture de Typhiv, puis part au retour d'internet", async () => {
     useStore.setState({ online: false });
     await changeReminder("labo", null, { kind: "add", text: "Ne pas oublier", due: null, project: null });
     await startTopic("labo", null, "Réunion", "");
@@ -154,7 +154,7 @@ describe("hors ligne, puis retour d'internet", () => {
     expect(gh.reminders.map((r) => r.text)).toEqual(["De Camille"]);
   });
 
-  it("le retour d'internet signalé par Windows déclenche l'envoi (comme au démarrage de Typhive)", async () => {
+  it("le retour d'internet signalé par Windows déclenche l'envoi (comme au démarrage de Typhiv)", async () => {
     useStore.setState({ online: false });
     await changeReminder("labo", null, { kind: "add", text: "Tout seul", due: null, project: null });
     useStore.setState({ online: true });

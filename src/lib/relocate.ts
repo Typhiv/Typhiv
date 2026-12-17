@@ -1,4 +1,4 @@
-// Un projet a changé de dossier (renommé ou déplacé) : tout ce que Typhive retient à son sujet doit suivre. Les réglages
+// Un projet a changé de dossier (renommé ou déplacé) : tout ce que Typhiv retient à son sujet doit suivre. Les réglages
 // contiennent des chemins à plusieurs endroits (récents, épinglés, compte du projet, orthographe…) : on remplace le
 // chemin partout où il apparaît, pour qu'un futur réglage suive aussi sans y penser. Sans effet de bord, testé seul.
 import { pathKey } from "./pinned";

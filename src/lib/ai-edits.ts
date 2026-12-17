@@ -292,7 +292,7 @@ export function upsideDown(text: string, e: AiEdit): "swapped" | "useless" | "un
 
 /**
  * Blocs « ancien / nouveau » qui font passer un fichier de `before` à `after` : un par groupe de lignes changées (elles restent
- * à leur place : les corrections de Typhive n'ajoutent presque jamais de ligne), chacun assez long pour n'exister qu'une fois.
+ * à leur place : les corrections de Typhiv n'ajoutent presque jamais de ligne), chacun assez long pour n'exister qu'une fois.
  */
 export function changeBlocks(file: string, before: string, after: string, why: string): string {
   const a = before.split("\n"), b = after.split("\n");
@@ -437,7 +437,7 @@ export function removeEdits(src: string, indexes: number[]): string {
   return (out + src.slice(last)).replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Ce que Typhive a corrigé dans une réponse : modification déplacée vers le bon fichier, ou passage retrouvé à peu près. */
+/** Ce que Typhiv a corrigé dans une réponse : modification déplacée vers le bon fichier, ou passage retrouvé à peu près. */
 export interface EditFix { edit: number; kind: "moved" | "approx" | "reversed" | "swapped"; from?: string }
 
 /**

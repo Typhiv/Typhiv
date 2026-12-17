@@ -1,5 +1,5 @@
-// « Corrige mon bug » : Typhive cherche d'abord seul (aussitôt, rien n'est envoyé), puis l'IA en UNE réponse, les étapes en dernier.
-// Et ce qui a figé Typhive en décembre 2026 : fenêtre de fichiers qui ne s'ouvre pas, moteur qui ne répond plus.
+// « Corrige mon bug » : Typhiv cherche d'abord seul (aussitôt, rien n'est envoyé), puis l'IA en UNE réponse, les étapes en dernier.
+// Et ce qui a figé Typhiv en décembre 2026 : fenêtre de fichiers qui ne s'ouvre pas, moteur qui ne répond plus.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gitCommit, leaveProjectDetailed, openProjectAt, requestCompile, saveAll, setBuffer } from "../actions";
 import { LEAVE_WAIT_MS } from "../actions/projects";
@@ -102,7 +102,7 @@ describe("corriger un bug", () => {
     vi.mocked(api.aiChat).mockResolvedValue("Quelle figure ?");
     askAi(ROOT, "corrige mon bug", { debug: true });
     await answered();
-    expect(api.aiChat).toHaveBeenCalled(); // pas de « \@ » proposé par Typhive
+    expect(api.aiChat).toHaveBeenCalled(); // pas de « \@ » proposé par Typhiv
   });
 
   it("une question, ou une autre demande, va toujours à l'IA", () => {
@@ -114,7 +114,7 @@ describe("corriger un bug", () => {
     for (const q of ["corrige l'orthographe", "pourquoi ce bug ?", "ajoute un tableau et corrige l'erreur", "c'est quoi une erreur ?"]) expect(isFixRequest(q, false), q).toBe(false);
   });
 
-  it("blocs de Typhive : toujours applicables, même avec des lignes en double, ajoutées ou au début", () => {
+  it("blocs de Typhiv : toujours applicables, même avec des lignes en double, ajoutées ou au début", () => {
     const cases: [string, string][] = [
       ["a\nx\nb\nx\nc", "a\nx\nb\ny\nc"], ["x\nx\nx", "x\ny\nx"], ["a\nb", "a\nn\nb"], ["a\nb", "#set\na\nb"], ["a\n\nb\n", "a\n\nb\n```\n"], ["a\nb\nc\nd\ne", "A\nb\nc\nd\nE"], ["seul", "autre"],
     ];

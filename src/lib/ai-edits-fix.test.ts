@@ -195,7 +195,7 @@ describe("dans le panneau", () => {
       "Ta modification de « {file} » est à l'envers : le nouveau texte est au-dessus de ======= et rien en dessous. Refais-la : au-dessus, le passage ACTUEL à remplacer, recopié exactement depuis le fichier ; en dessous, le nouveau texte.",
       "Pourquoi :", "L'IA n'a pas expliqué cette modification.", "Lui demander pourquoi",
       "Explique en une ou deux phrases simples pourquoi tu proposes la modification de « {file} » (« {quote} »), sans refaire de bloc.",
-      "≈ L'IA avait mal recopié le passage : Typhive a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.",
+      "≈ L'IA avait mal recopié le passage : Typhiv a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.",
       "Pas appliquée : le passage que l'IA veut remplacer n'existe pas tel quel dans ce fichier (elle l'a mal recopié, ou le fichier a changé). Votre fichier n'a pas été touché : demandez-lui de la refaire, ou insérez le nouveau texte vous-même.",
     ]) { expect(EN[k], k).toBeTruthy(); expect(DE[k], k).toBeTruthy(); }
   });

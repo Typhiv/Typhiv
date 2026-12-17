@@ -54,7 +54,7 @@ export function NoTeam({ error }: { error: string | null }) {
       <div className="flex flex-wrap gap-2">
         <Btn kind="primary" onClick={() => void openExternal(CREATE_TEAM_URL)}>Créer une équipe sur GitHub…</Btn>
       </div>
-      <p className="text-[11px] text-dim">Votre équipe existe mais n'apparaît pas ? Déconnectez-vous puis reconnectez-vous une fois à GitHub : Typhive demande maintenant le droit de voir vos équipes.</p>
+      <p className="text-[11px] text-dim">Votre équipe existe mais n'apparaît pas ? Déconnectez-vous puis reconnectez-vous une fois à GitHub : Typhiv demande maintenant le droit de voir vos équipes.</p>
     </div>
   );
 }
@@ -151,7 +151,7 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
         <div className="text-[12px] text-dim">
           {space.sub
             ? "Aucun projet confié à cette sous-équipe pour le moment. Créez-en un ci-dessous."
-            : "Aucun projet visible pour le moment. Créez-en un ci-dessous. Si l'équipe a déjà des projets, un administrateur doit peut-être autoriser Typhive dans les réglages de l'équipe sur GitHub (« Third-party access »)."}
+            : "Aucun projet visible pour le moment. Créez-en un ci-dessous. Si l'équipe a déjà des projets, un administrateur doit peut-être autoriser Typhiv dans les réglages de l'équipe sur GitHub (« Third-party access »)."}
         </div>
       ) : (
         space.repos.map((r) => <RepoRow key={r.full_name} repo={r} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />)
@@ -163,7 +163,7 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
         {sub && <GiveProject team={team} sub={sub} />}
       </div>
       {!space.sub && (
-        <p className="mt-2 text-[11px] text-dim">Sur GitHub, vous verrez aussi des dépôts nommés « typhive-equipe » : ce ne sont pas des projets. Typhive y range les rappels, les discussions et les modèles de l'équipe. Ne les supprimez pas.</p>
+        <p className="mt-2 text-[11px] text-dim">Sur GitHub, vous verrez aussi des dépôts nommés « typhive-equipe » : ce ne sont pas des projets. Typhiv y range les rappels, les discussions et les modèles de l'équipe. Ne les supprimez pas.</p>
       )}
       {readOnly && (
         <p className="mt-2 text-[11px] text-dim">

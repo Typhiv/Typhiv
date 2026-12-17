@@ -83,7 +83,7 @@ export function CommentsPanel({ project }: { project: Project }) {
         {editNames === null ? (
           <div className="flex items-center gap-1">
             <span className="min-w-0 flex-1">
-              🔔 Typhive vous prévient quand un commentaire vous vise :{" "}
+              🔔 Typhiv vous prévient quand un commentaire vous vise :{" "}
               <span className="font-mono text-fg" data-no-i18n>{names.length ? names.map((n) => "@" + n).join(", ") : "—"}</span>
             </span>
             <button className="shrink-0 underline hover:text-fg" onClick={() => setEditNames(((Array.isArray(namesRaw) ? namesRaw : []) as string[]).join(", "))}>Mes pseudos…</button>

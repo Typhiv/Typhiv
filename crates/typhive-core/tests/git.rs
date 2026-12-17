@@ -496,7 +496,7 @@ fn restore_version_refuses_to_overwrite_untracked_files() {
     assert_eq!(std::fs::read_to_string(r.join("notes.typ")).unwrap(), "MES NOTES PRECIEUSES non enregistrées");
 }
 
-/// §4 : un `.git/config` piégé n'exécute rien (core.fsmonitor est neutralisé pour toutes les commandes de Typhive).
+/// §4 : un `.git/config` piégé n'exécute rien (core.fsmonitor est neutralisé pour toutes les commandes de Typhiv).
 #[cfg(unix)]
 #[test]
 fn hostile_fsmonitor_in_git_config_is_not_run() {
@@ -516,7 +516,7 @@ fn hostile_fsmonitor_in_git_config_is_not_run() {
     let st = g.status().unwrap();
     assert!(st.is_repo);
     g.stage_all().unwrap();
-    assert!(!marker.exists(), "Typhive a exécuté le programme du .git/config piégé");
+    assert!(!marker.exists(), "Typhiv a exécuté le programme du .git/config piégé");
     if !control {
         eprintln!("(cette version de Git n'exécute pas fsmonitor : le contrôle n'a rien prouvé ici)");
     }

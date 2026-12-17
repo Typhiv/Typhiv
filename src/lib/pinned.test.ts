@@ -188,17 +188,17 @@ describe("fichiers épinglés dans l'interface", () => {
     expect(useStore.getState().home).toBe(false);
   });
 
-  it("fichier disparu en dehors de Typhive : message clair et bouton pour le désépingler", async () => {
+  it("fichier disparu en dehors de Typhiv : message clair et bouton pour le désépingler", async () => {
     await togglePinFile(ROOT, "ancien.typ");
     await openPinnedFile(filePins()[0]!);
     const tt = useStore.getState().toasts.at(-1)!;
     expect(tt.kind).toBe("error");
-    expect(tt.text).toBe("« ancien.typ » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhive ?).");
+    expect(tt.text).toBe("« ancien.typ » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhiv ?).");
     tt.action!.run();
     await until(() => filePins().length === 0, "désépinglé");
   });
 
-  it("déplacé dans Typhive : l'épingle suit ; supprimé : elle disparaît", async () => {
+  it("déplacé dans Typhiv : l'épingle suit ; supprimé : elle disparaît", async () => {
     await openProjectAt(ROOT, 0, { remember: false });
     await until(() => !!getProject(ROOT)?.tree.length, "arbre chargé");
     await togglePinFile(ROOT, "chap/intro.typ");
@@ -210,7 +210,7 @@ describe("fichiers épinglés dans l'interface", () => {
   });
 
   it("textes traduits en anglais et en allemand", () => {
-    for (const k of ["Fichiers épinglés", "📌 Épingler le fichier ouvert ({name})", "Désépingler le fichier ouvert ({name})", "Ouvrir le fichier épinglé : {name} ({project})", "« {f} » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhive ?)."]) {
+    for (const k of ["Fichiers épinglés", "📌 Épingler le fichier ouvert ({name})", "Désépingler le fichier ouvert ({name})", "Ouvrir le fichier épinglé : {name} ({project})", "« {f} » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhiv ?)."]) {
       expect(translate(k, "en"), `EN : ${k}`).not.toBe(k);
       expect(translate(k, "de"), `DE : ${k}`).not.toBe(k);
     }

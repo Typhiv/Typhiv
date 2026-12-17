@@ -6,11 +6,11 @@ import { Btn } from "./ui";
 interface Step { target?: string; title: string; text: string }
 
 const STEPS: Step[] = [
-  { title: "Bienvenue dans Typhive", text: "Un éditeur Typst gratuit qui fonctionne sur votre ordinateur, même sans Internet. Cette visite de 30 secondes montre les endroits importants." },
+  { title: "Bienvenue dans Typhiv", text: "Un éditeur Typst gratuit qui fonctionne sur votre ordinateur, même sans Internet. Cette visite de 30 secondes montre les endroits importants." },
   { target: "files", title: "Vos fichiers", text: "La barre de gauche donne accès aux fichiers, à la recherche, aux snippets (morceaux de code prêts à l'emploi), aux symboles, à la bibliographie, aux commentaires et à l'orthographe." },
   { target: "editor", title: "L'éditeur", text: "Écrivez ici. Tapez le début d'un snippet puis Tab pour l'insérer. Les erreurs sont soulignées et expliquées en français." },
   { target: "preview", title: "L'aperçu en direct", text: "Le document se met à jour pendant que vous tapez. Cliquez dans l'aperçu pour retrouver l'endroit correspondant dans le code." },
-  { target: "git", title: "Versions (Git)", text: "Enregistrez des versions de votre travail, comparez-les, revenez en arrière. Typhive s'occupe de Git pour vous." },
+  { target: "git", title: "Versions (Git)", text: "Enregistrez des versions de votre travail, comparez-les, revenez en arrière. Typhiv s'occupe de Git pour vous." },
   { target: "share", title: "Partager et collaborer", text: "Publiez le projet sur GitHub et invitez des collaborateurs. Vous pouvez travailler seul : le mode local est dans les réglages." },
   { target: "bell", title: "Notifications", text: "Vous voyez ici les invitations reçues et les nouvelles versions ajoutées par vos collaborateurs." },
   { target: "settings", title: "Réglages et aide", text: "Langue, raccourcis, orthographe, sauvegardes… La touche F1 ouvre l'aide à tout moment, et vous pouvez relancer cette visite depuis l'aide." },

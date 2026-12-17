@@ -54,7 +54,7 @@ pub struct AgentStep {
 
 /// Début d'un résultat d'outil qui a échoué (même texte dans src/lib/ai-agent.ts).
 pub const FAILED: &str = "erreur : ";
-/// Numéro donné par Typhive à un appel que le service n'a pas numéroté.
+/// Numéro donné par Typhiv à un appel que le service n'a pas numéroté.
 const NO_ID: &str = "appel_";
 
 enum Group<'a> {
@@ -335,7 +335,7 @@ pub fn agent_context(root: &Path, joined: &[String], readable: &[String], overri
     };
     list("Autres fichiers, à lire avec read_file si la demande les concerne", &can);
     list("Images et autres fichiers du projet (utilisables par leur chemin)", &other);
-    list("Fichiers que l'utilisateur n'a PAS encore permis de lire (s'il en faut vraiment un, appelle read_file : Typhive lui demande l'accès)", &closed);
+    list("Fichiers que l'utilisateur n'a PAS encore permis de lire (s'il en faut vraiment un, appelle read_file : Typhiv lui demande l'accès)", &closed);
     out
 }
 
@@ -344,7 +344,7 @@ Tu travailles avec des outils. Avant de répondre, va chercher toi-même ce qui 
 - Lis (read_file) ou cherche (search_project) dans le projet au lieu de deviner. Ne lis que ce qui sert à la demande.\n\
 - Avant d'écrire autre chose que du texte simple (tableau, figure, fonction, mise en page, données…), lis le chapitre utile de typst_guide : \
 ses exemples compilent tels quels, pars d'eux.\n\
-- L'utilisateur parle d'une ancienne version, ou veut retrouver un texte supprimé : list_versions puis read_version. Typhive lui demande l'accès si besoin. \
+- L'utilisateur parle d'une ancienne version, ou veut retrouver un texte supprimé : list_versions puis read_version. Typhiv lui demande l'accès si besoin. \
 S'il refuse un accès, n'insiste pas : continue sans, et dis ce qui te manque.\n\
 - Pas sûr d'une fonction, d'un paramètre ou de son nom : vérifie avec typst_docs (documentation de la version exacte de Typst installée).\n\
 - Pour citer une source ou une étiquette, utilise seulement ce que list_references renvoie.\n\

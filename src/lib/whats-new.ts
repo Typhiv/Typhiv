@@ -6,6 +6,11 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.4.0", items: [
+    "Typhive s'appelle maintenant Typhiv, sans « e ». Vos projets, vos réglages et votre connexion GitHub ne changent pas.",
+    "Si vous aviez épinglé l'application à la barre des tâches de Windows, épinglez-la de nouveau.",
+    "Image ou PDF ouvert : le bouton « Remplacer… » met un autre fichier à sa place, avec le même nom. Votre document continue de marcher.",
+  ] },
   { version: "0.3.9", items: [
     "Assistant IA : sa réponse et sa réflexion s'affichent en direct, avec un bouton pour l'arrêter.",
     "Assistant IA : un PDF annoté peut être joint, et l'IA lit aussi ses commentaires. Elle propose en une fois toutes les corrections sûres, et dit ce qu'elle n'a pas fait.",
@@ -18,19 +23,19 @@ export const NEWS: News[] = [
     "Fermer un projet est plus rapide.",
   ] },
   { version: "0.3.8", items: [
-    "Assistant IA : s'il annonce une modification sans la proposer vraiment, Typhive le relance avec plus de réflexion ; s'il ne propose toujours rien, c'est dit clairement.",
-    "Assistant IA : une erreur simple (étiquette mal écrite, parenthèse oubliée…) est d'abord cherchée par Typhive lui-même, sans internet et presque aussitôt ; l'IA n'est appelée que s'il ne trouve pas.",
-    "Joindre un fichier, ouvrir un dossier ou exporter : si Windows refuse d'ouvrir sa fenêtre, Typhive réessaie puis vous le dit, au lieu de ne rien faire.",
-    "Bouton Accueil : il répond même si un enregistrement ou Git reste bloqué (Typhive demande alors avant de fermer le projet).",
+    "Assistant IA : s'il annonce une modification sans la proposer vraiment, Typhiv le relance avec plus de réflexion ; s'il ne propose toujours rien, c'est dit clairement.",
+    "Assistant IA : une erreur simple (étiquette mal écrite, parenthèse oubliée…) est d'abord cherchée par Typhiv lui-même, sans internet et presque aussitôt ; l'IA n'est appelée que s'il ne trouve pas.",
+    "Joindre un fichier, ouvrir un dossier ou exporter : si Windows refuse d'ouvrir sa fenêtre, Typhiv réessaie puis vous le dit, au lieu de ne rien faire.",
+    "Bouton Accueil : il répond même si un enregistrement ou Git reste bloqué (Typhiv demande alors avant de fermer le projet).",
     "Assistant IA beaucoup plus rapide pour corriger, reformuler, raccourcir ou traduire un texte : une seule réponse au lieu d'une suite d'étapes. Le temps passé s'affiche pendant qu'il réfléchit, puis sous la réponse.",
-    "Assistant IA : chaque proposition est compilée avant de vous être montrée. Si elle ne compile pas, l'IA la corrige (1 fois pour une demande courte, jusqu'à 3 fois sinon) ; ce qui ne compile toujours pas est écarté, et Typhive vous dit pourquoi.",
-    "Assistant IA : si le service tarde à répondre (fréquent avec les offres gratuites), Typhive vous le dit et vous pouvez changer de modèle. La liste des modèles ne montre plus que ceux qui savent discuter.",
+    "Assistant IA : chaque proposition est compilée avant de vous être montrée. Si elle ne compile pas, l'IA la corrige (1 fois pour une demande courte, jusqu'à 3 fois sinon) ; ce qui ne compile toujours pas est écarté, et Typhiv vous dit pourquoi.",
+    "Assistant IA : si le service tarde à répondre (fréquent avec les offres gratuites), Typhiv vous le dit et vous pouvez changer de modèle. La liste des modèles ne montre plus que ceux qui savent discuter.",
     "Assistant IA : il dispose d'un guide « comment coder en Typst » (tableaux, figures, maths, fonctions, mise en page…) pour faire moins d'erreurs du premier coup.",
     "Équipes : changez de compte GitHub en haut de la page « Équipes », et la page d'accueil montre seulement le nom de vos équipes.",
     "Nouveau projet dans une équipe : les modèles de l'équipe sont proposés en premier. Seuls les administrateurs (et les responsables d'une sous-équipe) les gèrent.",
     "Récents : un projet supprimé de l'ordinateur quitte la liste tout seul, et « Retirer de la liste » est maintenant retenu.",
     "Un point rouge marque chaque fichier pas encore enregistré (Ctrl+S), dans les onglets et dans le panneau Fichiers, même dans un dossier fermé.",
-    "Aperçu beaucoup plus rapide pendant que vous tapez, surtout avec des images ou des paquets : Typhive ne relit plus ce qui n'a pas changé.",
+    "Aperçu beaucoup plus rapide pendant que vous tapez, surtout avec des images ou des paquets : Typhiv ne relit plus ce qui n'a pas changé.",
     "Panneau Fichiers plus clair : dossiers jaunes, icônes selon le type, case « Filtrer… », et l'étiquette MAIN sur le fichier principal.",
     "Connexion à GitHub : le code à 8 caractères est copié tout seul, il ne reste qu'à le coller.",
     "Équipes : une invitation à rejoindre une équipe s'affiche dans les notifications 🔔, et chaque projet dit à quelle sous-équipe il est confié.",
@@ -40,9 +45,9 @@ export const NEWS: News[] = [
     "Mode Présenter (F5) plus rapide : les pages sont préparées à l'avance, même quand vous les tournez vite, et le zoom suit votre geste.",
     "Fichiers : un projet s'ouvre avec tous ses dossiers fermés, et un nouveau fichier est créé à la racine ; la fenêtre permet de choisir un autre dossier (ou cliquez sur ＋ à côté d'un dossier).",
     "Mes modèles : un modèle supprimé ou renommé disparaît aussitôt de la page d'accueil.",
-    "Fichiers de plus de 100 Mo : ils ne bloquent plus l'envoi vers GitHub. Typhive les laisse en dehors des versions et vous le dit ; si un envoi est déjà bloqué, le bouton « Réparer l'envoi » le débloque.",
+    "Fichiers de plus de 100 Mo : ils ne bloquent plus l'envoi vers GitHub. Typhiv les laisse en dehors des versions et vous le dit ; si un envoi est déjà bloqué, le bouton « Réparer l'envoi » le débloque.",
     "Git : un verrou oublié après une coupure de courant est enlevé tout seul, et un fichier de réservations abîmé n'efface plus celles des collègues.",
-    "Versions : si un collègue envoie en même temps que vous, Typhive récupère son travail et renvoie le vôtre tout seul.",
+    "Versions : si un collègue envoie en même temps que vous, Typhiv récupère son travail et renvoie le vôtre tout seul.",
     "Assistant IA : bouton « ■ Arrêter » pour couper une réponse ; vous pouvez aussi écrire une autre question pendant qu'il réfléchit, elle remplace la première.",
     "Assistant IA : choisissez ce qu'il lit (onglets ouverts, ou fichiers que vous cochez) et voyez la taille envoyée avant chaque question.",
     "Assistant IA : annulez d'un clic une modification acceptée, ou toutes celles d'une réponse.",
@@ -52,7 +57,7 @@ export const NEWS: News[] = [
     "Assistant IA : citez un fichier dans votre question (« modifie conclusion.typ ») et l'IA le lit, même réglée sur le fichier ouvert.",
     "Assistant IA : moins de jetons utilisés (modèle léger pour les questions simples, anciennes modifications résumées) ; l'IA dit quand elle ne sait pas et donne des liens cliquables.",
     "Assistant IA : une modification remplie « à l'envers » par l'IA n'apparaît plus barrée en rouge : elle est montrée comme un ajout, avec un bouton pour la faire refaire.",
-    "Fichiers : bouton ↻ pour relire le dossier, et mise à jour automatique en revenant dans Typhive (une image ajoutée à la main apparaît).",
+    "Fichiers : bouton ↻ pour relire le dossier, et mise à jour automatique en revenant dans Typhiv (une image ajoutée à la main apparaît).",
     "Propositions de chemins : toujours depuis la racine du projet (« /assets/… »), et un chemin long passe à la ligne au lieu d'être caché.",
     "Assistant IA : chaque modification proposée dit pourquoi (« Pourquoi : … ») ; si l'IA l'oublie, un bouton le lui demande.",
     "Assistant IA : la touche Entrée envoie la question (Maj+Entrée pour aller à la ligne).",
@@ -65,7 +70,7 @@ export const NEWS: News[] = [
     "La même fenêtre d'attente s'affiche pendant l'export d'un gros document et le téléchargement d'un modèle officiel.",
     "Les fichiers supprimés vont maintenant dans la corbeille de l'ordinateur : vous pouvez les récupérer en cas d'erreur.",
     "Le bouton Accueil referme aussi les panneaux (Snippets…) pour revenir à une page de départ dégagée.",
-    "Assistant IA : la question que vous êtes en train d'écrire est gardée quand vous passez à un autre panneau (Snippets…) ou fermez Typhive.",
+    "Assistant IA : la question que vous êtes en train d'écrire est gardée quand vous passez à un autre panneau (Snippets…) ou fermez Typhiv.",
     "Sous-équipes : un simple membre peut maintenant ajouter le premier rappel, modèle ou discussion.",
     "Cette fenêtre « Quoi de neuf » présente les nouveautés après chaque mise à jour (aussi dans la palette de commandes, Ctrl+K).",
   ] },
@@ -87,7 +92,7 @@ export function compareVersions(a: string, b: string): number {
 /**
  * Nouveautés à montrer au démarrage de la version `current`.
  * - `seen` : dernière version déjà présentée (null : jamais) ;
- * - `existing` : Typhive était déjà utilisé avant (projets récents, réglages…). Une toute première installation ne montre rien ;
+ * - `existing` : Typhiv était déjà utilisé avant (projets récents, réglages…). Une toute première installation ne montre rien ;
  *   un ancien utilisateur qui reçoit cette fenêtre pour la première fois voit seulement les nouveautés de cette version.
  */
 export function newsToShow(seen: string | null, current: string, existing: boolean, news: News[] = NEWS): News[] {

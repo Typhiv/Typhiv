@@ -39,7 +39,7 @@ export function currentMentionNames(): string[] {
 
 /**
  * Les personnes que l'on peut citer avec « @ » : vous, votre carnet d'adresses, les membres de vos équipes, et les
- * auteurs des versions du projet. Tout vient de ce que Typhive connaît déjà : rien n'est demandé à GitHub.
+ * auteurs des versions du projet. Tout vient de ce que Typhiv connaît déjà : rien n'est demandé à GitHub.
  */
 export function directoryOf(root: string | null): Directory {
   const s = useStore.getState();

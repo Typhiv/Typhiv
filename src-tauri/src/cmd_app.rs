@@ -64,7 +64,7 @@ pub async fn file_dialog(window: tauri::Window, ask: DialogAsk) -> Result<Option
         }
         typhive_core::journal::log("ERREUR", &format!("Fenêtre de choix de fichier ({}) : pas ouverte, essai {}", ask.mode, attempt + 1));
     }
-    Err(Error::msg("La fenêtre de choix de fichier n'a pas pu s'ouvrir. Réessayez ; si cela continue, redémarrez Typhive."))
+    Err(Error::msg("La fenêtre de choix de fichier n'a pas pu s'ouvrir. Réessayez ; si cela continue, redémarrez Typhiv."))
 }
 
 #[derive(Serialize)]
@@ -90,8 +90,33 @@ pub(crate) const UPDATER_PUBKEY: Option<&str> = option_env!("TYPHIVE_UPDATER_PUB
 
 pub(crate) const UPDATE_REPO: Option<&str> = option_env!("TYPHIVE_UPDATE_REPO");
 
+/// Installé par le Microsoft Store (paquet MSIX) ? C'est alors le Store qui met Typhiv à jour : son dossier est protégé,
+/// et notre installateur ajouterait un deuxième programme à côté.
+#[cfg(windows)]
+pub(crate) fn from_store() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+    const APPMODEL_ERROR_NO_PACKAGE: i32 = 15700;
+    let mut length = 0;
+    // Sans place pour le nom : Windows répond seulement s'il y a un paquet ou non.
+    unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) != APPMODEL_ERROR_NO_PACKAGE }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn from_store() -> bool {
+    false
+}
+
+#[cfg(test)]
+#[test]
+fn a_program_outside_the_store_keeps_its_updates() {
+    assert!(!from_store());
+}
+
 pub(crate) fn updater_on() -> bool {
-    UPDATER_PUBKEY.is_some_and(|k| !k.trim().is_empty()) && UPDATE_REPO.is_some_and(|r| r.contains('/'))
+    !from_store() && UPDATER_PUBKEY.is_some_and(|k| !k.trim().is_empty()) && UPDATE_REPO.is_some_and(|r| r.contains('/'))
 }
 
 #[derive(Serialize)]
@@ -229,12 +254,28 @@ pub fn initial_project() -> Option<String> {
     std::env::args().skip(1).find(|a| Path::new(a).is_dir())
 }
 
+/// « Documents\Typhiv », ou « Documents\Typhive » (ancien nom de l'application) s'il existe déjà : les projets restent ensemble.
+fn projects_dir(documents: &Path) -> std::path::PathBuf {
+    let old = documents.join("Typhive");
+    if old.is_dir() { old } else { documents.join("Typhiv") }
+}
+
+#[cfg(test)]
+#[test]
+fn projects_stay_in_the_folder_of_the_old_name() {
+    let d = std::env::temp_dir().join(format!("typhiv-dossier-{}", std::process::id()));
+    assert_eq!(projects_dir(&d), d.join("Typhiv"));
+    std::fs::create_dir_all(d.join("Typhive")).unwrap();
+    assert_eq!(projects_dir(&d), d.join("Typhive"));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 #[tauri::command]
 pub fn default_projects_dir(app: AppHandle) -> String {
     app.path()
         .document_dir()
         .or_else(|_| app.path().home_dir())
-        .map(|d| d.join("Typhive").to_string_lossy().into_owned())
+        .map(|d| projects_dir(&d).to_string_lossy().into_owned())
         .unwrap_or_default()
 }
 

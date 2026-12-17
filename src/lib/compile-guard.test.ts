@@ -1,4 +1,4 @@
-// Avant d'enregistrer ou d'envoyer une version : si le document ne compile pas, Typhive demande « êtes-vous sûr ? ».
+// Avant d'enregistrer ou d'envoyer une version : si le document ne compile pas, Typhiv demande « êtes-vous sûr ? ».
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Diag } from "../api";
 import { autoSyncTick, compileErrorCount, gitPush, gitSync, okDespiteErrors } from "../actions";

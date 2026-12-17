@@ -1,4 +1,4 @@
-// Fermer la fenêtre de Typhive (✕) : tout est enregistré ; sans rien en attente, pas de question ; un fichier que le
+// Fermer la fenêtre de Typhiv (✕) : tout est enregistré ; sans rien en attente, pas de question ; un fichier que le
 // disque refuse d'enregistrer n'est jamais perdu sans question. Faux disque : src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

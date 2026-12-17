@@ -2,7 +2,7 @@
 // disque en mémoire derrière les mêmes commandes que l'application (src/lib/fake-api.ts). Les délais réels
 // (enregistrement automatique 0,8 s après la dernière frappe) sont gardés : c'est là que se cachent les défauts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeTab, deleteEntry, importDropped, moveEntry, newFile, newFolder, openFile, openProjectAt, removeEntries, renameEntry, saveAll, setActive, setBuffer, setMainFile, reloadAll } from "../actions";
+import { closeTab, deleteEntry, importDropped, moveEntry, newFile, newFolder, openFile, openProjectAt, removeEntries, renameEntry, replacePicture, saveAll, setActive, setBuffer, setMainFile, reloadAll } from "../actions";
 import { api } from "../api";
 import { editors, type EditorHandle } from "./bridge";
 import { dirtyPaths, getProject, useStore } from "../store";
@@ -407,5 +407,48 @@ describe("importer, dossiers, fichier principal", () => {
     expect(p().main).toBe("these.typ");
     expect(p().compileMode).toBe("main");
     expect(toasts().at(-1)).toBe("success: « these.typ » est maintenant le fichier principal");
+  });
+});
+
+describe("remplacer une image ou un PDF", () => {
+  const choose = (f: string | null) => { vi.mocked(api.fileDialog).mockResolvedValue((f ? [f] : null) as never); };
+
+  it("même format : même nom, code inchangé, image relue et ancien fichier à la corbeille", async () => {
+    await open({ "main.typ": '#image("figures/a.png")', "figures/a.png": "ancien" });
+    await openFile(ROOT, "figures/a.png");
+    const rev = p().rev["figures/a.png"] ?? 0;
+    choose("D:/Photos/vacances.png");
+    await replacePicture(ROOT, "figures/a.png");
+    expect(disk.files.get("figures/a.png")).toBe("contenu de D:/Photos/vacances.png");
+    expect(disk.files.get("main.typ")).toBe('#image("figures/a.png")');
+    expect(p().active).toBe("figures/a.png");
+    expect(p().rev["figures/a.png"]).toBe(rev + 1);
+    expect(disk.trash).toContain("figures/a.png");
+  });
+
+  it("autre format : l'onglet suit et le code ouvert est relu, sans perdre une frappe", async () => {
+    await open({ "main.typ": '#image("figures/a.png")', "figures/a.png": "ancien" });
+    await openFile(ROOT, "main.typ");
+    setBuffer(ROOT, "main.typ", '#image("figures/a.png")\nnouvelle ligne');
+    await openFile(ROOT, "figures/a.png");
+    choose("D:/schema.pdf");
+    await replacePicture(ROOT, "figures/a.png");
+    expect(p().active).toBe("figures/a.pdf");
+    expect(p().tabs).not.toContain("figures/a.png");
+    expect(p().buffers["main.typ"]).toBe('#image("figures/a.pdf")\nnouvelle ligne');
+  });
+
+  it("choix annulé : rien ; corbeille refusée : demandé, et un refus ne change rien", async () => {
+    await open({ "main.typ": "M", "a.png": "ancien" });
+    choose(null);
+    await replacePicture(ROOT, "a.png");
+    expect(disk.files.get("a.png")).toBe("ancien");
+    disk.trashRefused = true;
+    choose("D:/b.png");
+    const r = replacePicture(ROOT, "a.png");
+    await answerModal(null);
+    await r;
+    expect(disk.files.get("a.png")).toBe("ancien");
+    disk.trashRefused = false;
   });
 });

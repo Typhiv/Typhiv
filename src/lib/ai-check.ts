@@ -1,4 +1,4 @@
-// Compilation d'essai des modifications proposées par l'IA, AVANT de les accepter : Typhive les applique en mémoire
+// Compilation d'essai des modifications proposées par l'IA, AVANT de les accepter : Typhiv les applique en mémoire
 // (jamais dans les fichiers), compile tout le projet et regarde si de NOUVELLES erreurs apparaissent. Tout le projet,
 // parce qu'une modification peut citer un tableau (@tab:…), une image ou un fichier importé qui n'existe pas.
 import type { CompileOutput, CompileRequest, Diag } from "../api";

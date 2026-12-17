@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
-import { openExternal, openFile, refreshTree, removeEntries, setBuffer, setPref } from "../actions";
+import { openExternal, openFile, refreshTree, removeEntries, reportAiAnswer, setBuffer, setPref } from "../actions";
 import { currentLang } from "../i18n";
 import { findInstructions, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
 import { addReviews, decide, dropReviews, hasReview, mayAccept, parseKey, reviewKey, setAcceptGuard, setDecider, type Review } from "../lib/ai-review";
@@ -37,7 +37,7 @@ const pending = new Set<string>();
 const EVENT = "typhive-ai-chats";
 const changed = () => window.dispatchEvent(new Event(EVENT));
 
-setStorageAlert(() => toast("error", "Plus de place pour enregistrer les discussions avec l'IA : celle-ci reste visible, mais sera perdue à la fermeture de Typhive. Supprimez d'anciennes discussions pour la garder."));
+setStorageAlert(() => toast("error", "Plus de place pour enregistrer les discussions avec l'IA : celle-ci reste visible, mais sera perdue à la fermeture de Typhiv. Supprimez d'anciennes discussions pour la garder."));
 
 /**
  * Enregistre les discussions après en avoir créé ou supprimé. Une discussion qui disparaît emporte avec elle sa réponse en cours et ses
@@ -333,7 +333,7 @@ function did(l: Live, label: string) {
   l.stepMs.push(Date.now() - l.since);
   addStep(l.flow, label);
 }
-/** Compte le temps passé à attendre l'IA (le reste est du travail de Typhive : lire, compiler). */
+/** Compte le temps passé à attendre l'IA (le reste est du travail de Typhiv : lire, compiler). */
 async function thinking<T>(l: Live, call: () => Promise<T>): Promise<T> {
   const at = Date.now();
   l.thinkingSince = at;
@@ -345,7 +345,7 @@ async function thinking<T>(l: Live, call: () => Promise<T>): Promise<T> {
     changed();
   }
 }
-/** Modèles qui ne savent pas utiliser les outils, ou pas voir les images (retenu jusqu'à la fermeture de Typhive). */
+/** Modèles qui ne savent pas utiliser les outils, ou pas voir les images (retenu jusqu'à la fermeture de Typhiv). */
 const noTools = new Set<string>();
 const noImages = new Set<string>();
 /** Pour les tests. */
@@ -452,7 +452,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
   live.set(chatId, l);
   changed();
   let reply: AiMsg;
-  // « corrige mon bug » : Typhive essaie d'abord lui-même, aussitôt et sans rien envoyer.
+  // « corrige mon bug » : Typhiv essaie d'abord lui-même, aussitôt et sans rien envoyer.
   if (question !== null && !files.length && isFixRequest(question, debug) && scope !== "none") {
     // Tout le projet, même si l'IA ne lit que le fichier ouvert : cette recherche reste sur l'ordinateur.
     const blocks = await localRepair(root).catch(() => null);
@@ -464,7 +464,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
       pending.delete(chatId);
       const n = parseEdits(blocks).edits.length;
       void api.logEvent("PERF", `Correction sans IA : ${n} modification(s) en ${ms} ms`);
-      addReply(root, chatId, { role: "assistant", local: true, content: `${t("Trouvé par Typhive, sans IA. Avec cette correction, le document compile.")}\n\n${blocks}`, checks: Array(n).fill(null) as null[] });
+      addReply(root, chatId, { role: "assistant", local: true, content: `${t("Trouvé par Typhiv, sans IA. Avec cette correction, le document compile.")}\n\n${blocks}`, checks: Array(n).fill(null) as null[] });
       return;
     }
   }
@@ -644,7 +644,7 @@ async function corrected(root: string, reply: string): Promise<AiMsg & { unsure?
 }
 
 /** Ce qu'on dit à l'IA quand sa proposition ne compile pas. */
-const redoRequest = (problems: string[]) => `Typhive a essayé tes modifications : avec elles, le document ne compile plus.
+const redoRequest = (problems: string[]) => `Typhiv a essayé tes modifications : avec elles, le document ne compile plus.
 ${problems.slice(0, 6).map((p) => `- ${p}`).join("\n")}
 Trouve la cause et refais ta réponse en entier, avec TOUTES les modifications (celles qui marchaient et celles qui sont corrigées), dans le même format de blocs : la partie du haut est toujours le texte ACTUEL du fichier. Réponds directement à la question de départ, sans parler de cet essai.`;
 
@@ -679,7 +679,7 @@ function addReply(root: string, chatId: string, reply: AiMsg) {
 }
 
 /**
- * Compilation d'essai : Typhive applique en mémoire les modifications proposées et compile tout le projet (tableaux cités,
+ * Compilation d'essai : Typhiv applique en mémoire les modifications proposées et compile tout le projet (tableaux cités,
  * images, fichiers importés compris). null : rien à essayer, ou essai impossible.
  */
 async function trialOf(root: string, content: string, states: EditState[]): Promise<(EditCheck | undefined)[] | null> {
@@ -1019,7 +1019,7 @@ function AiChatView({ project }: { project: Project }) {
         {(!chat || chat.msgs.length === 0) && (
           <div className="space-y-2 text-[12px] text-dim">
             <p>Demandez par exemple : « ajoute un paragraphe dans la partie Analysis ». L'IA lit les fichiers texte du projet (selon le choix en bas) et propose des modifications : vous les acceptez ou les refusez une par une.</p>
-            {web ? <p>Mode copier-coller : Typhive copie la demande, vous la collez dans une IA sur le web, puis vous collez sa réponse ici.</p>
+            {web ? <p>Mode copier-coller : Typhiv copie la demande, vous la collez dans une IA sur le web, puis vous collez sa réponse ici.</p>
               : !cfg.preset.offline && <p>Le texte envoyé passe par ce service sur internet. Avec Ollama ou LM Studio, rien ne quitte l'ordinateur.</p>}
             <button className="text-acc hover:underline" onClick={() => void openInstructions()}>Écrire les consignes de ce projet pour l'IA</button>
           </div>
@@ -1174,7 +1174,7 @@ function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; r
           <ol className="list-decimal pl-5">{m.steps.map((s, i) => <li key={i} data-no-i18n>{s}{m.stepMs?.[i] !== undefined && <span className="opacity-70"> · {seconds(m.stepMs[i]!)}</span>}</li>)}</ol>
         </details>
       )}
-      {m.model && <p className="text-[10px] text-dim" data-model title="Modèle qui a répondu"><span data-no-i18n>{m.model}</span>{m.ms !== undefined && <span data-time title={t("{think} à attendre l'IA, {own} de travail de Typhive (lire, compiler)", { think: seconds(m.thinkMs ?? 0), own: seconds(m.ms - (m.thinkMs ?? 0)) })}> · {t("réponse en {time}", { time: seconds(m.ms) })}</span>}{m.tokens ? <> · {t("{n} jetons", { n: m.tokens.toLocaleString() })}</> : null}</p>}
+      {m.model && <p className="text-[10px] text-dim" data-model title="Modèle qui a répondu"><span data-no-i18n>{m.model}</span>{m.ms !== undefined && <span data-time title={t("{think} à attendre l'IA, {own} de travail de Typhiv (lire, compiler)", { think: seconds(m.thinkMs ?? 0), own: seconds(m.ms - (m.thinkMs ?? 0)) })}> · {t("réponse en {time}", { time: seconds(m.ms) })}</span>}{m.tokens ? <> · {t("{n} jetons", { n: m.tokens.toLocaleString() })}</> : null}</p>}
       {m.nothing && <p className="text-[11px] text-warn" data-nothing>L'IA n'a proposé aucune modification : rien n'a changé dans vos fichiers, même si sa réponse dit le contraire.</p>}
       {parsed!.edits.length > 0 && <EditsCard edits={parsed!.edits} states={m.edits} fixes={m.fixes} checks={m.checks} root={root} chatId={chatId} index={index} onFix={onFix} onAsk={onAsk} />}
       {m.cut && (
@@ -1197,6 +1197,8 @@ function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; r
           {onAsk && <button className="mt-0.5 text-acc hover:underline" onClick={() => onAsk(latexQuestion(latex, t))}>↻ Demander à l'IA de le réécrire en Typst</button>}
         </div>
       )}
+      <button className="text-[10px] text-dim hover:text-fg hover:underline" data-report title="Réponse choquante ou dangereuse : prépare un mail pour l'auteur de Typhiv. Vous le relisez avant, rien ne part tout seul."
+        onClick={() => void reportAiAnswer(m.content, m.model)}>⚑ Signaler cette réponse</button>
     </div>
   );
 }
@@ -1292,11 +1294,11 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
               {f.kind === "moved"
                 ? t("↪ Placée dans ce fichier : le passage cité n'est pas dans « {from} », mais il est ici.", { from: f.from ?? "" })
                 : f.kind === "swapped"
-                  ? "L'IA avait mis les deux textes à l'envers : Typhive les a remis dans le bon sens (en rouge votre texte, en vert le nouveau)."
+                  ? "L'IA avait mis les deux textes à l'envers : Typhiv les a remis dans le bon sens (en rouge votre texte, en vert le nouveau)."
                 : f.kind === "reversed"
                 ? <>{t("⚠ L'IA a rempli son bloc à l'envers : son texte sera AJOUTÉ à la fin du fichier, sans rien enlever. Si elle voulait remplacer un passage, demandez-lui de refaire.")}
                     {onAsk && <> <button className="text-acc hover:underline" onClick={() => onAsk(reversedQuestion(e.file))}>Lui demander de refaire</button></>}</>
-                : t("≈ L'IA avait mal recopié le passage : Typhive a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.")}
+                : t("≈ L'IA avait mal recopié le passage : Typhiv a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.")}
             </p>
           ))}
           <pre className={cx("max-h-48 cursor-pointer overflow-auto whitespace-pre-wrap break-words px-2 py-1 text-[11px] leading-snug hover:bg-raise/60", (st(i) === "missing" || st(i) === "ambiguous") && "opacity-50")} title="Ouvrir le fichier à l'endroit de cette modification"

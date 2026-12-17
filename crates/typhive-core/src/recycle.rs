@@ -1,5 +1,5 @@
 //! Corbeille d'un projet : ce qui a été supprimé de CE dossier et se trouve encore dans la corbeille de l'ordinateur.
-//! Typhive n'a pas de corbeille à lui. Le reste de la corbeille n'est jamais montré, ni touché.
+//! Typhiv n'a pas de corbeille à lui. Le reste de la corbeille n'est jamais montré, ni touché.
 use crate::error::{Error, Result};
 use serde::Serialize;
 #[allow(unused_imports)]
@@ -117,7 +117,7 @@ mod os {
 #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
 mod os {
     use super::*;
-    const NO: &str = "Sur Mac, Typhive ne peut pas lire la corbeille : ouvrez celle de l'ordinateur pour récupérer un fichier.";
+    const NO: &str = "Sur Mac, Typhiv ne peut pas lire la corbeille : ouvrez celle de l'ordinateur pour récupérer un fichier.";
     pub fn list(_: &Path) -> Result<Vec<Trashed>> { Err(Error::msg(NO)) }
     pub fn lists(_: &[PathBuf]) -> Result<Vec<Vec<Trashed>>> { Err(Error::msg(NO)) }
     pub fn restore(_: &Path, _: &str) -> Result<String> { Err(Error::msg(NO)) }

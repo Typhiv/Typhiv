@@ -5,7 +5,7 @@
 //! lecteurs que les rappels, et suivent la sous-équipe si on la renomme.
 //!
 //! Tous les membres peuvent utiliser un modèle. En ajouter, en changer ou en supprimer est réservé aux administrateurs de
-//! l'équipe et, pour une sous-équipe, à ses responsables (« maintainer » sur GitHub). (C'est Typhive qui tient cette règle : sur github.com, une personne qui a le
+//! l'équipe et, pour une sous-équipe, à ses responsables (« maintainer » sur GitHub). (C'est Typhiv qui tient cette règle : sur github.com, une personne qui a le
 //! droit d'écrire dans le dépôt pourrait la contourner ; l'historique du dépôt garde alors l'ancien modèle.)
 //!
 //! Une copie est gardée sur l'ordinateur : hors ligne, les modèles restent utilisables.

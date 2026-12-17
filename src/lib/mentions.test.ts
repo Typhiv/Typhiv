@@ -146,7 +146,7 @@ describe("dans la cloche", () => {
   });
 
   it("textes traduits en anglais et en allemand", () => {
-    for (const k of ["Pour moi", "Mes pseudos…", "🔔 Typhive vous prévient quand un commentaire vous vise :", "💬 Un commentaire vous vise dans « {file} »", "💬 Vous êtes cité {n} fois dans « {project} »", "Projet « {name} », ligne {line}"]) {
+    for (const k of ["Pour moi", "Mes pseudos…", "🔔 Typhiv vous prévient quand un commentaire vous vise :", "💬 Un commentaire vous vise dans « {file} »", "💬 Vous êtes cité {n} fois dans « {project} »", "Projet « {name} », ligne {line}"]) {
       expect(translate(k, "en"), `EN : ${k}`).not.toBe(k);
       expect(translate(k, "de"), `DE : ${k}`).not.toBe(k);
     }

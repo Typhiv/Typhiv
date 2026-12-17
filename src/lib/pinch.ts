@@ -87,7 +87,7 @@ export function attachPinch(el: HTMLElement, onZoom: ZoomFn, log: (msg: string) 
 }
 
 /**
- * Le pincement du pavé tactile n'arrive à Typhive que si le zoom de WebView2 est activé (`zoomHotkeysEnabled`
+ * Le pincement du pavé tactile n'arrive à Typhiv que si le zoom de WebView2 est activé (`zoomHotkeysEnabled`
  * dans tauri.conf.json : Tauri coupe sinon le pincement en même temps). En échange, on empêche ici le zoom de
  * TOUTE la fenêtre : Ctrl + molette / pincement et Ctrl + « + » / « - » ne font rien ailleurs que sur l'aperçu
  * et le code (qui gèrent ces gestes eux-mêmes avant). Ctrl + 0 reste libre : il remet la fenêtre à 100 % au besoin.

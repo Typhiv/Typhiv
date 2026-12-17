@@ -8,7 +8,7 @@ describe("suggestions pour les fonctions du projet", () => {
     expect(splitParams("body")).toEqual(["body"]);
     expect(splitParams("img, legende: none, taille: (1em, 2em), sep: \", \"")).toEqual(["img", "legende: none", "taille: (1em, 2em)", 'sep: ", "']);
     expect(splitParams("")).toEqual([]);
-    expect(splitParams("a, b …")).toEqual(["a", "b"]); // paramètres trop longs coupés par Typhive
+    expect(splitParams("a, b …")).toEqual(["a", "b"]); // paramètres trop longs coupés par Typhiv
   });
   it("paramètres obligatoires = champs à remplir ; facultatifs seulement s'il n'y a qu'eux", () => {
     expect(fnSnippet("todo-box", "body")).toBe("#todo-box(${body})");

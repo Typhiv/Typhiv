@@ -730,7 +730,7 @@ async fn stop_button_closes_the_running_request() {
             let mut buf = [0u8; 4096];
             let _ = s.read(&mut buf);
             s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
-            // read() renvoie 0 quand Typhive ferme la connexion.
+            // read() renvoie 0 quand Typhiv ferme la connexion.
             if matches!(s.read(&mut buf), Ok(0)) {
                 *seen.lock().unwrap() = true;
             }

@@ -19,6 +19,7 @@ pub const STALE_LOCK: Duration = Duration::from_secs(10 * 60);
 /// Copie de l'ancien historique, gardée sur l'ordinateur avant une réparation.
 pub const REPAIR_BACKUP: &str = "refs/typhive/avant-reparation";
 
+/// Écrit dans les projets existants : garde l'ancien nom de l'application.
 const MARK: &str = "# Typhive : trop gros pour GitHub (plus de 100 Mo)";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -219,7 +220,7 @@ impl Git {
         result?;
         let Some(new_head) = map.get(&old_head) else { return Ok(Repaired { files, versions: 0 }) };
         self.run(&["update-ref", REPAIR_BACKUP, &old_head])?;
-        self.run(&["update-ref", "-m", "Typhive : fichiers trop gros retirés des versions", "HEAD", new_head, &old_head])?;
+        self.run(&["update-ref", "-m", "Typhiv : fichiers trop gros retirés des versions", "HEAD", new_head, &old_head])?;
         // L'état « prêt à enregistrer » repart de la nouvelle version ; les fichiers du dossier ne sont pas touchés.
         self.run(&["reset", "-q"])?;
         self.move_tags(&map)?;

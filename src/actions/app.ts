@@ -25,7 +25,7 @@ import { compareVersions, newsToShow, NEWS, SEEN_PREF } from "../lib/whats-new";
 let closing = false;
 /** Les questions de fermeture sont affichées : un 2e clic sur ✕ ne ferme pas sans réponse. */
 let asking = false;
-/** Une mise à jour de Typhive est en cours de téléchargement (voir installAppUpdate). */
+/** Une mise à jour de Typhiv est en cours de téléchargement (voir installAppUpdate). */
 let installing = false;
 
 /**
@@ -42,7 +42,7 @@ export async function quitSafely() {
     if (installing) {
       const go = await askChoice({
         title: "Mise à jour en cours",
-        message: "Typhive télécharge sa mise à jour. Si vous fermez maintenant, elle est simplement annulée : rien n'est abîmé, et elle vous sera reproposée au prochain démarrage.",
+        message: "Typhiv télécharge sa mise à jour. Si vous fermez maintenant, elle est simplement annulée : rien n'est abîmé, et elle vous sera reproposée au prochain démarrage.",
         options: [
           { id: "wait", label: "Attendre la fin", kind: "primary" },
           { id: "quit", label: "Fermer quand même" },
@@ -115,7 +115,7 @@ export async function init() {
   void api.appInfo().then((info) => { useStore.setState({ info }); void showNewsIfUpdated(info.version); }).catch(() => {});
   void verifyGithub(!!user);
   window.addEventListener("online", () => void verifyGithub(!!useStore.getState().user));
-  // Typhive laissé ouvert plusieurs jours : la connexion est renouvelée, et la durée maximale choisie est respectée.
+  // Typhiv laissé ouvert plusieurs jours : la connexion est renouvelée, et la durée maximale choisie est respectée.
   setInterval(() => { const st = useStore.getState(); if (st.user && st.online) void verifyGithub(true); }, 3_600_000);
   api.checkTypstUpdate().then((u) => u.update_available && useStore.setState({ typstUpdate: u })).catch(() => {});
   const initial = await api.initialProject().catch(() => null);
@@ -161,7 +161,7 @@ export function toggleTheme() {
   applyTheme(theme);
 }
 
-/** Cherche une nouvelle version de Typhive (si les mises à jour automatiques sont incluses dans cette version). */
+/** Cherche une nouvelle version de Typhiv (si les mises à jour automatiques sont incluses dans cette version). */
 export async function checkAppUpdate(manual = false) {
   const st = useStore.getState();
   if (!st.info?.updater) return;
@@ -169,15 +169,15 @@ export async function checkAppUpdate(manual = false) {
   if (!requireOnline(!manual)) return;
   try {
     const u = await api.updaterCheck();
-    if (!u) { if (manual) toast("success", "Typhive est à jour"); return; }
+    if (!u) { if (manual) toast("success", "Typhiv est à jour"); return; }
     // Le message reste affiché jusqu'à ce qu'on clique (ou qu'on le ferme) : pas de course contre la montre.
-    toast("info", t("Typhive {v} est disponible", { v: u.version }), { label: "Mettre à jour et redémarrer", run: () => void installAppUpdate() }, { sticky: true });
+    toast("info", t("Typhiv {v} est disponible", { v: u.version }), { label: "Mettre à jour et redémarrer", run: () => void installAppUpdate() }, { sticky: true });
   } catch (e) { if (manual) toast("error", errMsg(e)); }
 }
 
 
 /**
- * Télécharge et installe la mise à jour, puis Typhive redémarre. L'avancement s'affiche (« … 42 % ») dans un message qui
+ * Télécharge et installe la mise à jour, puis Typhiv redémarre. L'avancement s'affiche (« … 42 % ») dans un message qui
  * reste visible ; en cas d'échec (réseau coupé…), un message clair propose de réessayer. Un 2e clic ne lance rien de plus.
  */
 export async function installAppUpdate() {
@@ -189,9 +189,9 @@ export async function installAppUpdate() {
     stop = await listen<{ percent: number | null }>("update-progress", (e) => {
       if (typeof e.payload?.percent === "number") setToastText(id, t("Téléchargement de la mise à jour… {p} %", { p: e.payload.percent }));
     }).catch(() => undefined);
-    await api.updaterInstall(); // en cas de réussite, Typhive redémarre et on n'arrive jamais ici
+    await api.updaterInstall(); // en cas de réussite, Typhiv redémarre et on n'arrive jamais ici
     dismissToast(id);
-    toast("success", "Typhive est à jour");
+    toast("success", "Typhiv est à jour");
   } catch (e) {
     dismissToast(id);
     toast("error", errMsg(e), { label: "Réessayer", run: () => void installAppUpdate() }, { sticky: true });
@@ -229,14 +229,21 @@ export async function reportProblem(what = "") {
   try { tail = await api.logTail(60); } catch { /* pas de journal */ }
   const report = [
     what ? `Problème : ${what}\n` : "Décrivez ici ce qui s'est passé :\n\n",
-    `Typhive ${i?.version ?? "?"} · Typst ${i?.typst ?? "?"} · ${i?.os ?? navigator.platform} · Git : ${i?.git ?? "non trouvé"}`,
+    `Typhiv ${i?.version ?? "?"} · Typst ${i?.typst ?? "?"} · ${i?.os ?? navigator.platform} · Git : ${i?.git ?? "non trouvé"}`,
     `Hors ligne : ${st.online ? "non" : "oui"}`,
     "", "── Journal (dernières lignes) ──", tail || "(vide)",
   ].join("\n");
   try { await navigator.clipboard?.writeText(report); } catch { /* ignoré */ }
   const body = report.length > 1800 ? report.slice(0, 1800) + "\n[…] (rapport complet copié : collez-le ici avec Ctrl+V)" : report;
-  await openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Typhive : un souci")}&body=${encodeURIComponent(body)}`);
+  await openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Typhiv : un souci")}&body=${encodeURIComponent(body)}`);
   toast("info", "Rapport copié dans le presse-papiers : collez-le dans le mail avec Ctrl+V si besoin.");
+}
+
+/** Signale une réponse de l'IA (demandé par le Microsoft Store) : un mail prêt à envoyer, que l'utilisateur relit avant. */
+export async function reportAiAnswer(answer: string, model = "") {
+  const text = answer.length > 1200 ? answer.slice(0, 1200) + "\n[…]" : answer;
+  const body = [t("Dites ici ce qui ne va pas dans cette réponse :"), "", "", `Typhiv ${useStore.getState().info?.version ?? "?"}${model ? ` · ${model}` : ""}`, "", "──", text].join("\n");
+  await openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t("Typhiv : réponse de l'IA à signaler"))}&body=${encodeURIComponent(body)}`);
 }
 
 /** Mémorise la langue pour que l'écran d'accueil de index.html la connaisse dès le premier affichage. */

@@ -154,7 +154,7 @@ qu'avec `#show figure: set block(breakable: true)`.",
         examples: &[
             "#set heading(numbering: \"1.1\")\n#show heading: set text(fill: rgb(\"#1f5fbf\"))\n#outline(title: [Table des matières], depth: 2, indent: auto)\n= Introduction <sec:intro>\n== But\nVoir @sec:intro.\n#heading(numbering: none, outlined: false)[Merci]",
             "#show heading.where(level: 1): it => {\n  pagebreak(weak: true)\n  block(below: 1em, text(size: 18pt, it.body))\n}\n= Chapitre",
-            "#show \"Typhive\": name => text(weight: \"bold\", name)\n#show link: underline\nTyphive et #link(\"https://typst.app\")[Typst].",
+            "#show \"Typhiv\": name => text(weight: \"bold\", name)\n#show link: underline\nTyphive et #link(\"https://typst.app\")[Typst].",
         ],
     },
     Chapter {

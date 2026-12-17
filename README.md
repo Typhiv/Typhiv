@@ -1,21 +1,25 @@
-# Typhive
+# Typhiv
+
+**[English](#in-english)** · **[Deutsch](#auf-deutsch)** · Français
+
+*A free, offline desktop editor for [Typst](https://typst.app) with live PDF preview and Git/GitHub built in.*
 
 **Écrivez vos rapports en Typst, sur votre ordinateur, gratuitement — même sans internet.**
 
-Typhive est un éditeur pour [Typst](https://typst.app), le langage moderne pour faire de beaux documents
+Typhiv est un éditeur pour [Typst](https://typst.app), le langage moderne pour faire de beaux documents
 (rapports, travaux de semestre, CV, présentations…). Vous écrivez à gauche, le PDF se met à jour à droite.
 Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'historique et à travailler à plusieurs.
 
-![Typhive : les fichiers et le code à gauche, le PDF à droite](docs/captures/editeur.png)
+![Typhiv : les fichiers et le code à gauche, le PDF à droite](docs/captures/editeur.png)
 
-> **Version d'essai (bêta).** Typhive est utilisé au quotidien sous Windows, mais il est encore jeune :
+> **Version d'essai (bêta).** Typhiv est utilisé au quotidien sous Windows, mais il est encore jeune :
 > gardez une copie de vos documents importants et signalez ce qui ne va pas (voir plus bas).
 
 ---
 
-## Pourquoi Typhive ?
+## Pourquoi Typhiv ?
 
-| | Typhive | Éditeur web de Typst |
+| | Typhiv | Éditeur web de Typst |
 |---|---|---|
 | Prix | Gratuit, sans limite | Gratuit avec limites, options payantes |
 | Sans internet | ✔ Tout fonctionne | ✘ |
@@ -24,7 +28,7 @@ Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'hi
 | Langue de l'interface | Français, anglais, allemand | Anglais |
 
 Si vous avez besoin d'écrire **à plusieurs en même temps sur la même page**, l'éditeur web de Typst reste plus adapté.
-Typhive est fait pour travailler **seul ou chacun sur sa partie**, sans dépendre d'internet.
+Typhiv est fait pour travailler **seul ou chacun sur sa partie**, sans dépendre d'internet.
 
 ## Ce que vous pouvez faire
 
@@ -44,7 +48,7 @@ Typhive est fait pour travailler **seul ou chacun sur sa partie**, sans dépendr
   les passages surlignés, les figures sans légende et les traductions vides.
 - **Exporter** en PDF, PNG ou SVG, ou tout le projet en archive zip.
 - **Garder l'historique et collaborer** avec GitHub : versions, retour en arrière, conflits expliqués pas à pas.
-  En **mode simple**, Typhive enregistre et envoie votre travail tout seul. Un fichier trop gros pour GitHub (plus de 100 Mo)
+  En **mode simple**, Typhiv enregistre et envoie votre travail tout seul. Un fichier trop gros pour GitHub (plus de 100 Mo)
   est laissé de côté au lieu de bloquer l'envoi.
 - **Écrire plus vite** : l'éditeur propose les commandes de Typst, mais aussi **vos propres fonctions** (`#let …`)
   avec leurs paramètres, dès les premières lettres.
@@ -53,7 +57,7 @@ Typhive est fait pour travailler **seul ou chacun sur sa partie**, sans dépendr
   Les étiquettes (« version rendue », « relu par le prof »…) sont partagées tout de suite.
 - **S'organiser en équipe** : la page « Équipes » montre les membres, les sous-équipes et leurs projets, avec des rappels,
   des discussions et des modèles communs. Les invitations reçues s'affichent dans les notifications 🔔.
-- **Pas de mauvaise surprise** : Typhive demande confirmation avant d'enregistrer ou d'envoyer une version
+- **Pas de mauvaise surprise** : Typhiv demande confirmation avant d'enregistrer ou d'envoyer une version
   dont le document ne compile pas.
 
 ### En images
@@ -78,11 +82,11 @@ Désactivé au départ : rien n'est envoyé tant que vous ne l'activez pas dans 
   Vous pouvez aussi lui joindre un PDF ou une image.
 - **Il propose, vous décidez** : chaque modification s'affiche (lignes retirées en rouge, ajoutées en vert) avec sa raison ; vous l'acceptez
   ou la refusez, une par une ou toutes d'un coup, et vous pouvez annuler ensuite. Il peut modifier **plusieurs fichiers en une seule réponse**.
-- **Ses modifications sont essayées d'abord** : si le document ne compile plus avec elles, Typhive vous prévient avant de les accepter.
+- **Ses modifications sont essayées d'abord** : si le document ne compile plus avec elles, Typhiv vous prévient avant de les accepter.
 - **Vous gardez la main** : « ■ Arrêter » coupe une réponse ; un mode 🐞 « Débogage Typst » est spécialisé dans les erreurs.
 - **Un clic sur une proposition** ouvre le fichier à l'endroit concerné.
 - **Il ne vous fait pas croire n'importe quoi** : si une proposition vise un passage qui n'existe pas dans votre fichier,
-  Typhive le signale tout de suite, et un bouton lui demande de la refaire.
+  Typhiv le signale tout de suite, et un bouton lui demande de la refaire.
 - **Vos consignes** : le fichier `settings/consignes-ia.md` (créé en un clic) sert à ajouter vos règles,
   par exemple « imite le style du chapitre 1 » ou « écris au passé simple ». Il est partagé avec vos collègues ;
   vous pouvez le déplacer ou le renommer, l'IA le retrouve partout.
@@ -95,7 +99,7 @@ Désactivé au départ : rien n'est envoyé tant que vous ne l'activez pas dans 
 ## Comment commencer
 
 1. **Téléchargez** l'installateur de la dernière version :
-   [page des versions](https://github.com/amaurywailliez2005/Typhiv_app/releases/latest)
+   [page des versions](https://github.com/Typhiv/Typhiv/releases/latest)
    — sous Windows, le fichier qui finit par `-setup.exe`.
 2. **Installez-le.** Windows peut afficher « Windows a protégé votre ordinateur » : l'application n'est pas encore
    signée par un certificat payant. Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
@@ -104,8 +108,8 @@ Désactivé au départ : rien n'est envoyé tant que vous ne l'activez pas dans 
 5. **Exportez** votre PDF avec le bouton « ⬇ Exporter ».
 
 Facultatif : connectez-vous à **GitHub** (panneau Partage) pour sauvegarder vos versions en ligne et inviter des camarades.
-Typhive copie le code de connexion pour vous : il suffit de le coller sur la page GitHub.
-Rien d'autre à installer : Typst et Git sont inclus dans Typhive.
+Typhiv copie le code de connexion pour vous : il suffit de le coller sur la page GitHub.
+Rien d'autre à installer : Typst et Git sont inclus dans Typhiv.
 
 ![La page d'accueil : nouveau projet, équipes, projets épinglés et récents, modèles](docs/captures/accueil.png)
 
@@ -125,13 +129,15 @@ Au premier lancement, une courte visite guidée montre où se trouve chaque chos
 
 ## Vos données
 
-- Vos documents restent dans **vos dossiers**, sur votre ordinateur. Typhive n'a **aucun compte** et n'envoie
+- Vos documents restent dans **vos dossiers**, sur votre ordinateur. Typhiv n'a **aucun compte** et n'envoie
   **aucune statistique**.
 - Internet n'est utilisé que si vous le demandez : GitHub, modèles officiels de Typst, paquets Typst,
   vérification de grammaire en ligne (désactivée au départ), assistant IA (désactivé au départ).
 - La connexion GitHub et les clés d'IA sont gardées dans le coffre sécurisé de votre système, jamais dans vos projets.
 - Si vous activez l'assistant IA, les textes que vous l'autorisez à lire, les fichiers que vous lui joignez et parfois l'image d'une page
   de votre document sont envoyés au service d'IA que **vous** choisissez, selon ses propres règles. Avec Ollama ou LM Studio, rien ne quitte votre ordinateur.
+
+Le détail : [page Confidentialité](docs/confidentialite.md) ([English](docs/confidentialite.md#english), [Deutsch](docs/confidentialite.md#deutsch)).
 
 ## Systèmes
 
@@ -143,34 +149,41 @@ Les mises à jour sont proposées dans l'application dès qu'une nouvelle versio
 
 ## Un problème ? Une idée ?
 
-Ouvrez une demande dans l'onglet [Issues](https://github.com/amaurywailliez2005/Typhiv_app/issues) :
+Ouvrez une demande dans l'onglet [Issues](https://github.com/Typhiv/Typhiv/issues) :
 dites ce que vous faisiez, ce qui s'est passé, et joignez si possible une capture d'écran.
 Pour un plantage, Réglages → « Afficher le journal d'erreurs » ouvre un fichier à joindre
 (les mots de passe et jetons y sont masqués).
 
 ## Pour les développeurs
 
-Comment compiler et modifier Typhive : voir [DEVELOPPEMENT.md](DEVELOPPEMENT.md)
+Comment compiler et modifier Typhiv : voir [DEVELOPPEMENT.md](DEVELOPPEMENT.md)
 (Tauri 2, Rust, React / TypeScript, Typst 0.15 embarqué).
 Code et images repris d'autres projets : [docs/licences-tierces.md](docs/licences-tierces.md).
+
+## Licence
+
+Typhiv est un logiciel libre, sous licence [MIT](LICENSE). Typhiv s'appelait « Typhive » jusqu'à la version 0.3.9.
+
+Typhiv est un projet indépendant : il n'est ni fait, ni approuvé par l'équipe de Typst.
+*Typhiv is an independent project, not affiliated with or endorsed by the Typst team.*
 
 ---
 
 ### In English
 
-Typhive is a free, offline editor for [Typst](https://typst.app) documents, with a live PDF preview,
+Typhiv is a free, offline editor for [Typst](https://typst.app) documents, with a live PDF preview,
 one-click fixes for common errors, spell checking (French, English, German), templates, bibliography tools, Git/GitHub versioning,
 team spaces and an optional AI assistant that looks through your project step by step, keeps its style, tries its changes first
 and proposes them (across several files) for you to accept or reject.
 Your files stay on your computer. Download the latest version from the
-[releases page](https://github.com/amaurywailliez2005/Typhiv_app/releases/latest). The interface is available in English
+[releases page](https://github.com/Typhiv/Typhiv/releases/latest). The interface is available in English
 (Settings → Language). This is a beta: Windows is used daily, macOS and Linux are not tested yet.
 
 ### Auf Deutsch
 
-Typhive ist ein kostenloser Offline-Editor für [Typst](https://typst.app)-Dokumente: Live-Vorschau des PDF,
+Typhiv ist ein kostenloser Offline-Editor für [Typst](https://typst.app)-Dokumente: Live-Vorschau des PDF,
 häufige Fehler mit einem Klick beheben, Rechtschreibprüfung (Deutsch, Französisch, Englisch), Vorlagen, Literaturverzeichnis,
 Versionen mit Git/GitHub, Teambereiche und ein optionaler KI-Assistent, der Ihr Projekt Schritt für Schritt durchsucht, seinen Stil
 beibehält, seine Änderungen zuerst ausprobiert und sie (auch über mehrere Dateien) vorschlägt; Sie nehmen sie an oder lehnen sie ab. Ihre Dateien bleiben auf Ihrem Computer. Download auf der
-[Versionsseite](https://github.com/amaurywailliez2005/Typhiv_app/releases/latest); die Oberfläche gibt es auch auf Deutsch.
+[Versionsseite](https://github.com/Typhiv/Typhiv/releases/latest); die Oberfläche gibt es auch auf Deutsch.
 Beta-Version: unter Windows im täglichen Einsatz, macOS und Linux noch nicht getestet.

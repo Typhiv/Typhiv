@@ -1,4 +1,4 @@
-// Compte GitHub dont la connexion a expiré : Typhive ne doit jamais rester bloqué sur lui s'il existe un compte qui marche.
+// Compte GitHub dont la connexion a expiré : Typhiv ne doit jamais rester bloqué sur lui s'il existe un compte qui marche.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type GhUser } from "../api";
 import { switchAccount, verifyGithub } from "../actions";

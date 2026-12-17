@@ -7,7 +7,7 @@ default-members = ["crates/typhive-core"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 # Version finale (cargo tauri build) : plus rapide et plus petite.
 # Build « rapide » par défaut (quelques minutes au lieu de 10 à 20) : même vitesse d'exécution à quelques % près.

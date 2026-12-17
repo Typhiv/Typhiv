@@ -1,4 +1,4 @@
-// Mise à jour de Typhive : le message « Mettre à jour » reste affiché, le téléchargement montre son avancement,
+// Mise à jour de Typhiv : le message « Mettre à jour » reste affiché, le téléchargement montre son avancement,
 // un échec réseau donne un message clair avec « Réessayer », et fermer pendant le téléchargement demande d'abord.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,11 +39,11 @@ const installCalls = () => (api.updaterInstall as unknown as { mock: { calls: un
 /** Attend que le téléchargement ait vraiment commencé (écoute posée ET demande envoyée). */
 const started = (n = 1) => until(() => events.handlers.has("update-progress") && installCalls() === n, "téléchargement lancé");
 
-describe("mise à jour de Typhive", () => {
+describe("mise à jour de Typhiv", () => {
   it("le message « Mettre à jour » ne disparaît pas tout seul, même après avoir été survolé", async () => {
     vi.useFakeTimers();
     await checkAppUpdate(true);
-    const offer = toasts().find((t) => t.text === "Typhive 0.3.3 est disponible");
+    const offer = toasts().find((t) => t.text === "Typhiv 0.3.3 est disponible");
     expect(offer?.action?.label).toBe("Mettre à jour et redémarrer");
     releaseToast(offer!.id); // la souris quitte le message
     vi.advanceTimersByTime(TOAST_MS * 20);
@@ -61,11 +61,11 @@ describe("mise à jour de Typhive", () => {
     expect(toasts().some((t) => t.text === "Téléchargement de la mise à jour… 42 %" && t.sticky)).toBe(true);
     events.handlers.get("update-progress")!({ payload: { percent: null } }); // taille inconnue : le texte ne bouge pas
     expect(toasts().some((t) => t.text === "Téléchargement de la mise à jour… 42 %")).toBe(true);
-    finishInstall.resolve(); // aucune mise à jour trouvée finalement (sinon Typhive aurait redémarré)
+    finishInstall.resolve(); // aucune mise à jour trouvée finalement (sinon Typhiv aurait redémarré)
     await run;
     expect(events.unlistened).toBe(1);
     expect(toasts().some((t) => t.text.startsWith("Téléchargement"))).toBe(false);
-    expect(toasts().some((t) => t.text === "Typhive est à jour")).toBe(true);
+    expect(toasts().some((t) => t.text === "Typhiv est à jour")).toBe(true);
   });
 
   it("échec réseau : phrase claire, adresse seulement dans le détail, message qui reste, « Réessayer » relance", async () => {
@@ -86,7 +86,7 @@ describe("mise à jour de Typhive", () => {
     await until(() => !toasts().some((t) => t.text.startsWith("Téléchargement")), "fin du nouvel essai");
   });
 
-  it("fermer Typhive pendant le téléchargement : on demande ; « Attendre la fin » garde la fenêtre, « Fermer quand même » ferme", async () => {
+  it("fermer Typhiv pendant le téléchargement : on demande ; « Attendre la fin » garde la fenêtre, « Fermer quand même » ferme", async () => {
     const run = installAppUpdate();
     await started();
     const q = quitSafely();

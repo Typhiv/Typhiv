@@ -149,7 +149,7 @@ async fn every_morning_for_a_month_without_signing_in_again() {
     let (web, gh) = github();
     let (d, v) = (tempfile::tempdir().unwrap(), signed_in(12));
     for day in 1..=30 {
-        let r = Renewer::new(web.clone()); // Typhive redémarre : seul le coffre-fort est conservé
+        let r = Renewer::new(web.clone()); // Typhiv redémarre : seul le coffre-fort est conservé
         let t = r.token(&v, d.path(), "camille", None).await.unwrap().unwrap();
         assert_eq!(t, gh.lock().unwrap().access, "jour {day} : le jeton donné est celui que GitHub accepte");
         assert_eq!(r.token(&v, d.path(), "camille", None).await.unwrap().unwrap(), t);
@@ -190,7 +190,7 @@ async fn many_actions_at_once_renew_only_once() {
     assert_eq!(count(&gh), 1);
 }
 
-/// Deux fenêtres de Typhive : deux programmes, un seul coffre-fort (verrou de fichier).
+/// Deux fenêtres de Typhiv : deux programmes, un seul coffre-fort (verrou de fichier).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_typhive_windows_do_not_burn_the_key_twice() {
     let (web, gh) = github();
@@ -240,7 +240,7 @@ async fn github_down_but_connection_still_good_for_a_minute() {
     assert_eq!(count(&gh), 1, "après un échec, on ne harcèle pas GitHub");
 }
 
-/// Clé périmée (plus de 6 mois) ou accès retiré sur GitHub : le jeton est rendu tel quel, GitHub le refusera et Typhive
+/// Clé périmée (plus de 6 mois) ou accès retiré sur GitHub : le jeton est rendu tel quel, GitHub le refusera et Typhiv
 /// proposera de se reconnecter ; la clé morte n'est plus essayée.
 #[tokio::test]
 async fn a_dead_key_is_tried_once_then_forgotten() {
@@ -277,7 +277,7 @@ async fn tokens_without_an_end_date_work_as_before() {
     assert_eq!(count(&gh), 0);
 }
 
-/// Une ancienne version de Typhive a rangé un autre jeton sans toucher à la clé : elle ne le concerne pas.
+/// Une ancienne version de Typhiv a rangé un autre jeton sans toucher à la clé : elle ne le concerne pas.
 #[tokio::test]
 async fn a_key_is_never_used_for_another_token() {
     let (web, gh) = github();

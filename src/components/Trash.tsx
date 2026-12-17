@@ -29,7 +29,7 @@ export function TrashPage() {
       setErr("");
     } catch (e) { setGroups([]); setErr(errMsg(e)); }
   }, [recent, pinned]);
-  // Relue aussi au retour dans Typhive : la corbeille a pu être vidée depuis Windows.
+  // Relue aussi au retour dans Typhiv : la corbeille a pu être vidée depuis Windows.
   useEffect(() => {
     const look = () => void load();
     look();

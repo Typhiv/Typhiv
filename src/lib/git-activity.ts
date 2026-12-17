@@ -1,4 +1,4 @@
-// Opérations qui peuvent durer (réseau, gros projet) : une petite fenêtre « Git travaille… » (ou « Typhive travaille… »
+// Opérations qui peuvent durer (réseau, gros projet) : une petite fenêtre « Git travaille… » (ou « Typhiv travaille… »
 // pour l'export, les modèles, les archives) les montre, pour qu'on ne croie pas que l'application est bloquée. Branché dans `src/api.ts` : chaque commande ci-dessous
 // est suivie automatiquement, d'où qu'elle vienne (bouton, synchronisation automatique, fermeture d'un projet…).
 import { useSyncExternalStore } from "react";
@@ -18,7 +18,7 @@ export const GIT_LABELS: Record<string, string> = {
   git_maintenance: "Rangement de l'historique Git…",
 };
 
-/** Autres opérations longues (pas Git) : la fenêtre s'intitule alors « Typhive travaille… ». */
+/** Autres opérations longues (pas Git) : la fenêtre s'intitule alors « Typhiv travaille… ». */
 export const WORK_LABELS: Record<string, string> = {
   export_pdf: "Export du document en PDF…",
   export_pages: "Export du document…",
@@ -70,8 +70,8 @@ export function visibleGitJobs(list: GitJob[], now: number): { label: string; se
   return [...out].map(([label, v]) => ({ label, ...v }));
 }
 
-/** Titre de la fenêtre : « Git travaille… » si tout ce qui tourne est du Git, sinon « Typhive travaille… ». */
-export const activityTitle = (shown: { git: boolean }[]) => (shown.every((j) => j.git) ? "Git travaille…" : "Typhive travaille…");
+/** Titre de la fenêtre : « Git travaille… » si tout ce qui tourne est du Git, sinon « Typhiv travaille… ». */
+export const activityTitle = (shown: { git: boolean }[]) => (shown.every((j) => j.git) ? "Git travaille…" : "Typhiv travaille…");
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useGitJobs = () => useSyncExternalStore(subscribe, gitJobs, gitJobs);

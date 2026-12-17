@@ -82,7 +82,7 @@ export function FilesPanel({ project }: { project: Project }) {
           <IconBtn label="Nouveau dossier à la racine du projet (un autre endroit peut être choisi dans la fenêtre)" onClick={() => void newFolder(root, "")}><NewFolderGlyph /></IconBtn>
           <IconBtn label="Importer des fichiers…" onClick={() => void importWithDialog(root)}><ImportGlyph /></IconBtn>
         </>}
-        <IconBtn label="Actualiser : relire le dossier du projet (fichiers ajoutés ou supprimés en dehors de Typhive)" onClick={() => void reloadFiles(root)}><ReloadGlyph /></IconBtn>
+        <IconBtn label="Actualiser : relire le dossier du projet (fichiers ajoutés ou supprimés en dehors de Typhiv)" onClick={() => void reloadFiles(root)}><ReloadGlyph /></IconBtn>
       </div>
       {!readOnly && project.selectedDir && <>
       <div className="px-3 pb-1 text-[11px] text-dim">

@@ -36,7 +36,7 @@ export const AI_PRESETS: AiPreset[] = [
   { id: "gemini", group: "free", label: "Google Gemini", kind: "gemini", base: "", model: "gemini-flash-latest", light: "gemini-flash-lite-latest", needsKey: true, link: "https://aistudio.google.com/apikey",
     note: "Conseillé. Gratuit avec une limite par jour (clé gratuite avec un compte Google). Bon en Typst ; parfois surchargé." },
   { id: "web", group: "free", label: "Copier-coller avec une IA sur le web (sans clé)", kind: "web", base: "", model: "", needsKey: false, link: "",
-    note: "Le meilleur résultat gratuit : vous utilisez la version web gratuite de Claude, ChatGPT, Gemini, Copilot… Typhive copie votre demande, vous collez la réponse ici." },
+    note: "Le meilleur résultat gratuit : vous utilisez la version web gratuite de Claude, ChatGPT, Gemini, Copilot… Typhiv copie votre demande, vous collez la réponse ici." },
   { id: "openrouter", group: "free", label: "OpenRouter (modèles gratuits)", kind: "openai", base: "https://openrouter.ai/api/v1", model: "openrouter/free", needsKey: true, link: "https://openrouter.ai/keys",
     note: "Gratuit avec limite. « openrouter/free » choisit tout seul un modèle gratuit disponible ; la liste des modèles « :free » change souvent." },
   { id: "groq", group: "free", label: "Groq", kind: "openai", base: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", needsKey: true, link: "https://console.groq.com/keys",
@@ -114,13 +114,13 @@ export interface AiMsg {
   nothing?: boolean;
   /** Réponse coupée par le service (trop longue) : il manque la fin (affiché, jamais envoyé). */
   cut?: boolean;
-  /** Correction trouvée par Typhive sans IA, peut-être dans un fichier que l'IA n'a pas le droit de lire : ses lignes ne partent jamais. */
+  /** Correction trouvée par Typhiv sans IA, peut-être dans un fichier que l'IA n'a pas le droit de lire : ses lignes ne partent jamais. */
   local?: boolean;
   /** Ce message dit que l'utilisateur a arrêté la réponse (bouton « Arrêter »). */
   stopped?: boolean;
   /** État de chaque modification proposée dans ce message (Accepter / Refuser). */
   edits?: EditState[];
-  /** Modifications rattrapées par Typhive (mauvais fichier, passage mal recopié) : affiché, jamais envoyé à l'IA. */
+  /** Modifications rattrapées par Typhiv (mauvais fichier, passage mal recopié) : affiché, jamais envoyé à l'IA. */
   fixes?: EditFix[];
   /** Pièces jointes de la question (PDF, images : chemins complets) ; envoyées une seule fois, avec cette question. */
   files?: string[];
@@ -294,7 +294,7 @@ export function isQuickText(question: string, opts: { files: number; debug?: boo
 }
 
 /**
- * Demande générale de réparer ce qui ne compile pas (« corrige mon bug », « 🐞 Expliquer ») : Typhive cherche d'abord seul.
+ * Demande générale de réparer ce qui ne compile pas (« corrige mon bug », « 🐞 Expliquer ») : Typhiv cherche d'abord seul.
  * Une vraie question (« pourquoi… ») ou une autre demande dans la même phrase va à l'IA.
  */
 export function isFixRequest(question: string, debug: boolean): boolean {
@@ -310,7 +310,7 @@ export const isHello = (q: string) => /^\W*(?:(?:petit )?(?:essai|test)|bonjour|
 
 /** Service surchargé, en panne, ou quota de CE modèle épuisé : l'autre modèle du service (normal / léger) peut répondre. */
 export function otherModel(preset: AiPreset, model: string, error: string): string | null {
-  // Modèle pris par Typhive pour voir les images : au moindre refus (sauf la clé), retour au modèle normal, avec le texte du PDF.
+  // Modèle pris par Typhiv pour voir les images : au moindre refus (sauf la clé), retour au modèle normal, avec le texte du PDF.
   if (preset.sees && model === preset.sees && model !== preset.model && /HTTP (?!401)\d{3} /.test(error)) return preset.model;
   if (!/HTTP (?:429|5\d\d) /.test(error) && !error.includes(TOO_SLOW)) return null;
   return siblingModel(preset, model);
@@ -338,7 +338,7 @@ export function seconds(ms: number): string {
 
 const storeKey = (root: string) => `typhive.ai.chats:${root}`;
 
-/** Discussions que le stockage, plein, a refusées : gardées en mémoire jusqu'à la fermeture de Typhive (par stockage, puis par projet). */
+/** Discussions que le stockage, plein, a refusées : gardées en mémoire jusqu'à la fermeture de Typhiv (par stockage, puis par projet). */
 const unsaved = new WeakMap<object, Map<string, AiChats>>();
 let storageAlert: (() => void) | null = null;
 /** Le panneau indique ici comment prévenir que les discussions ne peuvent plus être enregistrées. */
@@ -365,7 +365,7 @@ export const sendsOnKey = (e: { key: string; shiftKey: boolean; isComposing?: bo
 
 const draftKey = (root: string) => `typhive.ai.draft:${root}`;
 
-/** Question en cours d'écriture : gardée quand on passe à un autre panneau, un autre projet, ou qu'on ferme Typhive. */
+/** Question en cours d'écriture : gardée quand on passe à un autre panneau, un autre projet, ou qu'on ferme Typhiv. */
 export function loadDraft(root: string, storage: Pick<Storage, "getItem"> = localStorage): string {
   try { return storage.getItem(draftKey(root)) ?? ""; } catch { return ""; }
 }

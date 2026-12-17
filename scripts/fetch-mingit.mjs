@@ -60,5 +60,5 @@ try {
     console.error("[mingit] TYPHIVE_REQUIRE_MINGIT=1 : le build s'arrête (un installateur sans Git embarqué ne doit pas être publié).");
     process.exit(1);
   }
-  console.warn("[mingit] Le build continue : Typhive utilisera le Git installé sur l'ordinateur.");
+  console.warn("[mingit] Le build continue : Typhiv utilisera le Git installé sur l'ordinateur.");
 }

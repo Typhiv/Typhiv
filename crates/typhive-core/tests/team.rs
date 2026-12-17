@@ -98,7 +98,7 @@ fn reminders_survive_a_round_trip_through_the_file() {
     let text = render_reminders(&list);
     assert!(text.contains("\"version\": 1"));
     assert_eq!(parse_reminders(&text).unwrap(), list);
-    // Champs inconnus (version future de Typhive) : ignorés sans erreur.
+    // Champs inconnus (version future de Typhiv) : ignorés sans erreur.
     let future = r#"{"version":2,"reminders":[{"id":"x","text":"t","author":"bob","created":"2026-01-01T00:00:00Z","color":"red"}]}"#;
     assert_eq!(parse_reminders(future).unwrap()[0].text, "t");
 }

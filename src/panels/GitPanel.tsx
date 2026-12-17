@@ -129,8 +129,8 @@ export function GitPanel({ project }: { project: Project }) {
             </select>
           </div>
           <p className="text-[11px] text-dim">{git.has_remote
-            ? "Typhive enregistre une version de votre travail et l'envoie sur GitHub, puis récupère celui des autres. Hors ligne, les versions restent sur l'ordinateur et partent au retour d'internet."
-            : "Typhive enregistre une version de votre travail sur cet ordinateur. Publiez le projet (panneau Partage) pour l'envoyer aussi sur GitHub."}</p>
+            ? "Typhiv enregistre une version de votre travail et l'envoie sur GitHub, puis récupère celui des autres. Hors ligne, les versions restent sur l'ordinateur et partent au retour d'internet."
+            : "Typhiv enregistre une version de votre travail sur cet ordinateur. Publiez le projet (panneau Partage) pour l'envoyer aussi sur GitHub."}</p>
           {!git.has_remote && <Btn className="w-full" onClick={() => useStore.setState({ panel: "share" })}>Publier sur GitHub…</Btn>}
         </div>
         {history}
@@ -200,7 +200,7 @@ export function GitPanel({ project }: { project: Project }) {
             </select>
             <Btn disabled={!!busy || !git.has_remote} onClick={() => void run("sync", () => gitSync(root))}>Synchroniser</Btn>
           </div>
-          <div className="text-[11px] text-dim">Récupère le travail des autres, puis envoie les versions que vous avez déjà enregistrées. À la différence du mode Simple, Typhive n'enregistre jamais de version à votre place : sans clic sur « Enregistrer », rien de nouveau ne part.</div>
+          <div className="text-[11px] text-dim">Récupère le travail des autres, puis envoie les versions que vous avez déjà enregistrées. À la différence du mode Simple, Typhiv n'enregistre jamais de version à votre place : sans clic sur « Enregistrer », rien de nouveau ne part.</div>
           <Btn onClick={() => useStore.setState({ modal: { type: "identity" } })}>Mon nom et mon e-mail pour Git…</Btn>
         </div>
       </details>
@@ -208,7 +208,7 @@ export function GitPanel({ project }: { project: Project }) {
   );
 }
 
-/** Choix du mode, en haut du panneau : « Simple » (Typhive gère tout) ou « Avancé » (vous choisissez chaque version). */
+/** Choix du mode, en haut du panneau : « Simple » (Typhiv gère tout) ou « Avancé » (vous choisissez chaque version). */
 function ModeSwitch({ simple }: { simple: boolean }) {
   return (
     <div className="space-y-1">
@@ -216,7 +216,7 @@ function ModeSwitch({ simple }: { simple: boolean }) {
         <button role="radio" aria-checked={simple} className={cx("flex-1 rounded px-2 py-1", simple ? "bg-acc text-[var(--on-acc)]" : "text-dim hover:text-fg")} onClick={() => !simple && void setSimpleMode(true)}>Simple</button>
         <button role="radio" aria-checked={!simple} className={cx("flex-1 rounded px-2 py-1", !simple ? "bg-acc text-[var(--on-acc)]" : "text-dim hover:text-fg")} onClick={() => simple && void setSimpleMode(false)}>Avancé</button>
       </div>
-      <div className="text-[11px] text-dim">{simple ? "Typhive s'occupe de tout : versions et envoi automatiques." : "Vous choisissez quand enregistrer une version et quand l'envoyer."}</div>
+      <div className="text-[11px] text-dim">{simple ? "Typhiv s'occupe de tout : versions et envoi automatiques." : "Vous choisissez quand enregistrer une version et quand l'envoyer."}</div>
     </div>
   );
 }

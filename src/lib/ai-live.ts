@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 
 /** Morceau reçu. « start » : un essai commence (après une panne, par exemple), ce que l'essai d'avant avait écrit ne compte plus. */
 export interface AiLiveEvent { id: string; kind: "start" | "thought" | "text" | "code"; text: string }
-/** Passage affiché. « step » : une étape faite par Typhive (lire un fichier, essayer les modifications…). */
+/** Passage affiché. « step » : une étape faite par Typhiv (lire un fichier, essayer les modifications…). */
 export interface LivePart { kind: "thought" | "text" | "code" | "step"; text: string }
 export interface LiveFlow { parts: LivePart[]; /** Nombre de passages avant l'appel en cours. */ mark: number; /** Dernier morceau reçu. */ heardAt: number }
 

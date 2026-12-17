@@ -314,7 +314,7 @@ async fn deleting_someone_elses_repository_is_refused_before_any_delete_request(
     assert_eq!((l[0].method.as_str(), l[0].path.as_str()), ("GET", "/user"));
 }
 
-/// Une seule connexion pour supprimer : Typhive lit les droits déjà accordés au lieu de redemander à chaque fois.
+/// Une seule connexion pour supprimer : Typhiv lit les droits déjà accordés au lieu de redemander à chaque fois.
 #[tokio::test]
 async fn delete_permission_is_read_from_the_granted_scopes() {
     const ME: &str = r#"{"login":"cam","id":1,"avatar_url":"a"}"#;

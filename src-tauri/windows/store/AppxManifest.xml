@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paquet du Microsoft Store. « @VERSION@ » est rempli par scripts/store-msix.mjs.
+     Name, Publisher et PublisherDisplayName viennent de Partner Center (Identité du produit) : ne jamais les changer. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+  <Identity Name="AmauryWailliez.Typhiv" Publisher="CN=600DA0E2-3863-4F16-A8C8-1B5470A1C649" Version="@VERSION@" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Typhiv</DisplayName>
+    <PublisherDisplayName>Amaury Wailliez</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="fr-FR" />
+    <Resource Language="de-DE" />
+  </Resources>
+  <Applications>
+    <Application Id="Typhiv" Executable="typhiv.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Typhiv" Description="Free, offline editor for Typst documents" BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

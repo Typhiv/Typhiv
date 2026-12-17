@@ -358,6 +358,20 @@ pub async fn project_template_set(root_path: String, name: Option<String>) -> Re
     blocking(move || project::set_template_flag(&root(&root_path), name)).await
 }
 
+/// Remplace une image ou un PDF du projet par un autre fichier ; l'ancien va à la corbeille (ou disparaît si `permanent`).
+#[tauri::command]
+pub async fn replace_file(root_path: String, rel: String, source: String, permanent: bool) -> Result<project::Replaced> {
+    blocking(move || {
+        project::replace_file(&root(&root_path), &rel, Path::new(&source), |old| {
+            if permanent {
+                return Ok(std::fs::remove_file(old)?);
+            }
+            typhive_core::recycle::delete(old).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur n'a pas accepté « {rel} » : {e}")))
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn import_paths(root_path: String, dest: String, sources: Vec<String>) -> Result<Vec<String>> {
     blocking(move || {

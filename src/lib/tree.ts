@@ -57,7 +57,7 @@ export const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 export const isTypst = (p: string) => p.toLowerCase().endsWith(".typ");
 
 /**
- * Renommer un fichier en oubliant son extension (« code.typ » → « code ») : on la garde, sinon Typhive ne le
+ * Renommer un fichier en oubliant son extension (« code.typ » → « code ») : on la garde, sinon Typhiv ne le
  * reconnaîtrait plus (ni coloration, ni orthographe, ni grammaire). Un nom qui en a une autre est laissé tel quel.
  */
 export function keepExtension(from: string, to: string, isDir: boolean): string {

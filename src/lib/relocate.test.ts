@@ -1,4 +1,4 @@
-// Renommer ou déplacer un projet : tout ce que Typhive retient au sujet du dossier suit, le projet ouvert est enregistré,
+// Renommer ou déplacer un projet : tout ce que Typhiv retient au sujet du dossier suit, le projet ouvert est enregistré,
 // fermé puis rouvert, et rien ne change si le disque ou GitHub refuse. Faux moteur : src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { open as openDialog } from "./dialog";

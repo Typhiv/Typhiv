@@ -6,7 +6,7 @@ import { Btn } from "./ui";
 
 export function WhatsNewModal({ news }: { news: News[] }) {
   return (
-    <Dialog title="Quoi de neuf dans Typhive">
+    <Dialog title="Quoi de neuf dans Typhiv">
       {news.map((n) => (
         <section key={n.version} className="mb-3" data-version={n.version}>
           <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-dim">{t("Version {0}", { 0: n.version })}</h3>

@@ -1,5 +1,5 @@
 // Dossiers et fichiers épinglés (menu « 📌 Épinglés ») : épingler, désépingler, réordonner, ouvrir ; les fichiers
-// épinglés suivent les renommages et suppressions faits dans Typhive.
+// épinglés suivent les renommages et suppressions faits dans Typhiv.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
 import { open as openDialog } from "../lib/dialog";
 import { t } from "../i18n";
@@ -66,7 +66,7 @@ export async function openPinnedFile(f: PinnedFile, pane?: number) {
   const p = getProject(f.root);
   if (!p) return; // projet introuvable : le message d'erreur est déjà affiché
   if (!p.tree.some((e) => e.path === f.path && !e.is_dir)) {
-    toast("error", t("« {f} » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhive ?).", { f: f.path }), {
+    toast("error", t("« {f} » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhiv ?).", { f: f.path }), {
       label: "Désépingler", run: () => void togglePinFile(f.root, f.path),
     });
     return;
@@ -74,14 +74,14 @@ export async function openPinnedFile(f: PinnedFile, pane?: number) {
   await openFile(f.root, f.path);
 }
 
-/** Un fichier ou dossier a été renommé ou déplacé dans Typhive : les fichiers épinglés suivent. */
+/** Un fichier ou dossier a été renommé ou déplacé dans Typhiv : les fichiers épinglés suivent. */
 export async function followPinnedRename(root: string, from: string, to: string) {
   const list = currentFiles();
   const next = renamePinnedFiles(list, root, from, to);
   if (next !== list) await setPref(PINNED_FILES_PREF, next);
 }
 
-/** Un fichier ou dossier a été supprimé dans Typhive : ses fichiers épinglés disparaissent de la liste. */
+/** Un fichier ou dossier a été supprimé dans Typhiv : ses fichiers épinglés disparaissent de la liste. */
 export async function forgetPinnedEntry(root: string, path: string) {
   const list = currentFiles();
   const next = forgetPinnedFiles(list, root, path);

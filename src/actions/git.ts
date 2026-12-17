@@ -190,7 +190,7 @@ export async function pushAfterOthers(root: string): Promise<string[]> {
   }
 }
 
-/** `auto` : envoi lancé par Typhive lui-même (synchronisation automatique) : aucune question ne doit surgir. */
+/** `auto` : envoi lancé par Typhiv lui-même (synchronisation automatique) : aucune question ne doit surgir. */
 export async function gitPush(root: string, opts: { auto?: boolean; retry?: boolean } = {}) {
   if (!requireOnline()) return;
   if (!opts.auto && !(await okDespiteErrors(root, "send"))) return;

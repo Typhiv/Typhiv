@@ -135,7 +135,7 @@ pub async fn team_admin(state: S<'_>, org: String, op: OrgOp) -> Result<OrgDone>
     Ok(done)
 }
 
-/// Copie un projet de l'équipe sur cet ordinateur, en un clic : dans le dossier des projets (Documents\Typhive),
+/// Copie un projet de l'équipe sur cet ordinateur, en un clic : dans le dossier des projets (Documents\Typhiv),
 /// sous un nom libre (« memoire », sinon « memoire-2 »…). Renvoie le dossier créé.
 #[tauri::command]
 pub async fn team_clone(app: AppHandle, state: S<'_>, clone_url: String, name: String) -> Result<String> {

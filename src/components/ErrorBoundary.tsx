@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "var(--bg, #12151c)", color: "var(--fg, #dde2ee)", fontFamily: "system-ui, sans-serif" }}>
         <div style={{ maxWidth: 520, padding: 24, textAlign: "center" }}>
-          <h2 style={{ fontSize: 18, marginBottom: 8 }}>{translate("Oups, Typhive a rencontré un problème")}</h2>
+          <h2 style={{ fontSize: 18, marginBottom: 8 }}>{translate("Oups, Typhiv a rencontré un problème")}</h2>
           <p style={{ opacity: 0.7, fontSize: 14 }}>{translate("Vos fichiers sont enregistrés et ne sont pas perdus. Rechargez l'application ; si cela se reproduit, écrivez-moi : le rapport se prépare tout seul.")}</p>
           <pre style={{ margin: "12px 0", padding: 8, fontSize: 11, opacity: 0.6, whiteSpace: "pre-wrap", textAlign: "left", maxHeight: 100, overflow: "auto" }}>{err.message}</pre>
           <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 
 /**
  * Filet local : si un panneau, un dossier ouvert ou une fenêtre plante à l'affichage, seul cet endroit affiche un message
- * (avec « Réessayer ») ; le reste de Typhive continue de fonctionner. `resetKey` : un changement (autre panneau…) réessaie.
+ * (avec « Réessayer ») ; le reste de Typhiv continue de fonctionner. `resetKey` : un changement (autre panneau…) réessaie.
  */
 export class LocalBoundary extends Component<{ children: ReactNode; label: string; resetKey?: string; onClose?: () => void }, { error: Error | null; key?: string }> {
   state = { error: null as Error | null, key: this.props.resetKey };
@@ -50,7 +50,7 @@ export class LocalBoundary extends Component<{ children: ReactNode; label: strin
       : { padding: 12, fontSize: 12 };
     return (
       <div role="alert" style={box}>
-        <p style={{ fontWeight: 600 }}>{translate("Cette partie de Typhive a rencontré un problème.")}</p>
+        <p style={{ fontWeight: 600 }}>{translate("Cette partie de Typhiv a rencontré un problème.")}</p>
         <p style={{ opacity: 0.7, margin: "4px 0 8px" }}>{translate("Vos fichiers ne sont pas perdus. Le problème est noté dans le journal d'erreurs.")}</p>
         <button onClick={() => this.setState({ error: null })} style={{ padding: "4px 10px", borderRadius: 4, border: "1px solid var(--line, #2b3140)", background: "var(--raise, #222733)", color: "var(--fg, #dde2ee)" }}>{translate("Réessayer")}</button>
         {onClose && <button onClick={() => { this.setState({ error: null }); onClose(); }} style={{ marginLeft: 8, padding: "4px 10px", borderRadius: 4, border: "1px solid var(--line, #2b3140)", background: "transparent", color: "var(--fg, #dde2ee)" }}>{translate("Fermer")}</button>}

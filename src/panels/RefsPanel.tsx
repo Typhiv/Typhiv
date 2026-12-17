@@ -20,7 +20,7 @@ export function RefsPanel({ project }: { project: Project }) {
 
   const load = async () => { await saveAll(root); setRep((await loadRefs(root, true)) ?? null); };
   useEffect(() => { void load(); }, [root, project.compile.pages.length]);
-  // Zotero (Better BibTeX) ou un collègue peuvent modifier le .bib en dehors de Typhive : on relit en revenant sur la fenêtre.
+  // Zotero (Better BibTeX) ou un collègue peuvent modifier le .bib en dehors de Typhiv : on relit en revenant sur la fenêtre.
   useEffect(() => {
     const onFocus = () => { void reloadAll(root).then(load); };
     window.addEventListener("focus", onFocus);
