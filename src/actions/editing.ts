@@ -5,6 +5,8 @@ import { editors, refsCache } from "../lib/bridge";
 import { figSlug, renderImageTemplate, uniqueLabel } from "../lib/fig-label";
 import { isTypst } from "../lib/tree";
 import { pathFrom } from "../lib/relpath";
+import { definedLabelAt, labelAt, wordAt } from "../lib/fn-hover";
+import { t } from "../i18n";
 import { askText, focusedRoot, getProject, toast, useStore } from "../store";
 import { refuseIfReadOnly } from "./access";
 import { guard } from "./base";
@@ -107,6 +109,28 @@ export async function replaceInProject(root: string, options: SearchOptions, wit
   await reloadAll(root);
   toast("success", `${done.reduce((a, d) => a + d[1], 0)} remplacement(s) dans ${done.length} fichier(s)`);
   return true;
+}
+
+/** Renomme une fonction ou une variable du projet (`#let nom`) dans tous les fichiers. */
+export async function renameSymbol(root: string, old: string) {
+  if (refuseIfReadOnly(root)) return;
+  const to = await askText({ title: t("Renommer « {old} » partout", { old }), label: "Nouveau nom (chaque utilisation dans le projet sera mise à jour)", initial: old, confirm: "Renommer" });
+  const name = to?.trim().replace(/^#/, "");
+  if (!name || name === old) return;
+  if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été renommé.");
+  const files = await guard(() => api.renameSymbol(root, old, name));
+  if (!files) return;
+  await reloadAll(root);
+  toast("success", t("« {old} » renommé en « {name} » dans {n} fichier(s) (Ctrl+Z ne l'annule pas : renommez de nouveau si besoin)", { old, name, n: files.length }));
+}
+
+/** F2 : renomme ce qui est sous le curseur, étiquette (`<x>`, `@x`) ou nom défini dans le projet (`#let`). */
+export async function renameAt(root: string, line: string, col: number) {
+  const label = labelAt(line, col) ?? definedLabelAt(line, col);
+  if (label) return renameLabel(root, label);
+  const word = wordAt(line, col);
+  if (word) return renameSymbol(root, word);
+  toast("info", "Placez le curseur sur une étiquette (@fig…) ou sur le nom d'une de vos fonctions pour la renommer partout.");
 }
 
 /** Renomme une étiquette <nom> et toutes les références @nom du projet. */

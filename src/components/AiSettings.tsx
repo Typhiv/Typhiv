@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, errMsg } from "../api";
 import { openExternal, setPref } from "../actions";
-import { AI_GROUPS, AI_PRESETS, aiConfig, type AiPreset } from "../lib/ai";
+import { aiConfig, type AiPreset } from "../lib/ai";
+import { ServiceList } from "./AiServices";
 import { t } from "../i18n";
 import { toast, useStore } from "../store";
 import { Btn, Field } from "./ui";
@@ -10,6 +11,7 @@ import { Btn, Field } from "./ui";
 export function AiSettings() {
   const prefs = useStore((s) => s.settings.prefs);
   const cfg = aiConfig(prefs);
+  const [keyRev, setKeyRev] = useState(0);
   return (
     <div className="space-y-4">
       <label className="flex items-start gap-2">
@@ -21,30 +23,17 @@ export function AiSettings() {
       {cfg.enabled && (
         <>
           <Field label="Service par défaut (chaque projet peut en choisir un autre, en haut du panneau)">
-            <select className="w-full px-2 py-1.5" value={cfg.preset.id} onChange={(e) => void setPref("aiProvider", e.target.value)}>
-              <PresetOptions />
-            </select>
+            <div className="max-h-64 overflow-auto rounded-md border border-line p-1"><ServiceList value={cfg.preset.id} rev={keyRev} onPick={(p) => void setPref("aiProvider", p.id)} /></div>
           </Field>
-          <PresetSettings preset={cfg.preset} />
+          <PresetSettings preset={cfg.preset} onKey={() => setKeyRev((n) => n + 1)} />
         </>
       )}
     </div>
   );
 }
 
-/** Liste des services en trois groupes : gratuits en ligne, gratuits sur l'ordinateur, payants. */
-export function PresetOptions() {
-  return (
-    <>
-      {AI_GROUPS.map(([g, label]) => (
-        <optgroup key={g} label={t(label)}>{AI_PRESETS.filter((p) => p.group === g).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
-      ))}
-    </>
-  );
-}
-
-/** Modèle, adresse et clé d'un service (aussi utilisé depuis le panneau). */
-export function PresetSettings({ preset: p }: { preset: AiPreset }) {
+/** Modèle, adresse et clé d'un service (aussi utilisé depuis le panneau). `onKey` : la clé vient d'être enregistrée ou supprimée. */
+export function PresetSettings({ preset: p, onKey }: { preset: AiPreset; onKey?: () => void }) {
   const prefs = useStore((s) => s.settings.prefs);
   const models0 = (prefs["aiModels"] && typeof prefs["aiModels"] === "object" ? prefs["aiModels"] : {}) as Record<string, string>;
   const bases0 = (prefs["aiBases"] && typeof prefs["aiBases"] === "object" ? prefs["aiBases"] : {}) as Record<string, string>;
@@ -72,7 +61,7 @@ export function PresetSettings({ preset: p }: { preset: AiPreset }) {
   const saveKey = async (v: string) => {
     try {
       await api.aiKeySet(p.id, v);
-      setHasKey(!!v.trim()); setKey("");
+      setHasKey(!!v.trim()); setKey(""); onKey?.();
       toast("success", v.trim() ? "Clé enregistrée dans le trousseau de l'ordinateur." : "Clé supprimée.");
     } catch (e) { toast("error", errMsg(e)); }
   };

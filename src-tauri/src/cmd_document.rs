@@ -8,6 +8,11 @@ pub async fn rename_label(root_path: String, old: String, new: String) -> Result
 }
 
 #[tauri::command]
+pub async fn rename_symbol(root_path: String, old: String, new: String) -> Result<Vec<String>> {
+    blocking(move || project::rename_symbol(&root(&root_path), &old, &new)).await
+}
+
+#[tauri::command]
 pub async fn compile(state: S<'_>, request: CompileRequest) -> Result<CompileOutput> {
     let st = state.inner().clone();
     blocking(move || Ok(st.engine.compile(&request))).await
@@ -35,6 +40,20 @@ pub async fn render_page(state: S<'_>, root_path: String, index: usize, hash: St
         Ok(state.engine.render_page(&root_path, index, h, width_px))
     })
     .await
+}
+
+/// Garde l'aperçu de la dernière compilation de `main` (ouverture instantanée et couverture de l'accueil).
+#[tauri::command]
+pub async fn preview_save(state: S<'_>, root_path: String, main: String) -> Result<bool> {
+    let st = state.inner().clone();
+    blocking(move || typhive_core::preview_cache::save(st.store.dir(), &st.engine, &root_path, &main)).await
+}
+
+/// Dernier aperçu connu de `main`, montré pendant la première compilation.
+#[tauri::command]
+pub async fn preview_cached(state: S<'_>, root_path: String, main: String) -> Result<Option<typhive_core::preview_cache::Cached>> {
+    let st = state.inner().clone();
+    blocking(move || Ok(typhive_core::preview_cache::load(st.store.dir(), &root(&root_path), &main))).await
 }
 
 #[tauri::command]
@@ -146,6 +165,15 @@ pub async fn bib_doi(doi: String) -> Result<String> {
 pub async fn hover_info(state: S<'_>, root_path: String, file: String, line: usize, column: usize) -> Result<Option<(String, String)>> {
     let st = state.inner().clone();
     blocking(move || Ok(st.engine.hover(&root_path, &file, line, column))).await
+}
+
+/// Bulle des paramètres d'un appel de fonction, au caractère `pos` (compté en caractères JavaScript) du texte de l'éditeur.
+#[tauri::command]
+pub async fn signature_help(state: S<'_>, root_path: String, file: String, text: String, pos: usize) -> Result<Option<typhive_core::signature::Signature>> {
+    let st = state.inner().clone();
+    // L'éditeur compte en unités UTF-16 ; Typst en octets.
+    let byte = text.char_indices().scan(0usize, |u, (b, c)| { let here = *u; *u += c.len_utf16(); Some((here, b)) }).find(|(u, _)| *u >= pos).map(|(_, b)| b).unwrap_or(text.len());
+    blocking(move || Ok(st.engine.signature(&root_path, &file, &text, byte))).await
 }
 
 #[tauri::command]

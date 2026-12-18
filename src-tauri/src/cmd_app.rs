@@ -248,10 +248,67 @@ pub fn log_event(level: String, message: String) {
     typhive_core::journal::log(&level, &message.chars().take(4000).collect::<String>());
 }
 
-/// Dossier passé en argument (`typhive /chemin/du/projet`), pour ouvrir un projet directement.
+/// Ce que l'ordinateur demande d'ouvrir : un dossier (`typhiv C:\projet`) ou un fichier Typst (double-clic).
+#[derive(Serialize)]
+pub struct Opened {
+    root: String,
+    /// Fichier à montrer, dans `root`.
+    file: Option<String>,
+    /// Fichier posé seul dans un grand dossier (Bureau, Téléchargements…) : l'interface demande avant d'ouvrir tout ce dossier.
+    loose: Option<String>,
+}
+
+/// Note le dossier ou le fichier demandé parmi des arguments de lancement ; `cwd` : dossier d'où ils ont été écrits.
+pub fn note_opened(state: &AppState, args: impl IntoIterator<Item = String>, cwd: &Path) -> bool {
+    let Some(p) = openable(args, cwd) else { return false };
+    *state.opened.lock().unwrap_or_else(|e| e.into_inner()) = Some(p);
+    true
+}
+
+fn openable(args: impl IntoIterator<Item = String>, cwd: &Path) -> Option<PathBuf> {
+    args.into_iter().filter(|a| !a.starts_with('-') && !a.is_empty()).map(|a| cwd.join(a)).find(|p| p.is_dir() || (p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("typ"))))
+}
+
+/// Dossier ou fichier demandé au lancement, ou par un double-clic pendant que Typhiv était ouvert. Donné une seule fois.
 #[tauri::command]
-pub fn initial_project() -> Option<String> {
-    std::env::args().skip(1).find(|a| Path::new(a).is_dir())
+pub async fn opened_path(app: AppHandle, state: S<'_>) -> Result<Option<Opened>> {
+    let st = state.inner().clone();
+    let Some(path) = st.opened.lock().unwrap_or_else(|e| e.into_inner()).take() else { return Ok(None) };
+    let p = app.path();
+    let wide: Vec<PathBuf> = [p.home_dir(), p.document_dir(), p.desktop_dir(), p.download_dir()].into_iter().flatten().collect();
+    blocking(move || {
+        let text = |p: &Path| p.to_string_lossy().into_owned();
+        if path.is_dir() {
+            return Ok(Some(Opened { root: text(&path), file: None, loose: None }));
+        }
+        let known: Vec<PathBuf> = st.store.settings().recent_projects.iter().map(PathBuf::from).collect();
+        let Some((root, rel)) = project::project_of(&path, &known, &wide) else { return Ok(None) };
+        let loose = (project::too_wide(&root, &wide) && !known.contains(&root)).then(|| text(&path));
+        Ok(Some(Opened { root: text(&root), file: Some(rel), loose }))
+    })
+    .await
+}
+
+/// Nouveau projet à partir d'un fichier Typst posé ailleurs : le fichier est copié, l'original ne bouge pas.
+#[tauri::command]
+pub async fn project_from_file(parent: String, file: String) -> Result<String> {
+    blocking(move || Ok(project::project_from_file(Path::new(&parent), Path::new(&file))?.to_string_lossy().into_owned())).await
+}
+
+#[cfg(test)]
+#[test]
+fn opens_the_folder_or_the_typst_file_of_the_command_line() {
+    let d = std::env::temp_dir().join(format!("typhiv-ouvrir-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    for f in ["Mon mémoire.TYP", "photo.png"] {
+        std::fs::write(d.join(f), "x").unwrap();
+    }
+    let ask = |a: &[&str]| openable(a.iter().map(|s| s.to_string()), &d);
+    assert_eq!(ask(&["--quiet", "", "absent.typ", "photo.png", "Mon mémoire.TYP"]), Some(d.join("Mon mémoire.TYP")));
+    assert_eq!(ask(&[&d.join("Mon mémoire.TYP").to_string_lossy()]), Some(d.join("Mon mémoire.TYP")));
+    assert_eq!(ask(&[&d.to_string_lossy()]), Some(d.clone()));
+    assert_eq!(ask(&["photo.png", "absent.typ"]), None);
+    std::fs::remove_dir_all(&d).unwrap();
 }
 
 /// « Documents\Typhiv », ou « Documents\Typhive » (ancien nom de l'application) s'il existe déjà : les projets restent ensemble.

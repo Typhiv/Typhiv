@@ -10,6 +10,8 @@ export interface EditorHandle {
   focus(): void;
   /** Le curseur est-il à l'intérieur d'une formule $…$ ? */
   inMath(): boolean;
+  /** Passage sélectionné (null : rien de sélectionné). */
+  selection(): { text: string; line1: number; line2: number } | null;
   cursor(): { line: number; column: number };
   /** Surligne toutes les occurrences d'un texte (`null` pour effacer). */
   highlight(query: string | null, caseSensitive?: boolean): void;
@@ -23,6 +25,12 @@ export interface EditorHandle {
   expandPrefix(lookup: (word: string) => string | null): boolean;
   /** Entoure la sélection (ou un texte d'exemple, qui reste sélectionné) : `*gras*`, `#underline[…]`… */
   wrap(before: string, after: string, placeholder: string): void;
+  /** Ctrl+B, Ctrl+I : met en gras ou en italique, ou l'enlève. Sans effet si le curseur n'est pas dans l'éditeur. */
+  mark(mark: import("./marks").Mark): void;
+  /** F12 : ouvre l'endroit où est écrit ce qui est sous le curseur. */
+  definition(): void;
+  /** F2 : renommer partout ce qui est sous le curseur. */
+  rename(): void;
   /** Met un préfixe au début des lignes sélectionnées (`= `, `- `…) ; un second clic l'enlève. */
   linePrefix(prefix: string): void;
   /** Texte entier et remplacement complet (mise en forme du code) en gardant la position du curseur. */

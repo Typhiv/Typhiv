@@ -24,6 +24,8 @@ describe("qui est visé par un commentaire", () => {
     expect(mentionsIn(item("// écrire à marie@exemple.fr", null, "écrire à marie@exemple.fr"))).toEqual([]);
     expect(mentionsIn(item("// TODO : vérifier", null, "TODO : vérifier"))).toEqual([]);
     expect(mentionsIn(item("// @ seul", null, "@ seul"))).toEqual([]);
+    expect(mentionsIn(item("// on écrit « l'équation @eq:x » ou @ann:reference3, @ca:pl", null, "on écrit « l'équation @eq:x » ou @ann:reference3, @ca:pl"))).toEqual([]);
+    expect(mentionsIn(item("// voir avec @Lea: merci", null, "voir avec @Lea: merci"))).toEqual(["lea"]);
   });
   it("vos noms : le réglage et vos identifiants GitHub, sans casse ni « @ » ni doublon", () => {
     expect(myNames({ [MENTION_NAMES_PREF]: ["Momo", "@maurice", 3] }, ["Maurice", "mw-42"])).toEqual(["momo", "maurice", "mw-42"]);

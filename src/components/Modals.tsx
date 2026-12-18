@@ -6,8 +6,10 @@ import { copyText } from "../lib/clipboard";
 import { isMac } from "../lib/keymap";
 import { sideBySide, type Row } from "../lib/linediff";
 import {
-  afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, saveAsTemplate, saveSettingsPatch, setIdentity, toastGitError,
+  afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, saveAsTemplate, saveSettingsPatch, setIdentity, setPref, toastGitError,
 } from "../actions";
+import { colorOf, COLORS_PREF, COVER_COLORS, withColor } from "../lib/covers";
+import { ColorPicker, Cover } from "./Cover";
 import { repoNameFrom } from "../lib/team";
 import { api, errMsg, type DeviceCode, type ExtraAccess, type LoginEvent, type Repo, type TemplateInfo } from "../api";
 import { renderMarkdown } from "../lib/markdown";
@@ -22,6 +24,7 @@ import { HelpModal } from "./HelpModal";
 import { WhatsNewModal } from "./WhatsNew";
 import { MyTemplates } from "./MyTemplates";
 import { ToolsModal } from "./ToolsModal";
+import { MathBuilder, TableBuilder } from "./Builders";
 import { ReadyModal } from "./ReadyModal";
 import { GitManageModal } from "./GitManage";
 import { Dialog, closeModal } from "./Dialog";
@@ -72,6 +75,8 @@ export function Modals() {
     case "my-templates": return <MyTemplates />;
     case "save-template": return <SaveTemplateModal root={modal.root} />;
     case "tools": return <ToolsModal root={modal.root} onClose={close} />;
+    case "table-builder": return <TableBuilder root={modal.root} initial={modal.rows} />;
+    case "math-builder": return <MathBuilder root={modal.root} />;
     case "ready": return <ReadyModal root={modal.root} onClose={close} />;
     case "tag": return <TagModal root={modal.root} commit={modal.commit} />;
     case "publish": return <PublishModal root={modal.root} owner={modal.owner} sub={modal.sub} />;
@@ -271,6 +276,8 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   const [refreshing, setRefreshing] = useState(false);
   const [extra, setExtra] = useState<TemplateInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  // Une autre couleur que le projet précédent ; elle ne change pas pendant qu'on tape le nom.
+  const [color, setColor] = useState(() => { const s = useStore.getState().settings, last = s.recent_projects[0]; return last ? (colorOf(s.prefs, last) + 1) % COVER_COLORS.length : 0; });
   const online = useStore((s) => s.online);
   // Modèle du catalogue de Typst choisi depuis la page de démarrage : il n'est pas dans la liste locale, on ajoute sa carte.
   useEffect(() => {
@@ -304,8 +311,8 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   useEffect(() => { if (!chosen.current) setTpl(first); }, [first]);
   const card = (c: TemplateInfo) => (
     <div key={c.id} role="radio" onContextMenu={(e) => { if (!c.id) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, t: c }); }} aria-checked={tpl === c.id} tabIndex={0} onClick={() => choose(c.id)} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), choose(c.id))}
-      className={cx("group relative cursor-pointer rounded border p-2 text-left", tpl === c.id ? "border-acc bg-acc/10" : "border-line hover:bg-raise")}>
-      {c.preview && <img src={c.preview} alt="" className="mb-1 h-20 w-full rounded bg-white object-contain" />}
+      className={cx("group relative cursor-pointer rounded-lg border p-2 text-left", tpl === c.id ? "border-acc bg-acc/10" : "border-line hover:bg-raise")}>
+      {c.preview ? <img src={c.preview} alt="" className="mb-1.5 h-32 w-full rounded bg-white object-contain object-top" /> : <div className="mb-1.5 grid h-32 w-full place-items-center rounded bg-white text-2xl text-neutral-400" aria-hidden>{c.id ? "📐" : "＋"}</div>}
       <div className="text-[12px] font-medium" data-no-i18n={c.id && !c.id.startsWith("bundled:") ? "" : undefined}>{c.name}</div>
       <div className="line-clamp-2 text-[11px] text-dim" data-no-i18n={c.id && !c.id.startsWith("bundled:") ? "" : undefined}>{c.description}</div>
       {c.id && c.source && <div className="mt-0.5 text-[10px] text-dim" data-no-i18n>{c.source === "Inclus" || c.source === "Mes modèles" ? t(c.source) : c.source}</div>}
@@ -320,17 +327,24 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
         try {
           const root = await (tpl ? createFromTemplate(tpl, parent, name.trim()) : createProjectNamed(parent, name.trim()));
           if (!root) return;
+          await setPref(COLORS_PREF, withColor(useStore.getState().settings.prefs, root, color));
           close();
           if (where && useStore.getState().online) await publishToTeam(root, where, name.trim(), sub || null);
         } finally { setBusy(false); }
       })(); }}>
+        <div className="flex flex-col gap-5 sm:flex-row">
+        <div className="min-w-0 space-y-3 sm:order-2 sm:w-60">
+        <Cover color={color} name={name.trim() || t("Nouveau projet")} image={cards.concat(ofTeam).find((c) => c.id === tpl && c.id)?.preview} className="mx-auto w-32" />
         <Field label="Nom du projet"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="w-full px-2 py-1.5" /></Field>
+        <div className="space-y-1"><span className="text-[11px] text-dim">Couleur</span><ColorPicker value={color} onChange={setColor} /></div>
         <TeamChoice value={where} onChange={(v) => { setWhere(v); setSub(""); }} />
         {where && <SubChoice org={where} value={sub} onChange={setSub} />}
         {where && name.trim() && repoNameFrom(name.trim()) !== name.trim() && <div className="-mt-2 text-[11px] text-dim" data-no-i18n>{t("Nom sur GitHub : {name}", { name: repoNameFrom(name.trim()) })}</div>}
-        <div>
+        <Field label="Emplacement"><div className="flex gap-1"><input value={parent} onChange={(e) => setParent(e.target.value)} title={parent} className="min-w-0 flex-1 px-2 py-1.5 font-mono text-[11px]" /><Btn type="button" aria-label="Parcourir…" title="Parcourir…" onClick={() => void pick()}>…</Btn></div></Field>
+        </div>
+        <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center text-[12px] text-dim">Modèle{refreshing && <span className="ml-2">· mise à jour de la liste…</span>}</div>
-          <div className="max-h-72 space-y-2 overflow-auto" role="radiogroup" aria-label="Modèle">
+          <div className="max-h-[26rem] space-y-2 overflow-auto pr-1" role="radiogroup" aria-label="Modèle">
             {where && (
               <div className="rounded border border-acc/40 p-2" data-team-templates>
                 <div className="mb-1.5 text-[12px] font-medium">📐 Modèles de l'équipe</div>
@@ -341,7 +355,7 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{cards.map(card)}</div>
           </div>
         </div>
-        <Field label="Emplacement"><div className="flex gap-1"><input value={parent} onChange={(e) => setParent(e.target.value)} className="min-w-0 flex-1 px-2 py-1.5 font-mono text-[12px]" /><Btn type="button" onClick={() => void pick()}>Parcourir…</Btn></div></Field>
+        </div>
         <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim() || !parent || busy}>{busy ? (isUniId(tpl) ? "Téléchargement du modèle…" : "Création…") : "Créer"}</Btn></div>
       </form>
       {menu && <TemplateMenu menu={menu} onClose={() => setMenu(null)} onUse={(t) => choose(t.id)} onChanged={() => { void api.templateList().then(setTpls); if (menu.t.id === tpl) setTpl(""); }} />}

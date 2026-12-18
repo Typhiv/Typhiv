@@ -104,6 +104,52 @@ pub fn list_tree(root: &Path) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
+/// Dernier changement d'un fichier du projet, en secondes depuis 1970 (0 : dossier vide ou disparu). Un très gros dossier
+/// n'est pas lu en entier : la date est alors approximative.
+pub fn last_change(root: &Path) -> i64 {
+    WalkDir::new(root)
+        .min_depth(1)
+        .into_iter()
+        .filter_entry(|e| !(e.depth() == 1 && IGNORED.contains(&e.file_name().to_string_lossy().as_ref())))
+        .take(3000)
+        .flatten()
+        .filter(|e| e.file_type().is_file())
+        .filter_map(|e| e.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .max()
+        .unwrap_or(0)
+}
+
+/// Dossiers trop généraux pour servir de projet : y ouvrir un fichier ferait lire tout ce qu'ils contiennent.
+pub fn too_wide(dir: &Path, wide: &[PathBuf]) -> bool {
+    dir.parent().is_none() || wide.iter().any(|w| w == dir)
+}
+
+/// Fichier ouvert depuis l'explorateur (double-clic) : dossier du projet et chemin du fichier dedans. Le projet est, dans
+/// l'ordre : un projet connu qui contient le fichier (le plus proche), le premier dossier au-dessus qui a l'air d'un projet
+/// (`.git`, `.typhive` ou `typst.toml`), sinon le dossier du fichier. `wide` : dossiers jamais choisis par la
+/// deuxième règle (dossier personnel, Documents, Bureau…).
+pub fn project_of(file: &Path, known: &[PathBuf], wide: &[PathBuf]) -> Option<(PathBuf, String)> {
+    if !file.is_file() {
+        return None;
+    }
+    let parent = file.parent()?;
+    let mut best: Option<(PathBuf, String)> = None;
+    for k in known {
+        if let Some(rel) = crate::recycle::inside(k, file) {
+            if k.is_dir() && best.as_ref().is_none_or(|(_, r)| rel.len() < r.len()) {
+                best = Some((k.clone(), rel));
+            }
+        }
+    }
+    if best.is_some() {
+        return best;
+    }
+    let looks = |d: &Path| [".git", ".typhive", "typst.toml"].iter().any(|m| d.join(m).exists());
+    let root = parent.ancestors().find(|d| !too_wide(d, wide) && looks(d)).unwrap_or(parent);
+    Some((root.to_path_buf(), to_rel(root, file)))
+}
+
 pub fn read_text(root: &Path, rel: &str) -> Result<String> {
     let bytes = std::fs::read(resolve(root, rel)?)?;
     String::from_utf8(bytes).map_err(|_| Error::msg(format!("{rel} n'est pas un fichier texte UTF-8")))
@@ -585,6 +631,24 @@ pub fn create_project(parent: &Path, name: &str) -> Result<PathBuf> {
     Ok(root)
 }
 
+/// Nouveau projet dans `parent` à partir d'un fichier Typst : il y est copié sous le nom `main.typ`, l'original ne bouge pas.
+/// Le nom est déjà pris : « Lettre 2 », « Lettre 3 »…
+pub fn project_from_file(parent: &Path, file: &Path) -> Result<PathBuf> {
+    let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let text = std::fs::read(file)?;
+    let root = (1..1000)
+        .map(|n| if n == 1 { stem.clone() } else { format!("{stem} {n}") })
+        .find_map(|name| match folder_name(&name) {
+            Ok(f) if parent.join(&f).exists() => None,
+            r => Some(r.map(|f| parent.join(f))),
+        })
+        .ok_or_else(|| Error::msg("Nom de projet invalide"))??;
+    std::fs::create_dir_all(root.join("assets"))?;
+    std::fs::write(root.join("main.typ"), text)?;
+    std::fs::write(root.join(".gitignore"), "build/\n.typhive/cache/\n")?;
+    Ok(root)
+}
+
 /// Texte sûr à placer tel quel dans du contenu Typst : « Prix $5 » ou « Cours @maths » ne doivent pas être lus comme du code.
 pub fn typst_markup_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 4);
@@ -1058,6 +1122,88 @@ pub fn rename_label(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     }
     Ok(files)
 }
+
+/// Renomme une fonction ou une variable du projet (`#let nom…`) partout : chaque utilisation dans le code, l'écriture
+/// `#nom` dans le texte et `nom` dans les formules. Le texte ordinaire qui contient le même mot n'est jamais touché
+/// (on suit l'analyseur de Typst). Refusé si `old` n'est défini nulle part dans le projet ou si `new` y existe déjà.
+pub fn rename_symbol(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
+    use typst_syntax::{ast, parse, LinkedNode, SyntaxKind};
+    let ident = |n: &str| {
+        let mut c = n.chars();
+        c.next().is_some_and(|f| f.is_alphabetic() || f == '_') && c.all(|x| x.is_alphanumeric() || x == '_' || x == '-') && !n.ends_with('-')
+    };
+    const KEYWORDS: &[&str] = &["let", "set", "show", "if", "else", "for", "in", "while", "break", "continue", "return", "import", "include", "context", "none", "auto", "true", "false", "not", "and", "or", "as"];
+    if !ident(new) || KEYWORDS.contains(&new) {
+        return Err(Error::msg("Nom invalide : commencez par une lettre, puis lettres, chiffres, - ou _ (sans espace)."));
+    }
+    if old == new {
+        return Ok(vec![]);
+    }
+    /// Noms définis par `#let` (fonctions et variables) dans un fichier.
+    fn defined(node: &LinkedNode, out: &mut Vec<String>) {
+        if let Some(b) = node.cast::<ast::LetBinding>() {
+            match b.kind() {
+                ast::LetBindingKind::Closure(id) => out.push(id.get().to_string()),
+                ast::LetBindingKind::Normal(ast::Pattern::Normal(ast::Expr::Ident(id))) => out.push(id.get().to_string()),
+                _ => {}
+            }
+        }
+        for c in node.children() {
+            defined(&c, out);
+        }
+    }
+    fn uses(node: &LinkedNode, old: &str, out: &mut Vec<std::ops::Range<usize>>) {
+        let name = node.cast::<ast::Ident>().map(|i| i.get().clone()).or_else(|| node.cast::<ast::MathIdent>().map(|i| i.get().clone()));
+        if name.as_deref() == Some(old) {
+            // `x.old` : un champ d'autre chose (ex. `calc.old`), pas notre nom. `(old: 1)` : un nom d'argument.
+            let field = node.parent().is_some_and(|p| p.kind() == SyntaxKind::FieldAccess && node.index() > 0);
+            let named_arg = node.parent().is_some_and(|p| p.kind() == SyntaxKind::Named && node.index() == 0);
+            if !field && !named_arg {
+                out.push(node.range());
+            }
+        }
+        for c in node.children() {
+            uses(&c, old, out);
+        }
+    }
+    let mut files_text = Vec::new();
+    let (mut has_old, mut has_new) = (false, false);
+    for e in WalkDir::new(root).into_iter().filter_entry(|e| !crate::tools::is_skipped(e.path().strip_prefix(root).unwrap_or(e.path()), false)).flatten() {
+        if !e.file_type().is_file() || e.path().extension().and_then(|x| x.to_str()) != Some("typ") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(e.path()) else { continue };
+        let tree = parse(&text);
+        let mut names = vec![];
+        defined(&LinkedNode::new(&tree), &mut names);
+        has_old |= names.iter().any(|n| n == old);
+        has_new |= names.iter().any(|n| n == new);
+        let mut hits = vec![];
+        uses(&LinkedNode::new(&tree), old, &mut hits);
+        if !hits.is_empty() {
+            files_text.push((e.path().to_path_buf(), text, hits));
+        }
+    }
+    if !has_old {
+        return Err(Error::msg(format!("« {old} » n'est pas défini dans ce projet (#let) : seuls vos propres noms peuvent être renommés.")));
+    }
+    if has_new {
+        return Err(Error::msg(format!("« {new} » existe déjà dans ce projet.")));
+    }
+    let mut files = vec![];
+    for (path, text, mut hits) in files_text {
+        hits.sort_by_key(|r| std::cmp::Reverse(r.start));
+        let mut out = text;
+        for r in hits {
+            out.replace_range(r, new);
+        }
+        std::fs::write(&path, out)?;
+        files.push(path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/"));
+    }
+    files.sort();
+    Ok(files)
+}
+
 
 /// Nom du modèle si le dossier est marqué comme modèle.
 pub fn template_flag(root: &Path) -> Option<String> {

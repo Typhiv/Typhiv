@@ -63,7 +63,8 @@ export interface Project {
   /** Incrémenté quand le texte d'un fichier change hors de l'éditeur (pull, restauration, remplacement…) */
   rev: Record<string, number>;
   compileMode: CompileMode;
-  compile: { ok: boolean; busy: boolean; ms: number; words: number; diagnostics: Diag[]; pages: PageData[]; done: boolean };
+  /** `ms` : calcul de Typst seul ; `waited` : durée réelle de la dernière compilation, attente comprise (celle affichée). */
+  compile: { ok: boolean; busy: boolean; ms: number; waited: number; words: number; diagnostics: Diag[]; pages: PageData[]; done: boolean };
   git: GitStatus | null;
   log: Commit[];
   conflict: ConflictState | null;
@@ -99,6 +100,8 @@ export type Modal =
   | { type: "compare"; root: string; a: string; b: string }
   | { type: "settings" }
   | { type: "tools"; root: string }
+  | { type: "table-builder"; root: string; rows?: string[][] }
+  | { type: "math-builder"; root: string }
   | { type: "ready"; root: string }
   | { type: "save-template"; root: string }
   | { type: "help" }
@@ -134,8 +137,12 @@ interface State {
   teamTemplates: Record<string, TemplateInfo[]>;
   /** Page « Mes contacts » ouverte ? (jamais en même temps que la page « Équipes ») */
   contactsOpen: boolean;
-  /** Page « Corbeille » de l'accueil. */
+  /** Page « Corbeille » (accueil, ou projet ouvert dont un fichier a été supprimé). */
   trashOpen: boolean;
+  /** Nombre d'éléments de chaque projet ouvert encore dans la corbeille de l'ordinateur. */
+  trashCount: Record<string, number>;
+  /** Augmente quand les couvertures de l'accueil sont à relire. */
+  coversRev: number;
   /** Projets en lecture seule : dossier → nom du projet sur GitHub (voir actions/access.ts). */
   readOnly: Record<string, string>;
   /** Membres de chaque organisation (clé : son nom en minuscules). */
@@ -198,6 +205,8 @@ export const useStore = create<State>(() => ({
   teamTemplates: {},
   contactsOpen: false,
   trashOpen: false,
+  trashCount: {},
+  coversRev: 0,
   teamPeople: {},
   readOnly: {},
   seenTopics: {},
@@ -241,7 +250,7 @@ export const emptyProject = (root: string): Project => ({
   saved: {},
   rev: {},
   compileMode: "main",
-  compile: { ok: true, busy: false, ms: 0, words: 0, diagnostics: [], pages: [], done: false },
+  compile: { ok: true, busy: false, ms: 0, waited: 0, words: 0, diagnostics: [], pages: [], done: false },
   git: null,
   log: [],
   conflict: null,

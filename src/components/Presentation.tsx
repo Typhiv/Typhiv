@@ -1,8 +1,13 @@
+import { enterFullscreen, leaveFullscreen, windowFullscreen } from "../lib/fullscreen";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { around, fit, PageLoader } from "../lib/page-loader";
 import { clampPan, zoomAt, type Pan } from "../lib/zoom";
 import { useStore, type Project } from "../store";
+import { listen } from "@tauri-apps/api/event";
+import { isTauri } from "@tauri-apps/api/core";
+import { announcePresent, openSecondWindow } from "../actions/windows";
+import { EV } from "../lib/second-window";
 
 /** Page prête : déjà dessinée à la taille de l'écran (l'afficher est immédiat), et son image nette pour le zoom. */
 interface Ready { canvas: HTMLCanvasElement; url: string; own: boolean }
@@ -68,12 +73,26 @@ export function Presentation() {
   // Les raccourcis sont posés une fois ; ils passent par cette référence pour toujours voir le zoom courant.
   const zoomRef = useRef<(f: number) => void>(() => {});
   const zoomKey = (f: number) => zoomRef.current(f);
-  const quit = () => { useStore.setState({ presenting: false }); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+  const quit = () => { useStore.setState({ presenting: false }); void leaveFullscreen(); };
+  // Écran du présentateur (autre fenêtre) : il voit la page montrée et peut en changer.
+  useEffect(() => {
+    if (root) announcePresent({ root, i, n, on });
+  }, [root, i, n, on]);
+  useEffect(() => {
+    if (!on || !root || !isTauri()) return;
+    const off = listen<{ root: string; i: number }>(EV.go, (e) => {
+      if (e.payload.root !== root) return;
+      setI(Math.max(0, Math.min(e.payload.i, last())));
+      zoomKey(0);
+    });
+    return () => void off.then((f) => f()).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, root]);
 
   useEffect(() => {
     if (!on) return;
     setI(0); setZoom(1); setPan({ x: 0, y: 0 });
-    void box.current?.requestFullscreen?.().catch(() => {});
+    void enterFullscreen(box.current);
     const key = (e: KeyboardEvent) => {
       const next = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"], prev = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace"];
       if (e.key === "Escape") quit();
@@ -84,13 +103,15 @@ export function Presentation() {
       else if (prev.includes(e.key)) { setI((x) => Math.max(x - 1, 0)); zoomKey(0); }
       else if (e.key === "Home") setI(0);
       else if (e.key === "End") setI(last());
+      else if ((e.key === "p" || e.key === "P") && root) void openSecondWindow("presenter", root);
       else return;
       e.preventDefault(); e.stopPropagation();
     };
-    const fs = () => { if (!document.fullscreenElement) useStore.setState({ presenting: false }); };
+    // Sortie du plein écran de la page (Échap du navigateur) : fin de la présentation. Sous Linux, Échap est géré plus haut.
+    const fs = () => { if (!windowFullscreen() && !document.fullscreenElement) useStore.setState({ presenting: false }); };
     window.addEventListener("keydown", key, true);
     document.addEventListener("fullscreenchange", fs);
-    return () => { window.removeEventListener("keydown", key, true); document.removeEventListener("fullscreenchange", fs); };
+    return () => { window.removeEventListener("keydown", key, true); document.removeEventListener("fullscreenchange", fs); if (windowFullscreen()) void leaveFullscreen(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
 
@@ -166,7 +187,11 @@ export function Presentation() {
         </>}
       <div className="pointer-events-none absolute bottom-3 right-4 text-[12px] text-neutral-500" data-no-i18n>{n ? `${i + 1} / ${n}${zoom > 1 ? ` · ${Math.round(zoom * 100)} %` : ""}` : ""}</div>
       <div className="pointer-events-none absolute bottom-3 left-4 text-[12px] text-neutral-600">Ctrl+molette ou +/− : zoom · double-clic : zoom / page entière</div>
-      <button className="absolute right-4 top-3 rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" onClick={(e) => { e.stopPropagation(); quit(); }}>Quitter (Échap)</button>
+      <div className="absolute right-4 top-3 flex gap-2">
+        {isTauri() && <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" title="Page suivante, chronomètre et heure, dans une autre fenêtre à poser sur votre écran"
+          onClick={(e) => { e.stopPropagation(); if (root) void openSecondWindow("presenter", root); }}>Écran du présentateur (P)</button>}
+        <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" onClick={(e) => { e.stopPropagation(); quit(); }}>Quitter (Échap)</button>
+      </div>
     </div>
   );
 }

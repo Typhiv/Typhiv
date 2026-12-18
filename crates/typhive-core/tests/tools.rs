@@ -121,6 +121,11 @@ fn scans_and_cleans_comments() {
     assert_eq!(all[0].line, 2);
     assert_eq!(all[1].author.as_deref(), Some("Paul"));
     assert_eq!(all[2].author, None);
+    // Une référence Typst expliquée en commentaire n'est pas une personne ; « @Paul: » (avec espace) en reste une.
+    let e = tempfile::tempdir().unwrap();
+    w(e.path(), "a.typ", "// @eq:... affiche seulement (1)\n// @ann:reference3 -> Annexe A\n// @Léa:relis\n// @Zoé : relis\n".as_bytes());
+    let refs: Vec<_> = scan_comments(e.path()).unwrap().into_iter().map(|c| c.author).collect();
+    assert_eq!(refs, [None, None, None, Some("Zoé".to_string())]);
     // seulement les commentaires de relecture
     let review: Vec<_> = all.iter().filter(|c| c.author.is_some()).cloned().collect();
     // copie zip nettoyée : le projet reste intact

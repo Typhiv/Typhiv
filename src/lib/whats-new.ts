@@ -6,6 +6,31 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.0", items: [
+    "Nouvel accueil : vos projets sont des couvertures de couleur avec la première page de chaque document. Une barre pour chercher, ouvrir ou créer ; clic droit sur un projet pour sa couleur et les autres actions. La vue en liste reste possible.",
+    "Nouveau projet : choisissez un modèle en image, un nom et une couleur.",
+    "Assistant IA plus simple : services en liste avec leur état (« Prêt », « Clé manquante »), trois cartes pour commencer, et un résumé de ce qui a changé.",
+    "À l'ouverture d'un projet, ses premières pages s'affichent aussitôt, pendant que Typhiv prépare la suite. Le temps de compilation affiché est maintenant le vrai.",
+    "Double-cliquez sur un fichier .typ dans l'Explorateur : il s'ouvre dans Typhiv.",
+    "Les erreurs sont écrites au bout de la ligne concernée.",
+    "Nouveaux raccourcis : Ctrl+B gras, Ctrl+I italique, F12 pour aller à l'origine d'une étiquette, d'une fonction ou d'un fichier. Le panneau de gauche se cache maintenant avec Ctrl+Alt+B.",
+    "Loupe : restez appuyé sur une page de l'aperçu pour l'agrandir.",
+    "L'aperçu suit maintenant le curseur dès le départ. Pour regarder ailleurs dans le document en continuant à écrire, cliquez sur « ⇢ Aperçu » ; un second clic le fait suivre de nouveau.",
+    "Un fichier supprimé d'un projet ? Le bouton « Corbeille » apparaît dans ce projet pour le remettre à sa place.",
+    "Accueil : survolez une couverture pour épingler, renommer, déplacer ou retirer le projet. « Mes projets » se replie, et la page de garde est montrée en entier, même en format portrait.",
+    "Votre compte GitHub est en haut à droite de l'accueil : nom, état, changement de compte.",
+    "Page « Équipes » : les projets s'affichent aussi en couvertures.",
+    "Git : une longue liste de fichiers modifiés se replie, et les dossiers de cache peuvent être laissés hors des versions en un clic.",
+    "Une référence comme @ann n'est plus prise pour le nom de quelqu'un.",
+    "En écrivant une fonction, une bulle montre tous ses paramètres possibles. F2 renomme une étiquette ou une fonction partout dans le projet.",
+    "Tapez « / » dans le texte pour insérer un titre, une liste, une image, un tableau, une formule…",
+    "Tableaux visuels : remplissez une grille, ou collez directement un tableau copié depuis Excel.",
+    "Formules visuelles : fractions, racines, matrices, intégrales, lettres grecques en cliquant.",
+    "Exporter : « Comme la dernière fois » refait le même export en un clic (Ctrl+Maj+E).",
+    "Bouton ⧉ : l'aperçu dans une fenêtre séparée, pour un deuxième écran.",
+    "Présentation : l'écran du présentateur (touche P) montre la page suivante, un chronomètre et l'heure.",
+    "Linux : la présentation (F5) ne fait plus planter l'application.",
+  ] },
   { version: "0.4.0", items: [
     "Typhive s'appelle maintenant Typhiv, sans « e ». Vos projets, vos réglages et votre connexion GitHub ne changent pas.",
     "Si vous aviez épinglé l'application à la barre des tâches de Windows, épinglez-la de nouveau.",

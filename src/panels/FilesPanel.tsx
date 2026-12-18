@@ -110,7 +110,7 @@ export function FilesPanel({ project }: { project: Project }) {
               onClick={stop(() => void setSpellOff(root, path, dir))} data-no-i18n>abc</button>
           );
           const pinBtn = !dir && (
-            <button title={pinned ? "Épinglé : cliquer pour désépingler" : "Épingler : ce fichier sera dans le menu « 📌 Épinglés » (barre de gauche)"} aria-label={pinned ? "Désépingler" : "Épingler"}
+            <button title={pinned ? "Épinglé : cliquer pour désépingler" : "Épingler : ce fichier sera sur la page d'accueil"} aria-label={pinned ? "Désépingler" : "Épingler"}
               className={cx("text-[11px]", !pinned && "grayscale hover:grayscale-0")} onClick={stop(() => void togglePinFile(root, path))}>📌</button>
           );
           return (

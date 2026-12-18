@@ -13,10 +13,12 @@ import { askChoice, dismissToast, getProject, setToastText, toast, useStore } fr
 import { watchAccess } from "./access";
 import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "./base";
 import { leaveProjectDetailed, openProjectAt } from "./projects";
-import { importDropped } from "./files";
+import { importDropped, openFile } from "./files";
+import { basename } from "../lib/tree";
 import { autoSyncTick, simpleTick, simpleMode, syncNow, backupTick, autoVersionTick } from "./auto";
 import { verifyGithub } from "./github";
 import { sendOutbox } from "./team";
+import { watchSecondWindows } from "./windows";
 import { compareVersions, newsToShow, NEWS, SEEN_PREF } from "../lib/whats-new";
 
 // ───────────────────────── fermeture, journal, hors ligne ─────────────────────────
@@ -96,6 +98,35 @@ function watchSessions() {
   });
 }
 
+/** Ouvre le dossier ou le fichier demandé par l'ordinateur (double-clic sur un .typ), s'il y en a un. */
+export async function openRequested() {
+  const o = await api.openedPath().catch(() => null);
+  if (!o) return;
+  let { root, file } = o;
+  if (o.loose) {
+    // Ouvrir tout le Bureau ou tous les Téléchargements comme un projet serait lent et illisible.
+    const name = basename(o.loose.replace(/\\/g, "/"));
+    const answer = await askChoice({
+      title: t("Ouvrir « {f} »", { f: name }),
+      message: "Ce fichier est posé seul dans un grand dossier. Typhiv travaille avec un dossier par projet. Le plus simple est d'en créer un pour lui : le fichier y est copié, l'original reste où il est.",
+      options: [
+        { id: "stay", label: "Annuler" },
+        { id: "folder", label: "Ouvrir tout le dossier", kind: "plain" },
+        { id: "new", label: "Créer un projet", kind: "primary" },
+      ],
+    });
+    if (answer !== "new" && answer !== "folder") return;
+    if (answer === "new") {
+      const made = await guard(async () => api.projectFromFile(await api.defaultProjectsDir(), o.loose!));
+      if (!made) return;
+      root = made;
+      file = "main.typ";
+    }
+  }
+  await openProjectAt(root);
+  if (file && getProject(root)) await openFile(root, file);
+}
+
 // ───────────────────────── démarrage ─────────────────────────
 
 export async function init() {
@@ -118,8 +149,9 @@ export async function init() {
   // Typhiv laissé ouvert plusieurs jours : la connexion est renouvelée, et la durée maximale choisie est respectée.
   setInterval(() => { const st = useStore.getState(); if (st.user && st.online) void verifyGithub(true); }, 3_600_000);
   api.checkTypstUpdate().then((u) => u.update_available && useStore.setState({ typstUpdate: u })).catch(() => {});
-  const initial = await api.initialProject().catch(() => null);
-  if (initial) await openProjectAt(initial);
+  // Écouté avant la première lecture : un double-clic fait pendant le démarrage n'est pas perdu.
+  await listen<null>("open-path", () => void openRequested()).catch(() => {});
+  await openRequested();
   getCurrentWebview()
     .onDragDropEvent((e) => {
       const t = e.payload.type;
@@ -132,6 +164,7 @@ export async function init() {
     })
     .catch(() => {});
   watchEnvironment();
+  watchSecondWindows();
   setTimeout(warmSpelling, 1500);
   startNotifications();
   setTimeout(() => void checkAppUpdate(), 8000);

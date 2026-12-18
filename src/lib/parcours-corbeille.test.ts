@@ -73,10 +73,17 @@ it("projets regardés : récents et épinglés, chacun une fois", () => {
   expect(trashRoots(["C:/a", "C:/b"], { [PINNED_PREF]: ["c:\\A\\", "C:/c"] })).toEqual(["C:/a", "C:/b", "C:/c"]);
 });
 
-it("seulement sur l'accueil : le bouton n'existe pas dans un projet ouvert, et une autre page la referme", async () => {
+it("dans un projet, le bouton n'existe que si quelque chose y a été supprimé ; une autre page referme la corbeille", async () => {
   // Rendu « serveur » : React lit l'état de départ du store, on y met donc l'état du moment.
   const init = useStore.getInitialState(), saved = { ...init };
   const bar = () => { Object.assign(init, useStore.getState()); try { return renderToStaticMarkup(createElement(ActivityBar)); } finally { Object.assign(init, saved); } };
+  await until(() => useStore.getState().trashCount[ROOT] === 1, "corbeille comptée");
+  expect(bar()).toContain(">Corbeille<");
+  useStore.setState({ readOnly: { [ROOT]: "a/b" } });
+  expect(bar()).not.toContain(">Corbeille<");
+  useStore.setState({ readOnly: {} });
+  await restoreTrash(ROOT, (await bin())[0]!);
+  await until(() => useStore.getState().trashCount[ROOT] === 0, "corbeille vide");
   expect(bar()).not.toContain(">Corbeille<");
   useStore.setState({ panes: [] });
   expect(bar()).toContain(">Corbeille<");

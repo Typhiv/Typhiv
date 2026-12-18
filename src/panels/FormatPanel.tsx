@@ -1,8 +1,8 @@
 import { formatCurrent } from "../actions";
 import { editors } from "../lib/bridge";
-import { toast, type Project } from "../store";
+import { toast, useStore, type Project } from "../store";
 
-type Item = { label: string; sample: string; hint: string; style?: string; run: (h: NonNullable<(typeof editors)[string]>) => void };
+type Item = { label: string; sample: string; hint: string; style?: string; run: (h: NonNullable<(typeof editors)[string]>, root: string) => void };
 
 const wrap = (b: string, a: string, p: string) => (h: NonNullable<(typeof editors)[string]>) => h.wrap(b, a, p);
 
@@ -46,8 +46,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       { label: "Lien", sample: "🔗", hint: "Lien cliquable vers un site", run: (h) => h.wrap('#link("https://")[', "]", "texte du lien") },
       { label: "Image", sample: "▣", hint: "Image avec légende (changez le nom du fichier)", run: (h) => h.insertSnippet('#figure(\n  image("${1:images/photo.png}", width: 80%),\n  caption: [${2:Légende}],\n) <fig:${3:nom}>') },
-      { label: "Tableau", sample: "▦", hint: "Tableau de 3 colonnes à remplir", run: (h) => h.insertSnippet('#table(\n  columns: 3,\n  [*${1:A}*], [*${2:B}*], [*${3:C}*],\n  [${4:1}], [${5:2}], [${6:3}],\n)') },
-      { label: "Formule", sample: "∑", hint: "Formule mathématique dans le texte", run: (h) => h.wrap("$", "$", "x^2 + y^2") },
+      { label: "Tableau", sample: "▦", hint: "Grille à remplir, ou à coller depuis Excel", run: (_h, root) => useStore.setState({ modal: { type: "table-builder", root } }) },
+      { label: "Formule", sample: "∑", hint: "Fractions, racines, matrices, intégrales… en cliquant", run: (_h, root) => useStore.setState({ modal: { type: "math-builder", root } }) },
     ],
   },
 ];
@@ -58,7 +58,7 @@ export function FormatPanel({ project }: { project: Project }) {
   const go = (it: Item) => {
     const h = editors[root];
     if (!h) return toast("info", "Ouvrez d'abord un fichier .typ pour mettre en forme.");
-    it.run(h);
+    it.run(h, root);
   };
   return (
     <div className="space-y-4 px-3 pb-4">

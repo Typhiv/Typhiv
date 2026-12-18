@@ -345,7 +345,15 @@ pub async fn project_relocate(state: S<'_>, root_path: String, parent: Option<St
     let path = moved.path.to_string_lossy().into_owned();
     // Les réglages liés au dossier (récents, épinglés…) suivent côté interface : voir src/lib/relocate.ts.
     typhive_core::backup::follow(state.store.dir(), &from, &moved.path);
+    typhive_core::preview_cache::follow(state.store.dir(), &from, &moved.path);
     Ok(RelocateOut { path, left_behind: moved.left_behind, repo })
+}
+
+/// Couverture et date de chaque projet de l'accueil, dans le même ordre.
+#[tauri::command]
+pub async fn project_cards(state: S<'_>, roots: Vec<String>) -> Result<Vec<typhive_core::preview_cache::Card>> {
+    let st = state.inner().clone();
+    blocking(move || Ok(typhive_core::preview_cache::cards(st.store.dir(), &roots.iter().map(PathBuf::from).collect::<Vec<_>>()))).await
 }
 
 #[tauri::command]

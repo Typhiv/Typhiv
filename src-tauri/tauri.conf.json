@@ -46,6 +46,17 @@
     "license": "MIT",
     "category": "Productivity",
     "shortDescription": "Éditeur Typst local et gratuit",
+    "fileAssociations": [
+      {
+        "ext": [
+          "typ"
+        ],
+        "name": "Typhiv.typ",
+        "description": "Document Typst",
+        "role": "Editor",
+        "mimeType": "text/x-typst"
+      }
+    ],
     "windows": {
       "nsis": {
         "installerHooks": "windows/ancien-nom.nsh"

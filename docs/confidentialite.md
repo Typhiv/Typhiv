@@ -4,7 +4,7 @@
 
 Typhiv est un éditeur gratuit et libre. Il n'a **ni compte, ni publicité, ni statistiques** : son auteur ne reçoit aucune information sur vous ou vos documents.
 
-**Sur votre ordinateur.** Vos documents restent dans vos dossiers. Vos réglages et un journal d'erreurs sont gardés dans votre dossier personnel. Les connexions (GitHub, clés d'IA) sont gardées dans le coffre sécurisé du système.
+**Sur votre ordinateur.** Vos documents restent dans vos dossiers. Vos réglages, un journal d'erreurs et l'image des premières pages de vos projets (pour l'accueil et l'ouverture rapide) sont gardés dans votre dossier personnel. Les connexions (GitHub, clés d'IA) sont gardées dans le coffre sécurisé du système.
 
 **Sur internet, selon ce que vous utilisez.** Les échanges passent par des connexions chiffrées, directement entre votre ordinateur et le service :
 
@@ -28,7 +28,7 @@ Comme pour tout site internet, ces services voient aussi votre adresse IP, et su
 
 Typhiv is a free, open-source editor. It has **no account, no ads and no analytics**: its author receives no information about you or your documents.
 
-**On your computer.** Your documents stay in your folders. Settings and an error log are kept in your user folder. Sign-ins (GitHub, AI keys) are kept in the system's secure store.
+**On your computer.** Your documents stay in your folders. Settings, an error log and pictures of the first pages of your projects (for the home page and fast opening) are kept in your user folder. Sign-ins (GitHub, AI keys) are kept in the system's secure store.
 
 **On the internet, depending on what you use.** Data travels over encrypted connections, directly between your computer and the service:
 
@@ -52,7 +52,7 @@ As with any website, these services also see your IP address, and follow their o
 
 Typhiv ist ein kostenloser, quelloffener Editor. Er hat **kein Konto, keine Werbung und keine Statistiken**: Der Autor erhält keine Informationen über Sie oder Ihre Dokumente.
 
-**Auf Ihrem Computer.** Ihre Dokumente bleiben in Ihren Ordnern. Einstellungen und ein Fehlerprotokoll liegen in Ihrem Benutzerordner. Anmeldungen (GitHub, KI-Schlüssel) liegen im sicheren Speicher des Systems.
+**Auf Ihrem Computer.** Ihre Dokumente bleiben in Ihren Ordnern. Einstellungen, ein Fehlerprotokoll und Bilder der ersten Seiten Ihrer Projekte (für die Startseite und schnelles Öffnen) liegen in Ihrem Benutzerordner. Anmeldungen (GitHub, KI-Schlüssel) liegen im sicheren Speicher des Systems.
 
 **Im Internet, je nachdem, was Sie nutzen.** Die Daten gehen verschlüsselt direkt von Ihrem Computer an den Dienst:
 

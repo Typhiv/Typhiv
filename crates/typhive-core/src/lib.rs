@@ -4,6 +4,7 @@
 pub mod accounts;
 pub mod ai;
 pub mod backup;
+pub mod signature;
 pub mod bib;
 pub mod snippet_catalog;
 pub mod engine;
@@ -14,6 +15,7 @@ pub mod grammar;
 pub mod github;
 pub mod journal;
 pub mod org_admin;
+pub mod preview_cache;
 pub mod project;
 pub mod recycle;
 pub mod session;

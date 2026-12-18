@@ -116,7 +116,7 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
     const q = (await answerModal(false)) as unknown as { title: string; message: string; confirm: string };
     await no;
     expect(q.title).toBe("Mettre à la corbeille");
-    expect(q.message).toContain("Corbeille de l'accueil");
+    expect(q.message).toContain("bouton Corbeille");
     expect(disk.files.has("vieux.typ")).toBe(true);
     expect(disk.calls).not.toContain("deleteEntry");
 

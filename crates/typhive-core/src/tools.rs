@@ -539,7 +539,9 @@ fn parse_review(raw: &str) -> (Option<String>, String) {
     let body = body.trim();
     if let Some(rest) = body.strip_prefix('@') {
         let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.')).collect();
-        if !name.is_empty() {
+        // « @ann:reference3 », « @eq:... » : une référence Typst expliquée dans un commentaire, pas une personne.
+        let reference = rest[name.len()..].strip_prefix(':').and_then(|r| r.chars().next()).is_some_and(|c| !c.is_whitespace());
+        if !name.is_empty() && !reference {
             let msg = rest[name.len()..].trim_start().trim_start_matches(':').trim().to_string();
             return (Some(name), msg);
         }

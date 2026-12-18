@@ -110,7 +110,10 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
 - GitHub Models : fermé par GitHub le 30 juillet 2026, retiré de la liste (son adresse répond « OK » à tout) ; ne pas le remettre. Message pour un service qui ne répond pas comme une IA : `NOT_AI` (ai.rs).
 - NVIDIA : un PDF joint (aussi plus tôt dans la discussion) passe par `sees` (nemotron-3.5-super-vl, vu dans la liste publique le 16.12.2026, jamais essayé avec une vraie clé) ; refus ou lenteur : modèle normal.
 - Réponse en LaTeX (`latexAdvice`, explications comprises) : refaite une fois avant d'être montrée, sauf si la question parle de LaTeX (`aboutLatex`). L'IA sait si le document compile (`Where::compiles`).
-- Page Corbeille (`recycle.rs`, `components/Trash.tsx`) : seulement sur l'accueil, jamais dans un projet ouvert (demandé par l'utilisateur) ; seulement ce qui vient des projets récents et épinglés, lu dans la corbeille de l'ordinateur ; essayé avec la vraie corbeille de Windows, impossible sur Mac, jamais essayé sous Linux.
+- Page Corbeille (`recycle.rs`, `components/Trash.tsx`) : toujours sur l'accueil ; dans un projet ouvert, seulement s'il y a quelque chose de supprimé dans CE projet (demandé par l'utilisateur, `countTrash`) ; seulement ce qui vient des projets récents et épinglés, lu dans la corbeille de l'ordinateur ; essayé avec la vraie corbeille de Windows, impossible sur Mac, jamais essayé sous Linux.
+- Accueil en couvertures (`Home.tsx`, `covers.ts`), aperçu gardé (`preview_cache.rs`), double-clic sur un `.typ` et fenêtre unique (`openRequested`) : voir DEVELOPPEMENT.md. Double-clic, association et fenêtre unique : jamais essayés
+  avec l'application installée (Windows, Store, Mac, Linux).
+- Services d'IA en liste (`AiServices.tsx`, `serviceState`) : « Prêt » = clé enregistrée et internet, rien de plus ; pastilles à initiales, car les logos officiels sont des marques. Ollama et LM Studio ne sont pas interrogés.
 - `Git::status` : deux lancements de Git en parallèle, pas plus (chacun prend jusqu'à 0,5 s sous Windows, et fermer un projet l'attend).
 - Fenêtres de choix de fichier : passer par `src/lib/dialog.ts` (commande `file_dialog`), jamais par `@tauri-apps/plugin-dialog` : ce module plantait
   sans répondre (« RecvError », vu chez l'utilisateur en décembre 2026, cause jamais trouvée).
@@ -120,6 +123,10 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
   Formats écrits d'après la documentation, testés contre un faux serveur seulement. Adapté de DBV (MIT) : garder la mention dans `docs/licences-tierces.md`.
 - Demande d'accès de l'IA (demandée par l'utilisateur) : `read_file` sur un fichier non permis, ou `list_versions` / `read_version` (anciennes versions Git), affiche « Autoriser / Refuser » dans le panneau
   (`ask` dans ai-tools.ts, `askAccess` dans AiPanel), pour cette question seulement ; un refus n'est jamais redemandé. L'utilisateur parle lui-même d'anciennes versions (`asksPast`) : accordé d'office.
+- Écriture visuelle (0.5.0) : menu « / » (`src/lib/slash-menu.ts`, préférence `slashMenu`), tableaux (`table-builder.ts` + `.cases.json`, collage depuis Excel dans l'éditeur) et formules (`math-builder.ts`, `math-pieces.json`) : tout code inséré est compilé par `tests/builders.rs`.
+  Bulle des paramètres : `signature.rs` + `src/lib/signature-help.ts` ; F2 = `rename_symbol` (project.rs) ou `rename_label`. Export « comme la dernière fois » : `src/lib/export-memory.ts`.
+- Deuxième fenêtre (aperçu seul, écran du présentateur) : `src/lib/second-window.ts`, `actions/windows.ts`, `components/SecondWindow.tsx` (choisi dans `main.tsx` par `?w=`). Seule la fenêtre principale compile ; évènements `typhiv-pages`, `typhiv-present`…
+  Libellés `apercu` / `presentateur` dans `capabilities/default.json` ; fermer la fenêtre principale quitte tout (`on_window_event`, lib.rs). Jamais essayé avec deux vrais écrans.
 - Corrections en un clic : `src/lib/quick-fix.ts` + `src/lib/quick-fix.cases.json` (chaque cas est compilé par `tests/quick_fix.rs`).
 - Présentation (F5) : `src/lib/page-loader.ts` prépare les pages voisines ; une préparation commencée n'est jamais jetée.
 - Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `recycle.rs`) ;

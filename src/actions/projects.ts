@@ -1,6 +1,7 @@
 // Projets : ouvrir, fermer (avec les questions d'envoi), dupliquer, archives zip, modèles.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
 import { open as openDialog, save as saveDialog } from "../lib/dialog";
+import { pathKey } from "../lib/pinned";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg } from "../api";
 import { editors, previews } from "../lib/bridge";
@@ -12,8 +13,8 @@ import { leaveQuestion } from "../lib/leave";
 import { loadProjectWords } from "../spell-actions";
 import { askChoice, askConfirm, askText, emptyProject, getProject, toast, updateProject, useStore } from "../store";
 import { guard, isLocalMode, refreshRecent } from "./base";
-import { saveAll, saveBeforeClosing, openFile, setActive } from "./files";
-import { requestCompile, releaseUrl, near } from "./compile";
+import { countTrash, saveAll, saveBeforeClosing, openFile, setActive } from "./files";
+import { holdCompile, keepPreviewNow, requestCompile, releaseUrl, near, showKeptPreview } from "./compile";
 import { refreshGit } from "./git";
 import { syncNow } from "./auto";
 import { chooseAccount, switchAccount } from "./github";
@@ -58,7 +59,7 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
     projects: { ...st.projects, [root]: { ...emptyProject(root), main: main || null } },
   }));
   if (replaced && replaced !== root && !panes.includes(replaced)) disposeProject(replaced);
-  await refreshTree(root);
+  await holdCompile(root, async () => { await refreshTree(root); });
   const p = getProject(root);
   if (p) {
     // Tous les dossiers fermés : un gros projet reste lisible.
@@ -68,11 +69,15 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
     const mem = saved ? restorable(saved, new Set(p.tree.map((e) => e.path))) : null;
     if (mem) updateProject(root, { compileMode: mem.compileMode, view: mem.view });
     const toOpen = mem && mem.tabs.length ? mem.tabs : p.main ? [p.main] : [];
-    for (const f of toOpen) await openFile(root, f);
-    if (mem?.active) setActive(root, mem.active);
+    void showKeptPreview(root);
+    await holdCompile(root, async () => {
+      for (const f of toOpen) await openFile(root, f);
+      if (mem?.active) setActive(root, mem.active);
+    });
     requestCompile(root, true);
   }
   void refreshGit(root);
+  void countTrash(root);
   void loadClaims(root);
   void checkMentions(root); // commentaires « // @vous : … » arrivés depuis la dernière fois
   void loadTemplateFlag(root);
@@ -83,6 +88,7 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
 function disposeProject(root: string) {
   const p = getProject(root);
   p?.compile.pages.forEach((pg) => releaseUrl(pg.url));
+  void keepPreviewNow(root).then(() => useStore.setState((s) => ({ coversRev: s.coversRev + 1 })));
   near.delete(root);
   delete editors[root];
   delete previews[root];
@@ -255,6 +261,18 @@ export async function goHome() {
   }
   for (let i = useStore.getState().panes.length - 1; i >= 0; i--) closePane(i);
   useStore.setState((s) => ({ home: false, noticesOpen: false, panel: s.panel === "snippets" ? "files" : s.panel }));
+  // Projet d'une équipe : on revient à la page de cette équipe plutôt qu'à l'accueil.
+  const org = teamOfRoot(panes);
+  if (org) useStore.setState((s) => ({ teamsPage: { open: true, org, sub: s.teamsPage.org === org ? s.teamsPage.sub : null } }));
+}
+
+/** Équipe (organisation GitHub) dont l'un de ces dossiers est un projet téléchargé, s'il y en a une. */
+export function teamOfRoot(roots: string[]): string | null {
+  const keys = new Set(roots.map(pathKey));
+  for (const tm of useStore.getState().teams?.teams ?? []) {
+    if (tm.repos.some((r) => r.local_path && keys.has(pathKey(r.local_path)))) return tm.login;
+  }
+  return null;
 }
 
 export async function refreshTree(root: string, quiet = false) {
@@ -282,7 +300,7 @@ let lastFocusRefresh = 0;
 export function refreshTreesOnFocus(now = Date.now()) {
   if (now - lastFocusRefresh < 2000) return;
   lastFocusRefresh = now;
-  for (const root of Object.keys(useStore.getState().projects)) void refreshTree(root, true);
+  for (const root of Object.keys(useStore.getState().projects)) { void refreshTree(root, true); void countTrash(root); }
 }
 
 // ───────────────────────── outils du projet : zip, polices, vérifications ─────────────────────────

@@ -1,0 +1,64 @@
+{
+  "_": "Formules visuelles : chaque morceau est inséré tel quel dans une formule ($ … $). Chaque code est compilé par crates/typhive-core/tests/builders.rs.",
+  "groups": [
+    { "name": "Structures", "pieces": [
+      { "label": "Fraction", "show": "a⁄b", "code": "frac(a, b)" },
+      { "label": "Racine carrée", "show": "√x", "code": "sqrt(x)" },
+      { "label": "Racine n-ième", "show": "ⁿ√x", "code": "root(n, x)" },
+      { "label": "Puissance", "show": "xⁿ", "code": "x^(n)" },
+      { "label": "Indice", "show": "xᵢ", "code": "x_(i)" },
+      { "label": "Valeur absolue", "show": "|x|", "code": "abs(x)" },
+      { "label": "Vecteur", "show": "x⃗", "code": "arrow(x)" },
+      { "label": "Vecteur colonne", "show": "(a b c)", "code": "vec(a, b, c)" },
+      { "label": "Système", "show": "{ …", "code": "cases(x + y = 1, x - y = 0)" },
+      { "label": "Fonction par morceaux", "show": "f(x)={", "code": "f(x) = cases(x \"si\" x >= 0, -x \"sinon\")" },
+      { "label": "Texte dans la formule", "show": "\"…\"", "code": "\"texte\"" }
+    ] },
+    { "name": "Analyse", "pieces": [
+      { "label": "Somme", "show": "Σ", "code": "sum_(i=1)^n a_i" },
+      { "label": "Produit", "show": "Π", "code": "product_(i=1)^n a_i" },
+      { "label": "Intégrale", "show": "∫", "code": "integral_a^b f(x) dif x" },
+      { "label": "Intégrale double", "show": "∬", "code": "integral.double f(x, y) dif x dif y" },
+      { "label": "Limite", "show": "lim", "code": "lim_(x -> 0) f(x)" },
+      { "label": "Dérivée", "show": "df/dx", "code": "(dif f)/(dif x)" },
+      { "label": "Dérivée partielle", "show": "∂f/∂x", "code": "(partial f)/(partial x)" },
+      { "label": "Exponentielle", "show": "eˣ", "code": "e^(x)" },
+      { "label": "Logarithme", "show": "ln", "code": "ln(x)" }
+    ] },
+    { "name": "Symboles", "pieces": [
+      { "label": "Plus ou moins", "show": "±", "code": "plus.minus" },
+      { "label": "Fois", "show": "×", "code": "times" },
+      { "label": "Point", "show": "·", "code": "dot" },
+      { "label": "Environ égal", "show": "≈", "code": "approx" },
+      { "label": "Différent", "show": "≠", "code": "!=" },
+      { "label": "Inférieur ou égal", "show": "≤", "code": "<=" },
+      { "label": "Supérieur ou égal", "show": "≥", "code": ">=" },
+      { "label": "Infini", "show": "∞", "code": "infinity" },
+      { "label": "Flèche", "show": "→", "code": "->" },
+      { "label": "Équivalent", "show": "⇔", "code": "<=>" },
+      { "label": "Appartient", "show": "∈", "code": "in" },
+      { "label": "Pour tout", "show": "∀", "code": "forall" },
+      { "label": "Il existe", "show": "∃", "code": "exists" },
+      { "label": "Degré", "show": "°", "code": "degree" }
+    ] },
+    { "name": "Lettres grecques", "pieces": [
+      { "label": "alpha", "show": "α", "code": "alpha" },
+      { "label": "beta", "show": "β", "code": "beta" },
+      { "label": "gamma", "show": "γ", "code": "gamma" },
+      { "label": "delta", "show": "δ", "code": "delta" },
+      { "label": "Delta", "show": "Δ", "code": "Delta" },
+      { "label": "epsilon", "show": "ε", "code": "epsilon" },
+      { "label": "eta", "show": "η", "code": "eta" },
+      { "label": "theta", "show": "θ", "code": "theta" },
+      { "label": "lambda", "show": "λ", "code": "lambda" },
+      { "label": "mu", "show": "μ", "code": "mu" },
+      { "label": "pi", "show": "π", "code": "pi" },
+      { "label": "rho", "show": "ρ", "code": "rho" },
+      { "label": "sigma", "show": "σ", "code": "sigma" },
+      { "label": "tau", "show": "τ", "code": "tau" },
+      { "label": "phi", "show": "φ", "code": "phi" },
+      { "label": "omega", "show": "ω", "code": "omega" },
+      { "label": "Omega", "show": "Ω", "code": "Omega" }
+    ] }
+  ]
+}

@@ -26,3 +26,5 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
+# Double-clic sur un fichier .typ : s'ouvre dans la fenêtre de Typhiv déjà ouverte.
+tauri-plugin-single-instance = "2"

@@ -7,7 +7,7 @@ const mod = (s: string) => s.replace(/^Mod/, isMac ? "Cmd" : "Ctrl").replace("+M
 
 export type ActionId =
   | "palette" | "save" | "search" | "locate" | "sidebar" | "open" | "clone" | "newFile" | "closeTab" | "exportPdf" | "compile"
-  | "theme" | "settings" | "help" | "git" | "files" | "symbols" | "refs" | "comments" | "spell" | "snippets" | "outline" | "quickOpen" | "format" | "present" | "formatCode";
+  | "theme" | "settings" | "help" | "git" | "files" | "symbols" | "refs" | "comments" | "spell" | "snippets" | "outline" | "quickOpen" | "format" | "present" | "formatCode" | "bold" | "italic" | "definition" | "rename";
 
 export interface ActionDef { id: ActionId; label: string; group: string; def: string }
 
@@ -23,9 +23,13 @@ export const ACTIONS: ActionDef[] = [
   { id: "clone", label: "Cloner un projet GitHub", group: "Projet", def: "Mod+Shift+O" },
   { id: "newFile", label: "Nouveau fichier", group: "Projet", def: "Mod+Alt+N" },
   { id: "closeTab", label: "Fermer l'onglet", group: "Projet", def: "Mod+W" },
-  { id: "exportPdf", label: "Exporter en PDF", group: "Projet", def: "Mod+Shift+E" },
+  { id: "exportPdf", label: "Exporter (comme la dernière fois, sinon en PDF)", group: "Projet", def: "Mod+Shift+E" },
   { id: "locate", label: "Montrer le curseur dans l'aperçu", group: "Éditeur", def: "Mod+J" },
-  { id: "sidebar", label: "Afficher / masquer le panneau de gauche", group: "Affichage", def: "Mod+B" },
+  { id: "bold", label: "Gras", group: "Éditeur", def: "Mod+B" },
+  { id: "italic", label: "Italique", group: "Éditeur", def: "Mod+I" },
+  { id: "definition", label: "Aller à l'origine (étiquette, fonction, fichier)", group: "Éditeur", def: "F12" },
+  { id: "rename", label: "Renommer partout (étiquette ou fonction)", group: "Éditeur", def: "F2" },
+  { id: "sidebar", label: "Afficher / masquer le panneau de gauche", group: "Affichage", def: "Mod+Alt+B" },
   { id: "search", label: "Recherche dans le projet", group: "Affichage", def: "Mod+Shift+F" },
   { id: "files", label: "Panneau Fichiers", group: "Affichage", def: "Mod+Shift+X" },
   { id: "git", label: "Panneau Git", group: "Affichage", def: "Mod+Shift+G" },
@@ -63,8 +67,13 @@ export function comboOf(a: ActionDef, o: Overrides): string {
 const norm = (c: string) => c.replace(",", "Comma");
 
 export function findAction(c: string, o: Overrides): ActionDef | undefined {
-  return ACTIONS.find((a) => norm(comboOf(a, o)) === norm(c));
+  // Un raccourci choisi par l'utilisateur passe avant celui qu'une nouvelle version donnerait à une autre action.
+  const hit = (a: ActionDef) => norm(comboOf(a, o)) === norm(c);
+  return ACTIONS.find((a) => o[a.id] !== undefined && hit(a)) ?? ACTIONS.find(hit);
 }
+
+/** Actions arrivées après coup : un snippet qui avait déjà ce raccourci le garde. */
+export const LATE_ACTIONS: ReadonlySet<ActionId> = new Set(["bold", "italic", "definition", "rename"]);
 
 /** Pourquoi cette combinaison ne peut pas être attribuée (null = elle peut l'être). */
 export function checkCombo(c: string, o: Overrides, selfId: string, others: { id: string; shortcut: string; name: string }[] = []): string | null {

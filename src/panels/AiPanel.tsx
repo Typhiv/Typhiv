@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
 import { openExternal, openFile, refreshTree, removeEntries, reportAiAnswer, setBuffer, setPref } from "../actions";
 import { currentLang } from "../i18n";
-import { findInstructions, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
+import { findInstructions, starterQuestion, type Starter, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
 import { addReviews, decide, dropReviews, hasReview, mayAccept, parseKey, reviewKey, setAcceptGuard, setDecider, type Review } from "../lib/ai-review";
 import { onlyCompiling, trialChecks, type EditCheck } from "../lib/ai-check";
 import { asksLeave, isRealAnswer, imagesRefused, runAgent, toolsRefused, withoutImages } from "../lib/ai-agent";
@@ -14,7 +14,7 @@ import { compileTarget } from "../actions/compile";
 import { t } from "../i18n";
 import { aboutLatex, latexAdvice, latexInReply, latexQuestion } from "../lib/latex-check";
 import { addLive, addStep, newFlow, nextCall, onAiLive, shown, type AiLiveEvent, type LiveFlow } from "../lib/ai-live";
-import { upsideDown, applyEdit, correctEdits, editLines, fixQuestion, matchPath, parseEdits, placeEdit, removeEdits, samePath, CUT_MARK, takeCut, showAt, usefulText, type AiEdit, type EditFix, type EditState, type FailedEdit } from "../lib/ai-edits";
+import { upsideDown, applyEdit, correctEdits, editLines, editStat, fixQuestion, matchPath, parseEdits, placeEdit, removeEdits, samePath, CUT_MARK, takeCut, showAt, usefulText, type AiEdit, type EditFix, type EditState, type FailedEdit } from "../lib/ai-edits";
 import { editors, previews } from "../lib/bridge";
 import { renderMarkdown } from "../lib/markdown";
 import { askConfirm, askText, getProject, type Project, toast, updateProject, useStore } from "../store";
@@ -22,7 +22,8 @@ import { Btn, cx } from "../components/ui";
 import { open as openDialog } from "../lib/dialog";
 import { race, RELAY, type Race } from "../lib/ai-relay";
 import { localRepair } from "../actions/fixes";
-import { PresetOptions, PresetSettings } from "../components/AiSettings";
+import { PresetSettings } from "../components/AiSettings";
+import { ServiceBadge, ServiceList } from "../components/AiServices";
 
 
 const INSTRUCTIONS_TEMPLATE = "# Consignes pour l'assistant IA\n\nÉcrivez ici, en tirets, ce que l'IA doit toujours respecter dans ce projet.\n\n<!-- Les lignes entre ces deux marques sont des exemples : l'IA ne les lit pas. Recopiez au-dessus ou en dessous celles qui vous servent.\n- Le document est en français, ton formel.\n- Citer les sources avec @clé (fichier bibliography.bib).\n- Ne pas modifier metadata.typ.\n- Pour tout nouveau texte, imiter le style de main/01-intro.typ (titres, figures, tableaux, ton).\n-->\n\n\n<!-- L'IA suit déjà le style du projet (langue, titres, fonctions, réglages) : ce fichier sert à préciser ce qu'elle ne peut pas deviner. Il peut être rangé dans n'importe quel dossier. -->\n";
@@ -844,6 +845,9 @@ function AiChatView({ project }: { project: Project }) {
   const [picking, setPicking] = useState(false);
   const [list, setList] = useState(false);
   const [gear, setGear] = useState(false);
+  const [services, setServices] = useState(false);
+  const [more, setMore] = useState(false);
+  const [keyRev, setKeyRev] = useState(0);
   const [sites, setSites] = useState(false);
   const [hasKey, setHasKey] = useState<boolean | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -857,7 +861,7 @@ function AiChatView({ project }: { project: Project }) {
   useEffect(() => {
     setHasKey(null);
     if (cfg.preset.needsKey) void api.aiKeyStatus(cfg.preset.id).then(setHasKey).catch(() => setHasKey(false));
-  }, [cfg.preset.id, cfg.preset.needsKey, gear]);
+  }, [cfg.preset.id, cfg.preset.needsKey, gear, keyRev]);
 
   const chat = data.chats.find((c) => c.id === data.current) ?? null;
   const busy = !!chat && pending.has(chat.id);
@@ -959,6 +963,15 @@ function AiChatView({ project }: { project: Project }) {
     askAi(root, places ? t("Explique simplement chaque erreur de compilation et corrige-la ({files}).", { files: places }) : t("Explique simplement chaque erreur de compilation et corrige-la."), { debug: true });
   };
 
+  // Cartes de démarrage : le passage sélectionné dans l'éditeur, sinon le fichier ouvert.
+  const start = (kind: Starter) => {
+    const file = project.active;
+    const sel = editors[root]?.selection() ?? null;
+    if (!file || !isReadable(file)) { toast("info", "Ouvrez d'abord le fichier à relire."); return; }
+    if (scope === "none" && !sel) { toast("info", "L'IA ne lit aucun fichier : sélectionnez un passage, ou changez ce choix sous la question."); return; }
+    askAi(root, starterQuestion(kind, file, sel, t));
+  };
+
   const removeChat = async () => {
     if (!chat) return;
     const ok = chat.msgs.length === 0 || await askConfirm({ title: "Supprimer la discussion", message: `« ${chat.title || "Nouvelle discussion"} » sera effacée de cet ordinateur.`, confirm: "Supprimer", danger: true });
@@ -976,20 +989,6 @@ function AiChatView({ project }: { project: Project }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col px-3 pb-3">
-      {/* Service de ce projet */}
-      <div className="mb-1 flex items-center gap-1">
-        <select className="min-w-0 flex-1 rounded bg-raise px-1 py-1 text-[11px]" value={cfg.preset.id} title="Service d'IA utilisé dans ce projet"
-          onChange={(e) => void setPref("aiProjectProvider", withProjectProvider(prefs, root, e.target.value))}>
-          <PresetOptions />
-        </select>
-        <button className={cx("rounded px-1.5 py-1 text-[12px] hover:bg-raise", gear ? "text-acc" : "text-dim")} title="Clé, modèle et adresse de ce service" aria-label="Réglages du service" onClick={() => setGear(!gear)}>⚙</button>
-      </div>
-      {!web && <p className="mb-1 truncate text-[10px] text-dim" data-no-i18n>{cfg.model || "—"}</p>}
-      {gear && <div className="mb-2 rounded border border-line p-2"><PresetSettings preset={cfg.preset} /></div>}
-      {cfg.preset.needsKey && hasKey === false && !gear && (
-        <p className="mb-2 rounded border border-warn/50 p-2 text-[12px]">Aucune clé pour ce service. <button className="text-acc hover:underline" onClick={() => setGear(true)}>Ajouter la clé</button></p>
-      )}
-
       {/* Discussions : ouvrir, créer, supprimer */}
       <div className="mb-2 flex items-center gap-1">
         <button className="flex min-w-0 flex-1 items-center gap-1 rounded bg-raise px-2 py-1 text-left text-[12px] hover:bg-line" aria-expanded={list} onClick={() => setList(!list)} title="Voir toutes les discussions de ce projet">
@@ -1000,7 +999,7 @@ function AiChatView({ project }: { project: Project }) {
         <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line hover:text-bad disabled:opacity-40" title="Supprimer cette discussion" aria-label="Supprimer cette discussion" disabled={!chat} onClick={() => void removeChat()}>🗑</button>
       </div>
       {list && (
-        <div className="mb-2 max-h-56 overflow-auto rounded border border-line">
+        <div className="mb-2 max-h-56 overflow-auto rounded-md border border-line">
           {data.chats.length === 0 && <p className="p-2 text-[12px] text-dim">Aucune discussion pour l'instant.</p>}
           {data.chats.map((c) => (
             <div key={c.id} className={cx("flex items-center gap-1 px-2 py-1 text-[12px] hover:bg-raise", c.id === data.current && "bg-raise")}>
@@ -1017,8 +1016,17 @@ function AiChatView({ project }: { project: Project }) {
       {/* Messages */}
       <div className="min-h-0 flex-1 space-y-2 overflow-auto">
         {(!chat || chat.msgs.length === 0) && (
-          <div className="space-y-2 text-[12px] text-dim">
-            <p>Demandez par exemple : « ajoute un paragraphe dans la partie Analysis ». L'IA lit les fichiers texte du projet (selon le choix en bas) et propose des modifications : vous les acceptez ou les refusez une par une.</p>
+          <div className="space-y-2 pt-1 text-[12px] text-dim">
+            {!web && ([
+              ["Corriger les fautes", "Orthographe et grammaire, sans toucher au reste", () => start("fix"), false],
+              ["Améliorer ce texte", "Des phrases plus claires, même sens", () => start("improve"), false],
+              ["Expliquer l'erreur", errors ? "Pourquoi le document ne compile pas, et comment le réparer" : "Le document compile : aucune erreur", fixErrors, !errors],
+            ] as [string, string, () => void, boolean][]).map(([title, sub, run, off]) => (
+              <button key={title} data-starter disabled={off || !canSend} onClick={run} className="block w-full rounded-lg border border-line px-3 py-2 text-left hover:bg-raise disabled:opacity-50 disabled:hover:bg-transparent">
+                <span className="block text-[13px] font-medium text-fg">{title}</span><span className="block text-[11px]">{sub}</span>
+              </button>
+            ))}
+            <p>Ou écrivez votre demande : l'IA propose, vous acceptez ou refusez chaque modification.</p>
             {web ? <p>Mode copier-coller : Typhiv copie la demande, vous la collez dans une IA sur le web, puis vous collez sa réponse ici.</p>
               : !cfg.preset.offline && <p>Le texte envoyé passe par ce service sur internet. Avec Ollama ou LM Studio, rien ne quitte l'ordinateur.</p>}
             <button className="text-acc hover:underline" onClick={() => void openInstructions()}>Écrire les consignes de ce projet pour l'IA</button>
@@ -1035,7 +1043,7 @@ function AiChatView({ project }: { project: Project }) {
             <button className="shrink-0 rounded border border-bad/50 px-2 py-0.5 text-[11px] text-bad hover:bg-raise" data-stop title="Couper la réponse en cours" onClick={() => stopAi(root, chat.id)}>■ Arrêter</button>
           </LiveStatus>
         )}
-        {errors > 0 && !busy && <button className="w-full rounded border border-bad/50 px-2 py-1 text-left text-[12px] text-bad hover:bg-raise" onClick={fixErrors}
+        {errors > 0 && !busy && (web || !!chat?.msgs.length) && <button className="w-full rounded border border-bad/50 px-2 py-1 text-left text-[12px] text-bad hover:bg-raise" onClick={fixErrors}
           title="Mode débogage Typst : l'IA reçoit le code autour de chaque erreur et un guide des erreurs fréquentes">{errors === 1 ? "1 erreur de compilation : demander à l'IA de la corriger" : `${errors} erreurs de compilation : demander à l'IA de les corriger`}</button>}
         <div ref={bottom} />
       </div>
@@ -1048,13 +1056,24 @@ function AiChatView({ project }: { project: Project }) {
             {SITES.map(([n, u]) => <button key={n} className="rounded bg-raise px-1.5 hover:bg-line" data-no-i18n onClick={() => void openExternal(u)}>{n}</button>)}
           </div>
         )}
-        <textarea className="h-20 w-full resize-none rounded border border-line bg-raise p-2 text-[12px] outline-none focus:border-acc" value={text}
+        {services && (
+          <div className="max-h-72 overflow-auto rounded-lg border border-line bg-pane p-1">
+            <ServiceList value={cfg.preset.id} rev={keyRev} onPick={(p) => { void setPref("aiProjectProvider", withProjectProvider(prefs, root, p.id)); setServices(false); }} />
+          </div>
+        )}
+        {gear && <div className="max-h-80 overflow-auto rounded-lg border border-line p-2"><PresetSettings preset={cfg.preset} onKey={() => setKeyRev((n) => n + 1)} /></div>}
+        {cfg.preset.needsKey && hasKey === false && !gear && !services && (
+          <p className="rounded-lg border border-warn/50 p-2 text-[12px]">Aucune clé pour ce service. <button className="text-acc hover:underline" onClick={() => setGear(true)}>Ajouter la clé</button></p>
+        )}
+        {picking && scope === "picked" && <FilePicker root={root} project={project} picked={picked} onClose={() => setPicking(false)} />}
+        <div className="rounded-lg border border-line bg-raise focus-within:border-acc">
+        <textarea className="h-20 w-full resize-none border-0 bg-transparent p-2 text-[12px] outline-none" value={text}
           placeholder={awaitingPaste ? "Collez ici la réponse de l'IA du site web…" : "Votre question… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"} onChange={(e) => setText(e.target.value)} onPaste={onPaste}
           onKeyDown={(e) => { if (sendsOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing })) { e.preventDefault(); void send(); } }} />
         {(files.length > 0 || cited.length > 0) && (
-          <div className="flex flex-wrap items-center gap-1 text-[11px]" data-attachments>
+          <div className="flex flex-wrap items-center gap-1 px-2 pb-1 text-[11px]" data-attachments>
             {files.map((f) => (
-              <span key={f} className="flex items-center gap-0.5 rounded bg-raise px-1.5" title={f}>
+              <span key={f} className="flex items-center gap-0.5 rounded bg-line px-1.5" title={f}>
                 📎 <span data-no-i18n>{f.split(/[\\/]/).pop()}</span>
                 <button className="text-dim hover:text-bad" title="Retirer" onClick={() => setFiles((x) => x.filter((y) => y !== f))}>×</button>
               </span>
@@ -1062,8 +1081,45 @@ function AiChatView({ project }: { project: Project }) {
             {cited.length > 0 && <span className="text-dim" data-cited>{t("L'IA lira aussi : {files}", { files: cited.join(", ") })}</span>}
           </div>
         )}
+        <div className="flex items-center gap-0.5 px-1 pb-1">
+          {!awaitingPaste && <button className={TOOL} title="Joindre un PDF ou une image (vous pouvez aussi coller une capture d'écran dans la question)" aria-label="Joindre un PDF ou une image" onClick={() => void attach()}>📎</button>}
+          {!awaitingPaste && !web && main && <button className={TOOL} data-show-page title="Montrer à l'IA la page affichée dans l'aperçu (son image est jointe à la question)" aria-label="Montrer la page à l'IA" onClick={() => void showPage()}>👁</button>}
+          <button className={cx(TOOL, debugMode && "bg-acc text-[var(--on-acc)] hover:bg-acc")} data-debug-toggle aria-pressed={debugMode} aria-label="Mode débogage"
+            title="Mode débogage Typst : l'IA se concentre sur les erreurs de compilation (code autour de chaque erreur, guide des erreurs fréquentes, modèle le plus fort)"
+            onClick={() => void setPref("aiDebug", !debugMode)}>🐞</button>
+          <button className={cx(TOOL, "text-dim")} aria-label="Plus d'actions" title="Consignes du projet, copier la demande" aria-expanded={more} onClick={() => setMore(!more)}>⋯</button>
+          <span className="flex-1" />
+          <Btn kind="primary" disabled={!text.trim() || !canSend} onClick={() => void send()}>
+            {awaitingPaste ? "Ajouter la réponse" : web ? "Copier la demande" : busy ? "Arrêter et envoyer" : "Envoyer"}
+          </Btn>
+        </div>
+        </div>
+        {(more || awaitingPaste) && (
+          <div className="flex flex-wrap gap-x-3 px-1 text-[11px]">
+            {awaitingPaste
+              ? <button className="text-acc hover:underline" onClick={() => void copyPrompt(toSend(chat!.msgs))}>Recopier la demande</button>
+              : <button className="text-dim hover:text-fg" title="Copier tout ce que l'IA recevrait (consignes, fichiers, discussion et votre question) pour le coller ailleurs"
+                  onClick={() => void copyPrompt([...toSend(chat?.msgs ?? []), ...(text.trim() ? [{ role: "user", content: text.trim() }] : [])])}>⧉ Copier la demande</button>}
+            <button className="text-dim hover:text-fg" onClick={() => void openInstructions()}>Consignes du projet</button>
+          </div>
+        )}
+        <div className="flex items-center gap-1">
+          <button className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left hover:bg-raise" title="Service d'IA utilisé dans ce projet" aria-expanded={services} data-service-chip onClick={() => { setServices(!services); setGear(false); }}>
+            <ServiceBadge id={cfg.preset.id} size={18} />
+            <span className="min-w-0 flex-1"><span className="block truncate text-[11px]">{cfg.preset.label}</span>{!web && <span className="block truncate text-[10px] text-dim" data-no-i18n>{cfg.model || "—"}</span>}</span>
+            <span className="text-dim">▾</span>
+          </button>
+          <button className={cx("rounded-md px-1.5 py-1 text-[12px] hover:bg-raise", gear ? "text-acc" : "text-dim")} title="Clé, modèle et adresse de ce service" aria-label="Réglages du service" onClick={() => { setGear(!gear); setServices(false); }}>⚙</button>
+          <select className="min-w-0 flex-1 rounded-md bg-raise px-1 py-1 text-[11px]" value={scope} title="Ce que l'IA peut lire" aria-label="Ce que l'IA peut lire"
+            onChange={(e) => { const s = e.target.value as Scope; setScope(s); setPicking(s === "picked"); void setPref("aiScope", s); }}>
+            <option value="project">L'IA lit tout le projet</option>
+            <option value="file">L'IA lit le fichier ouvert</option>
+            <option value="tabs">L'IA lit les onglets ouverts</option>
+            <option value="picked">L'IA lit les fichiers que je coche</option>
+            <option value="none">L'IA ne lit aucun fichier</option>
+          </select>
+        </div>
         {debugMode && <p className="text-[11px] text-acc" data-debug-on>🐞 Mode débogage : l'IA se concentre sur les erreurs de compilation.</p>}
-        {picking && scope === "picked" && <FilePicker root={root} project={project} picked={picked} onClose={() => setPicking(false)} />}
         {!awaitingPaste && (
           <div className="flex flex-wrap items-center gap-x-2 text-[11px]" data-tokens>
             {scope === "picked" && <button className={picked.length ? "text-acc hover:underline" : "text-warn hover:underline"} onClick={() => setPicking(!picking)}>
@@ -1072,36 +1128,13 @@ function AiChatView({ project }: { project: Project }) {
               {t(explores && scope === "project" ? "Au départ : environ {n} jetons (l'IA lit les autres fichiers si besoin)" : "Fichiers lus : environ {n} jetons par question", { n: tokens >= 1000 ? `${Math.round(tokens / 1000)} 000` : String(tokens) })}</span>
           </div>
         )}
-        <div className="flex items-center gap-1">
-          <button className={cx("rounded px-1.5 py-1 text-[11px]", debugMode ? "bg-acc text-[var(--on-acc)]" : "bg-raise hover:bg-line")} data-debug-toggle aria-pressed={debugMode}
-            title="Mode débogage Typst : l'IA se concentre sur les erreurs de compilation (code autour de chaque erreur, guide des erreurs fréquentes, modèle le plus fort)"
-            onClick={() => void setPref("aiDebug", !debugMode)}>🐞</button>
-          {!awaitingPaste && <button className="rounded bg-raise px-1.5 py-1 text-[11px] hover:bg-line" title="Joindre un PDF ou une image (vous pouvez aussi coller une capture d'écran dans la question)" onClick={() => void attach()}>📎</button>}
-          {!awaitingPaste && !web && main && <button className="rounded bg-raise px-1.5 py-1 text-[11px] hover:bg-line" data-show-page title="Montrer à l'IA la page affichée dans l'aperçu (son image est jointe à la question)" aria-label="Montrer la page à l'IA" onClick={() => void showPage()}>👁</button>}
-          <select className="min-w-0 flex-1 rounded bg-raise px-1 py-1 text-[11px]" value={scope} title="Ce que l'IA peut lire"
-            onChange={(e) => { const s = e.target.value as Scope; setScope(s); setPicking(s === "picked"); void setPref("aiScope", s); }}>
-            <option value="project">L'IA lit tout le projet</option>
-            <option value="file">L'IA lit le fichier ouvert</option>
-            <option value="tabs">L'IA lit les onglets ouverts</option>
-            <option value="picked">L'IA lit les fichiers que je coche</option>
-            <option value="none">L'IA ne lit aucun fichier</option>
-          </select>
-          <Btn kind="primary" disabled={!text.trim() || !canSend} onClick={() => void send()}>
-            {awaitingPaste ? "Ajouter la réponse" : web ? "Copier la demande" : busy ? "Arrêter et envoyer" : "Envoyer"}
-          </Btn>
-        </div>
-        <div className="flex flex-wrap gap-x-3 text-[11px]">
-          {awaitingPaste
-            ? <button className="text-acc hover:underline" onClick={() => void copyPrompt(toSend(chat!.msgs))}>Recopier la demande</button>
-            : <button className="text-dim hover:text-fg" title="Copier tout ce que l'IA recevrait (consignes, fichiers, discussion et votre question) pour le coller ailleurs"
-                onClick={() => void copyPrompt([...toSend(chat?.msgs ?? []), ...(text.trim() ? [{ role: "user", content: text.trim() }] : [])])}>⧉ Copier la demande</button>}
-          <button className="text-dim hover:text-fg" onClick={() => void openInstructions()}>Consignes du projet</button>
-        </div>
         {!canSend && <p className="text-[11px] text-dim">Hors ligne : ce service a besoin d'internet.</p>}
       </div>
     </div>
   );
 }
+
+const TOOL = "rounded-md px-1.5 py-1 text-[12px] hover:bg-line";
 
 /** Cases à cocher : les fichiers texte du projet que l'IA peut lire (gardé pour chaque projet). */
 export function FilePicker({ root, project, picked, onClose }: { root: string; project: Pick<Project, "tree" | "tabs">; picked: string[]; onClose: () => void }) {
@@ -1249,12 +1282,17 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
     setWorking(false);
   };
   const accepted = edits.map((_, i) => i).filter((i) => st(i) === "ok");
+  // Encore à décider : tout ce qui est proposé ; ensuite, seulement ce qui a été accepté.
+  const stat = editStat(todo.length || !accepted.length ? edits : accepted.map((i) => edits[i]!));
   const undo = async (ids: number[]) => { setWorking(true); await undoAccepted(root, chatId, index, ids).catch((e) => toast("error", errMsg(e))); setWorking(false); };
   const failed: FailedEdit[] = edits.flatMap((e, i) => { const s = st(i); return s === "missing" || s === "ambiguous" ? [{ file: e.file, search: e.search, state: s }] : []; });
   return (
-    <div className="rounded border border-acc/50">
+    <div className="rounded-lg border border-line">
       <div className="flex flex-wrap items-center gap-1 border-b border-line px-2 py-1">
-        <span className="flex-1 text-[11px] font-semibold">{edits.length} modification(s) proposée(s)</span>
+        <span className="flex-1 text-[11px]" data-summary>
+          <span className="font-semibold">{todo.length || !accepted.length ? `${edits.length} modification(s) proposée(s)` : stat.files === 1 ? "1 fichier modifié" : `${stat.files} fichiers modifiés`}</span>{" "}
+          <span data-no-i18n><span className="text-ok">+{stat.add}</span> <span className="text-bad">−{stat.del}</span></span>
+        </span>
         {todo.length > 1 && <>
           <button className="rounded bg-acc px-1.5 py-0.5 text-[11px] text-[var(--on-acc)] disabled:opacity-50" disabled={working} onClick={() => void accept(todo)}>Tout accepter</button>
           <button className="rounded bg-raise px-1.5 py-0.5 text-[11px] hover:bg-line disabled:opacity-50" disabled={working} onClick={() => todo.forEach(refuse)}>Tout refuser</button>

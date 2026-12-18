@@ -8,7 +8,7 @@ import { SidePanel } from "./components/SidePanel";
 import { cx } from "./components/ui";
 import { combo } from "./lib/shortcuts";
 import { blockPageZoom } from "./lib/pinch";
-import { findAction, readOverrides } from "./lib/keymap";
+import { findAction, LATE_ACTIONS, readOverrides } from "./lib/keymap";
 import { panelAllowed } from "./lib/readonly";
 import { runAction } from "./lib/run-action";
 import { FilesPanel } from "./panels/FilesPanel";
@@ -110,11 +110,9 @@ function AppMain() {
       const st = useStore.getState();
       const root = st.panes[st.focus] ?? st.panes[0];
       const act = findAction(c, readOverrides(st.settings.prefs));
-      if (act) { e.preventDefault(); runAction(act.id); }
-      else if (!st.modal) {
-        const s = allSnippets(root).find((x) => x.shortcut && x.shortcut === c);
-        if (s) { e.preventDefault(); insertSnippet(s); }
-      }
+      const s = !st.modal && (!act || LATE_ACTIONS.has(act.id)) ? allSnippets(root).find((x) => x.shortcut && x.shortcut === c) : undefined;
+      if (s) { e.preventDefault(); insertSnippet(s); }
+      else if (act) { e.preventDefault(); runAction(act.id); }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);

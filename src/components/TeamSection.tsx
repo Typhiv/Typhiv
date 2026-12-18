@@ -1,7 +1,9 @@
 // Équipes : le résumé de la page d'accueil (une carte par organisation, le reste est dans TeamsPage.tsx), et les blocs
 // « projets », « rappels », « discussions » d'une équipe ou d'une sous-équipe, utilisés par la page « Équipes ».
 import { useEffect, useMemo, useState } from "react";
-import type { SubTeam, Team, TeamRepo } from "../api";
+import type { ProjectCard, SubTeam, Team, TeamRepo } from "../api";
+import { colorOf, VIEW_PREF } from "../lib/covers";
+import { Cover, useCards } from "./Cover";
 import { cancelOutbox, changeReminder, giveProject, loadTeams, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
 import { currentLang, t } from "../i18n";
 import { allSpaces, isUnread, unreadCount, type Seen, type Space, type SpaceView } from "../lib/discussions";
@@ -141,6 +143,8 @@ export function Privacy({ team, label }: { team: Team; label: string }) {
 
 export function Projects({ team, space }: { team: Team; space: SpaceView }) {
   const readOnly = space.repos.some((r) => !r.can_write);
+  // Même choix qu'à l'accueil : couvertures (par défaut) ou liste.
+  const asList = useStore((s) => s.settings.prefs[VIEW_PREF] === "list");
   const sub = space.sub ? team.subteams.find((s) => s.slug === space.sub) : undefined;
   return (
     <div>
@@ -154,7 +158,9 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
             : "Aucun projet visible pour le moment. Créez-en un ci-dessous. Si l'équipe a déjà des projets, un administrateur doit peut-être autoriser Typhiv dans les réglages de l'équipe sur GitHub (« Third-party access »)."}
         </div>
       ) : (
-        space.repos.map((r) => <RepoRow key={r.full_name} repo={r} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />)
+        asList
+          ? space.repos.map((r) => <RepoRow key={r.full_name} repo={r} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />)
+          : <RepoCovers repos={space.repos} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />
       )}
       <div className="mt-2 flex flex-wrap gap-2">
         <Btn onClick={() => useStore.setState({ modal: { type: "welcome-new", team: team.login, ...(space.sub ? { sub: space.sub } : {}) } })}>
@@ -171,6 +177,59 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
           <button className="underline hover:text-fg" onClick={() => void openExternal(`https://github.com/organizations/${team.login}/settings/member_privileges`)}>Ouvrir ce réglage</button>
         </p>
       )}
+    </div>
+  );
+}
+
+/** Projets d'une équipe en couvertures, comme à l'accueil : la première page dès que le projet a été ouvert sur cet ordinateur. */
+function RepoCovers({ repos, from, team }: { repos: TeamRepo[]; from?: { org: string; sub: string }; team?: Team }) {
+  const prefs = useStore((s) => s.settings.prefs);
+  const cards = useCards(repos.map((r) => r.local_path).filter((p): p is string => !!p));
+  return (
+    <div className="cover-grid" data-testid="team-covers">
+      {repos.map((r) => <RepoCover key={r.full_name} repo={r} from={from} team={team} card={r.local_path ? cards[r.local_path] : undefined}
+        color={colorOf(prefs, r.local_path ?? r.full_name)} />)}
+    </div>
+  );
+}
+
+function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: { org: string; sub: string }; team?: Team; card?: ProjectCard; color: number }) {
+  const [busy, setBusy] = useState(false);
+  const online = useStore((s) => s.online);
+  const has = (s: SubTeam) => s.repos.some((x) => x.toLowerCase() === repo.full_name.toLowerCase());
+  const given = (team?.subteams ?? []).filter(has);
+  const free = team?.owner && online ? team.subteams.filter((s) => !has(s)) : [];
+  const go = () => { setBusy(true); void openTeamProject(repo).finally(() => setBusy(false)); };
+  const b = (label: string, glyph: string, f: () => unknown) => (
+    <button aria-label={label} title={label} onClick={() => void f()} className="rounded px-1.5 text-[13px] leading-4 text-dim hover:bg-line hover:text-fg">{glyph}</button>
+  );
+  return (
+    <div className="group relative">
+      <button disabled={busy} onClick={go} className="block w-full rounded-lg text-left"
+        title={repo.local_path ? t("Ouvrir (copie sur cet ordinateur : {path})", { path: repo.local_path }) : "Télécharger ce projet sur cet ordinateur, puis l'ouvrir"}>
+        <Cover color={color} name={repo.name} image={card?.cover} />
+        <span className="mt-2 flex items-center gap-1">
+          <span className="truncate text-[13px] font-medium" data-no-i18n>{repo.name}</span>
+          {!repo.can_write && <span className="shrink-0 rounded bg-line px-1 text-[10px] text-dim" title="Vous pouvez l'ouvrir, le lire et produire le PDF, mais pas le modifier">lecture seule</span>}
+        </span>
+        <span className="block h-4 truncate text-[11px] leading-4 text-dim group-hover:invisible group-focus-within:invisible">
+          {busy ? "Téléchargement…" : !repo.local_path ? "☁ à télécharger" : repo.pushed_at ? timeAgo(repo.pushed_at) : ""}
+          {given.length > 0 && <span className="ml-1 text-acc" data-no-i18n>👥 {given.map((s) => s.name).join(", ")}</span>}
+          {!!team?.subteams.length && !given.length && <span className="ml-1"><span data-no-i18n>· </span><span>confié à aucune sous-équipe</span></span>}
+        </span>
+      </button>
+      <div className="absolute bottom-0 left-0 hidden h-4 items-center gap-0.5 group-hover:flex group-focus-within:flex" data-testid="team-quick-actions">
+        {repo.can_admin && b("Renommer", "✎", () => renameTeamProject(repo))}
+        {repo.local_path && b("Déplacer", "⇥", () => moveProject(repo.local_path!))}
+        {from && b("Retirer", "✕", () => takeProject(from.org, from.sub, repo.full_name))}
+        {team && free.length > 0 && (
+          <select value="" disabled={busy} aria-label={t("Confier « {name} » à une sous-équipe", { name: repo.name })} className="max-w-[110px] py-0 text-[11px]"
+            onChange={(e) => { const slug = e.target.value; if (!slug) return; setBusy(true); void giveProject(team.login, slug, repo.full_name, true).finally(() => setBusy(false)); }}>
+            <option value="">Confier à…</option>
+            {free.map((s) => <option key={s.slug} value={s.slug} data-no-i18n>{s.name}</option>)}
+          </select>
+        )}
+      </div>
     </div>
   );
 }

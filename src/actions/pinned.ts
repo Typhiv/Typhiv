@@ -1,11 +1,11 @@
-// Dossiers et fichiers épinglés (menu « 📌 Épinglés ») : épingler, désépingler, réordonner, ouvrir ; les fichiers
+// Dossiers et fichiers épinglés (en tête de la page d’accueil) : épingler, désépingler, réordonner, ouvrir ; les fichiers
 // épinglés suivent les renommages et suppressions faits dans Typhiv.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
 import { open as openDialog } from "../lib/dialog";
 import { t } from "../i18n";
-import { MAX_PINNED, MAX_PINNED_FILES, PINNED_FILES_PREF, PINNED_PREF, isPinned, movePinned, forgetPinnedFiles, pinnedFiles, pinnedFolders, renamePinnedFiles, toggleFilePinned, togglePinned, type PinnedFile } from "../lib/pinned";
+import { MAX_PINNED, MAX_PINNED_FILES, PINNED_FILES_PREF, PINNED_PREF, isPinned, movePinned, forgetPinnedFiles, pinnedFiles, pinnedFolders, renamePinnedFiles, samePath, toggleFilePinned, togglePinned, type PinnedFile } from "../lib/pinned";
 import { getProject, toast, useStore } from "../store";
-import { setPref } from "./base";
+import { saveSettingsPatch, setPref } from "./base";
 import { openFile } from "./files";
 import { openProjectAt } from "./projects";
 
@@ -27,6 +27,15 @@ export async function unpinFolder(path: string) {
   if (isPinned(current(), path)) await togglePinFolder(path);
 }
 
+/** Enlève un projet de l'accueil : des épinglés et des récents (le dossier n'est pas touché). */
+export async function forgetProject(path: string) {
+  const { prefs, recent_projects } = useStore.getState().settings;
+  await saveSettingsPatch({
+    recent_projects: recent_projects.filter((x) => !samePath(x, path)),
+    ...(isPinned(current(), path) ? { prefs: { ...prefs, [PINNED_PREF]: current().filter((x) => !samePath(x, path)) } } : {}),
+  });
+}
+
 /** Monte (-1) ou descend (+1) un dossier dans la liste. */
 export async function movePinnedFolder(path: string, delta: -1 | 1) {
   const list = current();
@@ -42,7 +51,7 @@ export async function pinPickedFolder() {
     toast("info", "Ce dossier est déjà épinglé.");
     return;
   }
-  if (await togglePinFolder(dir)) toast("success", "Dossier épinglé : il est dans le menu « 📌 Épinglés ».");
+  if (await togglePinFolder(dir)) toast("success", "Dossier épinglé : il est en tête de l'accueil.");
 }
 
 // ───────────── fichiers épinglés ─────────────

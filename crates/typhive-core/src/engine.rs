@@ -123,6 +123,25 @@ pub struct RenderedPage {
     pub bytes: usize,
 }
 
+/// Dernière compilation, prête à être gardée sur le disque (voir `preview_cache`).
+pub struct Snapshot {
+    pub words: usize,
+    pub pages: Vec<SnapshotPage>,
+    /// Petite image (PNG) de la première page.
+    pub cover: Option<Vec<u8>>,
+}
+
+pub struct SnapshotPage {
+    pub width: f64,
+    pub height: f64,
+    /// Genre ("svg" ou "png") et contenu ; seulement pour les premières pages.
+    pub image: Option<(&'static str, Vec<u8>)>,
+}
+
+/// Largeur de la couverture montrée sur l'accueil, et des pages lourdes gardées, en pixels.
+const COVER_PX: f64 = 420.0;
+const SNAPSHOT_PX: f64 = 1200.0;
+
 /// Au-delà, les images d'une page sont trop lourdes pour le SVG : on affiche une image à la résolution de l'écran.
 const HEAVY_IMAGE_BYTES: usize = 600_000;
 const HEAVY_SVG_BYTES: usize = 2_500_000;
@@ -364,6 +383,43 @@ impl Engine {
         use base64::Engine as _;
         let data = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png));
         Some(RenderedPage { kind: "png", data, bytes })
+    }
+
+    /// Les `n` premières pages dessinées et la couverture, si la dernière compilation réussie est bien celle de `main`.
+    pub fn snapshot(&self, root: &str, main: &str, n: usize) -> Option<Snapshot> {
+        let s = self.session(root)?;
+        if file_label(typst::World::main(&s.world)) != main || s.doc.pages().is_empty() {
+            return None;
+        }
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let png = |page: &typst_layout::Page, px: f64, most: f64| {
+                let ppp = (px / page.frame.width().to_pt().max(1.0)).min(most / page.frame.height().to_pt().max(1.0)).clamp(0.05, 4.0);
+                typst_render::render(page, &typst_render::RenderOptions { pixel_per_pt: ppp.into(), render_bleed: false }).encode_png().ok()
+            };
+            let pages = s
+                .doc
+                .pages()
+                .iter()
+                .enumerate()
+                .map(|(i, page)| SnapshotPage {
+                    width: page.frame.width().to_pt(),
+                    height: page.frame.height().to_pt(),
+                    image: (i < n)
+                        .then(|| {
+                            if image_weight(&page.frame) <= HEAVY_IMAGE_BYTES {
+                                let svg = typst_svg::svg(page, &SvgOptions::default());
+                                if svg.len() <= HEAVY_SVG_BYTES {
+                                    return Some(("svg", svg.into_bytes()));
+                                }
+                            }
+                            png(page, SNAPSHOT_PX, 2400.0).map(|b| ("png", b))
+                        })
+                        .flatten(),
+                })
+                .collect();
+            Snapshot { words: count_words(&s.doc), pages, cover: png(&s.doc.pages()[0], COVER_PX, 900.0) }
+        }))
+        .ok()
     }
 
     /// Clic dans l'aperçu (coordonnées en points depuis le coin haut-gauche) → position dans le code.
@@ -657,4 +713,27 @@ fn count_words(doc: &PagedDocument) -> usize {
         walk(&p.frame, &mut all);
     }
     all.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphanumeric())).count()
+}
+
+impl Engine {
+    /// Bulle des paramètres à la position `byte` du texte (tel qu'il est dans l'éditeur, enregistré ou non).
+    /// Fonctions de Typst : toujours. Fonctions du projet (`#let`) : quand le dernier calcul porte sur ce même texte.
+    pub fn signature(&self, root: &str, file: &str, text: &str, byte: usize) -> Option<crate::signature::Signature> {
+        let session = self.session(root);
+        let resolve = |callee: &typst_syntax::LinkedNode| -> Option<typst::foundations::Value> {
+            let s = session.as_ref()?;
+            let id = s.world.project_file(file)?;
+            let source = typst::World::source(&s.world, id).ok()?;
+            if source.text() != text {
+                return None;
+            }
+            let node = typst_syntax::LinkedNode::new(source.root()).leaf_at(callee.offset() + 1, Side::Before)?;
+            let mut n = node;
+            while n.offset() != callee.offset() || n.len() != callee.len() {
+                n = n.parent()?.clone();
+            }
+            typst_ide::analyze_expr(&s.world, &n).into_iter().next().map(|(v, _)| v)
+        };
+        crate::signature::signature_at(text, byte, &resolve)
+    }
 }

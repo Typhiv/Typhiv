@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, toggleTemplateFlag, updateTemplate, exportDoc, toggleFollow, openProjectAt, pickAndOpenProject, setActive,
+  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, toggleTemplateFlag, updateTemplate, exportDoc, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
   setCompileMode, setPref, setView,
 } from "../actions";
 import { currentLang, t } from "../i18n";
 import { clampPreviewPct, pctFromPointer, PREVIEW_DEFAULT } from "../lib/split";
 import { basename } from "../lib/tree";
+import { exportLabel, lastExport } from "../lib/export-memory";
 import { isDirty, useStore, type Project } from "../store";
 import { ConflictView } from "./ConflictView";
 import { Editor } from "./Editor";
@@ -16,11 +17,12 @@ import { Btn, Seg, UnsavedDot, cx } from "./ui";
 
 export function Pane({ index, root }: { index: number; root: string }) {
   const project = useStore((s) => s.projects[root]);
-  const follow = useStore((s) => s.settings.prefs["previewFollow"] === true);
+  const follow = useStore((s) => followsPref(s.settings.prefs));
   const panes = useStore((s) => s.panes);
   const projects = useStore((s) => s.projects);
   const focus = useStore((s) => s.focus);
   const [pdfMenu, setPdfMenu] = useState(false);
+  const last = useStore((s) => lastExport(s.settings.prefs, root));
   const [dirMenu, setDirMenu] = useState(false);
   const tplName = useStore((s) => s.templateOf[root]);
   const templateEdit = useStore((s) => s.templateEdit[root]);
@@ -92,6 +94,8 @@ export function Pane({ index, root }: { index: number; root: string }) {
           <Btn aria-pressed={follow} kind={follow ? "primary" : "plain"}
             title={follow ? "Activé : l'aperçu suit ce que vous écrivez. Cliquer pour le laisser fixe." : "Cliquer : l'aperçu va à l'endroit du curseur (ou de la sélection) puis suit ce que vous écrivez. Ctrl+J : y aller une seule fois."}
             onClick={() => void toggleFollow(root)}>⇢ Aperçu</Btn>
+          <Btn title="Ouvrir l'aperçu dans une fenêtre séparée (pour un deuxième écran). Il suit chaque compilation." aria-label={t("Aperçu dans une fenêtre séparée")}
+            onClick={() => void openSecondWindow("preview", root)}>⧉</Btn>
           <div className="relative">
             <Btn kind="primary" onClick={() => setPdfMenu(!pdfMenu)}>⬇ Exporter</Btn>
             {pdfMenu && (
@@ -99,6 +103,8 @@ export function Pane({ index, root }: { index: number; root: string }) {
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Avant d'envoyer : erreurs, choses à faire, surlignages, figures sans légende, langues vides"
                   onClick={() => { setPdfMenu(false); useStore.setState({ modal: { type: "ready", root } }); }}>✓ Prêt à rendre ? Vérifier avant d'envoyer…</button>
                 <div className="my-1 border-t border-line" />
+                {last && <button className="w-full truncate rounded px-2 py-1.5 text-left font-medium hover:bg-line" title={last.dest} data-testid="export-again"
+                  onClick={() => { setPdfMenu(false); void exportAgain(root); }}>↻ {t("Comme la dernière fois : {what}", { what: exportLabel(last) })}</button>}
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "pdf", "ask"); }}>PDF — enregistrer sous…</button>
                 {!readOnly && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "pdf", "build"); }}>PDF — dossier build/ du projet</button>}
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Norme d'archivage PDF/A-2b, parfois exigée pour un travail de diplôme ou une administration. Même rendu que le PDF normal."

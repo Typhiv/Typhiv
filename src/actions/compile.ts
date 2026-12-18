@@ -7,6 +7,7 @@ import { editors, previews } from "../lib/bridge";
 import { compileDelay, ERROR_QUIET_MS } from "../lib/compile-delay";
 import { basename, isTypst } from "../lib/tree";
 import { t } from "../i18n";
+import { EXPORT_PREF, lastExport, rememberExport } from "../lib/export-memory";
 import { dirtyPaths, getProject, toast, updateProject, useStore, type CompileMode, type PageData, type Project, type View } from "../store";
 import { guard, setPref } from "./base";
 import { saveAll, openFile } from "./files";
@@ -23,7 +24,16 @@ const compileTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const compileSeq = new Map<string, number>();
 const typedAt = new Map<string, number>(); // dernière lettre tapée
 
+const held = new Set<string>();
+
+/** Pendant `f` (onglets qu'on rouvre un par un), aucune compilation ne part : sinon la première est aussitôt refaite, et on attend deux fois. */
+export async function holdCompile(root: string, f: () => Promise<void>) {
+  held.add(root);
+  try { await f(); } finally { held.delete(root); }
+}
+
 export function requestCompile(root: string, immediate = false) {
+  if (held.has(root)) return;
   clearTimeout(compileTimers.get(root));
   if (!immediate) typedAt.set(root, Date.now());
   compileTimers.set(root, setTimeout(() => void runCompile(root), immediate ? 0 : compileDelay(getProject(root)?.compile.ms)));
@@ -44,6 +54,7 @@ async function runCompile(root: string) {
   const seq = (compileSeq.get(root) ?? 0) + 1;
   compileSeq.set(root, seq);
   updateProject(root, (q) => ({ compile: { ...q.compile, busy: true } }));
+  const asked = Date.now();
   const request: CompileRequest = { root, main, overlay: overlayOf(p) };
   let out;
   try {
@@ -51,6 +62,7 @@ async function runCompile(root: string) {
   } catch (e) {
     out = { ok: false, superseded: false, pages: [], ms: 0, words: 0, diagnostics: [{ severity: "error" as const, file: null, line: 1, column: 1, end_line: 1, end_column: 1, message: errMsg(e), hints: [] }] };
   }
+  const waited = Math.max(out.ms, Date.now() - asked); // attente derrière une autre compilation comprise
   // Phrase ou formule en train d'être écrite : on attend une petite pause avant de montrer l'erreur, sans quoi elle clignoterait.
   const quiet = out.ok ? 0 : ERROR_QUIET_MS - (Date.now() - (typedAt.get(root) ?? 0));
   if (quiet > 0) await new Promise((r) => setTimeout(r, quiet));
@@ -58,7 +70,7 @@ async function runCompile(root: string) {
   const cur = getProject(root);
   if (!cur) return;
   if (!out.ok) {
-    updateProject(root, { compile: { ...cur.compile, ok: false, busy: false, ms: out.ms, diagnostics: out.diagnostics, done: true } });
+    updateProject(root, { compile: { ...cur.compile, ok: false, busy: false, ms: out.ms, waited, diagnostics: out.diagnostics, done: true } });
     return;
   }
   // Une page dont le contenu n'a pas changé garde son image ; les autres seront redessinées quand elles seront visibles.
@@ -69,8 +81,53 @@ async function runCompile(root: string) {
   });
   const keep = new Set(pages.map((pg) => pg.url).filter(Boolean));
   cur.compile.pages.filter((pg) => pg.url && !keep.has(pg.url)).forEach((pg) => releaseUrl(pg.url));
-  updateProject(root, { compile: { ok: true, busy: false, ms: out.ms, words: out.words, diagnostics: out.diagnostics, pages, done: true } });
+  updateProject(root, { compile: { ok: true, busy: false, ms: out.ms, waited, words: out.words, diagnostics: out.diagnostics, pages, done: true } });
   void loadRefs(root);
+  if (main === cur.main) keepPreview(root, main, pages);
+}
+
+// ───────────────────────── aperçu gardé sur l'ordinateur ─────────────────────────
+// Les premières pages s'affichent dès l'ouverture du projet, et la première sert de couverture sur l'accueil.
+
+const KEEP_AFTER_MS = 4000;
+const CACHED = "garde:"; // empreinte d'une page venue du disque : le moteur ne la connaît pas
+const keepTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> }>();
+const kept = new Map<string, string>();
+
+function keepPreview(root: string, main: string, pages: PageData[]) {
+  const key = [main, pages.length, ...pages.slice(0, 6).map((p) => p.hash)].join(" ");
+  clearTimeout(keepTimers.get(root)?.timer);
+  keepTimers.delete(root);
+  if (!pages.length || kept.get(root) === key) return;
+  const run = async () => {
+    keepTimers.delete(root);
+    kept.set(root, key);
+    try { if (!(await api.previewSave(root, main))) kept.delete(root); } catch (e) { kept.delete(root); void api.logEvent("INFO", `aperçu non gardé : ${errMsg(e)}`); }
+  };
+  keepTimers.set(root, { run, timer: setTimeout(() => void run(), KEEP_AFTER_MS) }); // pas pendant la frappe
+}
+
+/** Projet qu'on ferme : garde tout de suite l'aperçu en attente (la couverture de l'accueil est à jour). */
+export async function keepPreviewNow(root: string) {
+  const w = keepTimers.get(root);
+  if (!w) return;
+  clearTimeout(w.timer);
+  await w.run();
+}
+
+/** Montre le dernier aperçu connu, en attendant la première compilation. */
+export async function showKeptPreview(root: string) {
+  const p = getProject(root);
+  const main = p?.main;
+  if (!main || p.compileMode !== "main") return;
+  const c = await api.previewCached(root, main).catch(() => null);
+  const cur = getProject(root);
+  if (!c || !cur || cur.compile.done || cur.compile.pages.length || cur.main !== main) return;
+  const pages: PageData[] = c.pages.map((pg, index) => ({
+    index, width: pg.width, height: pg.height, hash: CACHED + index, kind: pg.kind ?? undefined,
+    url: !pg.data ? null : pg.kind === "svg" ? URL.createObjectURL(new Blob([pg.data], { type: "image/svg+xml" })) : pg.data,
+  }));
+  updateProject(root, { compile: { ...cur.compile, pages } });
 }
 
 // ───────────────────────── mémoire de l'aperçu ─────────────────────────
@@ -123,6 +180,7 @@ function evictPages(root: string) {
 
 /** Dessine une page de l'aperçu (appelé quand elle approche de l'écran). `widthPx` sert aux pages lourdes (images). */
 export async function ensurePage(root: string, hash: string, widthPx: number) {
+  if (hash.startsWith(CACHED)) return;
   const page = getProject(root)?.compile.pages.find((pg) => pg.hash === hash);
   if (!page) return;
   const stale = page.url && page.kind === "png" && page.px !== widthPx;
@@ -161,7 +219,8 @@ export function setView(root: string, view: View) {
 /** pdfa : PDF/A-2b, la norme d'archivage (même rendu, métadonnées et polices vérifiées). */
 export type ExportFormat = "pdf" | "pdfa" | "png" | "svg";
 
-export async function exportDoc(root: string, format: ExportFormat, where: "ask" | "build", ppi = 150) {
+/** `where` : demander, dossier build/, ou un fichier donné (« comme la dernière fois »). */
+export async function exportDoc(root: string, format: ExportFormat, where: "ask" | "build" | { path: string }, ppi = 150) {
   const p = getProject(root);
   if (!p) return;
   const main = compileTarget(p);
@@ -171,8 +230,13 @@ export async function exportDoc(root: string, format: ExportFormat, where: "ask"
   const label = format === "pdfa" ? "PDF/A" : format.toUpperCase();
   const name = basename(main).replace(/\.typ$/i, "") + "." + ext;
   let dest: string | null;
-  if (where === "ask") {
-    dest = await saveDialog({ title: t("Enregistrer en {0}").replace("{0}", label), defaultPath: `${root}/${name}`, filters: [{ name: label, extensions: [ext] }] });
+  const before = lastExport(useStore.getState().settings.prefs, root);
+  if (typeof where === "object") {
+    dest = where.path;
+  } else if (where === "ask") {
+    // Proposé dans le dossier du dernier export de ce projet, s'il y en a un.
+    const dir = before ? before.dest.replace(/[\\/][^\\/]*$/, "") : root;
+    dest = await saveDialog({ title: t("Enregistrer en {0}").replace("{0}", label), defaultPath: `${dir}/${name}`, filters: [{ name: label, extensions: [ext] }] });
   } else {
     dest = `${root}/build/${name}`;
   }
@@ -188,6 +252,13 @@ export async function exportDoc(root: string, format: ExportFormat, where: "ask"
   }
   const what = format === "pdf" ? "PDF enregistré" : format === "pdfa" ? "PDF/A enregistré" : files.length > 1 ? `${files.length} images ${format.toUpperCase()} enregistrées` : `Image ${format.toUpperCase()} enregistrée`;
   toast("success", what, { label: "Afficher", run: () => void revealItemInDir(files[0] ?? target) });
+  await setPref(EXPORT_PREF, rememberExport(useStore.getState().settings.prefs, root, { format, dest: target, ppi }));
+}
+
+/** Refait le dernier export de ce projet (même format, même fichier) ; sinon demande où enregistrer le PDF. */
+export async function exportAgain(root: string) {
+  const last = lastExport(useStore.getState().settings.prefs, root);
+  return last ? exportDoc(root, last.format, { path: last.dest }, last.ppi) : exportDoc(root, "pdf", "ask");
 }
 
 export const exportPdf = (root: string, where: "ask" | "build") => exportDoc(root, "pdf", where);
@@ -237,8 +308,10 @@ export async function locateInPreview(root: string) {
   }
 }
 
-/** L'aperçu suit ce qu'on écrit (réglage « previewFollow ») : seulement après un clic sur « Aperçu ». Sinon il reste fixe. */
-export const previewFollows = () => useStore.getState().settings.prefs["previewFollow"] === true;
+/** L'aperçu suit ce qu'on écrit (réglage « previewFollow ») : activé par défaut ; un clic sur « Aperçu » le coupe,
+ *  pour regarder ailleurs dans le document tout en continuant à écrire. */
+export const followsPref = (prefs: Record<string, unknown>) => prefs["previewFollow"] !== false;
+export const previewFollows = () => followsPref(useStore.getState().settings.prefs);
 
 const followTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
 /**

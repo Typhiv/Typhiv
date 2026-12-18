@@ -1,0 +1,29 @@
+{
+  "_": "Tableaux visuels : entrée (cellules) → code Typst attendu. Vérifié par src/lib/table-builder.test.ts ; chaque code est compilé par crates/typhive-core/tests/builders.rs.",
+  "cases": [
+    {
+      "name": "simple avec en-tête",
+      "rows": [["Nom", "Valeur"], ["U", "230 V"], ["I", "2.2 A"]],
+      "options": { "header": true },
+      "typst": "#table(\n  columns: 2,\n  table.header([*Nom*], [*Valeur*]),\n  [U], [230 V],\n  [I], [2.2 A],\n)"
+    },
+    {
+      "name": "figure avec légende et étiquette, centrée",
+      "rows": [["Appareil", "Nombre"], ["Moteur", "1"]],
+      "options": { "header": true, "caption": "Matériel utilisé", "label": "tab:materiel", "align": "center" },
+      "typst": "#figure(\n  table(\n    columns: 2,\n    align: center,\n    table.header([*Appareil*], [*Nombre*]),\n    [Moteur], [1],\n  ),\n  caption: [Matériel utilisé],\n) <tab:materiel>"
+    },
+    {
+      "name": "caractères spéciaux de Typst protégés, cellules vides, lignes courtes",
+      "rows": [["#1", "a*b_c", "$5"], ["<x>", "@fig", "[ok]"], ["= titre"], ["- tiret", "", "50 %"]],
+      "options": { "header": false },
+      "typst": "#table(\n  columns: 3,\n  [\\#1], [a\\*b\\_c], [\\$5],\n  [\\<x\\>], [\\@fig], [\\[ok\\]],\n  [\\= titre], [], [],\n  [\\- tiret], [], [50 %],\n)"
+    },
+    {
+      "name": "retour à la ligne dans une cellule (Excel, Alt+Entrée)",
+      "rows": [["Ligne 1\nLigne 2", "x"]],
+      "options": { "header": false },
+      "typst": "#table(\n  columns: 2,\n  [Ligne 1 \\\nLigne 2], [x],\n)"
+    }
+  ]
+}

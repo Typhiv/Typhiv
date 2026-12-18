@@ -24,7 +24,7 @@ export function setLocked(root: string, on: boolean) {
 /** Commandes qui changent le projet, ses versions ou son dépôt GitHub : refusées en lecture seule. */
 export const WRITE_COMMANDS: ReadonlySet<string> = new Set([
   "write_text", "create_file", "create_dir", "delete_entry", "trash_restore", "trash_purge", "rename_entry", "replace_file", "import_paths", "set_main_file", "replace_project",
-  "save_pasted_image", "rename_label", "project_template_set", "clean_comments", "bib_add", "backup_restore", "reduce_images",
+  "save_pasted_image", "rename_label", "rename_symbol", "project_template_set", "clean_comments", "bib_add", "backup_restore", "reduce_images",
   "claims_set", "git_init", "git_stage", "git_stage_all", "git_repair_push", "git_unstage", "git_commit", "git_create_tag", "git_delete_tag", "git_share_tag",
   "git_restore_version", "git_push", "git_resolve_conflicts", "git_resolve_side", "git_finish_merge",
   "github_publish", "github_set_visibility", "github_invite", "github_remove_collaborator", "github_cancel_invitation",
@@ -37,8 +37,8 @@ export const WRITE_COMMANDS: ReadonlySet<string> = new Set([
  * « git_remove_remote » et « git_remove_repo » détachent le dossier de GitHub (il devient alors un projet à soi).
  */
 export const READ_COMMANDS: ReadonlySet<string> = new Set([
-  "open_project", "list_tree", "read_text", "read_blob", "open_in_system", "get_main_file", "search_project", "render_page", "scan_comments",
-  "hover_info", "definition_at", "project_duplicate", "project_template_get", "outline_document", "export_clean_zip", "bib_analyze",
+  "open_project", "list_tree", "read_text", "read_blob", "open_in_system", "get_main_file", "search_project", "render_page", "preview_save", "preview_cached", "scan_comments",
+  "hover_info", "signature_help", "definition_at", "project_duplicate", "project_template_get", "outline_document", "export_clean_zip", "bib_analyze",
   "template_save", "prefetch_packages", "backup_now", "backup_list", "claims_load", "git_incoming", "zip_export", "list_fonts", "check_files",
   "preview_click", "preview_locate", "preview_search", "git_status", "git_log", "git_diff", "git_changed_between", "git_file_at",
   "git_set_identity", "git_pull", "git_conflict_segments", "git_abort_merge", "git_discard", "project_functions", "git_maintenance", "git_repo_size",

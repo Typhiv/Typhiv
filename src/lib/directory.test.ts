@@ -29,7 +29,10 @@ describe("qui se cache derrière « @nom »", () => {
   });
   it("tout autre mot n'est personne", () => {
     for (const n of ["truc", "param", "le", "", "...", "leandre", "mart"]) expect(dir.find(n), n).toBeNull();
-    expect(unknownIn({ author: "truc", message: "voir avec @lea et @machin" }, dir)).toEqual(["truc", "machin"]);
+    expect(unknownIn({ author: "truc", message: "voir avec @lea et @machin" }, dir)).toEqual(["truc"]);
+    // Vus chez l'utilisateur : des références Typst expliquées en commentaire, prises pour des personnes.
+    for (const message of ["Utilisation dans le texte :  @hei", "Nécessaire pour que les citations @cle soient résolues", "Référence : @ann:reference3", "-> @ca:pl pour le pluriel"])
+      expect(unknownIn({ author: null, message }, dir), message).toEqual([]);
   });
   it("vous : identifiant, vrai nom, prénom et pseudos", () => {
     for (const n of ["mw-42", "Maurice", "maurice.weber", "momo"]) expect(isForMe({ author: n, message: "" }, dir), n).toBe(true);

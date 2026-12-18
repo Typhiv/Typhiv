@@ -9,8 +9,9 @@ export const MENTION_NAMES_PREF = "mentionNames";
 
 /** Un nom : lettres, chiffres, « - », « _ », « . » (comme dans le moteur : tools.rs, parse_review). */
 const NAME = "[\\p{L}\\p{N}][\\p{L}\\p{N}_.-]*";
-/** « @nom » au milieu d'un commentaire, mais pas dans une adresse (« marie@exemple.fr »). */
-const MENTION_RE = new RegExp(`(^|[^\\p{L}\\p{N}_@.-])@(${NAME})`, "gu");
+/** « @nom » au milieu d'un commentaire, mais pas dans une adresse (« marie@exemple.fr »),
+ *  ni une référence Typst expliquée en commentaire (« @ann:reference3 », « @eq:... »). */
+const MENTION_RE = new RegExp(`(^|[^\\p{L}\\p{N}_@.-])@(${NAME})(?![\\p{L}\\p{N}_.-]|:\\S)`, "gu");
 
 const clean = (n: string) => n.trim().replace(/^@+/, "").replace(/[._-]+$/, "").toLowerCase();
 
@@ -39,8 +40,10 @@ export function parseNames(text: string): string[] {
 /** Le commentaire vous vise-t-il ? (par votre identifiant, votre vrai nom, votre surnom ou l'un de vos pseudos) */
 export const isForMe = (c: Pick<CommentItem, "author" | "message">, dir: Pick<Directory, "find">) => mentionsIn(c).some((n) => dir.find(n)?.me);
 
-/** Les « @mots » d'un commentaire qui ne correspondent à personne de connu. */
-export const unknownIn = (c: Pick<CommentItem, "author" | "message">, dir: Pick<Directory, "find">) => mentionsIn(c).filter((n) => !dir.find(n));
+/** Le nom inconnu au début d'un commentaire de relecture (« // @truc : … »). Un « @mot » inconnu au milieu du texte n'est
+ *  pas proposé : c'est souvent une référence Typst (« citer avec @hei », « les citations @cle »), pas une personne. */
+export const unknownIn = (c: Pick<CommentItem, "author" | "message">, dir: Pick<Directory, "find">) =>
+  c.author && !dir.find(clean(c.author)) && clean(c.author) ? [clean(c.author)] : [];
 
 /** Petite empreinte d'un texte (pour reconnaître un commentaire déjà annoncé, même s'il a changé de ligne). */
 function hash(s: string): string {

@@ -3,8 +3,10 @@ import { api } from "../api";
 import { ensurePage, followJump, setNear } from "../actions";
 import { previews } from "../lib/bridge";
 import { useStore, type Project } from "../store";
+import { Loupe, useLoupe } from "./Loupe";
 import { cx } from "./ui";
 import { keepUnder, scalePreviewZoom, zoomKey } from "../lib/zoom";
+import { duration } from "../lib/duration";
 import { attachPinch } from "../lib/pinch";
 
 /** Demande le dessin de la page quand elle approche de l'écran, et signale quand elle s'en éloigne (pour libérer la mémoire). */
@@ -60,6 +62,7 @@ function PageView({ root, pg, w, h, ok, px, scroller, children, onClick }: {
 
 export function Preview({ root, project }: { root: string; project: Project }) {
   const box = useRef<HTMLDivElement>(null);
+  const loupe = useLoupe(box);
   const [width, setWidth] = useState(600);
   const [zoom, setZoom] = useState(100);
   // Zoom à deux doigts / Ctrl + molette : le point sous les doigts reste en place (défilement corrigé après le rendu).
@@ -166,6 +169,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const errors = diagnostics.filter((d) => d.severity === "error");
 
   const onClick = async (e: React.MouseEvent<HTMLImageElement>, index: number, pw: number, ph: number) => {
+    if (loupe.swallow()) return;
     const r = e.currentTarget.getBoundingClientRect();
     const t = await api.previewClick(root, index + 1, ((e.clientX - r.left) / r.width) * pw, ((e.clientY - r.top) / r.height) * ph).catch(() => null);
     if (t) await followJump(root, t);
@@ -173,14 +177,15 @@ export function Preview({ root, project }: { root: string; project: Project }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--preview-bg)]">
+      {loupe.view && <Loupe view={loupe.view} />}
       <div className="flex items-center justify-between border-b border-line bg-pane px-3 py-1.5 text-[12px]">
-        <span className="text-dim">Aperçu · {pages.length} page{pages.length > 1 ? "s" : ""} · clic = aller au code</span>
+        <span className="text-dim">Aperçu · {pages.length} page{pages.length > 1 ? "s" : ""} · clic : code · appui long : loupe</span>
         <span className="flex items-center gap-2">
           <button className="text-dim hover:text-fg" onClick={() => setZoom(Math.max(40, Math.round(zoom) - 10))} aria-label="Dézoomer">−</button>
           <button className="w-10 text-center text-[11px] text-dim hover:text-fg" onClick={() => setZoom(100)} title="Ajuster à la largeur. Pour zoomer : souris sur l'aperçu puis Ctrl + « + » / Ctrl + « - » (Ctrl + 0 : taille normale), ou Ctrl + molette">{Math.round(zoom)}%</button>
           <button className="text-dim hover:text-fg" onClick={() => setZoom(Math.min(250, Math.round(zoom) + 10))} aria-label="Zoomer">+</button>
           <span className={cx(errors.length ? "text-bad" : busy ? "text-warn" : "text-ok")}>
-            {errors.length ? `✕ ${errors.length} erreur${errors.length > 1 ? "s" : ""}` : busy ? "Compilation…" : done ? `✓ ${project.compile.ms} ms` : ""}
+            {errors.length ? `✕ ${errors.length} erreur${errors.length > 1 ? "s" : ""}` : busy ? "Compilation…" : done ? `✓ ${duration(project.compile.waited)}` : ""}
           </span>
         </span>
       </div>

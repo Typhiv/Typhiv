@@ -19,13 +19,18 @@ import { insideMath } from "../lib/symbols";
 import { peopleCompletions, refCompletions, typstCompletions } from "../lib/completions";
 import { editors, refsCache } from "../lib/bridge";
 import { applyQuickFix, explainError, fixesFor, fixLabel } from "../actions/fixes";
-import { findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, setBuffer, setPref } from "../actions";
+import { findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, renameAt, setBuffer, setPref } from "../actions";
 import { CODE_SIZE, codeSizeOf, scaleCodeSize, zoomKey } from "../lib/zoom";
 import { attachPinch } from "../lib/pinch";
 import { isReadOnly } from "../lib/readonly";
-import { fnTip, projectFns, wordAt } from "../lib/fn-hover";
+import { slashCompletions } from "../lib/slash-menu";
+import { looksLikeTable, parseTsv } from "../lib/table-builder";
+import { fnTip, labelAt, projectFns, wordAt, callParenAfter } from "../lib/fn-hover";
+import { toggleMark } from "../lib/marks";
+import { lineErrors, setLineErrors } from "../lib/inline-error";
 import { api } from "../api";
-import { useStore } from "../store";
+import { signatureHelp, sigDom } from "../lib/signature-help";
+import { toast, useStore } from "../store";
 import type { Diag } from "../api";
 
 function toDiagnostics(state: EditorState, list: Diag[], lang: UiLang, actionsOf: (d: Diag, i: number) => Diagnostic["actions"]): Diagnostic[] {
@@ -107,7 +112,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
       EditorView.domEventHandlers({ beforeinput: () => { refuseIfReadOnly(root); return false; } }),
     ] : []),
     lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), indentOnInput(),
-    bracketMatching(), closeBrackets(), highlightSelectionMatches(), highlightExtension,
+    bracketMatching(), closeBrackets(), highlightSelectionMatches(), highlightExtension, lineErrors,
     aiReviewExtension((key, accepted) => {
       // Accepter une modification qui casse la compilation d'essai : on demande d'abord.
       void (accepted ? mayAccept(root, key) : Promise.resolve(true)).then((go) => {
@@ -154,7 +159,12 @@ export function Editor({ root, path }: { root: string; path: string }) {
     tooltips({ parent: document.body }),
     autocompletion({
       maxRenderedOptions: 40, tooltipClass: () => "typhive-ac",
-      override: [typstCompletions(() => (useStore.getState().projects[root]?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path), () => projectFns(root, () => unsavedOf(root))), refCompletions(() => refsCache[root]), peopleCompletions(() => directoryOf(root).people)],
+      override: [typstCompletions(() => (useStore.getState().projects[root]?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path), () => projectFns(root, () => unsavedOf(root))), refCompletions(() => refsCache[root]), peopleCompletions(() => directoryOf(root).people),
+        // Menu « / » (titre, tableau, image, formule…) ; tableau et formule ouvrent leur fenêtre.
+        slashCompletions(() => !isReadOnly(root) && /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["slashMenu"] !== false, {
+          table: () => useStore.setState({ modal: { type: "table-builder", root } }),
+          math: () => useStore.setState({ modal: { type: "math-builder", root } }),
+        })],
     }),
     keymap.of([
       {
@@ -166,12 +176,22 @@ export function Editor({ root, path }: { root: string; path: string }) {
           return h ? h.expandPrefix((w) => findByPrefix(root, w)?.body ?? null) : false;
         },
       },
-      ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, ...lintKeymap, indentWithTab,
+      // Ctrl+I est l'italique (voir keymap.ts), pas la sélection du passage.
+      ...closeBracketsKeymap, ...defaultKeymap.filter((k) => k.key !== "Mod-i"), ...searchKeymap, ...historyKeymap, ...completionKeymap, ...lintKeymap, indentWithTab,
     ]),
+    // Bulle de tous les paramètres pendant qu'on écrit un appel (`#figure(`). Même réglage que l'aide au survol.
+    signatureHelp((text, pos) => api.signatureHelp(root, current.current, text, pos),
+      () => /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["hoverHelp"] !== false),
     hoverTooltip(async (view, pos) => {
       if (!/\.typ$/i.test(current.current) || useStore.getState().settings.prefs["hoverHelp"] === false) return null;
       const l = view.state.doc.lineAt(pos);
       const word = wordAt(l.text, pos - l.from);
+      // Nom d'une fonction appelée (figure, image, table…) : la même bulle que pendant l'écriture, avec tous ses paramètres.
+      const paren = callParenAfter(l.text, pos - l.from);
+      if (paren !== null && !(word && (await projectFns(root, () => unsavedOf(root)).catch(() => [])).some((f) => f.name === word))) {
+        const sig = await api.signatureHelp(root, current.current, view.state.doc.toString(), l.from + paren).catch(() => null);
+        if (sig) return { pos, above: true, create: () => ({ dom: sigDom({ ...sig, active: null }) }) };
+      }
       const [info, fns] = await Promise.all([
         api.hoverInfo(root, current.current, l.number, pos - l.from + 1).catch(() => null),
         word ? projectFns(root, () => unsavedOf(root)) : Promise.resolve([]),
@@ -219,22 +239,24 @@ export function Editor({ root, path }: { root: string; path: string }) {
         if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return false;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
         if (pos === null) return false;
-        const l = view.state.doc.lineAt(pos);
         e.preventDefault();
-        // Définition trouvée par Typst ; sinon, fonction du projet de ce nom (#let) : on ouvre l'endroit où elle est écrite.
-        const word = wordAt(l.text, pos - l.from);
-        void api.definitionAt(root, current.current, l.number, pos - l.from + 1).then(async (t) => {
-          if (t) return void followJump(root, t);
-          const f = word ? (await projectFns(root, () => unsavedOf(root))).find((x) => x.name === word) : undefined;
-          if (f) void followJump(root, { kind: "file", file: f.file, line: f.line, column: 1, url: null, page: 0, x: 0, y: 0 });
-        });
+        void goToOrigin(root, current.current, view.state, pos);
         return true;
       },
       paste(e) {
         const cd = e.clipboardData;
         const img = Array.from(cd?.files ?? []).find((f) => f.type.startsWith("image/"))
           ?? Array.from(cd?.items ?? []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).find((f): f is File => !!f);
-        if (!img) return false; // texte normal : on laisse faire
+        if (!img) {
+          // Tableau copié depuis Excel, LibreOffice, Google Sheets ou Word : ouvert dans la fenêtre « Tableau » pour le vérifier avant de l'insérer.
+          const text = cd?.getData("text/plain") ?? "";
+          if (/\.typ$/i.test(current.current) && !isReadOnly(root) && looksLikeTable(text, cd?.getData("text/html") ?? "")) {
+            e.preventDefault();
+            useStore.setState({ modal: { type: "table-builder", root, rows: parseTsv(text) } });
+            return true;
+          }
+          return false; // texte normal : on laisse faire
+        }
         e.preventDefault();
         void pasteImageFromClipboard(root, img); // refusé (avec un message) en lecture seule
         return true;
@@ -307,6 +329,13 @@ export function Editor({ root, path }: { root: string; path: string }) {
         v.dispatch({ changes: edits, scrollIntoView: true, userEvent: "input" });
         v.focus();
       }),
+      selection() {
+        const v = view.current;
+        const s = v?.state.selection.main;
+        if (!v || !s || s.empty) return null;
+        const { doc } = v.state;
+        return { text: doc.sliceString(s.from, s.to), line1: doc.lineAt(s.from).number, line2: doc.lineAt(s.to).number };
+      },
       cursor() {
         const pos = v.state.selection.main.from; // sélection : son début ; sinon le curseur
 
@@ -320,6 +349,19 @@ export function Editor({ root, path }: { root: string; path: string }) {
         v.dispatch({ changes: { from, to, insert: before + inner + after }, selection: { anchor: from + before.length, head: from + before.length + inner.length } });
         v.focus();
       }),
+      mark(mark) {
+        if (!v.hasFocus || !/\.typ$/i.test(current.current) || refuseIfReadOnly(root)) return;
+        const { from, to } = v.state.selection.main;
+        const e = toggleMark(v.state.doc.toString(), from, to, mark);
+        v.dispatch({ changes: e.changes, selection: { anchor: e.anchor, head: e.head }, userEvent: "input", scrollIntoView: true });
+      },
+      rename() {
+        const head = v.state.selection.main.head, l = v.state.doc.lineAt(head);
+        void renameAt(root, l.text, head - l.from);
+      },
+      definition() {
+        void goToOrigin(root, current.current, v.state, v.state.selection.main.head).then((found) => { if (!found) toast("info", "Rien à ouvrir ici : placez le curseur sur une étiquette (@fig), une fonction ou un nom de fichier."); });
+      },
       linePrefix: edit((prefix: string) => {
         const { from, to } = v.state.selection.main;
         const first = v.state.doc.lineAt(from).number;
@@ -449,6 +491,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
       ...fixes[i]!.map((f) => ({ name: fixLabel(f), apply: () => void applyQuickFix(root, path, shown, f) })),
       ...(aiOn && d.severity === "error" && !isReadOnly(root) ? [{ name: t("✨ Corriger avec l'IA"), apply: () => void explainError(root, d) }] : []),
     ])));
+    v.dispatch({ effects: setLineErrors.of(mine.filter((d) => d.severity === "error").map((d) => ({ line: d.line, text: translateDiag(d.message, uiLang).text }))) });
   }, [diagnostics, path, text, uiLang, aiOn, root]);
 
   return <div ref={host} className="absolute inset-0" style={{ "--code-size": `${size}px`, touchAction: "pan-x pan-y" } as React.CSSProperties} />;
@@ -467,6 +510,33 @@ async function autocorrect(v: EditorView, faults: Fault[]) {
   if (v.state.doc.sliceString(f.from, f.to) !== f.word) return;
   const fixed = f.word[0] === f.word[0]!.toUpperCase() && best[0] !== best[0]!.toUpperCase() ? best[0]!.toUpperCase() + best.slice(1) : best;
   v.dispatch({ changes: { from: f.from, to: f.to, insert: fixed } });
+}
+
+/**
+ * Ouvre l'endroit où est écrit ce qui se trouve à `pos` : définition trouvée par Typst ; sinon (document qui ne compile pas)
+ * fonction du projet de ce nom (#let), puis étiquette ou source citée. Renvoie `false` si rien n'est trouvé.
+ */
+async function goToOrigin(root: string, file: string, state: EditorState, pos: number): Promise<boolean> {
+  const l = state.doc.lineAt(pos);
+  const col = pos - l.from;
+  const at = (f: string, line: number, column = 1) => { void followJump(root, { kind: "file", file: f, line, column, url: null, page: 0, x: 0, y: 0 }); return true; };
+  // Curseur juste après le nom (« @fig| ») : Typst regarde ce qui suit, on demande alors aussi la lettre d'avant.
+  for (const c of [col, col - 1]) {
+    if (c < 0) continue;
+    const t = await api.definitionAt(root, file, l.number, c + 1).catch(() => null);
+    if (t) { void followJump(root, t); return true; }
+  }
+  const label = labelAt(l.text, col);
+  if (label) {
+    const refs = refsCache[root];
+    const found = refs?.labels.find(([name]) => name === label);
+    if (found) return at(found[1], found[2]);
+    const entry = refs?.entries.find((x) => x.key === label);
+    if (entry) return at(entry.file, entry.line);
+  }
+  const word = wordAt(l.text, col);
+  const fn = word ? (await projectFns(root, () => unsavedOf(root))).find((x) => x.name === word) : undefined;
+  return fn ? at(fn.file, fn.line) : false;
 }
 
 /** Textes modifiés mais pas encore enregistrés (pour lire les fonctions du projet à jour). */

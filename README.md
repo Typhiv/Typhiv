@@ -36,7 +36,9 @@ Typhiv est fait pour travailler **seul ou chacun sur sa partie**, sans dépendre
 - **Comprendre et corriger les erreurs** : elles sont expliquées en français et soulignées dans le code. Les plus courantes
   (parenthèse oubliée, nom mal écrit, image introuvable, reste de LaTeX…) se corrigent **en un clic 🔧, sans internet**.
 - **S'y retrouver dans ses fichiers** : dossiers et icônes par type, case « Filtrer… », étiquette **MAIN** sur le fichier principal.
-  Un fichier supprimé va dans la corbeille de l'ordinateur.
+  Un fichier supprimé va dans la corbeille de l'ordinateur, et le bouton « Corbeille » du projet le remet à sa place.
+- **Retrouver ses projets d'un coup d'œil** : l'accueil les montre en couvertures, avec leur vraie première page.
+  Un double-clic sur un fichier `.typ` l'ouvre dans Typhiv.
 - **Présenter en plein écran** (F5) : les pages sont préparées à l'avance pour tourner vite.
 - **Corriger l'orthographe** en français, anglais et allemand, avec votre dictionnaire personnel.
 - **Partir d'un modèle** : rapport, travail de semestre, rapport de laboratoire, CV, compte rendu, présentation, lettre
@@ -122,6 +124,8 @@ Au premier lancement, une courte visite guidée montre où se trouve chaque chos
 | Ctrl+S | Enregistrer et compiler |
 | Ctrl+K | Palette : toutes les commandes |
 | Ctrl+P | Ouvrir un fichier, un titre ou une étiquette |
+| Ctrl+B / Ctrl+I | Gras / italique |
+| F12 | Aller à l'origine d'une étiquette, d'une fonction ou d'un fichier |
 | Ctrl+J | Montrer dans le PDF l'endroit du curseur |
 | Deux doigts / Ctrl + molette | Zoomer le PDF ou le code (Ctrl+0 : taille normale du code) |
 | F5 | Présentation plein écran |

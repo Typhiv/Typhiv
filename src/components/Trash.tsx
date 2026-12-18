@@ -1,5 +1,5 @@
-// Page « Corbeille » (barre de gauche de l'accueil) : fichiers supprimés des projets récents et épinglés, encore dans la
-// corbeille de l'ordinateur. Les remettre à leur place, ou les effacer pour de bon.
+// Page « Corbeille » (barre de gauche). Sur l'accueil : fichiers supprimés des projets récents et épinglés ; projet ouvert :
+// seulement ceux de ce projet. Ils sont lus dans la corbeille de l'ordinateur. Les remettre à leur place, ou les effacer pour de bon.
 import { useCallback, useEffect, useState } from "react";
 import { closePages, purgeTrash, restoreTrash } from "../actions";
 import { api, errMsg, type Trashed } from "../api";
@@ -18,17 +18,18 @@ export function trashRoots(recent: string[], prefs: Record<string, unknown>): st
 export function TrashPage() {
   const recent = useStore((s) => s.settings.recent_projects);
   const pinned = useStore((s) => s.settings.prefs[PINNED_PREF]);
+  const open = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const [groups, setGroups] = useState<{ root: string; items: Trashed[] }[] | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const roots = trashRoots(recent, { [PINNED_PREF]: pinned });
+    const roots = open ? [open] : trashRoots(recent, { [PINNED_PREF]: pinned });
     try {
       const lists = await api.trashLists(roots);
       setGroups(roots.map((root, i) => ({ root, items: lists[i] ?? [] })).filter((g) => g.items.length));
       setErr("");
     } catch (e) { setGroups([]); setErr(errMsg(e)); }
-  }, [recent, pinned]);
+  }, [recent, pinned, open]);
   // Relue aussi au retour dans Typhiv : la corbeille a pu être vidée depuis Windows.
   useEffect(() => {
     const look = () => void load();
@@ -45,11 +46,13 @@ export function TrashPage() {
       <header className="flex items-center gap-2 border-b border-line bg-pane px-4 py-2.5">
         <h1 className="text-[16px] font-semibold">Corbeille</h1>
         <Btn kind="ghost" title="Relire la corbeille" aria-label="Relire la corbeille" disabled={busy} onClick={() => void load()}>↻</Btn>
-        <Btn kind="primary" className="ml-auto" onClick={closePages}>← Accueil</Btn>
+        <Btn kind="primary" className="ml-auto" onClick={closePages}>{open ? "← Retour au projet" : "← Accueil"}</Btn>
       </header>
       <div className="min-h-0 flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-2xl space-y-4 text-[12px]">
-          <p className="text-dim">Les fichiers supprimés de vos projets récents et épinglés, sur cet ordinateur. Un fichier supprimé par un collègue n'est pas ici : il se retrouve dans le panneau Versions de son projet.</p>
+          <p className="text-dim">{open
+            ? "Les fichiers supprimés de ce projet, sur cet ordinateur. Un fichier supprimé par un collègue n'est pas ici : il se retrouve dans le panneau Versions."
+            : "Les fichiers supprimés de vos projets récents et épinglés, sur cet ordinateur. Un fichier supprimé par un collègue n'est pas ici : il se retrouve dans le panneau Versions de son projet."}</p>
           {err && <p className="rounded border border-warn/60 px-2 py-1 text-warn">{err}</p>}
           {groups === null && <p className="text-dim">Lecture de la corbeille…</p>}
           {groups?.length === 0 && !err && <p className="text-dim">La corbeille est vide.</p>}

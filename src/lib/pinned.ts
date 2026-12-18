@@ -1,4 +1,4 @@
-// Dossiers épinglés : une courte liste de dossiers à rouvrir en un clic (menu « 📌 Épinglés »), gardée dans les réglages.
+// Dossiers épinglés : une courte liste de dossiers à rouvrir en un clic (en tête de la page d’accueil), gardée dans les réglages.
 // Règles sans effet de bord, testées seules.
 
 /** Nom du réglage (dans settings.prefs). */

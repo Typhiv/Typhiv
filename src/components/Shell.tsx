@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, renameBlocked, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, githubLogout, refreshRecent, saveSettingsPatch, setPref, openProjectAt, pickAndOpenProject, revealFolder, moveProject, renameProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
-import { onTemplatesChanged } from "../lib/template-watch";
-import { api, type GitStatus, type TemplateInfo } from "../api";
+import type { GitStatus } from "../api";
 import { gitSignal } from "../lib/git-signal";
 import { activityTitle, SLOW_MS, useGitJobs, visibleGitJobs } from "../lib/git-activity";
-import { MineTemplates, OfficialTemplates, Section } from "./TemplateBrowser";
-import { TeamSections } from "./TeamSection";
-import { PinnedSection } from "./PinnedMenu";
 import { PINNED_FILES_PREF, PINNED_PREF, isPinned, pinnedFileLabel, pinnedFiles, pinnedFolders, pinnedLabels } from "../lib/pinned";
 import { RailButton } from "./Rail";
-import { Avatar, Btn, cx } from "./ui";
-import { AccountSelect } from "./AccountSelect";
+import { Btn, cx } from "./ui";
 import { panelAllowed } from "../lib/readonly";
+import { duration } from "../lib/duration";
 import { currentLang, t, type UiLang } from "../i18n";
 import { answerInvitation, dismissNotice, fetchNewVersions, orgInvitationUrl, pollNotifications } from "../notifications";
 import { translateDiag, translateHint } from "../lib/typst-errors";
@@ -154,6 +150,7 @@ export function ActivityBar() {
   const teamsOpen = useStore((s) => s.teamsPage.open);
   const contactsOpen = useStore((s) => s.contactsOpen);
   const trashOpen = useStore((s) => s.trashOpen);
+  const binned = useStore((s) => s.trashCount[s.panes[s.focus] ?? s.panes[0] ?? ""] ?? 0);
   const pageOpen = teamsOpen || contactsOpen || trashOpen;
   const signedIn = useStore((s) => !!s.user);
   const unread = useStore((s) => s.notices.reduce((k, n) => k + (n.kind === "topic" ? 1 : 0), 0));
@@ -164,8 +161,8 @@ export function ActivityBar() {
   const pages: Partial<Record<BarKey, Item | false>> = {
     teams: signedIn && !local && (!hasProject || teamsOpen) && { k: "teams", title: "Équipes : organigramme, projets, rappels et discussions", active: teamsOpen, badge: unread, onClick: page(() => (teamsOpen ? closePages() : openTeams())) },
     contacts: !local && (!hasProject || contactsOpen) && { k: "contacts", title: "Mes contacts : donner un surnom à vos collègues", active: contactsOpen, onClick: page(() => (contactsOpen ? closePages() : openContacts())) },
-    // Demandé par l'utilisateur : la corbeille seulement sur l'accueil, jamais dans un projet ouvert.
-    trash: (!hasProject || trashOpen) && { k: "trash", title: "Corbeille : retrouver un fichier supprimé", active: trashOpen, onClick: page(() => (trashOpen ? closePages() : openTrash())) },
+    // Demandé par l'utilisateur : dans un projet ouvert, seulement si quelque chose de CE projet a été supprimé.
+    trash: (!hasProject || trashOpen || (binned > 0 && !readOnly)) && { k: "trash", title: "Corbeille : retrouver un fichier supprimé", active: trashOpen, onClick: page(() => (trashOpen ? closePages() : openTrash())) },
   };
   const tool = ([k, label]: [Panel, string]): Item => ({ k, title: k === "git" ? "Versions et synchronisation (Git)" : label, active: open && panel === k && !pageOpen, badge: k === "git" ? changes : 0, onClick: () => show(k) });
   const list: Item[] = hasProject
@@ -283,7 +280,7 @@ export function StatusBar() {
         <button onClick={() => useStore.setState((s) => ({ problemsOpen: !s.problemsOpen }))} className={errors ? "text-bad" : diags.length ? "text-warn" : "text-ok"}>
           {errors ? `✖ ${errors} erreur(s)` : diags.length ? `⚠ ${diags.length} avertissement(s)` : "✔ Aucune erreur"}
         </button>
-        <span>{p.compile.busy ? "Compilation…" : p.compile.done ? `Compilé en ${p.compile.ms} ms` : ""}</span>
+        <span>{p.compile.busy ? "Compilation…" : p.compile.done ? `Compilé en ${duration(p.compile.waited)}` : ""}</span>
         {p.compile.done && p.compile.pages.length > 0 && <span title="Mots du texte affiché (le code n'est pas compté) et pages">{p.compile.words.toLocaleString()} mots · {p.compile.pages.length} page{p.compile.pages.length > 1 ? "s" : ""}</span>}
         <span className={unsaved ? "text-warn" : ""} title={unsaved ? "Ctrl+S pour enregistrer tout de suite" : "Tous les fichiers sont sur le disque"}>
           {unsaved ? `● ${unsaved} fichier${unsaved > 1 ? "s" : ""} non enregistré${unsaved > 1 ? "s" : ""}` : "✓ Enregistré"}
@@ -365,101 +362,7 @@ export function Banners() {
   );
 }
 
-/** Carte de connexion GitHub de la page d'accueil : la session reste enregistrée sur cet ordinateur jusqu'à la déconnexion. */
-function GithubCard() {
-  const user = useStore((s) => s.user);
-  if (!user) {
-    return (
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-pane p-3" data-testid="welcome-github">
-        <div className="min-w-0 flex-1">
-          <div className="font-medium">Compte GitHub</div>
-          <div className="text-[12px] text-dim">Connectez-vous une fois : vous restez connecté d'un lancement à l'autre, jusqu'à ce que vous vous déconnectiez.</div>
-        </div>
-        <Btn className="px-4 py-2" onClick={() => useStore.setState({ modal: { type: "login" } })}>Se connecter à GitHub</Btn>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-pane p-3" data-testid="welcome-github">
-      <Avatar size={36} src={user.avatar_url} name={user.name} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate" data-no-i18n>{user.name}</div>
-        <div className="text-[11px] text-dim"><span data-no-i18n>@{user.login}</span> · Connecté à GitHub</div>
-      </div>
-      <AccountSelect />
-      <Btn kind="ghost" title="Efface ce compte de cet ordinateur (les autres comptes restent connectés)" onClick={() => void githubLogout(user.login)}>Déconnexion</Btn>
-    </div>
-  );
-}
-
-export function Welcome() {
-  const recent = useStore((s) => s.settings.recent_projects);
-  const teams = useStore((s) => s.teams);
-  const readOnly = useStore((s) => s.readOnly);
-  const pinnedRaw = useStore((s) => s.settings.prefs[PINNED_PREF]);
-  const pinned = pinnedFolders({ [PINNED_PREF]: pinnedRaw });
-  const [tpls, setTpls] = useState<TemplateInfo[]>([]);
-  const online = useStore((s) => s.online);
-  const load = () => api.templateList().then(setTpls).catch(() => {});
-  // Un projet supprimé (dans l'Explorateur, par exemple) quitte la liste : à l'ouverture de l'accueil, et au retour dans Typhiv.
-  useEffect(() => {
-    const look = () => void refreshRecent();
-    look();
-    window.addEventListener("focus", look);
-    return () => window.removeEventListener("focus", look);
-  }, []);
-  // Supprimé, renommé ou copié depuis n'importe quelle fenêtre : la liste est relue aussitôt.
-  useEffect(() => onTemplatesChanged(() => void load()), []);
-  useEffect(() => {
-    let alive = true;
-    api.templateList().then((l) => alive && setTpls(l)).catch(() => {});
-    if (online) void api.templateRefresh().then(() => api.templateList()).then((l) => alive && setTpls(l)).catch(() => {});
-    return () => { alive = false; };
-  }, [online]);
-  return (
-    <div className="flex-1 overflow-auto p-8">
-      <div className="mx-auto w-full max-w-3xl space-y-5">
-        <div>
-          <h1 className="text-3xl font-semibold">Typhiv</h1>
-          <p className="mt-1 text-dim">Éditeur Typst local, avec Git et GitHub intégrés. Vos fichiers restent sur votre ordinateur.</p>
-        </div>
-        <GithubCard />
-        <div className="flex flex-wrap gap-2">
-          <Btn kind="primary" className="px-4 py-2" onClick={() => useStore.setState({ modal: { type: "welcome-new" } })}>Nouveau projet</Btn>
-          <Btn className="px-4 py-2" onClick={() => void pickAndOpenProject()}>Ouvrir un dossier…</Btn>
-          <Btn className="px-4 py-2" onClick={() => useStore.setState({ modal: { type: "clone" } })}>Cloner depuis GitHub…</Btn>
-          <Btn className="px-4 py-2" title="Nettoyer, débrancher ou supprimer vos dépôts Git et GitHub, sans ouvrir github.com" onClick={() => useStore.setState({ modal: { type: "git-manage" } })}>Gérer Git et GitHub…</Btn>
-        </div>
-        <TeamSections />
-        <PinnedSection />
-        <Section prefKey="welcomeRecentOpen" title="Récents" count={recent.length}
-          right={recent.length > 0 ? <button className="text-[11px] text-dim hover:text-bad" title="Vide la liste ; vos dossiers ne sont pas touchés" onClick={() => void saveSettingsPatch({ recent_projects: [] })}>Tout effacer</button> : undefined}>
-          {recent.length === 0 ? <div className="text-dim">Aucun projet récent. Créez un projet ou ouvrez un dossier : il apparaîtra ici.</div> : recent.map((r) => (
-            <div key={r} className="group flex items-center rounded hover:bg-raise">
-              <button onClick={() => void openProjectAt(r)} className="min-w-0 flex-1 px-2 py-1.5 text-left">
-                <span className="font-medium" data-no-i18n>{r.split(/[\\/]/).filter(Boolean).pop()}</span> <span className="font-mono text-[11px] text-dim" data-no-i18n>{r}</span>
-              </button>
-              {isPinned(pinned, r)
-                ? <button title="Désépingler (le dossier reste dans les récents)" aria-label="Désépingler" className="px-2 text-acc" onClick={() => void togglePinFolder(r)}>📌</button>
-                : <button title="Épingler : ce dossier sera dans « Épinglés », juste au-dessus" aria-label="Épingler" className="px-2 text-dim opacity-0 grayscale hover:text-fg hover:grayscale-0 group-hover:opacity-100 focus:opacity-100" onClick={() => void togglePinFolder(r)}>📌</button>}
-              {!renameBlocked({ teams, readOnly }, r) && <button title="Renommer ce projet (sur l'ordinateur, et sur GitHub si vous le voulez)" aria-label="Renommer le projet" className="px-2 text-dim opacity-0 hover:text-fg group-hover:opacity-100 focus:opacity-100" onClick={() => void renameProject(r)}>✏️</button>}
-              <button title="Déplacer le dossier ailleurs sur l'ordinateur" aria-label="Déplacer le dossier" className="px-2 text-dim opacity-0 hover:text-fg group-hover:opacity-100 focus:opacity-100" onClick={() => void moveProject(r)}>📦</button>
-              <button title="Montre ce dossier dans l'Explorateur de fichiers" aria-label="Ouvrir l'emplacement" className="px-2 text-dim opacity-0 hover:text-fg group-hover:opacity-100 focus:opacity-100" onClick={() => void revealFolder(r)}>📂</button>
-              <button title="Retirer de la liste (le dossier n'est pas supprimé)" aria-label="Retirer de la liste" className="px-2 text-dim opacity-0 hover:text-bad group-hover:opacity-100 focus:opacity-100" onClick={() => void saveSettingsPatch({ recent_projects: recent.filter((x) => x !== r) })}>✕</button>
-            </div>
-          ))}
-        </Section>
-        <Section prefKey="welcomeOfficialOpen" title="Modèles officiels">
-          <OfficialTemplates tpls={tpls} />
-        </Section>
-        <Section prefKey="welcomeMineOpen" title="Mes modèles" count={tpls.filter((x) => x.source === "Mes modèles").length}
-          right={<button className="text-[11px] text-dim hover:text-fg" title="Renommer, modifier, dupliquer ou supprimer vos modèles personnels" onClick={() => useStore.setState({ modal: { type: "my-templates" } })}>Gérer…</button>}>
-          <MineTemplates tpls={tpls} onChanged={() => void load()} />
-        </Section>
-      </div>
-    </div>
-  );
-}
+export { Welcome } from "./Home";
 
 interface Cmd { label: string; hint?: string; run: () => void }
 

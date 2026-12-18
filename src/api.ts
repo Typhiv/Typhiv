@@ -66,6 +66,11 @@ export interface Diag {
 }
 export interface RenderedPage { kind: "svg" | "png"; data: string; bytes: number }
 export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOut[]; diagnostics: Diag[]; ms: number; words: number; /** Essai seulement : fichiers du projet lus par Typst. */ files?: string[] }
+/** `loose` : fichier posé seul dans un grand dossier (Bureau, Téléchargements…). */
+export interface Opened { root: string; file: string | null; loose: string | null }
+/** `cover` : image de la première page ; `modified` : secondes depuis 1970, 0 = inconnu. */
+export interface ProjectCard { cover: string | null; modified: number }
+export interface CachedPreview { main: string; words: number; pages: { width: number; height: number; kind: "svg" | "png" | null; data: string | null }[] }
 export interface CompileRequest { root: string; main: string; overlay: Record<string, string> }
 export interface JumpTarget {
   kind: "file" | "url" | "page";
@@ -96,6 +101,9 @@ export interface Backup { id: string; time: number; bytes: number }
 export interface ReceivedInvitation { id: number; repo: string; html_url: string; clone_url: string; inviter: string; inviter_avatar: string; role: string; created_at: string }
 export interface PreviewHit { page: number; x: number; y: number; w: number; h: number }
 
+/** Bulle des paramètres (`#figure(`) : tous les paramètres d'une fonction, celui en cours d'écriture. */
+export interface SigParam { name: string; types: string[]; default: string | null; positional: boolean; named: boolean; required: boolean; variadic: boolean; docs: string }
+export interface Signature { name: string; docs: string; params: SigParam[]; active: number | null; returns: string[] }
 export interface FileStatus { path: string; index: string; worktree: string; conflicted: boolean }
 export interface GitStatus {
   is_repo: boolean; branch: string; upstream: string | null; ahead: number; behind: number;
@@ -198,7 +206,13 @@ export interface Trashed { id: string; rel: string; deleted: number }
 export const api = {
   appInfo: () => c<AppInfo>("app_info"),
   logEvent: (level: string, message: string) => c<void>("log_event", { level, message }).catch(() => {}),
-  initialProject: () => c<string | null>("initial_project"),
+  /** Dossier ou fichier .typ que l'ordinateur demande d'ouvrir (double-clic) ; donné une seule fois. */
+  openedPath: () => c<Opened | null>("opened_path"),
+  projectFromFile: (parent: string, file: string) => c<string>("project_from_file", { parent, file }),
+  /** Couverture et date de chaque projet de l'accueil, dans le même ordre. */
+  projectCards: (roots: string[]) => c<ProjectCard[]>("project_cards", { roots }),
+  previewSave: (rootPath: string, main: string) => c<boolean>("preview_save", { rootPath, main }),
+  previewCached: (rootPath: string, main: string) => c<CachedPreview | null>("preview_cached", { rootPath, main }),
   defaultProjectsDir: () => c<string>("default_projects_dir"),
   checkTypstUpdate: () => c<TypstUpdate>("check_typst_update"),
   getSettings: () => c<Settings>("get_settings"),
@@ -243,9 +257,11 @@ export const api = {
   exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
   scanComments: (rootPath: string, overrides?: Record<string, string>) => c<CommentItem[]>("scan_comments", { rootPath, overrides: overrides ?? null }),
+  signatureHelp: (rootPath: string, file: string, text: string, pos: number) => c<Signature | null>("signature_help", { rootPath, file, text, pos }),
   hoverInfo: (rootPath: string, file: string, line: number, column: number) => c<[string, string] | null>("hover_info", { rootPath, file, line, column }),
   definitionAt: (rootPath: string, file: string, line: number, column: number) => c<JumpTarget | null>("definition_at", { rootPath, file, line, column }),
   formatTypst: (text: string) => c<string>("format_typst", { text }),
+  renameSymbol: (rootPath: string, old: string, newName: string) => c<string[]>("rename_symbol", { rootPath, old, new: newName }),
   renameLabel: (rootPath: string, old: string, newName: string) => c<string[]>("rename_label", { rootPath, old, new: newName }),
   projectDuplicate: (rootPath: string, parent: string, name: string, withGit: boolean) => c<string>("project_duplicate", { rootPath, parent, name, withGit }),
   projectTemplateGet: (rootPath: string) => c<string | null>("project_template_get", { rootPath }),

@@ -72,6 +72,25 @@ export const AI_GROUPS: [AiPreset["group"], string][] = [
   ["paid", "Payants"],
 ];
 
+/** État d'un service dans la liste. `hasKey` : null tant qu'on ne sait pas (rien n'est affiché). Un programme de l'ordinateur n'est pas interrogé. */
+export type ServiceState = "ready" | "nokey" | "offline" | "local";
+export const SERVICE_STATES: Record<ServiceState, string> = { ready: "Prêt", nokey: "Clé manquante", offline: "Hors ligne", local: "À lancer vous-même" };
+export function serviceState(p: AiPreset, online: boolean, hasKey: boolean | null): ServiceState | null {
+  if (p.offline) return "local";
+  if (p.needsKey && hasKey === null) return null;
+  if (p.needsKey && !hasKey) return "nokey";
+  return online ? "ready" : "offline";
+}
+
+/** Cartes de démarrage d'une discussion vide : sur le passage sélectionné, sinon sur le fichier ouvert. */
+export type Starter = "fix" | "improve";
+export function starterQuestion(kind: Starter, file: string, sel: { text: string; line1: number; line2: number } | null, tr: (k: string, v: Record<string, string | number>) => string): string {
+  if (sel?.text.trim()) return selectionQuestion(kind === "fix" ? "fix" : "rephrase", { file, ...sel }, tr);
+  return tr(kind === "fix"
+    ? "Corrige les fautes d'orthographe et de grammaire du fichier « {file} », sans rien changer d'autre."
+    : "Reformule les phrases lourdes ou confuses du fichier « {file} », sans changer le sens ni le code Typst.", { file });
+}
+
 export const DEFAULT_PRESET = "gemini";
 
 export function presetById(id: unknown): AiPreset {

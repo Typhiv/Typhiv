@@ -100,7 +100,7 @@ describe("épingler dans l'interface", () => {
     await pinPickedFolder();
     expect(pins()).toEqual(["D:/Cours/memoire"]);
     expect(api.openProject).not.toHaveBeenCalled();
-    expect(toasts()).toEqual(["success: Dossier épinglé : il est dans le menu « 📌 Épinglés »."]);
+    expect(toasts()).toEqual(["success: Dossier épinglé : il est en tête de l'accueil."]);
     // Le même dossier une deuxième fois : déjà là, on ne le retire pas par erreur.
     dialogs.open = ["d:\\cours\\memoire\\"];
     await pinPickedFolder();
@@ -119,7 +119,7 @@ describe("épingler dans l'interface", () => {
   });
 
   it("textes traduits en anglais et en allemand", () => {
-    for (const k of ["Dossiers épinglés", "📌 Épingler ce dossier", "Désépingler ce dossier", "Épingler un autre dossier…", "📌 Épinglés ({n}) ▾", "Dossier épinglé : il est dans le menu « 📌 Épinglés »."]) {
+    for (const k of ["Dossiers épinglés", "📌 Épingler ce dossier", "Désépingler ce dossier", "Épingler un autre dossier…", "📌 Épinglés ({n}) ▾", "Dossier épinglé : il est en tête de l'accueil."]) {
       expect(translate(k, "en"), `EN : ${k}`).not.toBe(k);
       expect(translate(k, "de"), `DE : ${k}`).not.toBe(k);
     }
@@ -217,7 +217,7 @@ describe("fichiers épinglés dans l'interface", () => {
   });
 });
 
-// ───────────── page d'accueil : section « Épinglés », repliable comme « Récents » ─────────────
+// ───────────── page d'accueil : section « Fichiers épinglés » (les dossiers sont en tête des couvertures, voir covers.test.ts) ─────────────
 
 describe("page d'accueil : section « Épinglés »", { timeout: 30_000 }, () => {
   // Affichage hors fenêtre (react-dom/server) : zustand y lit l'état de départ du magasin, on y place donc les réglages du test.

@@ -3,7 +3,10 @@ import {
   copyToEdit, gitCommit, gitDeleteTag, gitDiscard, gitInit, gitPull, gitPush, gitRestoreVersion, gitSync, loadConflicts, openFile, saveSettingsPatch,
   AUTO_VERSION_SUBJECT, setPref, setSimpleMode, simpleMinutes, syncNow,
 } from "../actions";
-import type { FileStatus } from "../api";
+import { api, type FileStatus } from "../api";
+import { FOLD_FROM, cacheGroups, withIgnored } from "../lib/git-cache";
+import { refreshGit } from "../actions/git";
+import { t } from "../i18n";
 import { useStore, type Project } from "../store";
 import { personName } from "../lib/people";
 import { Btn, cx, timeAgo } from "../components/ui";
@@ -31,6 +34,7 @@ export function GitPanel({ project }: { project: Project }) {
   const [off, setOff] = useState<Set<string>>(new Set()); // fichiers décochés
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [fold, setFoldState] = useState<boolean | null>(null); // null : repliée seulement s'il y a beaucoup de fichiers
 
   const readOnly = useStore((s) => !!s.readOnly[root]);
   const syncBtn = useStore((s) => s.settings.prefs["syncButton"] === true);
@@ -63,6 +67,15 @@ export function GitPanel({ project }: { project: Project }) {
   }
 
   const selected = changes.filter((f) => !off.has(f.path));
+  const listOpen = fold === null ? changes.length < FOLD_FROM : !fold;
+  const setFold = (closed: boolean) => setFoldState(closed);
+  const caches = cacheGroups(changes.filter((f) => kindOf(f)[2] === "N").map((f) => f.path));
+  // Ajoutés au .gitignore du projet (partagé avec l'équipe) : Git ne les propose plus. Les fichiers restent sur l'ordinateur.
+  const ignoreCaches = () => run("ignore", async () => {
+    const before = await api.readText(root, ".gitignore").catch(() => "");
+    await api.writeText(root, ".gitignore", withIgnored(before, caches.map((c) => c.dir)));
+    await refreshGit(root);
+  });
   const canCommit = selected.length > 0 && title.trim().length > 0 && !busy;
   const submit = () => run("commit", async () => {
     if (await gitCommit(root, title, withBody ? body : "", [...off])) { setTitle(""); setBody(""); setWithBody(false); setOff(new Set()); }
@@ -157,8 +170,19 @@ export function GitPanel({ project }: { project: Project }) {
           ) : (
             <button className="text-[11px] text-acc hover:underline" onClick={() => setWithBody(true)}>+ Ajouter une description</button>
           )}
+          {caches.length > 0 && (
+            <div className="space-y-1.5 rounded border border-warn/40 bg-warn/5 p-2 text-[11px]" data-testid="git-caches">
+              <div>{t("{n} fichier(s) de cache ({dirs}) : un autre éditeur les a laissés là, ils n'ont pas besoin d'être dans vos versions.", { n: caches.reduce((a, c) => a + c.count, 0), dirs: caches.map((c) => c.dir).join(", ") })}</div>
+              <Btn disabled={!!busy} title="Ajoute ces dossiers au fichier .gitignore du projet ; vos fichiers ne sont pas supprimés" onClick={() => void ignoreCaches()}>Les laisser hors des versions</Btn>
+            </div>
+          )}
           <div className="rounded border border-line">
-            {changes.map((f) => {
+            <button className="flex w-full items-center gap-1.5 px-2 py-1 text-left text-[11px] text-dim hover:text-fg" aria-expanded={listOpen} onClick={() => setFold(listOpen)}>
+              <span className="w-3">{listOpen ? "▾" : "▸"}</span>
+              <span className="flex-1">{t("{n} fichier(s) modifié(s)", { n: changes.length })}</span>
+              {selected.length < changes.length && <span>{t("{n} coché(s)", { n: selected.length })}</span>}
+            </button>
+            {listOpen && changes.map((f) => {
               const [label, color, letter] = kindOf(f);
               const on = !off.has(f.path);
               return (

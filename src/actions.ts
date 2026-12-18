@@ -15,11 +15,12 @@
 //   mentions   commentaires qui vous visent (« // @vous : … ») annoncés dans la cloche
 //   relocate   renommer un projet partout (ordinateur et GitHub), déplacer son dossier
 //   team-admin administrateur d'une équipe : membres, sous-équipes, projets confiés
-//   pinned     dossiers épinglés (menu « 📌 Épinglés »)
+//   pinned     dossiers épinglés (en tête de la page d’accueil)
 //   team       espace « Équipe » (organisations GitHub) : projets communs et rappels internes
 //   snippets   snippets de l'application et du projet
 //   fixes      corriger une erreur en un clic (hors ligne) ou avec l'IA
 //   editing    images collées, bibliographie et étiquettes, mise en forme du code
+//   windows    deuxième fenêtre : aperçu seul (deuxième écran), écran du présentateur
 export * from "./actions/base";
 export * from "./actions/app";
 export * from "./actions/projects";
@@ -38,5 +39,6 @@ export * from "./actions/pinned";
 export * from "./actions/mentions";
 export * from "./actions/snippets";
 export * from "./actions/editing";
+export * from "./actions/windows";
 export * from "./actions/fixes";
 export { dirname } from "./lib/tree";

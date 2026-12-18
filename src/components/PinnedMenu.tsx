@@ -21,7 +21,7 @@ export function PinnedSection() {
     <Section prefKey="welcomePinnedOpen" title="Épinglés" count={folders.length + files.length}
       right={<button className="text-[11px] text-dim hover:text-fg" title="Choisir un dossier à garder sous la main" onClick={() => void pinPickedFolder()}>Épingler un dossier…</button>}>
       {folders.length + files.length === 0 && (
-        <div className="text-dim">Rien d'épinglé pour l'instant. Survolez un projet dans « Récents » et cliquez sur 📌, ou cliquez sur 📌 à côté d'un fichier dans un projet.</div>
+        <div className="text-dim">Rien d'épinglé pour l'instant. Survolez un projet et cliquez sur 📌, ou cliquez sur 📌 à côté d'un fichier dans un projet.</div>
       )}
       <div data-testid="welcome-pinned">
         {folders.map((p, i) => (

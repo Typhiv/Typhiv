@@ -35,6 +35,8 @@ pub struct AppState {
     engine: Engine,
     store: Store,
     login_cancel: Mutex<Option<Arc<AtomicBool>>>,
+    /// Dossier ou fichier que l'ordinateur demande d'ouvrir (lancement, double-clic), pas encore pris par l'interface.
+    opened: Mutex<Option<PathBuf>>,
     /// Renouvelle la connexion GitHub avant qu'elle n'expire.
     renewer: Renewer,
 }
@@ -68,9 +70,29 @@ fn use_bundled_git(app: &AppHandle) {
     typhive_core::journal::log("INFO", &format!("Git : {}", if used { "version incluse dans l'application" } else { "version du système" }));
 }
 
+/// Ramène la fenêtre devant (Typhiv relancé alors qu'il est déjà ouvert).
+#[cfg(desktop)]
+fn show_window(app: &AppHandle) {
+    for w in app.webview_windows().values() {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init());
+    let mut builder = tauri::Builder::default();
+    // Typhiv déjà ouvert : un double-clic sur un fichier l'ouvre dans la même fenêtre. Doit rester le premier module ajouté.
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if cmd_app::note_opened(&app.state::<Arc<AppState>>(), args.into_iter().skip(1), Path::new(&cwd)) {
+                let _ = app.emit("open-path", ());
+            }
+            show_window(app);
+        }));
+    }
+    builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init());
     if updater_on() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(UPDATER_PUBKEY.unwrap_or_default().trim()).build());
     }
@@ -79,7 +101,9 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             typhive_core::journal::init(&dir);
             use_bundled_git(app.handle());
-            app.manage(Arc::new(AppState { engine: Engine::new(), store: Store::new(dir), login_cancel: Mutex::new(None), renewer: Renewer::new(github::WEB) }));
+            let state = AppState { engine: Engine::new(), store: Store::new(dir), login_cancel: Mutex::new(None), opened: Mutex::new(None), renewer: Renewer::new(github::WEB) };
+            cmd_app::note_opened(&state, std::env::args().skip(1), &std::env::current_dir().unwrap_or_default());
+            app.manage(Arc::new(state));
             Git::warm_up();
             // Charge les polices en arrière-plan, juste après l'affichage de la fenêtre : la première compilation est ainsi
             // instantanée, sans voler de processeur à l'ouverture de l'interface.
@@ -89,14 +113,20 @@ pub fn run() {
             });
             Ok(())
         })
+        // Fenêtre principale fermée : l'aperçu séparé et l'écran du présentateur se ferment avec elle.
+        .on_window_event(|w, e| {
+            if w.label() == "main" && matches!(e, tauri::WindowEvent::Destroyed) {
+                w.app_handle().exit(0);
+            }
+        })
         // Chaque commande appelée par src/api.ts doit figurer ici (vérifié par src/lib/tauri-contract.test.ts).
         .invoke_handler(tauri::generate_handler![
             // application : réglages, journal, mises à jour, fichiers hors projet
-            cmd_app::app_info, cmd_app::log_event, cmd_app::initial_project, cmd_app::default_projects_dir, cmd_app::check_typst_update, cmd_app::get_settings, cmd_app::recent_list, cmd_app::recent_change, cmd_app::save_settings,
+            cmd_app::app_info, cmd_app::log_event, cmd_app::opened_path, cmd_app::project_from_file, cmd_app::default_projects_dir, cmd_app::check_typst_update, cmd_app::get_settings, cmd_app::recent_list, cmd_app::recent_change, cmd_app::save_settings,
             cmd_app::get_snippets, cmd_app::save_snippets, cmd_app::snippet_catalog, cmd_app::updater_check, cmd_app::updater_install, cmd_app::log_tail,
             cmd_app::file_dialog, cmd_app::read_external_text, cmd_app::write_external_text,
             // projets et fichiers
-            cmd_projects::create_project, cmd_projects::open_project, cmd_projects::list_tree, cmd_projects::read_text, cmd_projects::read_blob, cmd_projects::write_text, cmd_projects::create_file, cmd_projects::create_dir,
+            cmd_projects::create_project, cmd_projects::project_cards, cmd_projects::open_project, cmd_projects::list_tree, cmd_projects::read_text, cmd_projects::read_blob, cmd_projects::write_text, cmd_projects::create_file, cmd_projects::create_dir,
             cmd_projects::delete_entry, cmd_projects::trash_lists, cmd_projects::trash_restore, cmd_projects::trash_purge, cmd_projects::open_in_system, cmd_projects::rename_entry, cmd_projects::replace_file, cmd_projects::import_paths, cmd_projects::get_main_file, cmd_projects::set_main_file,
             cmd_projects::search_project, cmd_projects::replace_project, cmd_projects::project_duplicate, cmd_projects::project_relocate, cmd_projects::project_rename_right, cmd_projects::project_template_get, cmd_projects::project_template_set,
             cmd_document::save_pasted_image, cmd_projects::zip_export, cmd_projects::zip_import,
@@ -105,8 +135,8 @@ pub fn run() {
             cmd_projects::template_duplicate, cmd_projects::template_preview, cmd_projects::template_path, cmd_projects::template_touch,
             cmd_projects::universe_list, cmd_projects::universe_refresh, cmd_projects::universe_thumb,
             // compilation, aperçu, export
-            cmd_document::compile, cmd_document::check_compile, cmd_document::page_image, cmd_document::render_page, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
-            cmd_document::hover_info, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
+            cmd_document::compile, cmd_document::check_compile, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
+            cmd_document::hover_info, cmd_document::rename_symbol, cmd_document::signature_help, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
             // outils d'écriture : orthographe, grammaire, bibliographie, commentaires, vérifications, sauvegardes
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,
             cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,
@@ -131,6 +161,16 @@ pub fn run() {
             cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_save_pasted, cmd_ai::ai_stop,
             cmd_ai::ai_files_left, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
         ])
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement de Typhiv");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement de Typhiv")
+        .run(|_app, _event| {
+            // Mac : un double-clic n'arrive pas en argument, mais par cet évènement.
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                let paths = urls.iter().filter_map(|u| u.to_file_path().ok()).map(|p| p.to_string_lossy().into_owned());
+                if cmd_app::note_opened(&_app.state::<Arc<AppState>>(), paths, Path::new("/")) {
+                    let _ = _app.emit("open-path", ());
+                }
+            }
+        });
 }

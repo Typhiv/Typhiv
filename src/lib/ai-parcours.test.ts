@@ -241,6 +241,11 @@ describe("annuler une modification acceptée", () => {
     expect(html(["ok", "ok", "undone"])).toContain("↶ Annulée");
     expect(html(["ok", "todo", "todo"])).not.toContain("data-undo-all");
     expect(html(["todo", "todo", "todo"])).not.toContain("data-undo=");
+    // Résumé : tout ce qui est proposé, puis seulement ce qui est resté accepté.
+    const summary = (edits: ("ok" | "undone" | "todo")[]) => html(edits).match(/data-summary[^]*?<\/span><\/span><\/span>/)![0].replace(/<[^>]*>/g, "");
+    expect(summary(["ok", "todo", "todo"])).toContain("3 modification(s) proposée(s) +3 −3");
+    expect(summary(["ok", "ok", "undone"])).toContain("2 fichiers modifiés +2 −2");
+    expect(summary(["ok", "undone", "undone"])).toContain("1 fichier modifié +1 −1");
   });
 });
 

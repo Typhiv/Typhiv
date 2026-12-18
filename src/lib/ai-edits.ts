@@ -191,6 +191,12 @@ export function applyEdit(text: string | null, e: AiEdit): { ok: true; text: str
   return { ok: true, text: text.slice(0, r.from) + r.insert + text.slice(r.to), from: r.from, to: r.to };
 }
 
+/** Résumé de modifications : fichiers touchés, lignes ajoutées et retirées. */
+export function editStat(edits: AiEdit[]): { files: number; add: number; del: number } {
+  const lines = edits.flatMap(editLines);
+  return { files: new Set(edits.map((e) => e.file)).size, add: lines.filter((l) => l.kind === "add").length, del: lines.filter((l) => l.kind === "del").length };
+}
+
 /** Lignes à afficher pour une modification : retirées (−) puis ajoutées (+), sans les lignes identiques autour. */
 export function editLines(e: AiEdit): { kind: "del" | "add" | "same"; text: string }[] {
   const a = e.search ? e.search.split("\n") : [];

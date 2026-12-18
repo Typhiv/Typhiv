@@ -309,7 +309,7 @@ export async function deleteEntry(root: string, path: string) {
   if (deletesInstructions(path, (p?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path))) return toast("error", "Le fichier des consignes de l'IA ne peut pas être supprimé (vous pouvez le déplacer ou le renommer : l'IA le retrouve partout). Pour ne plus l'utiliser, videz-le.");
   const ok = await askConfirm({
     title: "Mettre à la corbeille",
-    message: `Mettre « ${path} » à la corbeille ? Vous pourrez le récupérer dans la Corbeille de l'accueil.`,
+    message: `Mettre « ${path} » à la corbeille ? Vous pourrez le récupérer avec le bouton Corbeille, à gauche.`,
     confirm: "Mettre à la corbeille",
     danger: true,
   });
@@ -318,6 +318,13 @@ export async function deleteEntry(root: string, path: string) {
   forgetEntry(root, path);
   await forgetPinnedEntry(root, path);
   await reloadAll(root);
+  void countTrash(root);
+}
+
+/** Compte ce qui a été supprimé du projet et se trouve encore dans la corbeille : le bouton n'apparaît que s'il y a quelque chose. */
+export async function countTrash(root: string) {
+  const n = (await api.trashLists([root]).catch(() => null))?.[0]?.length ?? 0; // Mac : la corbeille ne se lit pas, pas de bouton
+  if (getProject(root) && (useStore.getState().trashCount[root] ?? 0) !== n) useStore.setState((s) => ({ trashCount: { ...s.trashCount, [root]: n } }));
 }
 
 /** Page Corbeille : remet un fichier à sa place. */
@@ -325,7 +332,7 @@ export async function restoreTrash(root: string, x: Trashed) {
   if (refuseIfReadOnly(root)) return;
   const rel = await guard(() => api.trashRestore(root, x.id));
   if (!rel) return;
-  if (getProject(root)) await reloadAll(root);
+  if (getProject(root)) { await reloadAll(root); void countTrash(root); }
   toast("success", t("« {f} » est revenu dans le projet", { f: rel }));
 }
 
@@ -333,6 +340,7 @@ export async function restoreTrash(root: string, x: Trashed) {
 export async function purgeTrash(root: string, ids: string[]) {
   if (refuseIfReadOnly(root)) return;
   await guard(() => api.trashPurge(root, ids));
+  void countTrash(root);
 }
 
 /** Message du moteur quand la corbeille de l'ordinateur refuse (disque réseau, clé USB, Linux sans corbeille…). */

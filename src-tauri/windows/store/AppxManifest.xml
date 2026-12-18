@@ -24,6 +24,17 @@
     <Application Id="Typhiv" Executable="typhiv.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Typhiv" Description="Free, offline editor for Typst documents" BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Double-clic sur un fichier .typ (Windows propose Typhiv, il ne l'impose pas). -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="typst">
+            <uap:DisplayName>Typst</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.typ</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
     </Application>
   </Applications>
   <Capabilities>

@@ -1,0 +1,20 @@
+[
+  { "why": "mot sous le curseur", "mark": "bold", "before": "un mo|t ici", "after": "un *mo|t* ici" },
+  { "why": "deuxième appui : enlevé", "mark": "bold", "before": "un *mo|t* ici", "after": "un mo|t ici" },
+  { "why": "sélection, espaces du bord laissés dehors", "mark": "italic", "before": "voici[ deux mots ]fin", "after": "voici _[deux mots]_ fin" },
+  { "why": "sélection déjà en italique", "mark": "italic", "before": "voici _[deux mots]_ fin", "after": "voici [deux mots] fin" },
+  { "why": "sélection avec ses signes", "mark": "bold", "before": "un [*gras*] ici", "after": "un [gras] ici" },
+  { "why": "curseur dans un long passage en gras", "mark": "bold", "before": "un *passage as|sez long* ici", "after": "un passage as|sez long ici" },
+  { "why": "partie d'un mot", "mark": "bold", "before": "re[lire] bien", "after": "re#strong[[lire]] bien" },
+  { "why": "partie d'un mot, enlevé", "mark": "bold", "before": "re#strong[[lire]] bien", "after": "re[lire] bien" },
+  { "why": "deux paragraphes", "mark": "italic", "before": "[Un.\n\nDeux.]", "after": "#emph[[Un.\n\nDeux.]]" },
+  { "why": "le gras du paragraphe d'avant ne compte pas", "mark": "bold", "before": "*Avant.*\n\nun mo|t", "after": "*Avant.*\n\nun *mo|t*" },
+  { "why": "entre deux passages en gras", "mark": "bold", "before": "*un* mi|lieu *deux*", "after": "*un* *mi|lieu* *deux*" },
+  { "why": "un tiret bas dans un nom n'est pas de l'italique", "mark": "italic", "before": "mon_fichier puis mo|t et autre_nom", "after": "mon_fichier puis _mo|t_ et autre_nom" },
+  { "why": "étoile dans une formule ou du code", "mark": "bold", "before": "soit $a * b$ et `c * d` le mo|t", "after": "soit $a * b$ et `c * d` le *mo|t*" },
+  { "why": "ligne d'import au-dessus", "mark": "bold", "before": "#import calc: *\nun mo|t", "after": "#import calc: *\nun *mo|t*" },
+  { "why": "dans une formule", "mark": "bold", "before": "$x + [A]$", "after": "$x + bold([A])$" },
+  { "why": "dans une formule, enlevé", "mark": "italic", "before": "$italic([A])$", "after": "$[A]$" },
+  { "why": "accents", "mark": "italic", "before": "l'ét|é", "after": "l'_ét|é_" },
+  { "why": "italique dans du gras", "mark": "italic", "before": "*un mo|t ici*", "after": "*un _mo|t_ ici*" }
+]
