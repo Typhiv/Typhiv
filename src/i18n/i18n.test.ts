@@ -67,3 +67,35 @@ describe("i18n", () => {
     expect(translate("Cette sauvegarde est illisible, le projet n'a pas été modifié (zip).", "de")).toContain("nicht lesbar");
   });
 });
+
+// Les zones de texte (<textarea>) ne sont jamais traduites automatiquement (on ne touche pas au texte de l'utilisateur) :
+// leur texte d'aide doit passer par t(), sinon il reste en français (vu en anglais : « Description (facultative) »).
+describe("textes d'aide des zones de texte", () => {
+  it("aucun texte traduisible écrit en dur dans un <textarea>", async () => {
+    const { readFileSync, readdirSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (p.endsWith(".tsx")) files.push(p);
+      }
+    };
+    walk("src");
+    expect(files.length).toBeGreaterThan(20);
+    const fixed: string[] = [];
+    for (const f of files) {
+      for (const tag of readFileSync(f, "utf8").match(/<textarea\b[\s\S]*?\/>/g) ?? []) {
+        const m = /\splaceholder="([^"]+)"/.exec(tag);
+        if (!m) continue;
+        if (m[1] in EN) fixed.push(`${f} : ${m[1]}`);
+      }
+    }
+    expect(fixed).toEqual([]);
+  });
+  it("les deux textes corrigés sont bien traduits", () => {
+    expect(translate("Description (facultative)", "en")).toBe("Description (optional)");
+    expect(translate("Code Typst", "de")).not.toBe("Code Typst");
+  });
+});

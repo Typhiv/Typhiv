@@ -166,7 +166,7 @@ export function GitPanel({ project }: { project: Project }) {
           <input value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && canCommit) void submit(); }}
             placeholder="Titre (ex. Ajout du chapitre 2)" className="w-full px-2 py-1.5 text-[12px]" />
           {withBody ? (
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Description (facultative)" className="w-full resize-none px-2 py-1.5 text-[12px]" />
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder={t("Description (facultative)")} className="w-full resize-none px-2 py-1.5 text-[12px]" />
           ) : (
             <button className="text-[11px] text-acc hover:underline" onClick={() => setWithBody(true)}>+ Ajouter une description</button>
           )}

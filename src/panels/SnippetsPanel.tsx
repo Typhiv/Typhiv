@@ -5,6 +5,7 @@ import { combo, validateShortcut } from "../lib/shortcuts";
 import { setPref } from "../actions";
 import { toast, useStore } from "../store";
 import { Btn, cx } from "../components/ui";
+import { t } from "../i18n";
 
 function Catalog({ installed, onInstall }: { installed: Snippet[]; onInstall: (i: CatalogItem) => void }) {
   const [items, setItems] = useState<CatalogItem[] | null>(null);
@@ -162,7 +163,7 @@ export function SnippetsPanel() {
               <option value="project">Pour ce projet seulement (.vscode/typst.code-snippets)</option>
             </select>
           )}
-          <textarea value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} rows={5} placeholder="Code Typst" className="w-full px-2 py-1 font-mono text-[12px]" />
+          <textarea value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} rows={5} placeholder={t("Code Typst")} className="w-full px-2 py-1 font-mono text-[12px]" />
           <div className="flex gap-1"><Btn kind="primary" onClick={save}>Enregistrer</Btn><Btn kind="ghost" onClick={() => setEdit(null)}>Annuler</Btn></div>
         </div>
       ) : (

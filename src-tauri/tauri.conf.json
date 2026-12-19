@@ -65,6 +65,9 @@
         "upgradeCode": "d0e258f7-fd23-5f2f-917f-8b9c425e0f80"
       }
     },
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "linux": {
       "deb": {
         "provides": [

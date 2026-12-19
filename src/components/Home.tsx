@@ -233,7 +233,6 @@ export function Welcome() {
   const asList = useStore((s) => s.settings.prefs[VIEW_PREF] === "list");
   const [q, setQ] = useState("");
   // « Mes projets » se replie ; une recherche le rouvre toujours, sinon elle ne montrerait rien.
-  const projectsOpen = useStore((s) => s.settings.prefs[PROJECTS_OPEN] !== false) || !!q.trim();
   const [tpls, setTpls] = useState<TemplateInfo[]>([]);
   const online = useStore((s) => s.online);
   const load = () => api.templateList().then(setTpls).catch(() => {});
@@ -273,15 +272,11 @@ export function Welcome() {
           <Btn className="px-3.5 py-2" onClick={() => useStore.setState({ modal: { type: "clone" } })}>Cloner depuis GitHub…</Btn>
           <Btn className="px-3.5 py-2" title="Nettoyer, débrancher ou supprimer vos dépôts Git et GitHub, sans ouvrir github.com" onClick={() => useStore.setState({ modal: { type: "git-manage" } })}>Gérer Git et GitHub…</Btn>
         </div>
-        <section className="space-y-3" aria-label="Mes projets">
-          <div className="flex items-center">
-            <button className="flex flex-1 items-center gap-2 text-left text-[15px] font-semibold hover:text-acc" aria-expanded={projectsOpen} onClick={() => void setPref(PROJECTS_OPEN, !projectsOpen)}>
-              <span className="w-3 text-[13px] text-dim">{projectsOpen ? "▾" : "▸"}</span>Mes projets
-            </button>
-            {projectsOpen && <>{view(false, "Couvertures", GRID)}{view(true, "Liste", LIST)}</>}
-          </div>
-          {projectsOpen && <Projects q={q} />}
-        </section>
+        {/* Même cadre que « Épinglés », « Équipes » et les modèles ; une recherche l'ouvre toujours. */}
+        <Section prefKey={PROJECTS_OPEN} title="Mes projets" forceOpen={!!q.trim()}
+          right={<div className="flex items-center">{view(false, "Couvertures", GRID)}{view(true, "Liste", LIST)}</div>}>
+          <Projects q={q} />
+        </Section>
         <PinnedSection />
         <TeamSections />
         <Section prefKey="welcomeOfficialOpen" title="Modèles officiels">

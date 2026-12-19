@@ -8,10 +8,10 @@ import { Btn, cx } from "./ui";
 import { TemplateMenu } from "./TemplateMenu";
 
 /** Section dépliable de la page de démarrage ; l'état ouvert/fermé est mémorisé dans les réglages. */
-export function Section({ prefKey, title, count, right, children }: { prefKey: string; title: string; count?: number; right?: ReactNode; children: ReactNode }) {
-  const open = useStore((s) => s.settings.prefs[prefKey] !== false);
+export function Section({ prefKey, title, count, right, forceOpen, children }: { prefKey: string; title: string; count?: number; right?: ReactNode; forceOpen?: boolean; children: ReactNode }) {
+  const open = useStore((s) => s.settings.prefs[prefKey] !== false) || !!forceOpen;
   return (
-    <section className="rounded-lg border border-line bg-pane/40">
+    <section className="rounded-lg border border-line bg-pane/40" aria-label={title}>
       <div className="flex items-center gap-2 px-3 py-2">
         <button className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] font-semibold hover:text-acc" aria-expanded={open} onClick={() => void setPref(prefKey, !open)}>
           <span className="w-3 text-dim">{open ? "▾" : "▸"}</span>

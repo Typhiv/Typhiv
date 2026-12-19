@@ -101,6 +101,16 @@ describe("la page d'accueil", { timeout: 30_000 }, () => {
     expect(page([A, B], { [PROJECTS_OPEN]: false })).toContain('aria-expanded="false"');
     expect(page([A, B])).toContain('data-testid="home-covers"');
   });
+  it("« Mes projets » a le même cadre que « Épinglés » et les modèles", () => {
+    const html = page([A, B], { [PINNED_PREF]: [B] });
+    const frame = (title: string) => new RegExp(`<section class="([^"]*)" aria-label="${title}"`).exec(html)?.[1];
+    expect(frame("Mes projets")).toBeTruthy();
+    expect(frame("Mes projets")).toBe(frame("Épinglés"));
+    expect(frame("Mes projets")).toBe(frame("Modèles officiels"));
+    // ouvert : les boutons « Couvertures » / « Liste » sont dans la barre du cadre
+    expect(html).toContain('aria-label="Couvertures"');
+    expect(page([A, B], { [PROJECTS_OPEN]: false })).not.toContain('aria-label="Couvertures"');
+  });
   it("le compte GitHub est en haut à droite : une pastille, la fenêtre s'ouvre au clic", () => {
     const html = page([A]);
     expect(html).toContain('aria-label="Compte GitHub"');

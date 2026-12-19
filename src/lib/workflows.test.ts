@@ -63,3 +63,10 @@ describe("paquet du Microsoft Store", () => {
     expect([...m.matchAll(/Capability Name="(\w+)"/g)].map((x) => x[1])).toEqual(["internetClient", "runFullTrust"]);
   });
 });
+
+describe("version Mac", () => {
+  it("signature gratuite (« - ») : sans elle, macOS refuse l'application téléchargée sans laisser le choix", () => {
+    const conf = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")) as { bundle: { macOS?: { signingIdentity?: string } } };
+    expect(conf.bundle.macOS?.signingIdentity).toBe("-");
+  });
+});

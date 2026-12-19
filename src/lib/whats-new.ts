@@ -6,6 +6,11 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.1", items: [
+    "Accueil : « Mes projets » a le même cadre que « Épinglés », « Équipes » et les modèles.",
+    "En anglais et en allemand, deux textes d'aide restés en français sont traduits (description d'une version, code d'un snippet).",
+    "Mac : l'application est maintenant signée (sans compte Apple). Au premier lancement, macOS peut encore demander votre accord dans Réglages Système → Confidentialité et sécurité.",
+  ] },
   { version: "0.5.0", items: [
     "Nouvel accueil : vos projets sont des couvertures de couleur avec la première page de chaque document. Une barre pour chercher, ouvrir ou créer ; clic droit sur un projet pour sa couleur et les autres actions. La vue en liste reste possible.",
     "Nouveau projet : choisissez un modèle en image, un nom et une couleur.",
