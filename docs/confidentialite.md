@@ -1,6 +1,6 @@
 # Confidentialité · Privacy · Datenschutz
 
-**[English](#english)** · **[Deutsch](#deutsch)** · Français — 17.12.2026
+**[English](#english)** · **[Deutsch](#deutsch)** · Français — 19.12.2026
 
 Typhiv est un éditeur gratuit et libre. Il n'a **ni compte, ni publicité, ni statistiques** : son auteur ne reçoit aucune information sur vous ou vos documents.
 
@@ -11,7 +11,8 @@ Typhiv est un éditeur gratuit et libre. Il n'a **ni compte, ni publicité, ni s
 | Fonction | Ce qui est envoyé | À qui |
 |---|---|---|
 | Connexion et partage GitHub (facultatif) | Votre projet, votre nom et votre e-mail de version Git, vos discussions d'équipe | GitHub |
-| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page | Le service d'IA que vous choisissez |
+| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page ; pour la relecture, le texte du document (la liste des fichiers vous est montrée avant) | Le service d'IA que vous choisissez |
+| Recherche internet de l'assistant IA (avec l'IA, peut être coupée) | L'adresse de la page lue ; les mots cherchés restent sur votre ordinateur. Pour un site autre que ceux de Typst, l'adresse vous est montrée et vous décidez | typst.app, forum.typst.app, github.io, ou le site que vous acceptez |
 | Grammaire en ligne (facultatif, désactivé au départ) | Le texte à vérifier | LanguageTool, ou votre propre serveur |
 | Recherche d'une référence par DOI | Le numéro DOI | doi.org |
 | Modèles et paquets Typst, mises à jour | Le nom de ce qui est téléchargé | Typst, GitHub ou Microsoft Store |
@@ -36,6 +37,7 @@ Typhiv is a free, open-source editor. It has **no account, no ads and no analyti
 |---|---|---|
 | GitHub sign-in and sharing (optional) | Your project, your Git name and e-mail, your team discussions | GitHub |
 | AI assistant (optional, off by default) | Your question, the texts you allow, the files you attach, sometimes the image of a page | The AI service you choose |
+| AI assistant web lookup (with the AI, can be turned off) | The address of the page read; the search words stay on your computer. For sites other than Typst's, you see the address and decide | typst.app, forum.typst.app, github.io, or the site you accept |
 | Online grammar check (optional, off by default) | The text to check | LanguageTool, or your own server |
 | Reference lookup by DOI | The DOI number | doi.org |
 | Typst templates and packages, updates | The name of what is downloaded | Typst, GitHub or Microsoft Store |
@@ -60,6 +62,7 @@ Typhiv ist ein kostenloser, quelloffener Editor. Er hat **kein Konto, keine Werb
 |---|---|---|
 | GitHub-Anmeldung und Teilen (freiwillig) | Ihr Projekt, Ihr Git-Name und Ihre E-Mail, Ihre Team-Diskussionen | GitHub |
 | KI-Assistent (freiwillig, anfangs aus) | Ihre Frage, die erlaubten Texte, angehängte Dateien, manchmal das Bild einer Seite | Der von Ihnen gewählte KI-Dienst |
+| Internetsuche des KI-Assistenten (mit der KI, abschaltbar) | Die Adresse der gelesenen Seite; die Suchwörter bleiben auf Ihrem Computer. Bei anderen Websites als denen von Typst sehen Sie die Adresse und entscheiden | typst.app, forum.typst.app, github.io oder die von Ihnen erlaubte Website |
 | Online-Grammatikprüfung (freiwillig, anfangs aus) | Der zu prüfende Text | LanguageTool oder Ihr eigener Server |
 | Literatursuche per DOI | Die DOI-Nummer | doi.org |
 | Typst-Vorlagen und -Pakete, Updates | Der Name des Downloads | Typst, GitHub oder Microsoft Store |

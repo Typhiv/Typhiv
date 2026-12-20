@@ -51,5 +51,19 @@ describe("panneau Git, mode Avancé, avec 490 fichiers de cache", { timeout: 30_
     const few = draw(files.slice(490));
     expect(few).toContain("Inclure main.typ");
     expect(few).not.toContain('data-testid="git-caches"');
+    // Choix gardé, et mode Simple : la liste y est aussi, repliée au départ, sans cases à cocher.
+    const { useStore } = await import("../store");
+    const init = useStore.getInitialState(), before = init.settings;
+    const withPrefs = (prefs: Record<string, unknown>, list: typeof files) => { init.settings = { ...before, prefs }; const h = draw(list); init.settings = before; return h; };
+    expect(withPrefs({ gitFilesOpen: false }, files.slice(490))).not.toContain("Inclure main.typ");
+    expect(withPrefs({ gitFilesOpen: true }, files)).toContain("Inclure main.typ");
+    const simple = withPrefs({ gitSimple: true }, files.slice(490));
+    expect(simple).toContain("1 fichier(s) modifié(s)");
+    expect(simple).not.toContain(">main.typ<");
+    const review = [...files.slice(490), { path: ".typhive/relecture/a-1.json", index: "?", worktree: "?", conflicted: false }];
+    const opened = withPrefs({ gitSimple: true, gitFilesOpen: true }, review);
+    expect(opened).toContain(">main.typ<");
+    expect(opened).not.toContain("Inclure ");
+    expect(opened).toContain(">✎ Correction proposée (relecture)<");
   });
 });

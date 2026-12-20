@@ -69,3 +69,26 @@ fn the_ai_gets_the_pitfalls_in_both_modes_and_chapters_on_demand() {
     assert!(chapter("inconnu").contains("tableaux (Tableaux)"));
     for c in CHAPTERS { assert!(chapter(c.id).chars().count() < 4000, "{}", c.id); }
 }
+
+/// Vu chez l'utilisateur le 19.12.2026 : l'IA disait « impossible » de commencer une section sur une page impaire.
+#[test]
+fn a_section_starts_on_an_odd_page_with_a_blank_page_only_when_needed() {
+    let b = Bench::new();
+    let example = CHAPTERS.iter().find(|c| c.id == "page").unwrap().examples.iter().find(|e| e.contains("#let section")).unwrap();
+    let doc = |before: &str| example.replace("Couverture\n", before);
+    // « assert » dans le document : la page de la section, puis le nombre total de pages (section + un chant).
+    let check = |before: &str, page: usize| {
+        let src = format!("{}\n#context assert.eq(here().page(), {})", doc(before), page + 1);
+        let (errs, warns) = b.run(&src);
+        assert!(errs.is_empty() && warns.is_empty(), "{before:?} : {errs:?} {warns:?}");
+    };
+    check("Couverture\n", 3); // page 2 laissée blanche
+    check("Couverture\n#pagebreak()\nSommaire\n", 3); // rien à ajouter
+    check("Couverture\n#pagebreak()\nSommaire\n#pagebreak()\nAvis\n", 5);
+    // La page blanche est vraiment vide : le pied de page n'est dessiné que sur les pages 1, 3 et 4.
+    let seen = doc("Couverture\n").replace("numbering: \"1\"", "footer: [#metadata(none)<pied>]");
+    let (errs, _) = b.run(&format!("{seen}\n#context assert.eq(query(<pied>).map(m => m.location().page()), (1, 3, 4))"));
+    assert!(errs.is_empty(), "{errs:?}");
+    let p = pitfalls_text();
+    assert!(p.contains("pagebreak(to: \"odd\", weak: true)") && p.contains("calc.odd"), "connu même sans ouvrir le guide");
+}

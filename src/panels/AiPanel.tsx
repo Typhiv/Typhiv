@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
-import { openExternal, openFile, refreshTree, removeEntries, reportAiAnswer, setBuffer, setPref } from "../actions";
+import { openExternal, openFile, refreshTree, removeEntries, reportAiAnswer, setPref, startAiReview, writeRange } from "../actions";
 import { currentLang } from "../i18n";
 import { findInstructions, starterQuestion, type Starter, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
 import { addReviews, decide, dropReviews, hasReview, mayAccept, parseKey, reviewKey, setAcceptGuard, setDecider, type Review } from "../lib/ai-review";
@@ -384,6 +384,7 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     pastAllowed: base.messages.some((m) => m.role === "user" && asksPast(m.content.split("```")[0]!)),
     versions: (f) => api.gitLog(root, 40, f), fileAt: (v, f) => api.gitFileAt(root, v, f),
     compile: api.checkCompile, pageImage: api.pageImage, docs: api.typstDocs, guide: api.typstGuide,
+    ...(useStore.getState().settings.prefs["aiWeb"] !== false && useStore.getState().online ? { web: { search: api.aiWebSearch, read: api.aiWebRead } } : {}),
     refs: () => loadRefs(root), outline: () => (p.main ? api.outlineDocument(root, p.main, base.unsaved) : Promise.resolve([])),
   });
   const wanted = !isReadOnly(root) && wantsEdit(base.messages.at(-1)?.content ?? "");
@@ -743,17 +744,6 @@ async function applyAiEdit(root: string, e: AiEdit): Promise<EditState> {
   return "ok";
 }
 
-/** Remplace un passage : dans l'éditeur si le fichier y est affiché (Ctrl+Z l'annule), sinon dans son onglet. */
-async function writeRange(root: string, file: string, text: string, at: { from: number; to: number; insert: string }) {
-  const h = editors[root];
-  if (getProject(root)?.active === file && h && h.getText() === text) { h.replaceRange(at.from, at.to, at.insert); return; }
-  updateProject(root, (q) => ({
-    ...(q.buffers[file] === undefined ? { buffers: { ...q.buffers, [file]: text }, saved: { ...q.saved, [file]: text } } : {}),
-    rev: { ...q.rev, [file]: (q.rev[file] ?? 0) + 1 }, tabs: q.tabs.includes(file) ? q.tabs : [...q.tabs, file],
-  }));
-  setBuffer(root, file, text.slice(0, at.from) + at.insert + text.slice(at.to));
-}
-
 /** Ce que fait l'IA en ce moment, avec le temps qui passe : on voit qu'elle travaille, et sur quoi. */
 const SILENT_MS = 30_000;
 /** Ce que l'IA pense et écrit, au fil de l'eau. Suit la fin du texte, sauf si on remonte pour relire. */
@@ -1020,6 +1010,7 @@ function AiChatView({ project }: { project: Project }) {
             {!web && ([
               ["Corriger les fautes", "Orthographe et grammaire, sans toucher au reste", () => start("fix"), false],
               ["Améliorer ce texte", "Des phrases plus claires, même sens", () => start("improve"), false],
+              ["Relire tout le document", "Phrases incompréhensibles, hors contexte, soucis de logique", () => { useStore.setState({ panel: "comments", sidebarOpen: true }); void startAiReview(root); }, false],
               ["Expliquer l'erreur", errors ? "Pourquoi le document ne compile pas, et comment le réparer" : "Le document compile : aucune erreur", fixErrors, !errors],
             ] as [string, string, () => void, boolean][]).map(([title, sub, run, off]) => (
               <button key={title} data-starter disabled={off || !canSend} onClick={run} className="block w-full rounded-lg border border-line px-3 py-2 text-left hover:bg-raise disabled:opacity-50 disabled:hover:bg-transparent">

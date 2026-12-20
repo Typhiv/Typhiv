@@ -20,6 +20,7 @@ import { syncNow } from "./auto";
 import { chooseAccount, switchAccount } from "./github";
 import { loadClaims } from "./claims";
 import { checkMentions } from "./mentions";
+import { loadSuggestions } from "./suggestions";
 import { checkAccess, restoreAccess } from "./access";
 import { isReadOnly } from "../lib/readonly";
 import { loadProjectSnippets } from "./snippets";
@@ -80,6 +81,7 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   void countTrash(root);
   void loadClaims(root);
   void checkMentions(root); // commentaires « // @vous : … » arrivés depuis la dernière fois
+  void loadSuggestions(root);
   void loadTemplateFlag(root);
   void chooseAccount(root).then(() => checkAccess(root)); // d'abord le bon compte, ensuite ses droits
   api.getSettings().then((settings) => useStore.setState({ settings })).catch(() => {});
@@ -275,17 +277,26 @@ export function teamOfRoot(roots: string[]): string | null {
   return null;
 }
 
+let treeAsked = 0;
+/** Dernière lecture affichée de chaque projet : une lecture plus ancienne, arrivée en retard, ne la remplace pas. */
+const treeShown = new Map<string, number>();
 export async function refreshTree(root: string, quiet = false) {
+  const turn = ++treeAsked;
   const [tree, main] = await Promise.all([api.listTree(root), api.getMainFile(root)]).catch((e) => {
     if (!quiet) toast("error", errMsg(e));
     return [undefined, undefined] as const;
   });
-  if (!tree) return false;
-  const before = getProject(root)?.tree ?? [];
+  const p = getProject(root);
+  if (!tree || !p || turn < (treeShown.get(root) ?? 0)) return false;
+  treeShown.set(root, turn);
+  const before = p.tree;
   const changed = before.length !== tree.length || tree.some((e, i) => e.path !== before[i]?.path || e.is_dir !== before[i]?.is_dir);
-  updateProject(root, { tree, main: main ?? null });
-  // Un fichier ajouté ou retiré à la main (image collée dans le dossier…) : l'aperçu est recalculé avec.
-  if (changed) requestCompile(root, true);
+  // Relu toutes les quelques secondes : sans changement, rien n'est redessiné.
+  if (changed || p.main !== (main ?? null) || tree.some((e, i) => e.size !== before[i]?.size)) updateProject(root, { tree, main: main ?? null });
+  // Un fichier ajouté ou retiré à la main (image collée dans le dossier…) : l'aperçu est recalculé avec. Un PDF exporté
+  // dans build/ ne change pas le document.
+  const used = (l: typeof tree) => l.filter((e) => !/^build(?:\/|$)/.test(e.path)).map((e) => e.path).join("\n");
+  if (changed && used(before) !== used(tree)) requestCompile(root, true);
   return changed;
 }
 
@@ -301,6 +312,27 @@ export function refreshTreesOnFocus(now = Date.now()) {
   if (now - lastFocusRefresh < 2000) return;
   lastFocusRefresh = now;
   for (const root of Object.keys(useStore.getState().projects)) { void refreshTree(root, true); void countTrash(root); }
+}
+
+const TREE_EVERY_MS = 3000;
+/**
+ * Dossier ou fichier créé en dehors de Typhiv : il apparaît tout seul en quelques secondes, même si la fenêtre de Typhiv
+ * n'a jamais perdu la main (fenêtres côte à côte, synchronisation OneDrive…). Fenêtre réduite : rien n'est lu.
+ * Un dossier long à lire (gros projet, disque réseau) est relu moins souvent. Renvoie de quoi arrêter.
+ */
+export function watchTrees(every = TREE_EVERY_MS): () => void {
+  let timer: ReturnType<typeof setTimeout>, stopped = false;
+  const next = (ms: number) => { if (!stopped) timer = setTimeout(() => void look(), ms); };
+  const look = async () => {
+    const from = Date.now();
+    if (typeof document === "undefined" || !document.hidden) {
+      const { panes, projects } = useStore.getState();
+      await Promise.all([...new Set(panes)].filter((r) => projects[r]).map((r) => refreshTree(r, true).catch(() => false)));
+    }
+    next(Math.max(every, (Date.now() - from) * 20));
+  };
+  next(every);
+  return () => { stopped = true; clearTimeout(timer); };
 }
 
 // ───────────────────────── outils du projet : zip, polices, vérifications ─────────────────────────

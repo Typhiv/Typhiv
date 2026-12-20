@@ -1,7 +1,8 @@
 // Fichier ajouté à la main dans le dossier du projet (image collée avec l'explorateur…) : il doit apparaître dans Typhiv.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeApi, type FakeDisk } from "./fake-api";
-import { refreshTreesOnFocus, reloadFiles } from "../actions";
+import { api } from "../api";
+import { newFile, refreshTree, refreshTreesOnFocus, reloadFiles, watchTrees } from "../actions";
 import { emptyProject, useStore } from "../store";
 
 const ROOT = "C:/Projets/labo";
@@ -39,5 +40,62 @@ describe("relire les fichiers du projet", () => {
     await wait();
     expect(paths()).not.toContain("images/photo.jpg"); // un fichier supprimé à la main disparaît aussi
     expect(useStore.getState().toasts).toEqual([]); // sans bruit
+  });
+
+  it("un dossier créé ailleurs apparaît sans quitter ni retrouver la fenêtre, et un projet inchangé n'est pas redessiné", async () => {
+    useStore.setState({ panes: [ROOT] });
+    const stop = watchTrees(10);
+    try {
+      disk.files.set("nouveau/a.typ", "");
+      await vi.waitFor(() => expect(paths()).toContain("nouveau"));
+      const same = useStore.getState().projects[ROOT];
+      const read = vi.spyOn(api, "listTree"), n = read.mock.calls.length;
+      await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(n + 2));
+      expect(useStore.getState().projects[ROOT]).toBe(same);
+      // Une lecture ratée n'efface rien et n'arrête pas la surveillance.
+      read.mockRejectedValueOnce(new Error("disque occupé"));
+      disk.files.set("encore/b.typ", "");
+      await vi.waitFor(() => expect(paths()).toContain("encore"));
+      expect(paths()).toContain("nouveau");
+      expect(useStore.getState().toasts).toEqual([]);
+      vi.stubGlobal("document", { hidden: true });
+      await wait();
+      const m = read.mock.calls.length;
+      await new Promise((r) => setTimeout(r, 60));
+      expect(read.mock.calls.length).toBe(m); // fenêtre réduite
+    } finally { stop(); vi.unstubAllGlobals(); useStore.setState({ panes: init.panes }); }
+  });
+
+  it("un PDF exporté dans build/ apparaît sans relancer la compilation ; une image ajoutée la relance", async () => {
+    const compile = vi.spyOn(api, "compile");
+    disk.files.set("build/main.pdf", "PDF");
+    expect(await refreshTree(ROOT, true)).toBe(true);
+    expect(paths()).toContain("build/main.pdf");
+    await new Promise((r) => setTimeout(r, 400));
+    expect(compile).not.toHaveBeenCalled();
+    disk.files.set("photo.jpg", "JPG");
+    await refreshTree(ROOT, true);
+    await vi.waitFor(() => expect(compile).toHaveBeenCalled(), { timeout: 3000 });
+  });
+
+  it("une lecture partie avant, arrivée après, ne remplace pas la plus récente", async () => {
+    const old = useStore.getState().projects[ROOT]!.tree;
+    let late!: (t: typeof old) => void;
+    vi.spyOn(api, "listTree").mockImplementationOnce(() => new Promise((r) => { late = r; }));
+    const first = refreshTree(ROOT, true);
+    disk.files.set("nouveau/a.typ", "");
+    await refreshTree(ROOT, true);
+    late(old);
+    expect(await first).toBe(false);
+    expect(paths()).toContain("nouveau");
+  });
+
+  it("« Nouveau fichier » propose aussi un dossier créé à l'instant ailleurs", async () => {
+    disk.files.set("tout-neuf/a.typ", "");
+    const made = newFile(ROOT, "");
+    await vi.waitFor(() => expect(JSON.stringify(useStore.getState().modal)).toContain("tout-neuf"));
+    (useStore.getState().modal as unknown as { resolve: (v: null) => void }).resolve(null);
+    await made;
+    useStore.setState({ modal: null });
   });
 });

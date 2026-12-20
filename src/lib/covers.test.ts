@@ -11,7 +11,8 @@ vi.mock("@tauri-apps/api/core", () => ({
 import { forgetProject, setPref } from "../actions";
 import { PROJECTS_OPEN, Welcome } from "../components/Home";
 import { useStore } from "../store";
-import { colorOf, COLORS_PREF, COVER_COLORS, homeProjects, searchProjects, whenLabel, withColor } from "./covers";
+import { colorOf, COLORS_PREF, contrast, COVER_COLORS, paint, homeProjects, searchProjects, whenLabel, withColor } from "./covers";
+import { ColorPicker } from "../components/Cover";
 import { PINNED_PREF } from "./pinned";
 import { movedValue } from "./relocate";
 
@@ -20,7 +21,7 @@ const A = "C:\\Cours\\Thèse", B = "C:\\Cours\\Rapport", C = "D:\\Vieux\\Rapport
 describe("couleur d'une couverture", () => {
   it("toujours la même pour un projet, où qu'il soit ; le choix l'emporte, quelle que soit l'écriture du chemin", () => {
     expect(colorOf({}, B)).toBe(colorOf({}, C));
-    const other = (colorOf({}, A) + 1) % COVER_COLORS.length;
+    const other = ((colorOf({}, A) as number) + 1) % COVER_COLORS.length;
     const prefs = { [COLORS_PREF]: withColor({}, A, other) };
     expect(colorOf(prefs, A)).toBe(other);
     expect(colorOf(prefs, "c:/cours/thèse/")).toBe(other);
@@ -29,7 +30,7 @@ describe("couleur d'une couverture", () => {
   it("changer de couleur remplace l'ancienne ; un réglage abîmé ne casse rien", () => {
     const once = { [COLORS_PREF]: withColor({}, A, 1) };
     expect(withColor(once, "c:/cours/thèse", 2)).toEqual({ "c:/cours/thèse": 2 });
-    for (const bad of ["x", null, [1], { [A]: 99 }, { [A]: "2" }, { [A]: -1 }]) expect(colorOf({ [COLORS_PREF]: bad }, A)).toBe(colorOf({}, A));
+    for (const bad of ["x", null, [1], { [A]: 99 }, { [A]: "2" }, { [A]: -1 }, { [A]: "#12" }, { [A]: "red;}" }, { [A]: 1.5 }]) expect(colorOf({ [COLORS_PREF]: bad }, A)).toBe(colorOf({}, A));
   });
   it("plusieurs couleurs servent vraiment", () => {
     const used = new Set(Array.from({ length: 40 }, (_, i) => colorOf({}, `C:/p/projet ${i}`)));
@@ -39,8 +40,37 @@ describe("couleur d'une couverture", () => {
     const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i]!, 0);
     for (const c of COVER_COLORS) expect((lum(c.bg) + 0.05) / (lum(c.fg) + 0.05), c.name).toBeGreaterThan(4.5);
   });
+  it("n'importe quelle couleur : gardée, et le nom reste lisible dessus", () => {
+    const prefs = { [COLORS_PREF]: withColor({ [COLORS_PREF]: { [B]: 2 } }, A, "#12ab9F") };
+    expect(prefs[COLORS_PREF]).toEqual({ [B]: 2, [A]: "#12ab9F" });
+    expect(colorOf(prefs, "c:/cours/thèse/")).toBe("#12ab9F");
+    expect(paint(3)).toBe(COVER_COLORS[3]);
+    expect(paint("n'importe quoi")).toBe(COVER_COLORS[0]);
+    const hex = (n: number) => n.toString(16).padStart(2, "0"), nums = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) {
+      const bg = "#" + hex(r) + hex(g) + hex(b), p = paint(bg);
+      expect(p.bg).toBe(bg);
+      if (contrast(nums(bg), nums(p.fg)) < 4.5) throw new Error(`illisible : ${bg} / ${p.fg}`);
+    }
+  });
   it("suit le projet quand son dossier est renommé ou déplacé", () => {
     expect(movedValue({ [A]: 3, [B]: 1 }, A, "D:\\Neuf")).toEqual({ "D:\\Neuf": 3, [B]: 1 });
+  });
+});
+
+describe("choix de la couleur", () => {
+  const draw = (value: number | string) => renderToStaticMarkup(createElement(ColorPicker, { value, onChange: () => {} }));
+  it("cinq couleurs d'un clic, puis « Autre » pour n'importe laquelle", () => {
+    const html = draw(1);
+    expect(html.match(/role="radio"/g)).toHaveLength(5);
+    expect(html).toContain('type="color"');
+    expect(html).toContain("<span>Autre</span>");
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+  });
+  it("une couleur libre, ou l'ancienne sixième couleur, s'affiche dans « Autre »", () => {
+    expect(draw("#123456")).toContain("background:#123456");
+    expect(draw(5)).toContain("background:" + COVER_COLORS[5].bg);
+    expect(draw(5)).not.toContain('aria-checked="true"');
   });
 });
 
@@ -110,6 +140,11 @@ describe("la page d'accueil", { timeout: 30_000 }, () => {
     // ouvert : les boutons « Couvertures » / « Liste » sont dans la barre du cadre
     expect(html).toContain('aria-label="Couvertures"');
     expect(page([A, B], { [PROJECTS_OPEN]: false })).not.toContain('aria-label="Couvertures"');
+  });
+  it("Nouveau projet, Ouvrir un dossier, Cloner et Gérer sont sur la même ligne", () => {
+    const line = page([A], { [COLORS_PREF]: { [A]: "#123456" } }).split('data-testid="home-actions"')[1]!.split("</div>")[0]!;
+    for (const b of ["Nouveau projet", "Ouvrir un dossier…", "Cloner depuis GitHub…", "Gérer Git et GitHub…"]) expect(line).toContain(b);
+    expect(page([A], { [COLORS_PREF]: { [A]: "#123456" } })).toContain("--cover:#123456");
   });
   it("le compte GitHub est en haut à droite : une pastille, la fenêtre s'ouvre au clic", () => {
     const html = page([A]);

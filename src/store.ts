@@ -3,7 +3,7 @@ import { api } from "./api";
 import type { OutboxItem } from "./lib/outbox";
 import type { News } from "./lib/whats-new";
 import type { Fault, SpellLang } from "./lib/spell";
-import type { AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
+import type { Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
 
 export type View = "both" | "code" | "preview";
 export interface Notice {
@@ -50,6 +50,9 @@ export interface ConflictState {
   binary: boolean;
   choices: (ChoiceDraft | null)[];
 }
+
+/** Relecture du document par l'IA : partie en cours, remarques trouvées, et celles écartées car leur passage est introuvable. */
+export interface ReviewRun { state: "running" | "done" | "stopped" | "failed"; part: number; total: number; found: number; dropped: number; since: number; error?: string }
 
 export interface Project {
   root: string;
@@ -109,6 +112,7 @@ export type Modal =
   | { type: "whats-new"; news: News[] }
   | { type: "my-templates" }
   | { type: "clean-comments"; root: string }
+  | { type: "suggest"; root: string; file: string; before: string; pre: string; post: string; line: number }
   | { type: "paste-image"; root: string; file: string; mime: string; base64: string; url: string; dims: { w: number; h: number } | null }
   | { type: "tag"; root: string; commit: string }
   | { type: "publish"; root: string; owner?: string; sub?: string }
@@ -127,6 +131,10 @@ interface State {
   /** Incrémenté quand le dictionnaire ou les réglages d'orthographe changent : relance la vérification. */
   spellRev: number;
   /** Notifications (invitations reçues, nouvelles versions de collaborateurs). */
+  /** Corrections proposées à la relecture, par projet. */
+  suggestions: Record<string, Suggestion[]>;
+  /** Relecture du document par l'IA, en cours ou qui vient de finir. */
+  aiReview: Record<string, ReviewRun>;
   notices: Notice[];
   noticesOpen: boolean;
   /** Équipes (organisations GitHub) du compte connecté, avec leurs projets et leurs rappels ; null = pas encore lues. */
@@ -214,6 +222,8 @@ export const useStore = create<State>(() => ({
   tour: null,
   spellMenu: null,
   aiMenu: null,
+  suggestions: {},
+  aiReview: {},
   grammarFaults: {},
   projectWords: {},
   user: null,

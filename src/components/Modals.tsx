@@ -8,7 +8,7 @@ import { sideBySide, type Row } from "../lib/linediff";
 import {
   afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, saveAsTemplate, saveSettingsPatch, setIdentity, setPref, toastGitError,
 } from "../actions";
-import { colorOf, COLORS_PREF, COVER_COLORS, withColor } from "../lib/covers";
+import { colorOf, COLORS_PREF, COVER_COLORS, withColor, type CoverColor } from "../lib/covers";
 import { ColorPicker, Cover } from "./Cover";
 import { repoNameFrom } from "../lib/team";
 import { api, errMsg, type DeviceCode, type ExtraAccess, type LoginEvent, type Repo, type TemplateInfo } from "../api";
@@ -26,6 +26,7 @@ import { MyTemplates } from "./MyTemplates";
 import { ToolsModal } from "./ToolsModal";
 import { MathBuilder, TableBuilder } from "./Builders";
 import { ReadyModal } from "./ReadyModal";
+import { SuggestModal } from "./Suggestions";
 import { GitManageModal } from "./GitManage";
 import { Dialog, closeModal } from "./Dialog";
 import { DiscussionModal } from "./Discussion";
@@ -67,6 +68,7 @@ export function Modals() {
     case "settings": return <SettingsModal onClose={close} />;
     case "paste-image": return <PasteImageModal m={modal} onClose={close} />;
     case "clean-comments": return <CleanCommentsModal root={modal.root} onClose={close} />;
+    case "suggest": return <SuggestModal {...modal} />;
     case "team-template": return <TeamTemplateModal org={modal.org} sub={modal.sub} tpl={modal.tpl} />;
     case "subteam": return <SubteamModal org={modal.org} sub={modal.sub} parent={modal.parent} />;
     case "help": return <HelpModal onClose={close} />;
@@ -108,7 +110,7 @@ function ConfirmModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore
   const done = (r: boolean) => { close(); m.resolve(r); };
   return (
     <Dialog title={m.title} onClose={() => done(false)}>
-      <p className="mb-4 text-dim">{m.message}</p>
+      <p className="mb-4 whitespace-pre-line text-dim">{m.message}</p>
       <div className="flex justify-end gap-2"><Btn kind="ghost" onClick={() => done(false)}>{m.cancel ?? "Annuler"}</Btn><Btn autoFocus kind={m.danger ? "danger" : "primary"} onClick={() => done(true)}>{m.confirm}</Btn></div>
     </Dialog>
   );
@@ -277,7 +279,7 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   const [extra, setExtra] = useState<TemplateInfo | null>(null);
   const [busy, setBusy] = useState(false);
   // Une autre couleur que le projet précédent ; elle ne change pas pendant qu'on tape le nom.
-  const [color, setColor] = useState(() => { const s = useStore.getState().settings, last = s.recent_projects[0]; return last ? (colorOf(s.prefs, last) + 1) % COVER_COLORS.length : 0; });
+  const [color, setColor] = useState<CoverColor>(() => { const s = useStore.getState().settings, last = s.recent_projects[0]; const used = last ? colorOf(s.prefs, last) : -1; return typeof used === "number" ? (used + 1) % COVER_COLORS.length : 0; });
   const online = useStore((s) => s.online);
   // Modèle du catalogue de Typst choisi depuis la page de démarrage : il n'est pas dans la liste locale, on ajoute sa carte.
   useEffect(() => {

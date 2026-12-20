@@ -31,6 +31,7 @@ export function moveStorage(storage: Pick<Storage, "getItem" | "setItem">, from:
   };
   const keys = (v: unknown, f: (k: string) => string) => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [f(k), x])) : v);
   edit("typhive-sessions", (v) => keys(v, (k) => movedPath(k, from, to)));
+  edit("typhive-remarques-ia", (v) => keys(v, (k) => movedPath(k, from, to)));
   edit("typhive-readonly", (v) => keys(v, (k) => (k === rootKey(from) ? rootKey(to) : k)));
   const [a, b] = [pathKey(from) + "|", pathKey(to) + "|"];
   edit("typhive-seen-mentions", (v) => (Array.isArray(v) ? v.map((x) => (typeof x === "string" && x.startsWith(a) ? b + x.slice(a.length) : x)) : v));

@@ -347,6 +347,8 @@ ses exemples compilent tels quels, pars d'eux.\n\
 - L'utilisateur parle d'une ancienne version, ou veut retrouver un texte supprimé : list_versions puis read_version. Typhiv lui demande l'accès si besoin. \
 S'il refuse un accès, n'insiste pas : continue sans, et dis ce qui te manque.\n\
 - Pas sûr d'une fonction, d'un paramètre ou de son nom : vérifie avec typst_docs (documentation de la version exacte de Typst installée).\n\
+- Ne dis JAMAIS qu'une chose est impossible en Typst sans avoir cherché : typst_guide, typst_docs, puis web_search si tu as cet outil. \
+Une page internet peut dater : propose_changes vérifie que ça compile.\n\
 - Pour citer une source ou une étiquette, utilise seulement ce que list_references renvoie.\n\
 - Pour changer quoi que ce soit dans un fichier, appelle propose_changes avec TOUTES les modifications d'un coup. Rien n'est écrit : \
 l'utilisateur voit chaque modification en rouge et vert, et l'accepte ou la refuse. N'écris pas le code modifié dans ta réponse, et ne demande \

@@ -263,12 +263,12 @@ export function Welcome() {
             <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-dim"><Icon d={ICONS.search} size={16} /></span>
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Rechercher un projet" aria-label="Rechercher un projet" className="w-full py-2 pl-9 pr-3" />
           </label>
-          <Btn className="px-3.5 py-2" onClick={() => void pickAndOpenProject()}>Ouvrir un dossier…</Btn>
-          <Btn kind="primary" className="px-3.5 py-2" onClick={() => useStore.setState({ modal: { type: "welcome-new" } })}>Nouveau projet</Btn>
           <MoreMenu />
           <AccountBadge />
         </div>
-        <div className="-mt-3 flex flex-wrap gap-2">
+        <div className="-mt-3 flex flex-wrap gap-2" data-testid="home-actions">
+          <Btn kind="primary" className="px-3.5 py-2" onClick={() => useStore.setState({ modal: { type: "welcome-new" } })}>Nouveau projet</Btn>
+          <Btn className="px-3.5 py-2" onClick={() => void pickAndOpenProject()}>Ouvrir un dossier…</Btn>
           <Btn className="px-3.5 py-2" onClick={() => useStore.setState({ modal: { type: "clone" } })}>Cloner depuis GitHub…</Btn>
           <Btn className="px-3.5 py-2" title="Nettoyer, débrancher ou supprimer vos dépôts Git et GitHub, sans ouvrir github.com" onClick={() => useStore.setState({ modal: { type: "git-manage" } })}>Gérer Git et GitHub…</Btn>
         </div>

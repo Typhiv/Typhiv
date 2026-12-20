@@ -2,6 +2,7 @@
 // Ce module ne connaît ni React ni CodeMirror : l'éditeur le lit, le panneau IA l'alimente.
 
 import { placeEdit, type EditState } from "./ai-edits";
+import { REVIEW_PREFIX } from "./suggestions";
 
 export interface Review {
   /** « discussion|message|n° de modification » */
@@ -11,6 +12,9 @@ export interface Review {
   replace: string;
   /** Nombre de modifications dans le message (pour ranger l'état de chacune). */
   count: number;
+  /** Correction d'un collègue : qui la propose (et pourquoi), et sa propre façon de retrouver l'endroit. */
+  by?: string;
+  place?: (doc: string) => { from: number; to: number; insert: string } | "missing";
 }
 
 const byRoot = new Map<string, Review[]>();
@@ -45,6 +49,14 @@ export function removeReview(root: string, key: string) {
   emit(root);
 }
 
+/** Garde seulement les modifications pour lesquelles `keep` dit oui. */
+export function keepReviews(root: string, keep: (key: string) => boolean) {
+  const cur = byRoot.get(root) ?? [], next = cur.filter((c) => keep(c.key));
+  if (next.length === cur.length) return;
+  byRoot.set(root, next);
+  emit(root);
+}
+
 /** Discussions supprimées : leurs modifications ne sont plus à relire (elles ne pourraient plus être ni rangées ni annulées). */
 export function dropReviews(root: string, chatIds: string[]) {
   const cur = byRoot.get(root) ?? [];
@@ -70,10 +82,16 @@ export function setDecider(f: (root: string, key: string, state: EditState) => v
   decider = f;
 }
 
+let suggestionDecider: ((root: string, key: string, state: EditState) => void) | null = null;
+/** Même chose pour les corrections de relecture (src/actions/suggestions.ts). */
+export function setSuggestionDecider(f: (root: string, key: string, state: EditState) => void) {
+  suggestionDecider = f;
+}
+
 /** Décision prise (dans l'éditeur ou le panneau) : on la range et on retire la modification de la relecture. */
 export function decide(root: string, key: string, state: EditState) {
   removeReview(root, key);
-  decider?.(root, key, state);
+  (key.startsWith(REVIEW_PREFIX) ? suggestionDecider : decider)?.(root, key, state);
 }
 
 /** Pour les tests. */
@@ -84,7 +102,7 @@ export function clearReviews() {
 
 
 
-export interface Placed { key: string; from: number; to: number; insert: string }
+export interface Placed { key: string; from: number; to: number; insert: string; by?: string }
 
 /** Où afficher chaque modification à relire dans `doc`. Celles qui sont déjà affichées gardent leur place (elles suivent
  *  les frappes) ; une modification introuvable est signalée ; une qui chevauche une autre attend que celle-ci soit décidée. */
@@ -94,9 +112,9 @@ export function planProposals(doc: string, reviews: Review[], shown: Placed[]): 
   const failed: { key: string; state: "missing" | "ambiguous" }[] = [];
   for (const r of reviews) {
     if (proposals.some((p) => p.key === r.key)) continue;
-    const at = placeEdit(doc, r);
+    const at = r.place ? r.place(doc) : placeEdit(doc, r);
     if (typeof at === "string") { failed.push({ key: r.key, state: at }); continue; }
-    const placed: Placed = { key: r.key, ...at };
+    const placed: Placed = { key: r.key, ...at, ...(r.by ? { by: r.by } : {}) };
     const overlaps = proposals.some((p) => placed.from < p.to && p.from < placed.to || (placed.from === placed.to && placed.from === p.to));
     if (!overlaps) proposals.push(placed);
   }

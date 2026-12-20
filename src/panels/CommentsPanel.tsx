@@ -5,6 +5,7 @@ import { currentMentionNames, directoryOf, followJump, loadPeople, setPref, guar
 import { MENTION_NAMES_PREF, isForMe, parseNames, unknownIn } from "../lib/mentions";
 import { addContact, contactsOf, renameContact } from "../lib/people";
 import { Btn } from "../components/ui";
+import { SuggestionList } from "../components/Suggestions";
 import { askText, toast, useStore, type Project } from "../store";
 import { save as saveDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -68,6 +69,7 @@ export function CommentsPanel({ project }: { project: Project }) {
   };
   return (
     <div className="space-y-2 px-3 pb-4">
+      <SuggestionList project={project} />
       <p className="text-[11px] text-dim">
         Écris <span className="font-mono">// @Marie : à reformuler</span> ou <span className="font-mono">// TODO : vérifier</span> dans ton texte : invisible dans le PDF, la liste ci-dessous se met à jour en tapant. Marie est prévenue dans sa cloche quand elle reçoit ta version.
       </p>

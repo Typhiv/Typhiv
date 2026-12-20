@@ -18,6 +18,7 @@ import { refreshGit } from "./git";
 import { loadClaims } from "./claims";
 import { followPinnedRename, forgetPinnedEntry } from "./pinned";
 import { checkMentions } from "./mentions";
+import { loadSuggestions, moveAiRemarks } from "./suggestions";
 import { loadProjectSnippets } from "./snippets";
 
 // ───────────────────────── fichiers et onglets ─────────────────────────
@@ -78,6 +79,17 @@ export function setBuffer(root: string, path: string, text: string) {
   if (isTypst(path)) requestCompile(root);
 }
 
+/** Remplace un passage : dans l'éditeur si le fichier y est affiché (Ctrl+Z l'annule), sinon dans son onglet. */
+export async function writeRange(root: string, file: string, text: string, at: { from: number; to: number; insert: string }) {
+  const h = editors[root];
+  if (getProject(root)?.active === file && h && h.getText() === text) { h.replaceRange(at.from, at.to, at.insert); return; }
+  updateProject(root, (q) => ({
+    ...(q.buffers[file] === undefined ? { buffers: { ...q.buffers, [file]: text }, saved: { ...q.saved, [file]: text } } : {}),
+    rev: { ...q.rev, [file]: (q.rev[file] ?? 0) + 1 }, tabs: q.tabs.includes(file) ? q.tabs : [...q.tabs, file],
+  }));
+  setBuffer(root, file, text.slice(0, at.from) + at.insert + text.slice(at.to));
+}
+
 /** Les écritures d'un même fichier passent l'une après l'autre (jamais une ancienne version écrite en dernier). */
 const writeQueue = makeSerial();
 
@@ -133,6 +145,7 @@ export async function reloadAll(root: string) {
   await refreshTree(root);
   void loadClaims(root);
   void checkMentions(root); // un collègue a pu vous viser dans un commentaire
+  void loadSuggestions(root);
   // Dictionnaire et snippets du projet : partagés par Git, un collègue a pu en ajouter.
   void loadProjectWords(root);
   void loadProjectSnippets(root);
@@ -186,6 +199,7 @@ function reveal(root: string, path: string) {
 /** `dir` : dossier proposé au départ (« » = racine) ; la fenêtre permet d'en choisir un autre. */
 export async function newFile(root: string, dir: string) {
   if (refuseIfReadOnly(root)) return;
+  await refreshTree(root, true); // un dossier tout juste créé ailleurs est proposé aussi
   const a = await askNameIn({ title: "Nouveau fichier", label: "Nom du fichier", confirm: "Créer", folders: foldersOf(root), folder: dir });
   if (!a?.name.trim()) return;
   let rel = (a.dir ? a.dir + "/" : "") + a.name.trim().replace(/^\/+/, "");
@@ -200,6 +214,7 @@ export async function newFile(root: string, dir: string) {
 
 export async function newFolder(root: string, dir: string) {
   if (refuseIfReadOnly(root)) return;
+  await refreshTree(root, true);
   const a = await askNameIn({ title: "Nouveau dossier", label: "Nom du dossier", confirm: "Créer", folders: foldersOf(root), folder: dir });
   if (!a?.name.trim()) return;
   const rel = (a.dir ? a.dir + "/" : "") + a.name.trim().replace(/^\/+|\/+$/g, "");
@@ -257,6 +272,7 @@ async function followRename(root: string, path: string, target: string) {
     const remap = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [map(k), v]));
     return { tabs: p.tabs.map(map), active: p.active ? map(p.active) : null, buffers: remap(p.buffers), saved: remap(p.saved), rev: remap(p.rev), selectedDir: map(p.selectedDir), main: p.main ? map(p.main) : p.main };
   });
+  moveAiRemarks(root, map);
   await followSpellOffRename(root, path, target);
   await followPinnedRename(root, path, target);
 }

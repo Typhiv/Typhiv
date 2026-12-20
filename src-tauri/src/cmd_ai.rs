@@ -77,6 +77,9 @@ pub(crate) struct AiRequest {
     /// Demande courte sur un texte (corriger, reformuler, traduire) : une seule réponse, réflexion réduite.
     #[serde(default)]
     quick: bool,
+    /// Relecture de tout le document : le texte est dans la question, avec des consignes faites pour elle.
+    #[serde(default)]
+    review: bool,
     /// L'IA consulte le projet elle-même : les fichiers qu'elle a le droit de lire.
     #[serde(default)]
     readable: Option<Vec<String>>,
@@ -87,6 +90,9 @@ pub(crate) async fn ai_system(req: &AiRequest) -> Result<String> {
     let (root_path, scope, unsaved, lang) = (req.root_path.clone(), req.scope, req.unsaved.clone(), req.lang.clone());
     if let (Some(readable), Some(root)) = (req.readable.clone(), root_path.clone()) {
         return blocking(move || Ok(typhive_core::ai::build_agent_system(std::path::Path::new(&root), &lang, &w, &readable, &unsaved))).await;
+    }
+    if req.review {
+        return blocking(move || Ok(typhive_core::ai::build_review_system(root_path.as_deref().map(std::path::Path::new), &lang, &unsaved))).await;
     }
     if req.quick {
         return blocking(move || Ok(typhive_core::ai::build_quick_system(root_path.as_deref().map(std::path::Path::new), &lang, scope, &w, &unsaved))).await;
@@ -160,6 +166,18 @@ pub async fn ai_agent_step(app: tauri::AppHandle, state: S<'_>, req: AiStepReque
 #[tauri::command]
 pub async fn typst_docs(query: String) -> Result<Option<String>> {
     blocking(move || Ok(typhive_core::typst_docs::lookup(&query))).await
+}
+
+/// Internet pour l'IA : cherche dans la documentation officielle et le « Typst Examples Book ».
+#[tauri::command]
+pub async fn ai_web_search(query: String) -> Result<String> {
+    typhive_core::ai_web::search(&query).await
+}
+
+/// Lit une page internet ; site inconnu : renvoie l'adresse à faire accepter (`allowed`).
+#[tauri::command]
+pub async fn ai_web_read(url: String, part: usize, allowed: bool) -> Result<typhive_core::ai_web::WebPage> {
+    typhive_core::ai_web::read(&url, part, allowed).await
 }
 
 /// Un chapitre du guide « comment coder en Typst » (hors ligne), pour l'IA.

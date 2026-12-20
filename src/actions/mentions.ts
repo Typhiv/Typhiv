@@ -23,9 +23,9 @@ function loadSeen(): string[] {
 
 /** En mémoire aussi : si le stockage de l'ordinateur est indisponible, on n'annonce pas deux fois pendant la séance. */
 let seenCache: string[] | null = null;
-const seenList = () => (seenCache ??= loadSeen());
+export const seenList = () => (seenCache ??= loadSeen());
 
-function saveSeen(list: string[]) {
+export function saveSeen(list: string[]) {
   seenCache = list;
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(list)); } catch { /* stockage indisponible */ }
 }
@@ -57,7 +57,7 @@ export async function setMentionNames(names: string[]) {
   await setPref(MENTION_NAMES_PREF, names);
 }
 
-function pushNotice(n: Notice, announce: boolean) {
+export function pushNotice(n: Notice, announce: boolean) {
   const cur = useStore.getState().notices;
   if (cur.some((x) => x.id === n.id)) return;
   useStore.setState({ notices: [n, ...cur].slice(0, 50) });

@@ -27,6 +27,8 @@ export interface AiRequest {
   active: string | null;
   /** Demande courte sur un texte : une seule réponse, réflexion réduite. */
   quick?: boolean;
+  /** Relecture de tout le document : le texte est dans la question, consignes faites pour elle. */
+  review?: boolean;
   /** Ligne du curseur dans le fichier ouvert (à partir de 1). */
   line: number | null;
   /** Erreurs de compilation actuelles, en texte (null : aucune). */
@@ -80,6 +82,8 @@ export interface JumpTarget {
 export interface FileIssue { kind: "broken" | "mentioned" | "unused"; file: string; line: number; target: string; bytes: number; mentions: string[] }
 export interface ReduceReport { files: number; before: number; after: number; folder: string }
 export interface CommentItem { file: string; line: number; start: number; end: number; raw: string; author: string | null; message: string; block: boolean }
+/** Correction proposée à la relecture (`.typhive/relecture/`). */
+export interface Suggestion { id: string; file: string; before: string; after: string; pre: string; post: string; note: string; author: string; login: string; date: string }
 export interface BibEntry { key: string; kind: string; title: string; authors: string; year: string; file: string; line: number }
 export interface DialogAsk { mode: "open" | "folder" | "save"; multiple: boolean; title: string | null; defaultPath: string | null; filters: { name: string; extensions: string[] }[] }
 export interface RefReport { entries: BibEntry[]; labels: [string, string, number][]; missing: [string, string, number][]; unused: string[]; glossary: string[]; used_bibs: string[] }
@@ -257,6 +261,9 @@ export const api = {
   exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
   scanComments: (rootPath: string, overrides?: Record<string, string>) => c<CommentItem[]>("scan_comments", { rootPath, overrides: overrides ?? null }),
+  suggestionsList: (rootPath: string) => c<Suggestion[]>("suggestions_list", { rootPath }),
+  suggestionSave: (rootPath: string, suggestion: Suggestion) => c<void>("suggestion_save", { rootPath, suggestion }),
+  suggestionDelete: (rootPath: string, id: string) => c<void>("suggestion_delete", { rootPath, id }),
   signatureHelp: (rootPath: string, file: string, text: string, pos: number) => c<Signature | null>("signature_help", { rootPath, file, text, pos }),
   hoverInfo: (rootPath: string, file: string, line: number, column: number) => c<[string, string] | null>("hover_info", { rootPath, file, line, column }),
   definitionAt: (rootPath: string, file: string, line: number, column: number) => c<JumpTarget | null>("definition_at", { rootPath, file, line, column }),
@@ -359,6 +366,9 @@ export const api = {
   /** Un chapitre du guide « comment coder en Typst » (src : typst_guide.rs). */
   typstGuide: (topic: string) => c<string>("typst_guide", { topic }),
   typstDocs: (query: string) => c<string | null>("typst_docs", { query }),
+  /** Internet pour l'IA (ai_web.rs). `ask` : adresse à faire accepter d'abord par l'utilisateur. */
+  aiWebSearch: (query: string) => c<string>("ai_web_search", { query }),
+  aiWebRead: (url: string, part: number, allowed: boolean) => c<{ ask: string | null; text: string }>("ai_web_read", { url, part, allowed }),
   /** Image d'une page (PNG en base64) et nombre de pages ; l'aperçu n'est pas touché. */
   pageImage: (request: CompileRequest, page: number) => c<[string, number]>("page_image", { request, page }),
   /** Coupe la réponse en cours (la connexion au service est fermée). */

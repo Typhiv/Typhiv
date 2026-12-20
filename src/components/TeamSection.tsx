@@ -2,7 +2,7 @@
 // « projets », « rappels », « discussions » d'une équipe ou d'une sous-équipe, utilisés par la page « Équipes ».
 import { useEffect, useMemo, useState } from "react";
 import type { ProjectCard, SubTeam, Team, TeamRepo } from "../api";
-import { colorOf, VIEW_PREF } from "../lib/covers";
+import { colorOf, VIEW_PREF, type CoverColor } from "../lib/covers";
 import { Cover, useCards } from "./Cover";
 import { cancelOutbox, changeReminder, giveProject, loadTeams, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
 import { currentLang, t } from "../i18n";
@@ -193,7 +193,7 @@ function RepoCovers({ repos, from, team }: { repos: TeamRepo[]; from?: { org: st
   );
 }
 
-function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: { org: string; sub: string }; team?: Team; card?: ProjectCard; color: number }) {
+function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: { org: string; sub: string }; team?: Team; card?: ProjectCard; color: CoverColor }) {
   const [busy, setBusy] = useState(false);
   const online = useStore((s) => s.online);
   const has = (s: SubTeam) => s.repos.some((x) => x.toLowerCase() === repo.full_name.toLowerCase());

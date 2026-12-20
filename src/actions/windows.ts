@@ -9,6 +9,29 @@ import { getProject, toast, useStore } from "../store";
 
 let used = false; // aucune deuxième fenêtre ouverte depuis le démarrage : rien à annoncer
 let present: PresentMsg | null = null;
+/** Projet montré par chaque deuxième fenêtre ouverte (clé : libellé de la fenêtre). */
+const shown = new Map<string, string>();
+
+const destroy = async (label: string) => {
+  const w = await WebviewWindow.getByLabel(label).catch(() => null);
+  await w?.destroy().catch(() => {});
+};
+
+/** Projet fermé : sa deuxième fenêtre n'a plus rien à montrer, elle se ferme avec lui. */
+function closeOrphans(panes: string[]) {
+  for (const [label, root] of [...shown]) {
+    if (panes.includes(root)) continue;
+    shown.delete(label);
+    void destroy(label);
+  }
+}
+
+/** Typhiv se ferme : les deuxièmes fenêtres d'abord. Ne retient jamais la fermeture plus d'une seconde. */
+export async function closeSecondWindows() {
+  if (!isTauri()) return;
+  shown.clear();
+  await Promise.race([Promise.all(Object.values(WINDOW_LABEL).map(destroy)), new Promise((r) => setTimeout(r, 1000))]);
+}
 
 const announcePages = (root: string) => {
   const p = getProject(root);
@@ -22,6 +45,8 @@ export async function openSecondWindow(kind: WindowKind, root: string) {
   const label = WINDOW_LABEL[kind];
   const old = await WebviewWindow.getByLabel(label).catch(() => null);
   if (old) await old.destroy().catch(() => {});
+  if (!useStore.getState().panes.includes(root)) return; // projet fermé entre-temps
+  shown.set(label, root);
   const name = root.split(/[\\/]/).filter(Boolean).pop() ?? root;
   const w = new WebviewWindow(label, {
     url: windowUrl(kind, root),
@@ -29,6 +54,8 @@ export async function openSecondWindow(kind: WindowKind, root: string) {
     width: kind === "preview" ? 760 : 1100, height: kind === "preview" ? 980 : 720, minWidth: 360, minHeight: 300,
     backgroundColor: "#12151c", zoomHotkeysEnabled: true, dragDropEnabled: false,
   });
+  // Projet fermé pendant que la fenêtre s'ouvrait : elle n'existait pas encore, on la ferme maintenant.
+  void w.once("tauri://created", () => { if (!shown.has(label)) void destroy(label); });
   void w.once("tauri://error", (e) => toast("error", t("Impossible d'ouvrir la fenêtre : {0}").replace("{0}", String(e.payload))));
 }
 
@@ -42,8 +69,9 @@ export function announcePresent(msg: PresentMsg) {
 export function watchSecondWindows() {
   if (!isTauri()) return;
   const last = new Map<string, string>();
-  useStore.subscribe((s) => {
+  useStore.subscribe((s, before) => {
     if (!used) return;
+    if (s.panes !== before.panes) closeOrphans(s.panes);
     for (const [root, p] of Object.entries(s.projects)) {
       const key = p.compile.pages.map((g) => g.hash).join();
       if (last.get(root) === key) continue;

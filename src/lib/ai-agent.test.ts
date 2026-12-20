@@ -258,6 +258,26 @@ describe("outils de l'IA", () => {
     expect(await x.run("typst_guide", { topic: "tableaux" })).toBe("guide tableaux");
   });
 
+  it("internet : absent si coupé, libre sur les sites Typst, accord demandé ailleurs", async () => {
+    expect(env().tools.some((x) => x.name.startsWith("web_"))).toBe(false);
+    const asked: string[] = [], got: [string, number, boolean][] = [];
+    const web: NonNullable<ToolEnv["web"]> = {
+      search: async (q) => `trouvé ${q}`,
+      read: async (url, part, allowed) => { got.push([url, part, allowed]); return url.startsWith("https://typst.app/") || allowed ? { ask: null, text: `page ${url}` } : { ask: url, text: "" }; },
+    };
+    const x = env({ web, ask: async (w) => { asked.push(w); return w.includes("oui.org"); } });
+    expect(await x.run("web_search", { query: "odd page" })).toBe("trouvé odd page");
+    expect(await x.run("web_read", { url: "https://typst.app/docs/", part: 2 })).toBe("page https://typst.app/docs/");
+    expect(got).toEqual([["https://typst.app/docs/", 2, false]]);
+    expect(asked).toEqual([]);
+    expect(await x.run("web_read", { url: "https://oui.org/a?b=c" })).toBe("page https://oui.org/a?b=c");
+    for (let i = 0; i < 2; i++) await expect(x.run("web_read", { url: "https://non.org/" })).rejects.toThrow("N'insiste pas");
+    expect(asked).toEqual(["lire la page internet « https://oui.org/a?b=c »", "lire la page internet « https://non.org/ »"]);
+    expect(got.filter((g) => g[2]).map((g) => g[0])).toEqual(["https://oui.org/a?b=c"]); // jamais lue sans accord
+    await x.run("web_search", { query: "a" });
+    await expect(x.run("web_search", { query: "b" })).rejects.toThrow("assez cherché");
+  });
+
   it("un gros fichier est coupé, avec la ligne où reprendre", async () => {
     const x = env({ read: async () => Array.from({ length: 5000 }, (_, i) => `ligne numéro ${i + 1}`).join("\n") });
     const r = await x.run("read_file", { path: "main.typ" });

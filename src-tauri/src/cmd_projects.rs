@@ -178,7 +178,7 @@ pub fn open_project(state: S<'_>, root_path: String, remember: Option<bool>) -> 
 
 #[tauri::command]
 pub async fn list_tree(root_path: String) -> Result<Vec<Entry>> {
-    blocking(move || project::list_tree(&root(&root_path))).await
+    blocking(move || project::list_shown(&root(&root_path))).await
 }
 
 #[tauri::command]

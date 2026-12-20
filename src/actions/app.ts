@@ -12,13 +12,13 @@ import { warmSpelling } from "../spell-actions";
 import { askChoice, dismissToast, getProject, setToastText, toast, useStore } from "../store";
 import { watchAccess } from "./access";
 import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "./base";
-import { leaveProjectDetailed, openProjectAt } from "./projects";
+import { leaveProjectDetailed, openProjectAt, watchTrees } from "./projects";
 import { importDropped, openFile } from "./files";
 import { basename } from "../lib/tree";
 import { autoSyncTick, simpleTick, simpleMode, syncNow, backupTick, autoVersionTick } from "./auto";
 import { verifyGithub } from "./github";
 import { sendOutbox } from "./team";
-import { watchSecondWindows } from "./windows";
+import { closeSecondWindows, watchSecondWindows } from "./windows";
 import { compareVersions, newsToShow, NEWS, SEEN_PREF } from "../lib/whats-new";
 
 // ───────────────────────── fermeture, journal, hors ligne ─────────────────────────
@@ -61,6 +61,7 @@ export async function quitSafely() {
   } finally {
     asking = false;
   }
+  await closeSecondWindows();
   const win = getCurrentWindow();
   try {
     await win.destroy();
@@ -171,6 +172,7 @@ export async function init() {
   setInterval(() => void checkAppUpdate(), 6 * 3_600_000);
   if (useStore.getState().settings.prefs["tourDone"] !== true) setTimeout(() => { if (!useStore.getState().modal) useStore.setState({ tour: 0 }); }, 1200);
   watchSessions();
+  watchTrees();
   watchAccess();
   setInterval(autoSyncTick, 60_000);
   setInterval(() => void simpleTick(), 60_000);

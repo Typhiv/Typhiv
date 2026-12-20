@@ -105,6 +105,12 @@ export function PresetSettings({ preset: p, onKey }: { preset: AiPreset; onKey?:
         <input type="checkbox" className="mt-0.5" checked={prefs["aiAgent"] !== false} onChange={(e) => void setPref("aiAgent", e.target.checked)} />
         <span>L'IA consulte le projet elle-même : elle cherche, lit la documentation de Typst, essaie ses modifications et peut regarder la page. Plus précis, mais plusieurs appels par question.</span>
       </label>
+      {prefs["aiAgent"] !== false && (
+        <label className="flex items-start gap-2 text-[12px]" data-web>
+          <input type="checkbox" className="mt-0.5" checked={prefs["aiWeb"] !== false} onChange={(e) => void setPref("aiWeb", e.target.checked)} />
+          <span>L'IA peut se renseigner sur internet : documentation officielle de Typst, exemples et forum. Pour tout autre site, elle vous demande d'abord.</span>
+        </label>
+      )}
       {p.light && (
         <label className="flex items-start gap-2 text-[12px]" data-auto-model>
           <input type="checkbox" className="mt-0.5" checked={prefs["aiAutoModel"] !== false} onChange={(e) => void setPref("aiAutoModel", e.target.checked)} />

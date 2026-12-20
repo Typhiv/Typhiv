@@ -21,6 +21,8 @@ export interface ToolEnv {
   pageImage: (r: CompileRequest, page: number) => Promise<[string, number]>;
   docs: (query: string) => Promise<string | null>;
   guide: (topic: string) => Promise<string>;
+  /** Internet (préférence `aiWeb`) ; absent : réglage décoché ou pas de connexion, l'IA n'a pas ces outils. */
+  web?: { search: (query: string) => Promise<string>; read: (url: string, part: number, allowed: boolean) => Promise<{ ask: string | null; text: string }> };
   refs: () => Promise<RefReport | undefined>;
   outline: () => Promise<DocHeading[]>;
   /**
@@ -42,6 +44,7 @@ export const GUIDE_TOPICS = ["bases", "texte", "tableaux", "figures", "maths", "
 const MAX_READ = 24_000;
 const MAX_HITS = 60;
 const MAX_VIEWS = 4;
+const MAX_WEB = 6;
 /** Essais de compilation en tout : le premier, puis 3 corrections. Ce qui ne compile toujours pas est retiré (AiPanel). */
 const MAX_FIXES = 4;
 
@@ -74,7 +77,7 @@ const MARKS = /^(?:<{7}|={7}|>{7})/m;
 export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Proposal | null; /** Corrections encore permises. */ left: () => number } {
   let proposal: Proposal | null = null;
   let overlay: Record<string, string> = {};
-  let fails = 0, views = 0;
+  let fails = 0, views = 0, visits = 0;
   let tryIt: ((changed: Record<string, string>) => Promise<Verdict>) | null = null;
   const request = (o: Record<string, string>): CompileRequest => ({ root: x.root, main: x.main!, overlay: { ...x.unsaved, ...o } });
 
@@ -177,7 +180,35 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
     return `${FAILED}avec ces modifications, le document ne compile plus :\n${shown}\nLis le chapitre utile de typst_guide ou la documentation de la fonction (typst_docs), corrige, et rappelle propose_changes avec TOUTES les modifications (l'appel remplace celui-ci).`;
   }
 
+  const visit = (): NonNullable<ToolEnv["web"]> => {
+    if (++visits > MAX_WEB) throw new Error("tu as assez cherché sur internet pour cette question : réponds avec ce que tu sais.");
+    return x.web!;
+  };
+  const web: AgentTool[] = [
+    {
+      name: "web_search",
+      description: "Cherche sur internet dans les guides officiels de Typst et le « Typst Examples Book » (des centaines d'exemples). Pour une méthode que typst_guide et typst_docs ne donnent pas, ou avant de dire qu'une chose est impossible.",
+      parameters: schema({ query: text("Deux à quatre mots en anglais, sans rien de personnel ni du projet") }, ["query"]),
+      label: (a) => x.t("Cherche sur internet : {query}", { query: str(a["query"]).slice(0, 60) }),
+      run: async (a) => visit().search(str(a["query"])),
+    },
+    {
+      name: "web_read",
+      description: "Lit une page internet. Sans demander : https://typst.app/docs/ (documentation officielle), https://typst.app/universe/package/NOM/ (mode d'emploi d'un paquet), https://sitandr.github.io/typst-examples-book/book/ (exemples), https://forum.typst.app/t/… Tout autre site : l'utilisateur doit accepter, seulement si c'est nécessaire.",
+      parameters: schema({ url: text("Adresse complète, en https"), part: number("Partie de la page, si elle est coupée (facultatif)") }, ["url"]),
+      label: (a) => x.t("Lit une page internet : {url}", { url: str(a["url"]).slice(0, 80) }),
+      run: async (a) => {
+        const go = visit().read, part = int(a["part"]) ?? 1;
+        const r = await go(str(a["url"]), part, false);
+        if (!r.ask) return r.text;
+        if (!(await permit(`web ${r.ask}`, x.t("lire la page internet « {url} »", { url: r.ask })))) throw new Error(`l'utilisateur a refusé la page « ${r.ask} ». N'insiste pas : continue sans.`);
+        return (await go(r.ask, part, true)).text;
+      },
+    },
+  ];
+
   const tools: AgentTool[] = [
+    ...(x.web ? web : []),
     {
       name: "read_file",
       description: "Lit un fichier texte du projet (version actuelle, même non enregistrée). Les fichiers déjà donnés dans les consignes sont inutiles à relire.",

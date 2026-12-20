@@ -131,6 +131,22 @@ pub async fn scan_comments(root_path: String, overrides: Option<std::collections
     blocking(move || typhive_core::tools::scan_comments_with(&root(&root_path), &overrides.unwrap_or_default())).await
 }
 
+/// Relecture : corrections proposées, en attente d'une décision.
+#[tauri::command]
+pub async fn suggestions_list(root_path: String) -> Result<Vec<typhive_core::suggestions::Suggestion>> {
+    blocking(move || Ok(typhive_core::suggestions::list(&root(&root_path)))).await
+}
+
+#[tauri::command]
+pub async fn suggestion_save(root_path: String, suggestion: typhive_core::suggestions::Suggestion) -> Result<()> {
+    blocking(move || typhive_core::suggestions::save(&root(&root_path), &suggestion)).await
+}
+
+#[tauri::command]
+pub async fn suggestion_delete(root_path: String, id: String) -> Result<()> {
+    blocking(move || typhive_core::suggestions::remove(&root(&root_path), &id)).await
+}
+
 #[tauri::command]
 pub async fn outline_document(root_path: String, main: String, overrides: Option<std::collections::HashMap<String, String>>) -> Result<Vec<project::DocHeading>> {
     blocking(move || Ok(project::outline_document(&root(&root_path), &main, &overrides.unwrap_or_default()))).await

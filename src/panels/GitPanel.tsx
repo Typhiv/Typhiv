@@ -6,6 +6,7 @@ import {
 import { api, type FileStatus } from "../api";
 import { FOLD_FROM, cacheGroups, withIgnored } from "../lib/git-cache";
 import { refreshGit } from "../actions/git";
+import { isSuggestionFile } from "../lib/suggestions";
 import { t } from "../i18n";
 import { useStore, type Project } from "../store";
 import { personName } from "../lib/people";
@@ -19,6 +20,8 @@ const KIND: Record<string, [string, string, string]> = {
   D: ["Supprimé", "text-bad", "S"],
   R: ["Renommé", "text-warn", "R"],
 };
+/** Réglage : liste des fichiers modifiés ouverte ou repliée. */
+const LIST_OPEN = "gitFilesOpen";
 const kindOf = (f: FileStatus) => KIND[f.index !== " " && f.index !== "?" ? f.index : f.worktree] ?? ["Modifié", "text-warn", "M"];
 
 export function GitPanel({ project }: { project: Project }) {
@@ -34,11 +37,12 @@ export function GitPanel({ project }: { project: Project }) {
   const [off, setOff] = useState<Set<string>>(new Set()); // fichiers décochés
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [fold, setFoldState] = useState<boolean | null>(null); // null : repliée seulement s'il y a beaucoup de fichiers
 
   const readOnly = useStore((s) => !!s.readOnly[root]);
   const syncBtn = useStore((s) => s.settings.prefs["syncButton"] === true);
   const simple = useStore((s) => s.settings.prefs["gitSimple"] === true);
+  // Votre choix est gardé ; sinon, repliée en mode Simple, ou s'il y a beaucoup de fichiers.
+  const openPref = useStore((s) => s.settings.prefs[LIST_OPEN]);
   useStore((s) => s.settings.prefs["gitSimpleMin"]); // relit le délai quand il change
   const changes = useMemo(() => (git?.files ?? []).filter((f) => !f.conflicted), [git]);
   const conflicted = useMemo(() => (git?.files ?? []).filter((f) => f.conflicted), [git]);
@@ -67,8 +71,30 @@ export function GitPanel({ project }: { project: Project }) {
   }
 
   const selected = changes.filter((f) => !off.has(f.path));
-  const listOpen = fold === null ? changes.length < FOLD_FROM : !fold;
-  const setFold = (closed: boolean) => setFoldState(closed);
+  const listOpen = typeof openPref === "boolean" ? openPref : !simple && changes.length < FOLD_FROM;
+  const fileList = (pick: boolean) => (
+          <div className="rounded border border-line bg-pane" data-testid="git-files">
+            <button className="flex w-full items-center gap-1.5 px-2 py-1 text-left text-[11px] text-dim hover:text-fg" aria-expanded={listOpen} onClick={() => void setPref(LIST_OPEN, !listOpen)}>
+              <span className="w-3">{listOpen ? "▾" : "▸"}</span>
+              <span className="flex-1">{t("{n} fichier(s) modifié(s)", { n: changes.length })}</span>
+              {pick && selected.length < changes.length && <span>{t("{n} coché(s)", { n: selected.length })}</span>}
+            </button>
+            {listOpen && <div className="max-h-[50vh] overflow-auto">{changes.map((f) => {
+              const [label, color, letter] = kindOf(f);
+              const on = !pick || !off.has(f.path);
+              const review = isSuggestionFile(f.path);
+              return (
+                <div key={f.path} className="group flex items-center gap-1.5 px-2 py-1 hover:bg-raise">
+                  {pick && <input type="checkbox" checked={on} aria-label={`Inclure ${f.path}`} onChange={() => setOff((o) => { const n = new Set(o); on ? n.add(f.path) : n.delete(f.path); return n; })} />}
+                  <button className={cx("min-w-0 flex-1 truncate text-left text-[12px]", !review && "font-mono", !on && "text-dim line-through")} title={`${f.path} : voir ce qui a changé`} data-no-i18n
+                    onClick={() => useStore.setState({ modal: { type: "diff", root, path: f.path, staged: false } })} onDoubleClick={() => !review && void openFile(root, f.path)}>{review ? t("✎ Correction proposée (relecture)") : f.path}</button>
+                  <span className={cx("text-[11px]", color)} title={label}>{letter}</span>
+                  <button title="Annuler les modifications de ce fichier" className="invisible h-5 w-5 rounded text-dim hover:bg-line hover:text-fg group-hover:visible" onClick={() => void gitDiscard(root, f.path)}>↶</button>
+                </div>
+              );
+            })}</div>}
+          </div>
+  );
   const caches = cacheGroups(changes.filter((f) => kindOf(f)[2] === "N").map((f) => f.path));
   // Ajoutés au .gitignore du projet (partagé avec l'équipe) : Git ne les propose plus. Les fichiers restent sur l'ordinateur.
   const ignoreCaches = () => run("ignore", async () => {
@@ -133,6 +159,7 @@ export function GitPanel({ project }: { project: Project }) {
             : <Btn kind="primary" className="w-full py-1.5" disabled={!!busy} onClick={() => void run("sync", () => syncNow(root, { confirmErrors: true }))}>
                 {busy === "sync" ? "Synchronisation…" : git.has_remote ? "⇅ Synchroniser maintenant" : "Enregistrer une version maintenant"}
               </Btn>}
+          {changes.length > 0 && fileList(false)}
         </div>
         <div className="space-y-1.5 text-[12px]">
           <div className="flex items-center gap-2">
@@ -176,26 +203,7 @@ export function GitPanel({ project }: { project: Project }) {
               <Btn disabled={!!busy} title="Ajoute ces dossiers au fichier .gitignore du projet ; vos fichiers ne sont pas supprimés" onClick={() => void ignoreCaches()}>Les laisser hors des versions</Btn>
             </div>
           )}
-          <div className="rounded border border-line">
-            <button className="flex w-full items-center gap-1.5 px-2 py-1 text-left text-[11px] text-dim hover:text-fg" aria-expanded={listOpen} onClick={() => setFold(listOpen)}>
-              <span className="w-3">{listOpen ? "▾" : "▸"}</span>
-              <span className="flex-1">{t("{n} fichier(s) modifié(s)", { n: changes.length })}</span>
-              {selected.length < changes.length && <span>{t("{n} coché(s)", { n: selected.length })}</span>}
-            </button>
-            {listOpen && changes.map((f) => {
-              const [label, color, letter] = kindOf(f);
-              const on = !off.has(f.path);
-              return (
-                <div key={f.path} className="group flex items-center gap-1.5 px-2 py-1 hover:bg-raise">
-                  <input type="checkbox" checked={on} aria-label={`Inclure ${f.path}`} onChange={() => setOff((o) => { const n = new Set(o); on ? n.add(f.path) : n.delete(f.path); return n; })} />
-                  <button className={cx("min-w-0 flex-1 truncate text-left font-mono text-[12px]", !on && "text-dim line-through")} title={`${f.path} : voir ce qui a changé`}
-                    onClick={() => useStore.setState({ modal: { type: "diff", root, path: f.path, staged: false } })} onDoubleClick={() => void openFile(root, f.path)}>{f.path}</button>
-                  <span className={cx("text-[11px]", color)} title={label}>{letter}</span>
-                  <button title="Annuler les modifications de ce fichier" className="invisible h-5 w-5 rounded text-dim hover:bg-line hover:text-fg group-hover:visible" onClick={() => void gitDiscard(root, f.path)}>↶</button>
-                </div>
-              );
-            })}
-          </div>
+          {fileList(true)}
           <Btn kind="primary" className="w-full py-1.5" disabled={!canCommit} onClick={() => void submit()}>
             {busy === "commit" ? "Enregistrement…" : `Enregistrer la version (${selected.length})`}
           </Btn>

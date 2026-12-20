@@ -3,6 +3,7 @@
 // comme toujours, par « Accepter » / « Refuser ».
 import { useEffect } from "react";
 import { SELECTION_ACTIONS, selectionQuestion, type SelectionAction } from "../lib/ai";
+import { openSuggest } from "./Suggestions";
 import { useStore } from "../store";
 import { t } from "../i18n";
 
@@ -27,10 +28,11 @@ export function AiMenu() {
   };
   const item = "block w-full rounded px-2 py-1 text-left text-[12px] hover:bg-line";
   return (
-    <div data-aimenu className="fixed z-[70] w-60 rounded border border-line bg-raise p-1 shadow-xl" style={{ left: Math.min(m.x, window.innerWidth - 250), top: Math.min(m.y + 6, window.innerHeight - 280) }}>
+    <div data-aimenu className="fixed z-[70] w-60 rounded border border-line bg-raise p-1 shadow-xl" style={{ left: Math.min(m.x, window.innerWidth - 250), top: Math.min(m.y + 6, window.innerHeight - 310) }}>
       <div className="px-2 py-1 text-[11px] text-dim">{t("✨ Demander à l'IA (lignes {a}–{b})", { a: m.line1, b: m.line2 })}</div>
       {SELECTION_ACTIONS.map(([a, label]) => <button key={a} className={item} onClick={() => void run(a)}>{label}</button>)}
       <div className="my-1 border-t border-line" />
+      <button className={item} onClick={() => { closeAiMenu(); openSuggest(m.root); }}>✎ Proposer une correction…</button>
       <button className={item} onClick={() => { void navigator.clipboard.writeText(m.text); closeAiMenu(); }}>Copier</button>
     </div>
   );

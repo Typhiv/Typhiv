@@ -34,6 +34,8 @@ pub const PITFALLS: &[Pitfall] = &[
     bad("#if true && false [a]", "#if true and false [a]", "and, or, not (pas && || !) ; none (pas null) ; else if (pas elif)"),
     bad("#counter(page).get()", "#context counter(page).get().first()", "compteurs, numéros de page et tailles mesurées se lisent dans un bloc context"),
     bad("#locate(loc => [page #loc.page()])", "#context [page #here().page()]", "locate(loc => …) et style(…) n'existent plus : context"),
+    bad("#if 5 % 2 == 1 [impair]", "#if calc.odd(5) [impair]", "pas de % : calc.odd, calc.even, calc.rem(a, b)"),
+    bad("#if calc.even(here().page()) { page[] }\nSuite", "#pagebreak(to: \"odd\", weak: true)\nSuite", "commencer sur une page impaire (droite) : Typst ajoute seul la page blanche, seulement si besoin"),
 ];
 
 pub struct Chapter {
@@ -137,11 +139,15 @@ qu'avec `#show figure: set block(breakable: true)`.",
         rules: "- `#set page(…)` au milieu du document commence une nouvelle page : le mettre en haut du fichier principal.\n\
 - Numéro de page : `numbering: \"1\"` ; « 2 / 10 » : `numbering: \"1 / 1\"`. En-tête variable : `header: context …`.\n\
 - Pousser à droite : `#h(1fr)` ; en bas : `#v(1fr)`. Centrer : #align(center)[…]. Poser sans décaler le texte : #place(top + right)[…].\n\
-- Garder ensemble : `block(breakable: false)[…]`. Saut de page seulement si utile : `#pagebreak(weak: true)`.",
+- Garder ensemble : `block(breakable: false)[…]`. Saut de page seulement si utile : `#pagebreak(weak: true)`.\n\
+- Chapitre ou section toujours sur une page impaire (ou paire) : pagebreak(to: \"odd\", weak: true) (ou \"even\") juste AVANT, dans la fonction ou la règle #show qui l'affiche. La page blanche n'est ajoutée que si besoin : ne jamais tester le numéro de page, ni ajouter page[].\n\
+- Cette page blanche garde l'en-tête et le numéro de page ; pour la laisser vide : set page(header: none, footer: none, foreground: none, background: none) dans le même bloc { } que le saut.",
         examples: &[
             "#set page(paper: \"a4\", margin: (x: 2.5cm, y: 2cm), numbering: \"1 / 1\", header: [Mon rapport #h(1fr) 2026])\n#set par(justify: true, leading: 0.7em)\n#set text(lang: \"fr\", size: 11pt)\nTexte.",
             "#set page(header: context {\n  if here().page() > 1 [Rapport #h(1fr) page #counter(page).display()]\n})\nPage 1\n#pagebreak()\nPage 2",
             "#align(center)[\n  #text(size: 20pt, weight: \"bold\")[Titre]\n  #v(0.5em)\n  Auteur\n]\n#columns(2, gutter: 1cm)[Première colonne. #colbreak() Seconde colonne.]",
+            "#let section(titre) = {\n  {\n    set page(header: none, footer: none)\n    pagebreak(to: \"odd\", weak: true)\n  }\n  page(columns: 1)[#align(center + horizon, text(size: 30pt, titre))]\n}\n#set page(numbering: \"1\")\nCouverture\n#section[Chants de marche]\nPremier chant.",
+            "#show heading.where(level: 1): it => {\n  pagebreak(to: \"odd\", weak: true)\n  it\n}\n= Un\nTexte.\n= Deux",
         ],
     },
     Chapter {

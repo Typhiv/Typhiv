@@ -27,6 +27,7 @@ import { slashCompletions } from "../lib/slash-menu";
 import { looksLikeTable, parseTsv } from "../lib/table-builder";
 import { fnTip, labelAt, projectFns, wordAt, callParenAfter } from "../lib/fn-hover";
 import { toggleMark } from "../lib/marks";
+import { passageAt } from "../lib/suggestions";
 import { lineErrors, setLineErrors } from "../lib/inline-error";
 import { api } from "../api";
 import { signatureHelp, sigDom } from "../lib/signature-help";
@@ -335,6 +336,10 @@ export function Editor({ root, path }: { root: string; path: string }) {
         if (!v || !s || s.empty) return null;
         const { doc } = v.state;
         return { text: doc.sliceString(s.from, s.to), line1: doc.lineAt(s.from).number, line2: doc.lineAt(s.to).number };
+      },
+      passage() {
+        const s = v.state.selection.main;
+        return passageAt(v.state.doc.toString(), s.from, s.to);
       },
       cursor() {
         const pos = v.state.selection.main.from; // sélection : son début ; sinon le curseur

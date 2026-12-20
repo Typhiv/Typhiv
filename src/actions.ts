@@ -13,6 +13,8 @@
 //   github     comptes GitHub
 //   claims     réservations « ✋ je travaille sur ce fichier »
 //   mentions   commentaires qui vous visent (« // @vous : … ») annoncés dans la cloche
+//   suggestions relecture : corrections proposées par un collègue
+//   ai-remarks relecture de tout le document par l'IA
 //   relocate   renommer un projet partout (ordinateur et GitHub), déplacer son dossier
 //   team-admin administrateur d'une équipe : membres, sous-équipes, projets confiés
 //   pinned     dossiers épinglés (en tête de la page d’accueil)
@@ -37,6 +39,8 @@ export * from "./actions/team-templates";
 export * from "./actions/relocate";
 export * from "./actions/pinned";
 export * from "./actions/mentions";
+export * from "./actions/suggestions";
+export * from "./actions/ai-remarks";
 export * from "./actions/snippets";
 export * from "./actions/editing";
 export * from "./actions/windows";

@@ -139,7 +139,7 @@ pub fn run() {
             cmd_document::hover_info, cmd_document::rename_symbol, cmd_document::signature_help, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
             // outils d'écriture : orthographe, grammaire, bibliographie, commentaires, vérifications, sauvegardes
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,
-            cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,
+            cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::suggestions_list, cmd_document::suggestion_save, cmd_document::suggestion_delete, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,
             cmd_document::backup_now, cmd_document::backup_list, cmd_document::backup_restore,
             // Git
             cmd_git::git_status, cmd_git::git_init, cmd_git::git_stage, cmd_git::git_stage_all, cmd_git::git_repair_push, cmd_git::git_unstage, cmd_git::git_discard, cmd_git::git_commit, cmd_git::git_log, cmd_git::git_diff,
@@ -159,7 +159,7 @@ pub fn run() {
             cmd_team::team_templates, cmd_team::team_templates_refresh, cmd_team::team_template_save, cmd_team::team_template_remove, cmd_team::team_templates_manager, cmd_team::team_template_copy, cmd_team::team_topic_new, cmd_team::team_messages, cmd_team::team_reply, cmd_team::team_topic_open,
             // assistant IA (facultatif, désactivé par défaut)
             cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_save_pasted, cmd_ai::ai_stop,
-            cmd_ai::ai_files_left, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
+            cmd_ai::ai_files_left, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::ai_web_search, cmd_ai::ai_web_read, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au lancement de Typhiv")

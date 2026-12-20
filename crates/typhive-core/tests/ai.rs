@@ -986,3 +986,19 @@ fn a_cut_answer_is_marked_for_every_service() {
         assert!(parse_reply(k, &v).unwrap_err().to_string().contains("coupée avant son premier mot"), "{k:?}");
     }
 }
+
+// ───────────── relecture de tout le document ─────────────
+
+#[test]
+fn the_review_asks_only_about_meaning_and_sends_nothing_of_the_project_but_the_instructions() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("main.typ"), "= Texte secret\n").unwrap();
+    std::fs::write(d.path().join("consignes-ia.md"), "- Le lecteur est un élève.\n").unwrap();
+    let s = typhive_core::ai::build_review_system(Some(d.path()), "fr", &HashMap::new());
+    for want in ["incompréhensible", "hors contexte", "logique", "contradiction", "JAMAIS : orthographe", "EXTRAIT :", "RESUME :", "Le lecteur est un élève.", "en français"] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+    assert!(!s.contains("secret"), "le texte est dans la question, choisi par l'interface");
+    let de = typhive_core::ai::build_review_system(None, "de", &HashMap::new());
+    assert!(de.contains("auf Deutsch") && de.contains("REMARQUE\n"), "{de}");
+}

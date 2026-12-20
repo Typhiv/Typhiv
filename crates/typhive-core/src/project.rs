@@ -90,7 +90,12 @@ pub fn list_tree(root: &Path) -> Result<Vec<Entry>> {
         !(e.depth() == 1 && IGNORED.contains(&name.as_ref()))
     });
     for e in walker {
-        let e = e.map_err(|e| Error::msg(e.to_string()))?;
+        let e = match e {
+            Ok(e) => e,
+            // Un seul dossier illisible (droits, effacé pendant la lecture) ne doit pas cacher tous les autres.
+            Err(e) if e.depth() > 0 => continue,
+            Err(e) => return Err(Error::msg(e.to_string())),
+        };
         let path = to_rel(root, e.path());
         let is_dir = e.file_type().is_dir();
         out.push(Entry {
@@ -101,6 +106,20 @@ pub fn list_tree(root: &Path) -> Result<Vec<Entry>> {
         });
     }
     // Dossiers d'abord à chaque niveau n'est pas nécessaire : le frontend construit l'arbre.
+    Ok(out)
+}
+
+/// Éléments de `build/` montrés au plus : ce dossier peut être celui d'un autre outil, avec des milliers de fichiers.
+const BUILD_SHOWN: usize = 500;
+
+/// Liste du panneau Fichiers : le projet, et le dossier `build/` où vont les PDF exportés (le reste de Typhiv l'ignore :
+/// recherche, IA, archives, fichier principal).
+pub fn list_shown(root: &Path) -> Result<Vec<Entry>> {
+    let mut out = list_tree(root)?;
+    for e in WalkDir::new(root.join("build")).sort_by_file_name().into_iter().flatten().take(BUILD_SHOWN) {
+        let (path, is_dir) = (to_rel(root, e.path()), e.file_type().is_dir());
+        out.push(Entry { kind: if is_dir { "dir" } else { kind_of(&path) }, size: if is_dir { 0 } else { e.metadata().map(|m| m.len()).unwrap_or(0) }, path, is_dir });
+    }
     Ok(out)
 }
 
@@ -404,6 +423,7 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
             save_config(root, &ProjectConfig { main: Some(m), ..cfg })?;
         }
     }
+    crate::suggestions::moved(root, old, new);
     let mut changed = vec![];
     for e in list_tree(root)? {
         if e.is_dir || e.kind != "typst" {
@@ -1019,6 +1039,51 @@ mod tests {
         assert!(t.iter().all(|e| !e.path.starts_with(".git")));
         assert_eq!(t.iter().find(|e| e.path == "assets/schema.png").unwrap().kind, "image");
         assert_eq!(t.iter().find(|e| e.path == "main.typ").unwrap().kind, "typst");
+    }
+
+    #[test]
+    fn a_folder_made_elsewhere_is_listed_even_empty_and_a_missing_project_is_an_error() {
+        let d = tmp();
+        std::fs::create_dir_all(d.path().join("nouveau/vide")).unwrap();
+        let t = list_tree(d.path()).unwrap();
+        for p in ["nouveau", "nouveau/vide"] {
+            assert!(t.iter().any(|e| e.path == p && e.is_dir), "{p}");
+        }
+        // Projet disparu (clé USB retirée) : une erreur, jamais une liste vide.
+        assert!(list_tree(&d.path().join("absent")).is_err());
+    }
+
+    #[test]
+    fn the_files_panel_shows_exported_pdfs_and_nothing_else_uses_them() {
+        let d = tmp();
+        assert!(list_shown(d.path()).unwrap().iter().all(|e| !e.path.starts_with("build")), "pas encore d'export");
+        std::fs::create_dir_all(d.path().join("build/images")).unwrap();
+        std::fs::write(d.path().join("build/main.pdf"), "12345").unwrap();
+        std::fs::write(d.path().join("build/images/p1.png"), "x").unwrap();
+        let shown = list_shown(d.path()).unwrap();
+        let find = |p: &str| shown.iter().find(|e| e.path == p).unwrap_or_else(|| panic!("{p}"));
+        assert!(find("build").is_dir && find("build/images").is_dir);
+        assert_eq!((find("build/main.pdf").kind, find("build/main.pdf").size), ("pdf", 5));
+        assert_eq!(find("build/images/p1.png").kind, "image");
+        assert!(list_tree(d.path()).unwrap().iter().all(|e| !e.path.starts_with("build")));
+        assert!(shown.iter().all(|e| !e.path.starts_with(".git")));
+        for i in 0..700 {
+            std::fs::write(d.path().join(format!("build/{i}.o")), "").unwrap();
+        }
+        assert_eq!(list_shown(d.path()).unwrap().iter().filter(|e| e.path.starts_with("build")).count(), BUILD_SHOWN);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn one_unreadable_folder_does_not_hide_the_others() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tmp();
+        let shut = d.path().join("ferme");
+        std::fs::create_dir_all(shut.join("x")).unwrap();
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let t = list_tree(d.path());
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(t.unwrap().iter().any(|e| e.path == "main.typ"));
     }
 
     #[test]

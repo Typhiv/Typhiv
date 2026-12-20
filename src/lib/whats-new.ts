@@ -6,6 +6,15 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.2", items: [
+    "Relecture par l'IA (facultative) : dans le panneau Commentaires, elle lit tout le document et signale les phrases incompréhensibles, les passages hors contexte, les soucis de logique et les contradictions. Vous décidez pour chaque remarque.",
+    "Relecture entre collègues : proposez une correction sans toucher au texte de l'auteur. Elle part avec votre prochaine version, et il l'accepte ou la refuse. Tout le monde doit avoir la 0.5.2.",
+    "Assistant IA : il peut consulter la documentation de Typst sur internet. Pour tout autre site, il demande votre accord (réglable).",
+    "Couleur d'un projet : cinq couleurs classiques, ou celle que vous voulez avec « Autre ».",
+    "Un fichier ou un dossier créé en dehors de Typhiv apparaît tout seul dans le projet, et le dossier « build » est maintenant visible.",
+    "Fermer un projet ou l'application ferme aussi sa fenêtre d'aperçu séparée.",
+    "Git : la longue liste des fichiers modifiés se replie aussi en mode Simple.",
+  ] },
   { version: "0.5.1", items: [
     "Accueil : « Mes projets » a le même cadre que « Épinglés », « Équipes » et les modèles.",
     "En anglais et en allemand, deux textes d'aide restés en français sont traduits (description d'une version, code d'un snippet).",

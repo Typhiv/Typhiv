@@ -12,6 +12,8 @@ export interface EditorHandle {
   inMath(): boolean;
   /** Passage sélectionné (null : rien de sélectionné). */
   selection(): { text: string; line1: number; line2: number } | null;
+  /** Passage à corriger : la sélection, sinon le paragraphe du curseur (null : rien d'écrit là). */
+  passage(): import("./suggestions").Passage | null;
   cursor(): { line: number; column: number };
   /** Surligne toutes les occurrences d'un texte (`null` pour effacer). */
   highlight(query: string | null, caseSensitive?: boolean): void;

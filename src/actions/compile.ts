@@ -12,6 +12,7 @@ import { dirtyPaths, getProject, toast, updateProject, useStore, type CompileMod
 import { guard, setPref } from "./base";
 import { saveAll, openFile } from "./files";
 import { loadRefs } from "./editing";
+import { refreshTree } from "./projects";
 
 // ───────────────────────── compilation ─────────────────────────
 
@@ -251,6 +252,7 @@ export async function exportDoc(root: string, format: ExportFormat, where: "ask"
     return;
   }
   const what = format === "pdf" ? "PDF enregistré" : format === "pdfa" ? "PDF/A enregistré" : files.length > 1 ? `${files.length} images ${format.toUpperCase()} enregistrées` : `Image ${format.toUpperCase()} enregistrée`;
+  void refreshTree(root, true); // exporté dans le projet : il apparaît tout de suite dans les fichiers
   toast("success", what, { label: "Afficher", run: () => void revealItemInDir(files[0] ?? target) });
   await setPref(EXPORT_PREF, rememberExport(useStore.getState().settings.prefs, root, { format, dest: target, ppi }));
 }

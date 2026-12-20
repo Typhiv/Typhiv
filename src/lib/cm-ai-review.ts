@@ -4,7 +4,7 @@ import { Facet, StateEffect, StateField, type EditorState, type Extension } from
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { t } from "../i18n";
 
-export interface Proposal { key: string; from: number; to: number; insert: string }
+export interface Proposal { key: string; from: number; to: number; insert: string; /** Correction d'un collègue : qui la propose, et pourquoi. */ by?: string }
 
 /** Remplace toutes les propositions affichées. */
 export const setProposals = StateEffect.define<Proposal[]>();
@@ -38,11 +38,17 @@ export const proposalField = StateField.define<Proposal[]>({
 
 class AddWidget extends WidgetType {
   constructor(readonly p: Proposal) { super(); }
-  eq(o: AddWidget) { return o.p.key === this.p.key && o.p.insert === this.p.insert && o.p.from === this.p.from && o.p.to === this.p.to; }
+  eq(o: AddWidget) { return o.p.key === this.p.key && o.p.insert === this.p.insert && o.p.by === this.p.by && o.p.from === this.p.from && o.p.to === this.p.to; }
   toDOM(view: EditorView) {
     const box = document.createElement("div");
     box.className = "cm-ai-add";
     box.setAttribute("data-no-i18n", "");
+    if (this.p.by) {
+      const who = document.createElement("div");
+      who.className = "cm-ai-note";
+      who.textContent = this.p.by.startsWith("✨") ? this.p.by : `✎ ${this.p.by}`;
+      box.appendChild(who);
+    }
     if (this.p.insert) {
       const pre = document.createElement("pre");
       pre.textContent = this.p.insert;
