@@ -127,7 +127,7 @@ pub fn run() {
             cmd_app::file_dialog, cmd_app::read_external_text, cmd_app::write_external_text,
             // projets et fichiers
             cmd_projects::create_project, cmd_projects::project_cards, cmd_projects::open_project, cmd_projects::list_tree, cmd_projects::read_text, cmd_projects::read_blob, cmd_projects::write_text, cmd_projects::create_file, cmd_projects::create_dir,
-            cmd_projects::delete_entry, cmd_projects::trash_lists, cmd_projects::trash_restore, cmd_projects::trash_purge, cmd_projects::open_in_system, cmd_projects::rename_entry, cmd_projects::replace_file, cmd_projects::import_paths, cmd_projects::get_main_file, cmd_projects::set_main_file,
+            cmd_projects::delete_entry, cmd_projects::trash_project, cmd_projects::trash_lists, cmd_projects::trash_restore, cmd_projects::trash_purge, cmd_projects::open_in_system, cmd_projects::rename_entry, cmd_projects::replace_file, cmd_projects::import_paths, cmd_projects::get_main_file, cmd_projects::set_main_file,
             cmd_projects::search_project, cmd_projects::replace_project, cmd_projects::project_duplicate, cmd_projects::project_relocate, cmd_projects::project_rename_right, cmd_projects::project_template_get, cmd_projects::project_template_set,
             cmd_document::save_pasted_image, cmd_projects::zip_export, cmd_projects::zip_import,
             // modèles (personnels, dépôts GitHub, catalogue Typst Universe)
@@ -135,7 +135,7 @@ pub fn run() {
             cmd_projects::template_duplicate, cmd_projects::template_preview, cmd_projects::template_path, cmd_projects::template_touch,
             cmd_projects::universe_list, cmd_projects::universe_refresh, cmd_projects::universe_thumb,
             // compilation, aperçu, export
-            cmd_document::compile, cmd_document::check_compile, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
+            cmd_document::compile, cmd_document::slides_helper, cmd_document::annotations_read, cmd_document::annotations_write, cmd_document::annotation_preview, cmd_document::check_compile, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
             cmd_document::hover_info, cmd_document::rename_symbol, cmd_document::signature_help, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
             // outils d'écriture : orthographe, grammaire, bibliographie, commentaires, vérifications, sauvegardes
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,

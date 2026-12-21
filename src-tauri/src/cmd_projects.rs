@@ -241,6 +241,14 @@ pub async fn delete_entry(root_path: String, rel: String, permanent: bool) -> Re
     .await
 }
 
+/// « Supprimer le dossier… » (accueil) : tout le dossier du projet à la corbeille de l'ordinateur, jamais effacé
+/// définitivement. Refuse un disque, le dossier personnel, Bureau, Documents… et un dossier sans fichier Typst (`recycle::project_folder`).
+/// Le projet doit être fermé avant (fait par l'interface).
+#[tauri::command]
+pub async fn trash_project(folder: String) -> Result<()> {
+    blocking(move || typhive_core::recycle::delete_project(&root(&folder))).await
+}
+
 /// Fichiers supprimés de ces projets (une liste par projet) et encore dans la corbeille de l'ordinateur.
 #[tauri::command]
 pub async fn trash_lists(roots: Vec<String>) -> Result<Vec<Vec<typhive_core::recycle::Trashed>>> {

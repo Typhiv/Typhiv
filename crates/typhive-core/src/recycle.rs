@@ -19,6 +19,54 @@ pub fn delete(path: &Path) -> std::result::Result<(), String> {
     trash::delete(path).map_err(|e| e.to_string())
 }
 
+/// Dossiers personnels que l'on ne met jamais à la corbeille d'un coup, même s'ils contiennent un projet.
+const PERSONAL: &[&str] = &["Desktop", "Bureau", "Documents", "Downloads", "Téléchargements", "Pictures", "Images", "Music", "Musique", "Videos", "Vidéos", "OneDrive", "Dropbox", "Library", "AppData"];
+
+/// Dossier de l'utilisateur (`C:\Users\nom`, `/home/nom`).
+pub fn home() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).filter(|p| !p.as_os_str().is_empty())
+}
+
+/// Vérifie qu'un dossier de projet peut partir à la corbeille d'un coup (« Supprimer le dossier… » de l'accueil).
+/// Refusé : ce qui n'est pas un dossier, la racine d'un disque, le dossier de l'utilisateur ou un dossier qui le contient,
+/// ses dossiers personnels (Bureau, Documents…), et tout dossier qui n'a pas l'air d'un projet (aucun fichier .typ ni .git).
+pub fn project_folder(path: &Path, home: Option<&Path>) -> std::result::Result<PathBuf, String> {
+    let shown = path.display();
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(format!("« {shown} » n'est pas un dossier de cet ordinateur."));
+    }
+    let p = parts(path);
+    // « C:\ » (Windows) ou « / », « /home » (Mac, Linux) : un disque ou un dossier du système.
+    if p.len() < 2 {
+        return Err(format!("« {shown} » est un disque ou un dossier du système : Typhiv ne le supprime pas."));
+    }
+    if let Some(h) = home {
+        let hp = parts(h);
+        let same = |a: &String, b: &String| if cfg!(windows) { a.to_lowercase() == b.to_lowercase() } else { a == b };
+        let starts = |long: &[String], short: &[String]| long.len() >= short.len() && short.iter().zip(long).all(|(a, b)| same(a, b));
+        if starts(&hp, &p) {
+            return Err(format!("« {shown} » contient votre dossier personnel : Typhiv ne le supprime pas."));
+        }
+        if p.len() == hp.len() + 1 && starts(&p, &hp) && PERSONAL.iter().any(|n| same(&n.to_string(), &p[hp.len()])) {
+            return Err(format!("« {shown} » est un de vos dossiers personnels : Typhiv ne le supprime pas."));
+        }
+    }
+    let looks = std::fs::read_dir(path).map_err(|e| e.to_string())?.flatten().any(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        n == ".git" || n == "typst.toml" || n.ends_with(".typ")
+    });
+    if !looks {
+        return Err(format!("« {shown} » ne ressemble pas à un projet Typst (aucun fichier .typ) : Typhiv ne le supprime pas. Vous pouvez le faire dans l'Explorateur."));
+    }
+    Ok(path.to_path_buf())
+}
+
+/// Met tout le dossier d'un projet à la corbeille de l'ordinateur (récupérable), après les vérifications de `project_folder`.
+pub fn delete_project(path: &Path) -> Result<()> {
+    let p = project_folder(path, home().as_deref()).map_err(Error::msg)?;
+    delete(&p).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur n'a pas accepté le dossier : {e}. Rien n'a été supprimé.")))
+}
+
 fn parts(p: &Path) -> Vec<String> {
     let s = p.to_string_lossy().replace('\\', "/");
     let s = s.strip_prefix("//?/").unwrap_or(&s);
@@ -125,3 +173,70 @@ mod os {
 }
 
 pub use os::{list, lists, purge, restore};
+
+#[cfg(test)]
+mod project_folder_tests {
+    use super::*;
+
+    fn project(dir: &Path) -> PathBuf {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("main.typ"), "= Bonjour").unwrap();
+        dir.to_path_buf()
+    }
+
+    #[test]
+    fn un_vrai_projet_est_accepte() {
+        let t = tempfile::tempdir().unwrap();
+        let p = project(&t.path().join("Mon projet"));
+        assert_eq!(project_folder(&p, None).unwrap(), p);
+        // aussi un projet sans .typ à la racine mais avec Git
+        let g = t.path().join("avec git");
+        std::fs::create_dir_all(g.join(".git")).unwrap();
+        assert!(project_folder(&g, None).is_ok());
+    }
+
+    #[test]
+    fn ni_fichier_ni_dossier_inconnu_ni_dossier_sans_typst() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("note.typ");
+        std::fs::write(&f, "x").unwrap();
+        assert!(project_folder(&f, None).is_err(), "un fichier");
+        assert!(project_folder(&t.path().join("absent"), None).is_err(), "un dossier qui n'existe pas");
+        assert!(project_folder(Path::new("relatif"), None).is_err(), "un chemin relatif");
+        let photos = t.path().join("photos");
+        std::fs::create_dir_all(&photos).unwrap();
+        std::fs::write(photos.join("a.jpg"), "x").unwrap();
+        let e = project_folder(&photos, None).unwrap_err();
+        assert!(e.contains("ne ressemble pas"), "{e}");
+    }
+
+    #[test]
+    fn jamais_le_dossier_personnel_ni_ce_qui_le_contient_ni_le_bureau() {
+        let t = tempfile::tempdir().unwrap();
+        let home = project(&t.path().join("Users").join("amel"));
+        let users = t.path().join("Users");
+        let desk = project(&home.join("Desktop"));
+        let docs = project(&home.join("documents")); // écrit autrement
+        let inner = project(&desk.join("Thèse"));
+        for bad in [&home, &users, &desk] {
+            let e = project_folder(bad, Some(&home)).unwrap_err();
+            assert!(e.contains("personnel"), "{bad:?} : {e}");
+        }
+        assert_eq!(project_folder(&docs, Some(&home)).is_err(), cfg!(windows), "Documents en minuscules : refusé sous Windows");
+        assert!(project_folder(&inner, Some(&home)).is_ok(), "un projet sur le Bureau, lui, peut partir");
+        std::fs::write(users.join("x.typ"), "").unwrap();
+        assert!(project_folder(&users, Some(&home)).is_err());
+    }
+
+    #[test]
+    fn jamais_un_disque_entier() {
+        #[cfg(windows)]
+        let root = PathBuf::from(format!("{}\\", std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())));
+        #[cfg(not(windows))]
+        let root = PathBuf::from("/");
+        let e = project_folder(&root, None).unwrap_err();
+        assert!(e.contains("disque") || e.contains("ne ressemble pas"), "{e}");
+        #[cfg(not(windows))]
+        assert!(project_folder(Path::new("/tmp"), None).is_err());
+    }
+}

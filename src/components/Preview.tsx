@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { ensurePage, followJump, setNear } from "../actions";
+import { ensurePage, followJump, setLayerHidden, setNear, useLayerHidden } from "../actions";
 import { previews } from "../lib/bridge";
 import { useStore, type Project } from "../store";
 import { Loupe, useLoupe } from "./Loupe";
 import { cx } from "./ui";
 import { keepUnder, scalePreviewZoom, zoomKey } from "../lib/zoom";
 import { duration } from "../lib/duration";
+import { useCalmBusy } from "../lib/calm-busy";
 import { attachPinch } from "../lib/pinch";
 
 /** Demande le dessin de la page quand elle approche de l'écran, et signale quand elle s'en éloigne (pour libérer la mémoire). */
@@ -114,6 +115,10 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const [flash, setFlash] = useState<{ page: number; x: number; y: number; key: number } | null>(null);
   const hits = useStore((s) => s.previewHits);
   const { pages, diagnostics, ok, done, busy } = project.compile;
+  const calm = useCalmBusy(busy);
+  // Bouton « Calque » : seulement si le projet a un calque d’annotations gardé.
+  const hasLayer = project.tree.some((e) => e.path === "annotations.typ");
+  const layerHidden = useLayerHidden((s) => !!s[project.root]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -179,13 +184,18 @@ export function Preview({ root, project }: { root: string; project: Project }) {
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--preview-bg)]">
       {loupe.view && <Loupe view={loupe.view} />}
       <div className="flex items-center justify-between border-b border-line bg-pane px-3 py-1.5 text-[12px]">
-        <span className="text-dim">Aperçu · {pages.length} page{pages.length > 1 ? "s" : ""} · clic : code · appui long : loupe</span>
-        <span className="flex items-center gap-2">
+        <span className="min-w-0 truncate text-dim">Aperçu · {pages.length} page{pages.length > 1 ? "s" : ""} · clic : code · appui long : loupe</span>
+        <span className="flex shrink-0 items-center gap-2">
+          {hasLayer && (
+            <button className={cx("whitespace-nowrap rounded px-1.5 py-0.5 text-[11px]", layerHidden ? "text-dim hover:text-fg" : "bg-acc/15 text-acc")} data-testid="layer-toggle" aria-pressed={!layerHidden}
+              title={layerHidden ? "Montrer le calque d’annotations dans l’aperçu" : "Cacher le calque d’annotations dans l’aperçu (il reste dans le projet et dans le PDF exporté)"}
+              onClick={() => setLayerHidden(project.root, !layerHidden)}>{layerHidden ? "✏️ Calque caché" : "✏️ Calque"}</button>
+          )}
           <button className="text-dim hover:text-fg" onClick={() => setZoom(Math.max(40, Math.round(zoom) - 10))} aria-label="Dézoomer">−</button>
-          <button className="w-10 text-center text-[11px] text-dim hover:text-fg" onClick={() => setZoom(100)} title="Ajuster à la largeur. Pour zoomer : souris sur l'aperçu puis Ctrl + « + » / Ctrl + « - » (Ctrl + 0 : taille normale), ou Ctrl + molette">{Math.round(zoom)}%</button>
+          <button className="w-10 text-center text-[11px] tabular-nums text-dim hover:text-fg" onClick={() => setZoom(100)} title="Ajuster à la largeur. Pour zoomer : souris sur l'aperçu puis Ctrl + « + » / Ctrl + « - » (Ctrl + 0 : taille normale), ou Ctrl + molette">{Math.round(zoom)}%</button>
           <button className="text-dim hover:text-fg" onClick={() => setZoom(Math.min(250, Math.round(zoom) + 10))} aria-label="Zoomer">+</button>
-          <span className={cx(errors.length ? "text-bad" : busy ? "text-warn" : "text-ok")}>
-            {errors.length ? `✕ ${errors.length} erreur${errors.length > 1 ? "s" : ""}` : busy ? "Compilation…" : done ? `✓ ${duration(project.compile.waited)}` : ""}
+          <span className={cx("inline-block w-28 truncate whitespace-nowrap text-right tabular-nums", errors.length ? "text-bad" : calm ? "text-warn" : "text-ok")}>
+            {errors.length ? `✕ ${errors.length} erreur${errors.length > 1 ? "s" : ""}` : calm ? "Compilation…" : done ? `✓ ${duration(project.compile.waited)}` : ""}
           </span>
         </span>
       </div>

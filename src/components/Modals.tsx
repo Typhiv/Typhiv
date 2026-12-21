@@ -14,6 +14,7 @@ import { repoNameFrom } from "../lib/team";
 import { api, errMsg, type DeviceCode, type ExtraAccess, type LoginEvent, type Repo, type TemplateInfo } from "../api";
 import { renderMarkdown } from "../lib/markdown";
 import { toast, useStore } from "../store";
+import { typedMatches } from "../lib/delete-project";
 import { Btn, Field, cx, timeAgo } from "./ui";
 import { isUniId, prettyName, uniId } from "../lib/universe";
 import { PasteImageModal } from "./PasteImageModal";
@@ -55,7 +56,7 @@ export function Modals() {
   if (!modal) return null;
   switch (modal.type) {
     case "prompt": return <PromptModal m={modal} />;
-    case "confirm": return <ConfirmModal m={modal} />;
+    case "confirm": return <ConfirmModal key={modal.title + (modal.typed ?? "")} m={modal} />;
     case "choice": return <ChoiceModal m={modal} />;
     case "pick-file": return <PickFileModal m={modal} />;
     case "login": return <LoginModal extra={modal.extra} thenDelete={modal.thenDelete} />;
@@ -106,12 +107,20 @@ function PromptModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore.
   );
 }
 
-function ConfirmModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore.getState>["modal"]>, { type: "confirm" }> }) {
+export function ConfirmModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStore.getState>["modal"]>, { type: "confirm" }> }) {
   const done = (r: boolean) => { close(); m.resolve(r); };
+  const [typed, setTyped] = useState("");
+  const ready = typedMatches(m.typed, typed);
   return (
     <Dialog title={m.title} onClose={() => done(false)}>
       <p className="mb-4 whitespace-pre-line text-dim">{m.message}</p>
-      <div className="flex justify-end gap-2"><Btn kind="ghost" onClick={() => done(false)}>{m.cancel ?? "Annuler"}</Btn><Btn autoFocus kind={m.danger ? "danger" : "primary"} onClick={() => done(true)}>{m.confirm}</Btn></div>
+      {m.typed !== undefined && (
+        <form onSubmit={(e) => { e.preventDefault(); if (ready) done(true); }} className="mb-4">
+          <label className="mb-1 block text-[12px] text-dim">{t("Pour confirmer, recopiez « {name} » :", { name: m.typed })}</label>
+          <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} className="w-full px-2 py-1.5" aria-label="Nom à recopier" spellCheck={false} autoComplete="off" data-no-i18n />
+        </form>
+      )}
+      <div className="flex justify-end gap-2"><Btn kind="ghost" onClick={() => done(false)}>{m.cancel ?? "Annuler"}</Btn><Btn autoFocus={m.typed === undefined} disabled={!ready} kind={m.danger ? "danger" : "primary"} onClick={() => done(true)}>{m.confirm}</Btn></div>
     </Dialog>
   );
 }
@@ -480,7 +489,7 @@ function CompareModal({ root, a, b: b0 }: { root: string; a: string; b: string }
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [cur, setCur] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
-  const label = (h: string) => { const c = log.find((x) => x.hash === h); return c ? `${c.subject} (${timeAgo(c.date)})` : "Version actuelle (avec vos modifications en cours)"; };
+  const label = (h: string) => { const c = log.find((x) => x.hash === h); return c ? `${c.subject} (${timeAgo(c.date)})` : t("Version actuelle (avec vos modifications en cours)"); };
   useEffect(() => {
     setFiles(null); setSel(null);
     api.gitChangedBetween(root, a, b).then((f) => { setFiles(f); setSel(f[0]?.path ?? null); }).catch(() => setFiles([]));
@@ -509,7 +518,7 @@ function CompareModal({ root, a, b: b0 }: { root: string; a: string; b: string }
         <div><span className="text-dim">Avant : </span><span data-no-i18n>{label(a)}</span></div>
         <div className="flex items-center gap-1"><span className="shrink-0 text-dim">Après : </span>
           <select value={b} onChange={(e) => setB(e.target.value)} className="min-w-0 flex-1 px-1 py-0.5" data-no-i18n>
-            <option value="">Version actuelle (avec vos modifications en cours)</option>
+            <option value="">{t("Version actuelle (avec vos modifications en cours)")}</option>
             {log.filter((c) => c.hash !== a).map((c) => <option key={c.hash} value={c.hash}>{c.subject} ({timeAgo(c.date)})</option>)}
           </select></div>
       </div>

@@ -59,7 +59,8 @@ export interface AiStepRequest {
   deep?: boolean;
 }
 
-export interface PageOut { index: number; width: number; height: number; hash: string }
+/** `notes` : notes du présentateur de la page ; `group` : même numéro pour les étapes d'une même diapositive (voir slides.rs). */
+export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number }
 export interface Diag {
   severity: "error" | "warning";
   file: string | null;
@@ -238,6 +239,8 @@ export const api = {
   createFile: (rootPath: string, rel: string, content: string) => c<void>("create_file", { rootPath, rel, content }),
   createDir: (rootPath: string, rel: string) => c<void>("create_dir", { rootPath, rel }),
   /** Fichiers supprimés de ce projet, encore dans la corbeille de l'ordinateur. */
+  /** Tout le dossier d’un projet (fermé) à la corbeille de l’ordinateur. */
+  trashProject: (folder: string) => c<void>("trash_project", { folder }),
   trashLists: (roots: string[]) => c<Trashed[][]>("trash_lists", { roots }),
   trashRestore: (rootPath: string, id: string) => c<string>("trash_restore", { rootPath, id }),
   trashPurge: (rootPath: string, ids: string[]) => c<number>("trash_purge", { rootPath, ids }),
@@ -257,6 +260,10 @@ export const api = {
   compile: (request: CompileRequest) => c<CompileOutput>("compile", { request }),
   /** Compilation d'essai (modifications de l'IA pas encore acceptées) : ne touche pas l'aperçu. */
   checkCompile: (request: CompileRequest) => c<CompileOutput>("check_compile", { request }),
+  slidesHelper: (rootPath: string) => c<boolean>("slides_helper", { rootPath }),
+  annotationsRead: (rootPath: string) => c<string | null>("annotations_read", { rootPath }),
+  annotationsWrite: (rootPath: string, json: string) => c<void>("annotations_write", { rootPath, json }),
+  annotationPreview: (rootPath: string, code: string, width?: number) => c<{ svg: string; width: number; height: number }>("annotation_preview", { rootPath, code, width: width ?? null }),
   renderPage: (rootPath: string, index: number, hash: string, widthPx: number) => c<RenderedPage | null>("render_page", { rootPath, index, hash, widthPx }),
   exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),

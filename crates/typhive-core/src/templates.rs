@@ -94,6 +94,7 @@ fn bundled() -> Vec<(TemplateInfo, Files)> {
         ]),
         mk("slides", "Présentation", "Diaporama 16:9 : diapositive de titre, plan, colonnes, image et conclusion.", &[
             ("main.typ", include_str!("../templates/slides/main.typ")),
+            ("diapo.typ", crate::slides::DIAPO_TYP),
             ("images/.gitkeep", ""),
         ]),
     ]

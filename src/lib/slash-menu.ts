@@ -25,6 +25,8 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "box", label: "Encadré", detail: "#rect[…]", keys: "encadré cadre boîte box", tpl: "#rect(inset: 8pt, radius: 4pt, stroke: 0.5pt)[${}]" },
   { id: "cols", label: "Deux colonnes", detail: "#columns(2)[…]", keys: "colonnes columns", tpl: "#columns(2)[\n  ${}\n  #colbreak()\n  \n]" },
   { id: "page", label: "Saut de page", detail: "#pagebreak()", keys: "saut page pagebreak", tpl: "#pagebreak()\n${}" },
+  { id: "notes", label: "Note du présentateur", detail: "#notes[…] : visible seulement par vous", keys: "note présentateur diapositive présentation speaker", tpl: "#notes[${}]" },
+  { id: "steps", label: "Apparition pas à pas", detail: "#pas-a-pas + #apparait(2)[…]", keys: "apparition étape animation pause diapositive présentation", tpl: "#pas-a-pas[\n  ${Premier point}\n\n  #apparait(2)[${Deuxième point}]\n]" },
   { id: "toc", label: "Table des matières", detail: "#outline()", keys: "table des matières sommaire outline", tpl: "#outline()\n${}" },
 ];
 
@@ -53,7 +55,7 @@ export function slashMatches(query: string, items: SlashItem[] = SLASH_ITEMS): S
   return items.filter((i) => `${flat(t(i.label))} ${flat(i.label)} ${flat(i.keys)}`.split(/[\s-]+/).some((w) => w.startsWith(q)));
 }
 
-/** Source de propositions pour l'éditeur. `open` : actions qui ouvrent une fenêtre (tableau, formule). */
+/** Source de propositions pour l'éditeur. `open` : actions qui ouvrent une fenêtre (tableau, formule), ou à faire après l'insertion (diapo.typ). */
 export function slashCompletions(on: () => boolean, open: Partial<Record<string, () => void>> = {}) {
   return (ctx: CompletionContext): CompletionResult | null => {
     if (!on()) return null;
@@ -64,7 +66,7 @@ export function slashCompletions(on: () => boolean, open: Partial<Record<string,
     const options = slashMatches(hit.query).map((i, n): Completion => ({
       label: "/" + t(i.label), detail: t(i.detail), type: "keyword", boost: -n,
       apply: i.tpl
-        ? (view, c, a, b) => snippet(i.tpl!)(view, c, a, b)
+        ? (view, c, a, b) => { snippet(i.tpl!)(view, c, a, b); open[i.id]?.(); }
         : (view, _c, a, b) => { view.dispatch({ changes: { from: a, to: b, insert: "" } }); open[i.id]?.(); },
     }));
     return options.length ? { from, options, filter: false } : null;

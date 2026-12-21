@@ -9,7 +9,9 @@ import { samePath } from "../lib/pinned";
 import { moveStorage, movedValue } from "../lib/relocate";
 import { repoNameFrom } from "../lib/team";
 import { basename, dirname } from "../lib/tree";
-import { askChoice, askText, dirtyPaths, getProject, toast, useStore } from "../store";
+import { askChoice, askConfirm, askText, dirtyPaths, getProject, toast, useStore } from "../store";
+import { folderName } from "../lib/delete-project";
+import { forgetProject } from "./pinned";
 import { guard, requireOnline, saveSettingsPatch } from "./base";
 import { saveAll } from "./files";
 import { closePane, openProjectAt } from "./projects";
@@ -99,4 +101,41 @@ export async function renameTeamProject(repo: TeamRepo) {
   if (!full) return;
   toast("success", t("Projet renommé sur GitHub : « {repo} ».", { repo: full }));
   await loadTeams(true);
+}
+
+/**
+ * « Supprimer le dossier… » (accueil) : après avoir recopié le nom du dossier, le projet est fermé s'il est ouvert, puis
+ * tout son dossier part à la corbeille de l'ordinateur (récupérable), et il quitte l'accueil. Rien ne change sur GitHub.
+ * Si la corbeille refuse, rien n'est supprimé (jamais d'effacement définitif ici).
+ */
+export async function deleteProject(root: string): Promise<boolean> {
+  const name = folderName(root);
+  const ok = await askConfirm({
+    title: t("Supprimer « {name} » ?", { name }),
+    message: t("Tout le dossier part à la corbeille de l'ordinateur :\n{path}\n\nVous pourrez le récupérer depuis la corbeille. La copie sur GitHub, s'il y en a une, n'est pas touchée ; les modifications pas encore envoyées ne seront plus que dans la corbeille.", { path: root }),
+    confirm: "Mettre à la corbeille",
+    danger: true,
+    typed: name,
+  });
+  if (!ok) return false;
+  const open = useStore.getState().panes.find((p) => samePath(p, root));
+  if (open) {
+    const saved = await saveAll(open);
+    const p = getProject(open);
+    if (!saved || (p && dirtyPaths(p).length)) {
+      toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été supprimé.");
+      return false;
+    }
+    closePane(useStore.getState().panes.indexOf(open));
+    await new Promise((r) => setTimeout(r, 300)); // le moteur lâche les fichiers du projet (Windows refuse sinon)
+  }
+  try {
+    await api.trashProject(root);
+  } catch (e) {
+    toast("error", errMsg(e), undefined, { sticky: true });
+    return false;
+  }
+  await forgetProject(root);
+  toast("success", t("« {name} » est dans la corbeille de l'ordinateur.", { name }));
+  return true;
 }

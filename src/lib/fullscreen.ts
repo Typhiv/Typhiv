@@ -12,12 +12,18 @@ export async function enterFullscreen(el: HTMLElement | null): Promise<void> {
     return;
   }
   await el?.requestFullscreen?.().catch(() => {});
+  // Échap sert dans la présentation (fermer la grille, poser le stylo) : sans ce verrou, le navigateur intégré s'en servait
+  // pour quitter le plein écran, et la présentation se fermait. Garder Échap appuyé quitte quand même le plein écran.
+  await keyboard()?.lock?.(["Escape"]).catch(() => {});
 }
+
+const keyboard = () => (typeof navigator === "undefined" ? undefined : (navigator as Navigator & { keyboard?: { lock?: (keys: string[]) => Promise<void>; unlock?: () => void } }).keyboard);
 
 export async function leaveFullscreen(): Promise<void> {
   if (windowFullscreen()) {
     if (isTauri()) await getCurrentWindow().setFullscreen(false).catch(() => {});
     return;
   }
+  keyboard()?.unlock?.();
   if (typeof document !== "undefined" && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
 }

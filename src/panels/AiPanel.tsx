@@ -982,7 +982,7 @@ function AiChatView({ project }: { project: Project }) {
       {/* Discussions : ouvrir, créer, supprimer */}
       <div className="mb-2 flex items-center gap-1">
         <button className="flex min-w-0 flex-1 items-center gap-1 rounded bg-raise px-2 py-1 text-left text-[12px] hover:bg-line" aria-expanded={list} onClick={() => setList(!list)} title="Voir toutes les discussions de ce projet">
-          <span className="min-w-0 flex-1 truncate" data-no-i18n>{chat?.title || "Nouvelle discussion"}</span><span className="shrink-0" data-chat-arrow>▾</span>
+          <span className="min-w-0 flex-1 truncate" data-no-i18n>{chat?.title || t("Nouvelle discussion")}</span><span className="shrink-0" data-chat-arrow>▾</span>
         </button>
         <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line disabled:opacity-40" title="Renommer cette discussion" aria-label="Renommer cette discussion" disabled={!chat} onClick={() => void rename()}>✎</button>
         <button className="rounded bg-raise px-2 py-1 text-[12px] hover:bg-line" title="Commencer une nouvelle discussion" aria-label="Nouvelle discussion" onClick={() => { update(newChat(loadChats(root))); setList(false); }}>＋</button>
@@ -994,7 +994,7 @@ function AiChatView({ project }: { project: Project }) {
           {data.chats.map((c) => (
             <div key={c.id} className={cx("flex items-center gap-1 px-2 py-1 text-[12px] hover:bg-raise", c.id === data.current && "bg-raise")}>
               <button className="min-w-0 flex-1 truncate text-left" onClick={() => { update({ ...loadChats(root), current: c.id }); setList(false); }}>
-                <span data-no-i18n>{c.title || "Nouvelle discussion"}</span>
+                <span data-no-i18n>{c.title || t("Nouvelle discussion")}</span>
               </button>
               {pending.has(c.id) && <span className="text-dim">…</span>}
               <button className="text-dim hover:text-bad" title="Supprimer cette discussion" aria-label="Supprimer cette discussion" onClick={() => update(deleteChat(loadChats(root), c.id))}>✕</button>
@@ -1059,7 +1059,7 @@ function AiChatView({ project }: { project: Project }) {
         {picking && scope === "picked" && <FilePicker root={root} project={project} picked={picked} onClose={() => setPicking(false)} />}
         <div className="rounded-lg border border-line bg-raise focus-within:border-acc">
         <textarea className="h-20 w-full resize-none border-0 bg-transparent p-2 text-[12px] outline-none" value={text}
-          placeholder={awaitingPaste ? "Collez ici la réponse de l'IA du site web…" : "Votre question… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"} onChange={(e) => setText(e.target.value)} onPaste={onPaste}
+          placeholder={awaitingPaste ? t("Collez ici la réponse de l'IA du site web…") : t("Votre question… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)")} onChange={(e) => setText(e.target.value)} onPaste={onPaste}
           onKeyDown={(e) => { if (sendsOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing })) { e.preventDefault(); void send(); } }} />
         {(files.length > 0 || cited.length > 0) && (
           <div className="flex flex-wrap items-center gap-1 px-2 pb-1 text-[11px]" data-attachments>

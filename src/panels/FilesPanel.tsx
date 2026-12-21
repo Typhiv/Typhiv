@@ -4,6 +4,7 @@ import { editors } from "../lib/bridge";
 import { isSpellOff, spellOffList } from "../lib/spell-scope";
 import { setSpellOff } from "../spell-actions";
 import { buildTree, filterTree, flatten } from "../lib/tree";
+import { t } from "../i18n";
 import { dirtyPaths, updateProject, useStore, type Project } from "../store";
 import { UnsavedDot, cx } from "../components/ui";
 import { FileIcon, FolderIcon, ImportGlyph, NewFileGlyph, NewFolderGlyph, ReloadGlyph } from "../components/FileIcons";
@@ -124,7 +125,7 @@ export function FilesPanel({ project }: { project: Project }) {
               <span className="min-w-0 flex-1 truncate text-[13px]" title={path} data-no-i18n>{name}</span>
               {(dir ? closed && dirty.some((f) => f.startsWith(path + "/")) : dirty.includes(path)) && <UnsavedDot />}
               {claim && (
-                <span title={`${claimWho(claim)} travaille sur ce fichier`} className={cx("max-w-[70px] shrink-0 truncate rounded px-1 text-[10px]", isMyClaim(claim) ? "bg-acc/20 text-acc" : "bg-warn/25 text-warn")} data-no-i18n>✋ {isMyClaim(claim) ? "moi" : claimWho(claim)}</span>
+                <span title={`${claimWho(claim)} travaille sur ce fichier`} className={cx("max-w-[70px] shrink-0 truncate rounded px-1 text-[10px]", isMyClaim(claim) ? "bg-acc/20 text-acc" : "bg-warn/25 text-warn")} data-no-i18n>✋ {isMyClaim(claim) ? t("moi") : claimWho(claim)}</span>
               )}
               {off && spellBtn}
               {pinned && pinBtn}

@@ -3,6 +3,7 @@ import { api, type DocHeading } from "../api";
 import { followJump } from "../actions";
 import { prettyHeading } from "../lib/heading-title";
 import { isTypst } from "../lib/tree";
+import { t } from "../i18n";
 import { type Project } from "../store";
 
 /** Plan du document : titres du fichier principal et, à l'endroit de chaque #include, ceux des fichiers inclus. */
@@ -30,7 +31,7 @@ export function OutlinePanel({ project }: { project: Project }) {
   return (
     <div className="px-3 pb-4">
       <div className="mb-2 flex items-center gap-2 text-[11px] text-dim">
-        <span className="min-w-0 flex-1 truncate" data-no-i18n>{start ?? "Aucun fichier"} · {heads.length} titre(s) · ~{words} mots</span>
+        <span className="min-w-0 flex-1 truncate" data-no-i18n>{start ?? t("Aucun fichier")} · {t("{n} titre(s)", { n: heads.length })} · ~{t("{n} mots", { n: words })}</span>
         {main && <button className="shrink-0 rounded bg-raise px-1.5 py-0.5 hover:text-fg" onClick={() => setWhole(!whole)}
           title={useWhole ? "Le plan montre tout le document (fichiers inclus compris). Cliquez pour ne voir que le fichier ouvert." : "Le plan montre le fichier ouvert seulement. Cliquez pour voir tout le document."}>{useWhole ? "Voir ce fichier seulement" : "Voir le document entier"}</button>}
       </div>

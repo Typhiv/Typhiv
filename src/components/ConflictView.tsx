@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { abortMerge, finishMerge, resolveConflictFile, selectConflictFile, setConflictChoice } from "../actions";
+import { t } from "../i18n";
 import { useStore, type ChoiceDraft, type Project } from "../store";
 import { Btn, cx } from "./ui";
 
@@ -82,11 +83,11 @@ export function ConflictView({ project }: { project: Project }) {
               <div className="grid grid-cols-2">
                 <div className="border-r border-line p-3">
                   <div className="mb-1 text-[11px] text-ok">Vous{user ? ` (${user.login})` : ""} · {s.ours_label || "local"}</div>
-                  <pre className="whitespace-pre-wrap rounded bg-ok/10 p-2 font-mono text-[12px]">{s.ours || "(vide)"}</pre>
+                  <pre className="whitespace-pre-wrap rounded bg-ok/10 p-2 font-mono text-[12px]">{s.ours || t("(vide)")}</pre>
                 </div>
                 <div className="p-3">
                   <div className="mb-1 text-[11px] text-warn">Distante · {s.theirs_label || "origin"}</div>
-                  <pre className="whitespace-pre-wrap rounded bg-warn/10 p-2 font-mono text-[12px]">{s.theirs || "(vide)"}</pre>
+                  <pre className="whitespace-pre-wrap rounded bg-warn/10 p-2 font-mono text-[12px]">{s.theirs || t("(vide)")}</pre>
                 </div>
               </div>
               <div className="border-t border-line p-3">
@@ -95,7 +96,7 @@ export function ConflictView({ project }: { project: Project }) {
                   <textarea autoFocus rows={Math.min(12, Math.max(3, choice.text.split("\n").length + 1))} value={choice.text}
                     onChange={(e) => setConflictChoice(root, idx, { kind: "custom", text: e.target.value })} className="w-full resize-y p-2 font-mono text-[12px]" />
                 ) : (
-                  <pre className={cx("whitespace-pre-wrap rounded bg-pane p-2 font-mono text-[12px]", result === null && "text-bad")}>{result === null ? "⚠ à résoudre : choisissez une version" : result || "(vide)"}</pre>
+                  <pre className={cx("whitespace-pre-wrap rounded bg-pane p-2 font-mono text-[12px]", result === null && "text-bad")}>{result === null ? t("⚠ à résoudre : choisissez une version") : result || t("(vide)")}</pre>
                 )}
               </div>
             </div>

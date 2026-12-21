@@ -1,4 +1,4 @@
-import { currentLang } from "../i18n";
+import { currentLang, t } from "../i18n";
 import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
@@ -93,5 +93,5 @@ export function timeAgo(iso: string): string {
   const rtf = new Intl.RelativeTimeFormat(currentLang(), { numeric: "auto" });
   const units: [Intl.RelativeTimeFormatUnit, number][] = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
   for (const [u, s] of units) if (Math.abs(diff) >= s) return rtf.format(Math.round(diff / s), u);
-  return "à l'instant";
+  return t("à l'instant");
 }

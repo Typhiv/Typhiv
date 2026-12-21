@@ -40,6 +40,12 @@ export function requestCompile(root: string, immediate = false) {
   compileTimers.set(root, setTimeout(() => void runCompile(root), immediate ? 0 : compileDelay(getProject(root)?.compile.ms)));
 }
 
+/**
+ * Fichiers remplacés en mémoire pour l'aperçu seulement (jamais pour l'export) : pendant la présentation, le calque
+ * d'annotations gardé est vidé ici, car ses annotations sont alors dessinées (et modifiables) par-dessus les pages.
+ */
+export const previewOverlay = new Map<string, Record<string, string>>();
+
 function overlayOf(p: Project): Record<string, string> {
   return Object.fromEntries(dirtyPaths(p).filter((f) => isTypst(f) || f.endsWith(".bib") || f.endsWith(".yml")).map((f) => [f, p.buffers[f]]));
 }
@@ -56,7 +62,7 @@ async function runCompile(root: string) {
   compileSeq.set(root, seq);
   updateProject(root, (q) => ({ compile: { ...q.compile, busy: true } }));
   const asked = Date.now();
-  const request: CompileRequest = { root, main, overlay: overlayOf(p) };
+  const request: CompileRequest = { root, main, overlay: { ...overlayOf(p), ...previewOverlay.get(root) } };
   let out;
   try {
     out = await api.compile(request);
@@ -78,7 +84,9 @@ async function runCompile(root: string) {
   const old = new Map(cur.compile.pages.map((pg) => [pg.hash, pg]));
   const pages: PageData[] = out.pages.map((pg) => {
     const reused = old.get(pg.hash);
-    return reused ? { ...reused, index: pg.index } : { index: pg.index, width: pg.width, height: pg.height, hash: pg.hash, url: null };
+    // Les notes ne se voient pas sur la page : elles peuvent changer sans que l'empreinte change.
+    const mark = { notes: pg.notes, group: pg.group };
+    return reused ? { ...reused, index: pg.index, ...mark } : { index: pg.index, width: pg.width, height: pg.height, hash: pg.hash, url: null, ...mark };
   });
   const keep = new Set(pages.map((pg) => pg.url).filter(Boolean));
   cur.compile.pages.filter((pg) => pg.url && !keep.has(pg.url)).forEach((pg) => releaseUrl(pg.url));

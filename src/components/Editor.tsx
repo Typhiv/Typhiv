@@ -19,7 +19,7 @@ import { insideMath } from "../lib/symbols";
 import { peopleCompletions, refCompletions, typstCompletions } from "../lib/completions";
 import { editors, refsCache } from "../lib/bridge";
 import { applyQuickFix, explainError, fixesFor, fixLabel } from "../actions/fixes";
-import { findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, renameAt, setBuffer, setPref } from "../actions";
+import { ensureDiapo, findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, renameAt, setBuffer, setPref } from "../actions";
 import { CODE_SIZE, codeSizeOf, scaleCodeSize, zoomKey } from "../lib/zoom";
 import { attachPinch } from "../lib/pinch";
 import { isReadOnly } from "../lib/readonly";
@@ -165,6 +165,8 @@ export function Editor({ root, path }: { root: string; path: string }) {
         slashCompletions(() => !isReadOnly(root) && /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["slashMenu"] !== false, {
           table: () => useStore.setState({ modal: { type: "table-builder", root } }),
           math: () => useStore.setState({ modal: { type: "math-builder", root } }),
+          notes: () => void ensureDiapo(root, current.current),
+          steps: () => void ensureDiapo(root, current.current),
         })],
     }),
     keymap.of([

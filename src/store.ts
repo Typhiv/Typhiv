@@ -40,6 +40,9 @@ export interface PageData {
   bytes?: number;
   /** largeur en pixels pour laquelle l'image « png » a été dessinée */
   px?: number;
+  /** Notes du présentateur ; étapes d'une même diapositive (même `group`). */
+  notes?: string;
+  group?: number;
 }
 
 export type ChoiceDraft = { kind: "ours" | "theirs" | "both" } | { kind: "custom"; text: string };
@@ -84,7 +87,7 @@ export interface Toast {
 
 export type Modal =
   | { type: "prompt"; title: string; label: string; initial: string; confirm: string; folders?: string[]; folder?: string; resolve: (v: string | null, folder?: string) => void }
-  | { type: "confirm"; title: string; message: string; confirm: string; cancel?: string; danger: boolean; resolve: (v: boolean) => void }
+  | { type: "confirm"; title: string; message: string; confirm: string; cancel?: string; danger: boolean; typed?: string; resolve: (v: boolean) => void }
   | { type: "choice"; title: string; message: string; options: ChoiceOption[]; resolve: (v: string | null) => void }
   /** Choisir un fichier du projet ; `resolve("")` : « Importer… », `null` : rien. */
   | { type: "pick-file"; title: string; files: string[]; resolve: (v: string | null) => void }
@@ -346,9 +349,10 @@ export const askChoice = (o: { title: string; message: string; options: ChoiceOp
 export const askFile = (o: { title: string; files: string[] }) =>
   new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "pick-file", ...o, resolve } }));
 
-export const askConfirm =(o: { title: string; message: string; confirm?: string; cancel?: string; danger?: boolean }) =>
+/** `typed` : le bouton ne s'active qu'une fois ce texte recopié (supprimer un projet entier). */
+export const askConfirm =(o: { title: string; message: string; confirm?: string; cancel?: string; danger?: boolean; typed?: string }) =>
   new Promise<boolean>((resolve) =>
-    useStore.setState({ modal: { type: "confirm", title: o.title, message: o.message, confirm: o.confirm ?? "Confirmer", cancel: o.cancel, danger: o.danger ?? false, resolve } }),
+    useStore.setState({ modal: { type: "confirm", title: o.title, message: o.message, confirm: o.confirm ?? "Confirmer", cancel: o.cancel, danger: o.danger ?? false, typed: o.typed, resolve } }),
   );
 
 /** Ferme la fenêtre ouverte en répondant « annuler » à une question en attente (sinon l'action qui attend resterait bloquée). */

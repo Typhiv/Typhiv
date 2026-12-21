@@ -1,5 +1,7 @@
 // Présentation — {{name}}
 // Chaque titre de niveau 1 (= …) ouvre une nouvelle diapositive. Les titres « == » sont des sous-titres.
+// #notes[…] : vos notes, visibles seulement sur l'écran du présentateur. #pas-a-pas + #apparait(2)[…] : apparition petit à petit.
+#import "diapo.typ": *
 #let accent = rgb("#1f5f8b")
 #let fond = rgb("#f4f7fa")
 
@@ -41,11 +43,17 @@
 + Résultats
 + Conclusion
 
-= Contexte
+#notes[Vos notes s'affichent ici, sous les diapositives, sur l'écran du présentateur (touche P pendant la présentation).]
 
-- Une idée par ligne, pas de longues phrases
-- Trois ou quatre points au maximum
-- Illustrez plutôt que d'écrire
+#pas-a-pas[
+  = Contexte
+
+  - Une idée par ligne, pas de longues phrases
+  #apparait(2)[- Trois ou quatre points au maximum]
+  #apparait(3)[- Illustrez plutôt que d'écrire]
+
+  #notes[Les points apparaissent un par un : flèche droite pour le suivant.]
+]
 
 = Méthode
 

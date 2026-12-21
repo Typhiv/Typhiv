@@ -6,6 +6,17 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.3", items: [
+    "Présentation (F5) : appuyez sur G pour voir toutes les diapositives, B ou W pour un écran noir ou blanc, L pour un pointeur laser.",
+    "Écran du présentateur : la diapositive en cours et la suivante en grand, vos notes en dessous, et le nombre de diapositives.",
+    "Notes du présentateur et apparition pas à pas : tapez « / » puis « Note du présentateur » ou « Apparition pas à pas ».",
+    "Annotez pendant la présentation (✏️ Annoter, ou la touche D) : stylo, surligneur, flèches, cadres, étiquettes et encadrés Typst écrits avec l'aperçu en direct. Agrandissez-les ou déplacez-les avec ✥.",
+    "En fermant le projet, Typhiv propose de garder vos annotations dans un calque (annotations.typ). Le bouton « ✏️ Calque » de l'aperçu le montre ou le cache.",
+    "L'écran du présentateur n'affiche plus de pages vides.",
+    "Supprimer un projet entier depuis l'accueil : recopiez son nom pour confirmer, et le dossier part à la corbeille de l'ordinateur.",
+    "« Compilation… » ne clignote plus à chaque lettre tapée et ne fait plus bouger le zoom de l'aperçu.",
+    "Plusieurs textes restés en français sont traduits en anglais et en allemand.",
+  ] },
   { version: "0.5.2", items: [
     "Relecture par l'IA (facultative) : dans le panneau Commentaires, elle lit tout le document et signale les phrases incompréhensibles, les passages hors contexte, les soucis de logique et les contradictions. Vous décidez pour chaque remarque.",
     "Relecture entre collègues : proposez une correction sans toucher au texte de l'auteur. Elle part avec votre prochaine version, et il l'accepte ou la refuse. Tout le monde doit avoir la 0.5.2.",

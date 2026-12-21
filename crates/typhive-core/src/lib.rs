@@ -19,6 +19,7 @@ pub mod preview_cache;
 pub mod project;
 pub mod recycle;
 pub mod session;
+pub mod slides;
 pub mod spell;
 pub mod team;
 pub mod team_templates;

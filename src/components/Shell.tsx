@@ -12,6 +12,7 @@ import { RailButton } from "./Rail";
 import { Btn, cx } from "./ui";
 import { panelAllowed } from "../lib/readonly";
 import { duration } from "../lib/duration";
+import { useCalmBusy } from "../lib/calm-busy";
 import { currentLang, t, type UiLang } from "../i18n";
 import { answerInvitation, dismissNotice, fetchNewVersions, orgInvitationUrl, pollNotifications } from "../notifications";
 import { translateDiag, translateHint } from "../lib/typst-errors";
@@ -274,13 +275,14 @@ export function StatusBar() {
   const unsaved = p ? dirtyPaths(p).length : 0;
   const diags = p?.compile.diagnostics ?? [];
   const errors = diags.filter((d) => d.severity === "error").length;
+  const calm = useCalmBusy(!!p?.compile.busy);
   return (
     <footer className="flex items-center gap-4 border-t border-line bg-pane px-3 py-1 text-[11px] text-dim">
       {p && <>
         <button onClick={() => useStore.setState((s) => ({ problemsOpen: !s.problemsOpen }))} className={errors ? "text-bad" : diags.length ? "text-warn" : "text-ok"}>
           {errors ? `✖ ${errors} erreur(s)` : diags.length ? `⚠ ${diags.length} avertissement(s)` : "✔ Aucune erreur"}
         </button>
-        <span>{p.compile.busy ? "Compilation…" : p.compile.done ? `Compilé en ${duration(p.compile.waited)}` : ""}</span>
+        <span className="inline-block min-w-[9rem] whitespace-nowrap tabular-nums">{calm ? "Compilation…" : p.compile.done ? `Compilé en ${duration(p.compile.waited)}` : ""}</span>
         {p.compile.done && p.compile.pages.length > 0 && <span title="Mots du texte affiché (le code n'est pas compté) et pages">{p.compile.words.toLocaleString()} mots · {p.compile.pages.length} page{p.compile.pages.length > 1 ? "s" : ""}</span>}
         <span className={unsaved ? "text-warn" : ""} title={unsaved ? "Ctrl+S pour enregistrer tout de suite" : "Tous les fichiers sont sur le disque"}>
           {unsaved ? `● ${unsaved} fichier${unsaved > 1 ? "s" : ""} non enregistré${unsaved > 1 ? "s" : ""}` : "✓ Enregistré"}

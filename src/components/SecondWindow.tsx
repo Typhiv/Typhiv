@@ -1,69 +1,22 @@
 // Deuxième fenêtre : l'aperçu seul (pour un deuxième écran) ou l'écran du présentateur (page actuelle, suivante,
 // chronomètre, heure). Elle ne compile rien : la fenêtre principale lui annonce les pages, elle les fait dessiner par le moteur.
 import { emit, listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
-import { detectLang, startI18n, type UiLang } from "../i18n";
-import { clock, elapsed, EV, keyStep, pause, type PageInfo, type PagesMsg, type PresentMsg, type Timer, type WindowKind } from "../lib/second-window";
+import { detectLang, startI18n, t, type UiLang } from "../i18n";
+import { emptyLayer, onPage, type Layer, type Pt } from "../lib/annotations";
+import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type WindowKind, sizeWatcher } from "../lib/second-window";
+import { notesAt, positionLabel, presentKey, slidesOf } from "../lib/slides";
+import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
+import { Page, SlideGrid } from "./PageImage";
 
 /** Nom du projet (dernier dossier du chemin, avec / ou \\). */
 export const projectName = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
 
-// Images déjà dessinées (empreinte + largeur) : revoir une page est immédiat. Les plus anciennes sont libérées.
-const cache = new Map<string, Promise<string | null>>();
-function image(root: string, pg: PageInfo, widthPx: number): Promise<string | null> {
-  const w = Math.min(4096, Math.ceil(widthPx / 256) * 256);
-  const key = `${pg.hash}@${w}`;
-  let got = cache.get(key);
-  if (!got) {
-    got = api.renderPage(root, pg.index, pg.hash, w)
-      .then((r) => (r ? (r.kind === "svg" ? URL.createObjectURL(new Blob([r.data], { type: "image/svg+xml" })) : r.data) : null))
-      .catch(() => null);
-    cache.set(key, got);
-    if (cache.size > 80) {
-      const [old, p] = cache.entries().next().value!;
-      cache.delete(old);
-      void p.then((u) => u?.startsWith("blob:") && URL.revokeObjectURL(u));
-    }
-  }
-  return got;
-}
-
-/** Une page, dessinée quand elle approche de l'écran (`eager` : tout de suite). */
-function Page({ root, pg, width, eager, label }: { root: string; pg: PageInfo; width: number; eager?: boolean; label: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [seen, setSeen] = useState(!!eager);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (seen || !ref.current) return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "800px" });
-    io.observe(ref.current);
-    return () => io.disconnect();
-  }, [seen]);
-  useEffect(() => {
-    if (!seen) return;
-    let live = true;
-    void image(root, pg, width * (window.devicePixelRatio || 1)).then((u) => live && u && setUrl(u));
-    return () => { live = false; };
-  }, [seen, root, pg.hash, pg.index, width]); // eslint-disable-line react-hooks/exhaustive-deps
-  const h = (width * pg.height) / Math.max(pg.width, 1);
-  return (
-    <div ref={ref} className="relative mx-auto bg-white shadow-lg" style={{ width, height: h }} role="img" aria-label={label}>
-      {url && <img src={url} alt="" draggable={false} className="absolute inset-0 h-full w-full" />}
-    </div>
-  );
-}
-
-/** Taille d'un élément, suivie quand la fenêtre change. */
-function useSize<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
+/** Taille d'un élément, suivie quand la fenêtre change, même si l'élément n'apparaît qu'après coup (voir `sizeWatcher`). */
+function useSize() {
   const [size, setSize] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => e && setSize({ w: e.contentRect.width, h: e.contentRect.height }));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
+  const [ref] = useState(() => sizeWatcher(setSize));
   return [ref, size] as const;
 }
 
@@ -79,7 +32,7 @@ function usePages(root: string) {
 
 export function PreviewOnly({ root }: { root: string }) {
   const pages = usePages(root);
-  const [box, size] = useSize<HTMLDivElement>();
+  const [box, size] = useSize();
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -118,69 +71,135 @@ export function PreviewOnly({ root }: { root: string }) {
 /** Plus grande page qui tient dans la place donnée. */
 const fitWidth = (pg: PageInfo | undefined, w: number, h: number) => (pg ? Math.max(40, Math.min(w, (h * pg.width) / Math.max(pg.height, 1))) : 0);
 
+const NOTES_SIZE = "typhiv-notes-size";
+const readSize = () => { try { const n = Number(localStorage.getItem(NOTES_SIZE)); return n >= 12 && n <= 48 ? n : 20; } catch { return 20; } };
+
+/**
+ * Écran du présentateur : diapositive montrée et suivante, les plus grandes possible, notes en dessous, chronomètre, heure,
+ * grille de toutes les diapositives (G), écran noir / blanc (B / W), pointeur laser (L) et annotations (D), vus par le public.
+ */
 export function Presenter({ root }: { root: string }) {
   const pages = usePages(root);
   const [st, setSt] = useState<PresentMsg | null>(null);
   const [ended, setEnded] = useState(false);
   const [timer, setTimer] = useState<Timer>({ since: Date.now(), kept: 0 });
   const [now, setNow] = useState(Date.now());
-  const [cur, curSize] = useSize<HTMLDivElement>();
-  const [nxt, nxtSize] = useSize<HTMLDivElement>();
+  const [layer, setLayer] = useState<Layer>(emptyLayer);
+  const [grid, setGrid] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [pen, setPen] = useState<Pen>(() => ({ ...DEFAULT_PEN, label: t(DEFAULT_PEN.label) }));
+  const [laser, setLaser] = useState<Pt | null>(null);
+  const [size, setSize] = useState(readSize);
+  const [cur, curSize] = useSize();
+  const [nxt, nxtSize] = useSize();
   useEffect(() => {
     const off = listen<PresentMsg>(EV.present, (e) => {
       if (e.payload.root !== root) return;
       if (e.payload.on) { setSt(e.payload); setEnded(false); } else setEnded(true);
     });
-    return () => void off.then((f) => f()).catch(() => {});
+    const off2 = listen<{ root: string; layer: Layer }>(EV.layer, (e) => { if (e.payload.root === root) setLayer(e.payload.layer); });
+    return () => { void off.then((f) => f()).catch(() => {}); void off2.then((f) => f()).catch(() => {}); };
   }, [root]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, []);
-  const i = st?.i ?? 0, n = st?.n ?? pages?.length ?? 0;
-  const go = (k: number) => void emit(EV.go, { root, i: k }).catch(() => {});
+  useEffect(() => { try { localStorage.setItem(NOTES_SIZE, String(size)); } catch { /* stockage indisponible */ } }, [size]);
+  const all = pages ?? [];
+  const slides = slidesOf(all);
+  const i = st?.i ?? 0, n = st?.n ?? all.length;
+  const screen: Screen = st?.screen ?? "page";
+  const go = (k: number) => void emit(EV.go, { root, i: Math.max(0, Math.min(k, n - 1)) }).catch(() => {});
+  const setScreen = (s: Screen) => void emit(EV.screen, { root, screen: screen === s ? "page" : s }).catch(() => {});
+  const op = (o: LayerOp) => void emit(EV.layerOp, { root, op: o }).catch(() => {});
+  const sendLaser = (at: Pt | null) => { setLaser(at); void emit(EV.laser, { root, at: at ? { page: i + 1, x: at[0], y: at[1] } : null } satisfies LaserMsg).catch(() => {}); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      const to = keyStep(e.key, i, n);
-      if (to === null) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (grid) return; // la grille a ses propres touches
+      if (writing()) return; // fenêtre d’écriture d’une annotation ouverte
+      const a = presentKey(e.key);
+      if (!a) return;
       e.preventDefault();
-      if (to !== i) go(to);
+      if (a === "next") go(i + 1);
+      else if (a === "prev") go(i - 1);
+      else if (a === "first") go(0);
+      else if (a === "last") go(n - 1);
+      else if (a === "black") setScreen("black");
+      else if (a === "white") setScreen("white");
+      else if (a === "grid") setGrid(true);
+      else if (a === "laser") setTool((x) => (x === "laser" ? null : "laser"));
+      else if (a === "pen") setTool((x) => (x === "stylo" ? null : "stylo"));
+      else if (a === "quit") setTool(null);
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }); // nouvelle page ou nombre de pages : l'écouteur est reposé
-  const page = pages?.[i], next = pages?.[i + 1];
+  useEffect(() => { if (tool !== "laser" && laser) sendLaser(null); }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
+  const page = all[i], next = all[i + 1];
+  const notes = notesAt(all, slides, i);
+  const small = "rounded bg-neutral-800 px-2 py-1 hover:bg-neutral-700";
+  const on = (b: boolean) => (b ? "rounded bg-white px-2 py-1 text-black" : small);
   return (
-    <div className="flex h-screen flex-col bg-black p-4 text-neutral-200">
-      <div className="mb-3 flex items-center gap-4 text-[13px]">
+    <div className="flex h-screen flex-col gap-3 bg-black p-3 text-neutral-200">
+      <div className="flex flex-wrap items-center gap-3 text-[13px]">
         <span className="text-3xl font-semibold tabular-nums" data-no-i18n data-testid="presenter-timer">{clock(elapsed(timer, now))}</span>
-        <button className="rounded bg-neutral-800 px-2 py-1 hover:bg-neutral-700" onClick={() => setTimer((t) => pause(t, Date.now()))}>{timer.since === null ? "▶ Reprendre" : "⏸ Pause"}</button>
-        <button className="rounded bg-neutral-800 px-2 py-1 hover:bg-neutral-700" onClick={() => setTimer({ since: timer.since === null ? null : Date.now(), kept: 0 })}>↺ Remettre à zéro</button>
-        <span className="flex-1" />
+        <button className={small} onClick={() => setTimer((x) => pause(x, Date.now()))}>{timer.since === null ? "▶ Reprendre" : "⏸ Pause"}</button>
+        <button className={small} onClick={() => setTimer({ since: timer.since === null ? null : Date.now(), kept: 0 })}>↺ Remettre à zéro</button>
         <span className="tabular-nums text-neutral-400" data-no-i18n>{new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-        <span className="text-xl tabular-nums" data-no-i18n>{n ? `${i + 1} / ${n}` : ""}</span>
+        <span className="flex-1" />
+        <button className={small} onClick={() => setGrid(true)} title="Toutes les diapositives (G)">▦ Toutes les diapositives</button>
+        <button className={on(screen === "black")} onClick={() => setScreen("black")} title="Le public voit un écran noir (B) ; encore une fois pour revenir">⬛ Écran noir</button>
+        <button className={on(screen === "white")} onClick={() => setScreen("white")} title="Le public voit un écran blanc (W)">⬜ Blanc</button>
+        <span className="text-xl tabular-nums" data-no-i18n data-testid="presenter-position">{n ? positionLabel(slides, i) : ""}</span>
       </div>
       {ended ? <p className="grid flex-1 place-items-center text-neutral-400">La présentation est terminée. Vous pouvez fermer cette fenêtre.</p>
         : !st ? <p className="grid flex-1 place-items-center text-neutral-400">Lancez la présentation (F5) dans la fenêtre principale.</p>
         : (
-          <div className="flex min-h-0 flex-1 gap-4">
-            <div className="flex min-w-0 flex-[2] flex-col">
-              <div className="mb-1 text-[12px] text-neutral-500">Page affichée</div>
-              <div ref={cur} className="grid min-h-0 flex-1 place-items-center">
-                {page && curSize.w > 0 && <Page key={page.hash} root={root} pg={page} width={fitWidth(page, curSize.w, curSize.h)} eager label={`Page ${i + 1}`} />}
+          <>
+            <div className="flex min-h-0 flex-[3] gap-3">
+              <div className="flex min-w-0 flex-[3] flex-col">
+                <div className="mb-1 flex items-center gap-2 text-[12px] text-neutral-500">
+                  <span>Diapositive montrée</span>
+                  {screen !== "page" && <span className="rounded bg-amber-500 px-1.5 text-black">{screen === "black" ? "Le public voit un écran noir" : "Le public voit un écran blanc"}</span>}
+                </div>
+                <div ref={cur} className="grid min-h-0 flex-1 place-items-center">
+                  {page && curSize.w > 0 && (
+                    <Page key={page.hash} root={root} pg={page} width={fitWidth(page, curSize.w, curSize.h)} eager label={`Page ${i + 1}`}>
+                      <AnnotationLayer root={root} page={i + 1} width={page.width} height={page.height} anns={onPage(layer, i + 1)} tool={tool} pen={pen} onOp={op} laser={laser} onLaser={sendLaser} />
+                    </Page>
+                  )}
+                </div>
+              </div>
+              <div className="flex min-w-0 flex-[2] flex-col">
+                <div className="mb-1 text-[12px] text-neutral-500">Suivante</div>
+                <div ref={nxt} className="grid min-h-0 flex-1 place-items-center">
+                  {next ? nxtSize.w > 0 && (
+                    <Page key={next.hash} root={root} pg={next} width={fitWidth(next, nxtSize.w, nxtSize.h)} eager label={`Page ${i + 2}`}>
+                      <AnnotationLayer root={root} page={i + 2} width={next.width} height={next.height} anns={onPage(layer, i + 2)} tool={null} pen={pen} />
+                    </Page>
+                  ) : <p className="text-neutral-500">Fin du document</p>}
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <button className="flex-1 rounded bg-neutral-800 py-2.5 text-lg hover:bg-neutral-700 disabled:opacity-40" disabled={i <= 0} onClick={() => go(i - 1)}>◀ Précédente</button>
+                  <button className="flex-1 rounded bg-neutral-700 py-2.5 text-lg hover:bg-neutral-600 disabled:opacity-40" disabled={i >= n - 1} onClick={() => go(i + 1)}>Suivante ▶</button>
+                </div>
               </div>
             </div>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="mb-1 text-[12px] text-neutral-500">Page suivante</div>
-              <div ref={nxt} className="grid h-1/2 place-items-center">
-                {next ? nxtSize.w > 0 && <Page key={next.hash} root={root} pg={next} width={fitWidth(next, nxtSize.w, nxtSize.h)} eager label={`Page ${i + 2}`} />
-                  : <p className="text-neutral-500">Fin du document</p>}
+            <div className="flex min-h-[90px] flex-1 flex-col rounded-lg bg-neutral-900 p-3">
+              <div className="mb-1 flex items-center gap-2 text-[12px] text-neutral-500">
+                <span>Notes</span>
+                <span className="flex-1" />
+                <button className="rounded px-1.5 hover:bg-neutral-700" title="Texte plus petit" onClick={() => setSize((x) => Math.max(12, x - 2))}>A−</button>
+                <button className="rounded px-1.5 hover:bg-neutral-700" title="Texte plus grand" onClick={() => setSize((x) => Math.min(48, x + 2))}>A+</button>
               </div>
-              <div className="mt-4 flex gap-2">
-                <button className="flex-1 rounded bg-neutral-800 py-3 text-lg hover:bg-neutral-700 disabled:opacity-40" disabled={i <= 0} onClick={() => go(i - 1)}>◀ Précédente</button>
-                <button className="flex-1 rounded bg-neutral-700 py-3 text-lg hover:bg-neutral-600 disabled:opacity-40" disabled={i >= n - 1} onClick={() => go(i + 1)}>Suivante ▶</button>
+              <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap leading-snug" style={{ fontSize: size }} data-testid="presenter-notes" data-no-i18n={notes ? true : undefined}>
+                {notes || <span className="text-[13px] text-neutral-500">Pas de note pour cette diapositive. Écrivez #notes[…] dans le document (menu « / » : Note du présentateur).</span>}
               </div>
-              <p className="mt-3 text-[12px] text-neutral-500">Flèches, espace ou Page suivante / précédente : changer de page. Posez cette fenêtre sur votre écran, la présentation sur le projecteur.</p>
             </div>
-          </div>
+            <div className="flex justify-center">
+              <AnnotationToolbar tool={tool} setTool={setTool} pen={pen} setPen={setPen} onClear={() => op({ kind: "clear", page: i + 1 })} />
+            </div>
+          </>
         )}
+      {grid && pages && <SlideGrid root={root} pages={pages} slides={slides} current={i} onPick={(k) => { go(k); setGrid(false); }} onClose={() => setGrid(false)} />}
     </div>
   );
 }

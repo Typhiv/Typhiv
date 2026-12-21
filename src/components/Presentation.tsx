@@ -7,7 +7,13 @@ import { useStore, type Project } from "../store";
 import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { announcePresent, openSecondWindow } from "../actions/windows";
-import { EV } from "../lib/second-window";
+import { applyLayerOp, hasUnkept, keepAnnotations, startAnnotating, stopAnnotating, useAnnotations } from "../actions/annotations";
+import { EV, pageInfos, sizeWatcher, type LaserMsg, type LayerOp, type Screen } from "../lib/second-window";
+import { count, onPage, type Pt } from "../lib/annotations";
+import { positionLabel, presentKey, slidesOf } from "../lib/slides";
+import { t } from "../i18n";
+import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
+import { SlideGrid } from "./PageImage";
 
 /** Page prête : déjà dessinée à la taille de l'écran (l'afficher est immédiat), et son image nette pour le zoom. */
 interface Ready { canvas: HTMLCanvasElement; url: string; own: boolean }
@@ -59,8 +65,22 @@ export function Presentation() {
   pagesRef.current = pages;
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pan>({ x: 0, y: 0 });
+  const [screen, setScreen] = useState<Screen>("page");
+  const [grid, setGrid] = useState(false);
+  const [tools, setTools] = useState(false);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [pen, setPen] = useState<Pen>(() => ({ ...DEFAULT_PEN, label: t(DEFAULT_PEN.label) }));
+  const [remoteLaser, setRemoteLaser] = useState<{ page: number; x: number; y: number } | null>(null);
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const [areaRef] = useState(() => sizeWatcher(setArea));
+  const held = useAnnotations((s) => (root ? s.held[root] : undefined));
+  const layer = held?.layer;
+  const toolRef = useRef<Tool | null>(null);
+  toolRef.current = tool;
+  const gridRef = useRef(false);
+  gridRef.current = grid;
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
   const size = () => { const r = box.current?.getBoundingClientRect(); return { w: r?.width ?? innerWidth, h: r?.height ?? innerHeight }; };
   const reset = () => { setZoom(1); setPan({ x: 0, y: 0 }); };
   const setZ = (next: number, cx?: number, cy?: number) => {
@@ -69,15 +89,23 @@ export function Presentation() {
     setZoom(r.zoom); setPan(r.pan);
   };
   const n = pages?.length ?? 0;
+  const slides = slidesOf(pages ?? []);
   const last = () => Math.max((pagesRef.current?.length ?? 0) - 1, 0);
   // Les raccourcis sont posés une fois ; ils passent par cette référence pour toujours voir le zoom courant.
   const zoomRef = useRef<(f: number) => void>(() => {});
   const zoomKey = (f: number) => zoomRef.current(f);
   const quit = () => { useStore.setState({ presenting: false }); void leaveFullscreen(); };
+  const op = (o: LayerOp) => { if (root) applyLayerOp(root, o); };
   // Écran du présentateur (autre fenêtre) : il voit la page montrée et peut en changer.
   useEffect(() => {
-    if (root) announcePresent({ root, i, n, on });
-  }, [root, i, n, on]);
+      if (root) announcePresent({ root, i, n, on, screen });
+  }, [root, i, n, on, screen]);
+  // Annotations : le calque gardé est chargé pour être retouché pendant la présentation.
+  useEffect(() => {
+    if (!on || !root) return;
+    void startAnnotating(root);
+    return () => stopAnnotating(root);
+  }, [on, root]);
   useEffect(() => {
     if (!on || !root || !isTauri()) return;
     const off = listen<{ root: string; i: number }>(EV.go, (e) => {
@@ -85,24 +113,34 @@ export function Presentation() {
       setI(Math.max(0, Math.min(e.payload.i, last())));
       zoomKey(0);
     });
-    return () => void off.then((f) => f()).catch(() => {});
+    const off2 = listen<LaserMsg>(EV.laser, (e) => { if (e.payload.root === root) setRemoteLaser(e.payload.at); });
+    const off3 = listen<{ root: string; screen: Screen }>(EV.screen, (e) => { if (e.payload.root === root) setScreen(e.payload.screen); });
+    return () => { for (const o of [off, off2, off3]) void o.then((f) => f()).catch(() => {}); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, root]);
 
   useEffect(() => {
     if (!on) return;
-    setI(0); setZoom(1); setPan({ x: 0, y: 0 });
+    setI(0); setZoom(1); setPan({ x: 0, y: 0 }); setScreen("page"); setGrid(false); setTool(null); setTools(false);
     void enterFullscreen(box.current);
     const key = (e: KeyboardEvent) => {
-      const next = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"], prev = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace"];
-      if (e.key === "Escape") quit();
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
+      if (gridRef.current) return; // la grille a ses propres touches
+      if (writing()) return; // fenêtre d’écriture d’une annotation ouverte : pas de raccourcis
+      const a = presentKey(e.key);
+      if (a === "quit") { if (toolRef.current) setTool(null); else quit(); }
       else if (e.key === "+" || e.key === "=") zoomKey(1.25);
       else if (e.key === "-" || e.key === "_") zoomKey(0.8);
       else if (e.key === "0") zoomKey(0);
-      else if (next.includes(e.key)) { setI((x) => Math.min(x + 1, last())); zoomKey(0); }
-      else if (prev.includes(e.key)) { setI((x) => Math.max(x - 1, 0)); zoomKey(0); }
-      else if (e.key === "Home") setI(0);
-      else if (e.key === "End") setI(last());
+      else if (a === "next") { setI((x) => Math.min(x + 1, last())); zoomKey(0); setScreen("page"); }
+      else if (a === "prev") { setI((x) => Math.max(x - 1, 0)); zoomKey(0); setScreen("page"); }
+      else if (a === "first") setI(0);
+      else if (a === "last") setI(last());
+      else if (a === "black") setScreen((x) => (x === "black" ? "page" : "black"));
+      else if (a === "white") setScreen((x) => (x === "white" ? "page" : "white"));
+      else if (a === "grid") setGrid(true);
+      else if (a === "laser") setTool((x) => (x === "laser" ? null : "laser"));
+      else if (a === "pen") { setTools(true); setTool((x) => (x === "stylo" ? null : "stylo")); }
       else if ((e.key === "p" || e.key === "P") && root) void openSecondWindow("presenter", root);
       else return;
       e.preventDefault(); e.stopPropagation();
@@ -171,12 +209,12 @@ export function Presentation() {
 
   if (!on) return null;
   return (
-    <div ref={box} className={"fixed inset-0 z-[100] select-none overflow-hidden bg-black " + (zoom > 1 ? "cursor-grab active:cursor-grabbing" : "")}
+    <div ref={(el) => { box.current = el; areaRef(el); }} className={"fixed inset-0 z-[100] select-none overflow-hidden bg-black " + (zoom > 1 ? "cursor-grab active:cursor-grabbing" : "")}
       onDoubleClick={() => (zoom > 1 ? reset() : setZ(2.5))}
       onPointerDown={(e) => { if (zoom > 1) { drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
       onPointerMove={(e) => { const d = drag.current; if (!d) return; const { w, h } = size(); if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true; setPan(clampPan({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y }, zoom, w, h)); }}
       onPointerUp={() => { drag.current = null; }}
-      onClick={(e) => { if (zoom > 1) return; const r = e.currentTarget.getBoundingClientRect(); setI((x) => e.clientX - r.left < r.width / 3 ? Math.max(x - 1, 0) : Math.min(x + 1, Math.max(n - 1, 0))); }}>
+      onClick={(e) => { if (zoom > 1 || tool) return; const r = e.currentTarget.getBoundingClientRect(); setI((x) => e.clientX - r.left < r.width / 3 ? Math.max(x - 1, 0) : Math.min(x + 1, Math.max(n - 1, 0))); }}>
       {n === 0 ? <p className="grid h-full place-items-center text-neutral-400">Rien à présenter : le document n'est pas encore compilé.</p>
         : <>
           {/* Pas encore prête : l'image de l'aperçu, si elle existe, plutôt qu'un écran noir. */}
@@ -184,10 +222,32 @@ export function Presentation() {
             : <p className="grid h-full place-items-center text-neutral-500">Chargement…</p>)}
           <div ref={holder} role="img" aria-label={`Page ${i + 1}`} className="absolute inset-0" style={{ ...move, willChange: zoom > 1 ? "transform" : undefined }} />
           {ready && sharp && <img src={ready.url} onError={() => setSharp(false)} alt="" className="absolute inset-0 h-full w-full object-contain" style={move} draggable={false} />}
+          {pg && root && area.w > 0 && (() => {
+            const f = fit(pg.width, pg.height, area.w, area.h);
+            const laser: Pt | null = remoteLaser && remoteLaser.page === i + 1 ? [remoteLaser.x, remoteLaser.y] : null;
+            return (
+              <div className="pointer-events-none absolute inset-0" style={move}>
+                <div className="pointer-events-auto absolute" style={{ left: (area.w - f.w) / 2, top: (area.h - f.h) / 2, width: f.w, height: f.h, pointerEvents: tool ? "auto" : "none" }}>
+                  <AnnotationLayer root={root} page={i + 1} width={pg.width} height={pg.height} anns={layer ? onPage(layer, i + 1) : []} tool={tool} pen={pen} onOp={op} laser={laser} />
+                </div>
+              </div>
+            );
+          })()}
         </>}
-      <div className="pointer-events-none absolute bottom-3 right-4 text-[12px] text-neutral-500" data-no-i18n>{n ? `${i + 1} / ${n}${zoom > 1 ? ` · ${Math.round(zoom * 100)} %` : ""}` : ""}</div>
-      <div className="pointer-events-none absolute bottom-3 left-4 text-[12px] text-neutral-600">Ctrl+molette ou +/− : zoom · double-clic : zoom / page entière</div>
-      <div className="absolute right-4 top-3 flex gap-2">
+      {screen !== "page" && <div className={"absolute inset-0 z-10 " + (screen === "black" ? "bg-black" : "bg-white")} data-testid="present-screen" onClick={(e) => { e.stopPropagation(); setScreen("page"); }} />}
+      <div className="pointer-events-none absolute bottom-3 right-4 z-20 text-[12px] text-neutral-500" data-no-i18n>{n ? `${positionLabel(slides, i)}${zoom > 1 ? ` · ${Math.round(zoom * 100)} %` : ""}` : ""}</div>
+      {!tools && <div className="pointer-events-none absolute bottom-3 left-4 z-20 text-[12px] text-neutral-600">G : toutes les diapositives · B : écran noir · L : laser · D : dessiner · Ctrl+molette : zoom</div>}
+      {tools && (
+        <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
+          <AnnotationToolbar tool={tool} setTool={setTool} pen={pen} setPen={setPen} onClear={() => op({ kind: "clear", page: i + 1 })}
+            onKeep={root ? () => void keepAnnotations(root) : undefined} unkept={root && hasUnkept(root) && layer ? count(layer) : 0} />
+        </div>
+      )}
+      {grid && root && pages && <SlideGrid root={root} pages={pageInfos(pages)} slides={slides} current={i} onPick={(k) => { setI(k); setGrid(false); zoomKey(0); }} onClose={() => setGrid(false)} />}
+      <div className="absolute right-4 top-3 z-20 flex gap-2">
+        <button className={"rounded px-2 py-1 text-[12px] " + (tools ? "bg-white text-black" : "bg-neutral-800/70 text-neutral-300 hover:bg-neutral-700")} title="Stylo, flèches, cadres, étiquettes, laser (D)"
+          onClick={(e) => { e.stopPropagation(); setTools((x) => !x); if (tools) setTool(null); }}>✏️ Annoter</button>
+        <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" title="Toutes les diapositives (G)" onClick={(e) => { e.stopPropagation(); setGrid(true); }}>▦</button>
         {isTauri() && <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" title="Page suivante, chronomètre et heure, dans une autre fenêtre à poser sur votre écran"
           onClick={(e) => { e.stopPropagation(); if (root) void openSecondWindow("presenter", root); }}>Écran du présentateur (P)</button>}
         <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" onClick={(e) => { e.stopPropagation(); quit(); }}>Quitter (Échap)</button>

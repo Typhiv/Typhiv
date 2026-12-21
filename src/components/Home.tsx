@@ -1,7 +1,7 @@
 // Page d'accueil : les projets en couvertures dès l'ouverture, une seule barre en haut, le reste (équipes, modèles, compte) dessous.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  forgetProject, githubLogout, movePinnedFolder, moveProject, openProjectAt, pickAndOpenProject, pinPickedFolder, refreshRecent, renameBlocked, renameProject,
+  deleteProject, forgetProject, githubLogout, movePinnedFolder, moveProject, openProjectAt, pickAndOpenProject, pinPickedFolder, refreshRecent, renameBlocked, renameProject,
   revealFolder, saveSettingsPatch, setPref, togglePinFolder,
 } from "../actions";
 import { api, type TemplateInfo } from "../api";
@@ -107,6 +107,8 @@ function ProjectMenu({ menu, onClose }: { menu: MenuState; onClose: () => void }
         {item("Déplacer le dossier…", () => moveProject(root), "Déplacer le dossier ailleurs sur l'ordinateur")}
         {item("Montrer dans l'Explorateur", () => revealFolder(root))}
         {item("Retirer de l'accueil", () => forgetProject(root), "Le dossier n'est pas supprimé")}
+        <div className="my-1 border-t border-line" />
+        <button role="menuitem" className={cx(ITEM, "text-bad")} title="Tout le dossier part à la corbeille de l'ordinateur, après avoir recopié son nom" onClick={act(() => deleteProject(root))}>Supprimer le dossier…</button>
       </div>
     </div>
   );
@@ -193,6 +195,7 @@ function QuickActions({ p }: { p: HomeProject }) {
       {!renameBlocked({ teams, readOnly }, p.root) && b("Renommer…", "✎", () => renameProject(p.root))}
       {b("Déplacer le dossier…", "⇥", () => moveProject(p.root))}
       {b("Retirer de l'accueil", "✕", () => forgetProject(p.root))}
+      {b("Supprimer le dossier…", "🗑", () => deleteProject(p.root))}
     </div>
   );
 }

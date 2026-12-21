@@ -279,7 +279,7 @@ function History({ project, showAuto, setShowAuto, open, setOpen, readOnly = fal
               if (prev.subject === AUTO_VERSION_SUBJECT && !prev.tags.length && i - 1 > 0) return null;
               let n = 0;
               while (project.log[i + n] && project.log[i + n]!.subject === AUTO_VERSION_SUBJECT && !project.log[i + n]!.tags.length) n++;
-              return <button key={c.hash} className="w-full border-b border-line/60 py-1.5 text-left text-[11px] text-dim hover:text-fg" onClick={() => setShowAuto(true)}>▸ {n} version{n > 1 ? "s" : ""} automatique{n > 1 ? "s" : ""} (afficher)</button>;
+              return <button key={c.hash} className="w-full border-b border-line/60 py-1.5 text-left text-[11px] text-dim hover:text-fg" onClick={() => setShowAuto(true)}>{t(n > 1 ? "▸ {n} versions automatiques (afficher)" : "▸ {n} version automatique (afficher)", { n })}</button>;
             }
             return (
             <div key={c.hash} className="border-b border-line/60">

@@ -1,5 +1,6 @@
 // Démarrage et fermeture de l'application, thème, langue, mises à jour, signalement d'un problème.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+import { watchLayerOps } from "./annotations";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -166,6 +167,7 @@ export async function init() {
     .catch(() => {});
   watchEnvironment();
   watchSecondWindows();
+  watchLayerOps();
   setTimeout(warmSpelling, 1500);
   startNotifications();
   setTimeout(() => void checkAppUpdate(), 8000);

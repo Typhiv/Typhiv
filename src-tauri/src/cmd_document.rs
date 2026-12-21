@@ -12,6 +12,38 @@ pub async fn rename_symbol(root_path: String, old: String, new: String) -> Resul
     blocking(move || project::rename_symbol(&root(&root_path), &old, &new)).await
 }
 
+/// Ajoute `diapo.typ` (notes du présentateur, apparition pas à pas) au projet s'il n'y est pas. Vrai : il vient d'être écrit.
+#[tauri::command]
+pub async fn slides_helper(root_path: String) -> Result<bool> {
+    blocking(move || typhive_core::slides::ensure_diapo(&root(&root_path))).await
+}
+
+/// Annotations gardées du projet (`annotations.json`), ou rien.
+#[tauri::command]
+pub async fn annotations_read(root_path: String) -> Result<Option<String>> {
+    blocking(move || typhive_core::slides::read_annotations(&root(&root_path))).await
+}
+
+/// Garde les annotations : `annotations.json` et le calque `annotations.typ`.
+#[tauri::command]
+pub async fn annotations_write(root_path: String, json: String) -> Result<()> {
+    blocking(move || typhive_core::slides::write_annotations(&root(&root_path), &json)).await
+}
+
+#[derive(serde::Serialize)]
+pub struct Sticker {
+    svg: String,
+    width: f64,
+    height: f64,
+}
+
+/// Une annotation Typst seule, en SVG (rien n'est écrit dans le projet).
+#[tauri::command]
+pub async fn annotation_preview(state: S<'_>, root_path: String, code: String, width: Option<f64>) -> Result<Sticker> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.sticker_svg(&root_path, &code, width).map(|(svg, width, height)| Sticker { svg, width, height })).await
+}
+
 #[tauri::command]
 pub async fn compile(state: S<'_>, request: CompileRequest) -> Result<CompileOutput> {
     let st = state.inner().clone();

@@ -1,5 +1,6 @@
 // Projets : ouvrir, fermer (avec les questions d'envoi), dupliquer, archives zip, modèles.
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+import { askKeepAnnotations, forgetAnnotations } from "./annotations";
 import { open as openDialog, save as saveDialog } from "../lib/dialog";
 import { pathKey } from "../lib/pinned";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -92,6 +93,7 @@ function disposeProject(root: string) {
   p?.compile.pages.forEach((pg) => releaseUrl(pg.url));
   void keepPreviewNow(root).then(() => useStore.setState((s) => ({ coversRev: s.coversRev + 1 })));
   near.delete(root);
+  forgetAnnotations(root);
   delete editors[root];
   delete previews[root];
   useStore.setState((s) => {
@@ -168,6 +170,7 @@ export function closePane(index: number) {
 export async function closeFolder(index: number): Promise<boolean> {
   const root = useStore.getState().panes[index];
   if (!root) return true;
+  if (!(await askKeepAnnotations(root))) return false;
   if (!(await saveAll(root))) {
     const go = await askConfirm({ title: "Fichiers non enregistrés", message: "Certaines modifications de ce dossier n'ont pas pu être enregistrées. Fermer quand même ?", confirm: "Fermer quand même", danger: true });
     if (!go) return false;
@@ -213,6 +216,8 @@ async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | 
     if (!go) return false;
     forced = true;
   }
+  // Annotations de la présentation pas encore gardées : on demande d'abord (les garder change le fichier principal).
+  if (!(await askKeepAnnotations(root))) return false;
   // Rien à envoyer : on demande quand même (bouton Accueil), pour qu'un clic par erreur ne ferme pas le dossier.
   const justAsk = async (): Promise<false | "answered" | "clean"> => {
     if (forced) return "answered";

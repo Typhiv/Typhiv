@@ -42,6 +42,9 @@ pub struct PageOut {
     /// Empreinte du contenu de la page : identique tant que la page ne change pas.
     /// Texte hexadécimal : un nombre de 64 bits ne passerait pas intact par le JavaScript.
     pub hash: String,
+    /// Notes du présentateur et étapes de diapositive (voir `slides`).
+    #[serde(flatten)]
+    pub mark: crate::slides::PageMark,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -225,6 +228,23 @@ impl Engine {
             Ok((base64::engine::general_purpose::STANDARD.encode(png), total))
         }))
         .unwrap_or_else(|_| Err(failed()))
+    }
+
+    /// Une annotation Typst seule, en SVG (aperçu pendant la présentation, avant de la garder dans le calque).
+    /// Renvoie l'image, sa largeur et sa hauteur en points ; une erreur de Typst est renvoyée telle quelle.
+    pub fn sticker_svg(&self, root: &str, code: &str, width_pt: Option<f64>) -> Result<(String, f64, f64)> {
+        const MAIN: &str = ".typhive/annotation-essai.typ";
+        let mut overlay = HashMap::new();
+        overlay.insert(MAIN.to_string(), crate::slides::sticker_source(code, width_pt));
+        let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+                Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()))
+            })?;
+            let p = doc.pages().first().ok_or_else(|| Error::msg("Annotation vide."))?;
+            Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt(), p.frame.height().to_pt()))
+        }))
+        .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
     }
 
     fn compile_now(&self, req: &CompileRequest) -> CompileOutput {
@@ -587,7 +607,12 @@ fn page_infos(doc: &PagedDocument) -> Vec<PageOut> {
         .iter()
         .enumerate()
         .map(|(index, page)| {
-            PageOut { index, width: page.frame.width().to_pt(), height: page.frame.height().to_pt(), hash: format!("{:016x}", frame_hash(&page.frame)) }
+            PageOut { index, width: page.frame.width().to_pt(), height: page.frame.height().to_pt(), hash: format!("{:016x}", frame_hash(&page.frame)), mark: Default::default() }
+        })
+        .zip(crate::slides::page_marks(doc))
+        .map(|(mut p, m)| {
+            p.mark = m;
+            p
         })
         .collect()
 }

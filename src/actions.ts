@@ -15,7 +15,8 @@
 //   mentions   commentaires qui vous visent (« // @vous : … ») annoncés dans la cloche
 //   suggestions relecture : corrections proposées par un collègue
 //   ai-remarks relecture de tout le document par l'IA
-//   relocate   renommer un projet partout (ordinateur et GitHub), déplacer son dossier
+//   relocate   renommer un projet partout (ordinateur et GitHub), déplacer son dossier, le mettre à la corbeille
+//   annotations annotations de la présentation, calque annotations.typ
 //   team-admin administrateur d'une équipe : membres, sous-équipes, projets confiés
 //   pinned     dossiers épinglés (en tête de la page d’accueil)
 //   team       espace « Équipe » (organisations GitHub) : projets communs et rappels internes
@@ -37,6 +38,7 @@ export * from "./actions/team";
 export * from "./actions/team-admin";
 export * from "./actions/team-templates";
 export * from "./actions/relocate";
+export * from "./actions/annotations";
 export * from "./actions/pinned";
 export * from "./actions/mentions";
 export * from "./actions/suggestions";

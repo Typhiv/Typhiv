@@ -136,6 +136,17 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
 - Dossier `build/` : montré dans Fichiers (`list_shown`), ignoré partout ailleurs (`list_tree`). Couverture : numéro 0 à 5 ou couleur libre `#rrggbb` (`paint`, covers.ts) ; cinq couleurs proposées (`PICKED`), la sixième est gardée pour les anciens projets.
 - Corrections en un clic : `src/lib/quick-fix.ts` + `src/lib/quick-fix.cases.json` (chaque cas est compilé par `tests/quick_fix.rs`).
 - Présentation (F5) : `src/lib/page-loader.ts` prépare les pages voisines ; une préparation commencée n'est jamais jetée.
+- Présentation (21.12.2026, demandé par l'utilisateur) : notes `#notes[…]` et apparition `#pas-a-pas` / `#apparait(k)` de `diapo.typ` (crates/typhive-core/src/diapo.typ, ajouté au projet par le menu « / »),
+  lus par `slides::page_marks` (étiquettes `<typhiv-notes>`, `<typhiv-etape>` ; `<pdfpc>` de touying / polylux d'après leur documentation, jamais essayé) ; pages → diapositives : `src/lib/slides.ts`.
+  Touches G (grille), B / W (écran noir / blanc), L (laser), D (stylo). Annotations (`AnnotationLayer.tsx`, `actions/annotations.ts`) : en mémoire tant que le projet est ouvert,
+  question « Garder ? » à sa fermeture → `annotations.json` + calque `annotations.typ` (encadres.typ + calque.typ, `page(foreground:)`) ; pendant la présentation, le calque gardé est
+  retouchable et caché de l'aperçu par `previewOverlay` (compile.ts, jamais pour l'export). Écran du présentateur synchronisé par évènements (`EV.layer`, `layerOp`, `laser`, `screen`).
+  Retouche (✥) : poignées `handles` / `resized` (annotations.ts), couleur changée si une annotation est choisie ; étiquette et encadré Typst écrits dans `AnnotationEditor` (aperçu en direct, « Poser » seulement si ça compile ;
+  pendant l’écriture, les raccourcis de la présentation attendent : `writing()`). Bouton « ✏️ Calque » de l’aperçu : `setLayerHidden` (jamais l’export).
+  Jamais essayé avec deux vrais écrans, un écran tactile ni un stylet.
+- Supprimer un projet entier (accueil, « Supprimer le dossier… » / 🗑, demandé par l'utilisateur) : nom du dossier à recopier (`typed` d'`askConfirm`), dossier entier à la corbeille
+  (`recycle::delete_project`), jamais d'effacement définitif ; refusé pour un disque, le dossier personnel, Bureau, Documents… et un dossier sans `.typ` (`project_folder`). Essayé par les tests seulement, pas avec la vraie corbeille.
+- « Compilation… » n'apparaît qu'après 600 ms (`src/lib/calm-busy.ts`) et sa place est fixe : avant, il clignotait à chaque frappe et faisait bouger « − 100 % + ».
 - Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `recycle.rs`) ;
   si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille macOS / Linux jamais essayée par un test.
 - Fichiers de plus de 100 Mo (`git_repair.rs`) : laissés hors des versions (`.git/info/exclude`), « Réparer l'envoi » réécrit seulement les versions

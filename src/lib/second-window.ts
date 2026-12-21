@@ -5,10 +5,23 @@ export type WindowKind = "preview" | "presenter";
 export const WINDOW_LABEL: Record<WindowKind, string> = { preview: "apercu", presenter: "presentateur" };
 
 /** Messages échangés entre les fenêtres (évènements Tauri). */
-export const EV = { pages: "typhiv-pages", hello: "typhiv-hello", present: "typhiv-present", go: "typhiv-present-go" } as const;
-export interface PageInfo { index: number; hash: string; width: number; height: number }
+export const EV = {
+  pages: "typhiv-pages", hello: "typhiv-hello", present: "typhiv-present", go: "typhiv-present-go",
+  /** Calque d'annotations en mémoire (fenêtre principale → présentateur) et changements (présentateur → principale). */
+  layer: "typhiv-layer", layerOp: "typhiv-layer-op",
+  /** Pointeur laser (page à partir de 1, position en points ; null : caché), et écran noir / blanc demandé par le présentateur. */
+  laser: "typhiv-laser", screen: "typhiv-screen",
+} as const;
+export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number }
 export interface PagesMsg { root: string; pages: PageInfo[] }
-export interface PresentMsg { root: string; i: number; n: number; on: boolean }
+/** `screen` : ce que voit le public (noir ou blanc : la page est cachée). */
+export type Screen = "page" | "black" | "white";
+export interface PresentMsg { root: string; i: number; n: number; on: boolean; screen?: Screen }
+export interface LaserMsg { root: string; at: { page: number; x: number; y: number } | null }
+export type LayerOp =
+  | { kind: "add" | "replace"; page: number; ann: unknown }
+  | { kind: "remove"; page: number; id: string }
+  | { kind: "clear"; page: number };
 
 /** Adresse de la page de la deuxième fenêtre (même application, autre affichage). */
 export function windowUrl(kind: WindowKind, root: string): string {
@@ -23,8 +36,8 @@ export function windowParams(search: string): { kind: WindowKind; root: string }
 }
 
 /** Ce qu'il faut annoncer d'une page (sans son image : l'autre fenêtre la redemande au moteur). */
-export const pageInfos = (pages: { index: number; hash: string; width: number; height: number }[]): PageInfo[] =>
-  pages.map(({ index, hash, width, height }) => ({ index, hash, width, height }));
+export const pageInfos = (pages: { index: number; hash: string; width: number; height: number; notes?: string; group?: number }[]): PageInfo[] =>
+  pages.map(({ index, hash, width, height, notes, group }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}) }));
 
 /** Chronomètre « 4:05 », « 1:02:09 » (heures seulement au-delà d'une heure). */
 export function clock(ms: number): string {
@@ -47,4 +60,19 @@ export function keyStep(key: string, i: number, n: number): number | null {
   if (key === "Home") return 0;
   if (key === "End") return last;
   return null;
+}
+
+/**
+ * Suit la taille d'un élément, à donner comme `ref` : l'observation commence quand l'élément apparaît. L'écran du présentateur ne dessine
+ * ses cadres qu'une fois la présentation annoncée ; mesurés seulement à l'ouverture de la fenêtre, ils restaient à zéro et les pages vides.
+ */
+export function sizeWatcher(set: (s: { w: number; h: number }) => void): (el: Element | null) => void {
+  let ro: ResizeObserver | null = null;
+  return (el) => {
+    ro?.disconnect();
+    ro = null;
+    if (!el) return;
+    ro = new ResizeObserver(([e]) => e && set({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+  };
 }
