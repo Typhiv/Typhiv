@@ -19,8 +19,8 @@ describe("menu « / »", () => {
     expect(slashMatches("")).toHaveLength(SLASH_ITEMS.length);
     expect(slashMatches("zzz")).toEqual([]);
   });
-  it("chaque modèle a des cases bien fermées ; tableau et formule ouvrent une fenêtre", () => {
+  it("chaque modèle a des cases bien fermées ; tableau, formule et diapositive toute faite ouvrent une fenêtre", () => {
     for (const i of SLASH_ITEMS) if (i.tpl) expect((i.tpl.match(/\$\{/g) ?? []).length, i.id).toBeLessThanOrEqual((i.tpl.match(/\}/g) ?? []).length);
-    expect(SLASH_ITEMS.filter((i) => !i.tpl).map((i) => i.id)).toEqual(["table", "math"]);
+    expect(SLASH_ITEMS.filter((i) => !i.tpl).map((i) => i.id)).toEqual(["table", "math", "schema"]);
   });
 });

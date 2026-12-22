@@ -1,0 +1,248 @@
+{
+  "$comment": "Schémas de la fenêtre « Schéma » (menu « / »), comme les graphiques SmartArt. Fonctions dans crates/typhive-core/src/schemas.typ ; chaque cas de schemas.cases.json est compilé par crates/typhive-core/tests/builders.rs.",
+  "categories": [
+    "Liste",
+    "Processus",
+    "Cycle",
+    "Hiérarchie",
+    "Relation",
+    "Matrice",
+    "Pyramide",
+    "Chronologie"
+  ],
+  "schemas": [
+    {
+      "id": "blocs",
+      "fn": "schema-blocs",
+      "category": "Liste",
+      "label": "Blocs de couleur",
+      "description": "Des idées sans ordre particulier, chacune dans un bloc de couleur. Les blocs se rangent en lignes.",
+      "example": [
+        "Idée",
+        "Idée",
+        "Idée",
+        "Idée",
+        "Idée"
+      ]
+    },
+    {
+      "id": "liste",
+      "fn": "schema-liste",
+      "category": "Liste",
+      "label": "Liste à barres",
+      "description": "Une liste où chaque point a sa barre de couleur. Bien pour des phrases un peu longues.",
+      "example": [
+        "Premier point",
+        "Deuxième point",
+        "Troisième point"
+      ]
+    },
+    {
+      "id": "processus",
+      "fn": "schema-processus",
+      "category": "Processus",
+      "label": "Étapes avec flèches",
+      "description": "Des étapes qui se suivent de gauche à droite, reliées par des flèches.",
+      "example": [
+        "Étape 1",
+        "Étape 2",
+        "Étape 3"
+      ]
+    },
+    {
+      "id": "chevrons",
+      "fn": "schema-chevrons",
+      "category": "Processus",
+      "label": "Chevrons",
+      "description": "Des étapes emboîtées comme des flèches : idéal pour un déroulé ou un plan.",
+      "example": [
+        "Avant",
+        "Pendant",
+        "Après"
+      ]
+    },
+    {
+      "id": "escalier",
+      "fn": "schema-escalier",
+      "category": "Processus",
+      "label": "Escalier",
+      "description": "Des étapes qui montent : une progression, un niveau qui augmente.",
+      "example": [
+        "Débutant",
+        "Moyen",
+        "Avancé",
+        "Expert"
+      ]
+    },
+    {
+      "id": "cycle",
+      "fn": "schema-cycle",
+      "category": "Cycle",
+      "label": "Cycle",
+      "description": "Des étapes qui reviennent en boucle, avec des flèches dans le sens des aiguilles d'une montre.",
+      "example": [
+        "Planifier",
+        "Faire",
+        "Vérifier",
+        "Améliorer"
+      ]
+    },
+    {
+      "id": "organigramme",
+      "fn": "schema-organigramme",
+      "category": "Hiérarchie",
+      "label": "Organigramme",
+      "description": "Une hiérarchie : la première ligne en haut, les lignes décalées (espaces au début) en dessous.",
+      "tree": true,
+      "example": [
+        "Direction",
+        "  Équipe A",
+        "    Personne 1",
+        "    Personne 2",
+        "  Équipe B"
+      ]
+    },
+    {
+      "id": "radial",
+      "fn": "schema-radial",
+      "category": "Relation",
+      "label": "Autour d'un centre",
+      "description": "La première ligne au centre, les autres autour : un thème et ses parties.",
+      "example": [
+        "Thème",
+        "Partie",
+        "Partie",
+        "Partie",
+        "Partie"
+      ]
+    },
+    {
+      "id": "venn",
+      "fn": "schema-venn",
+      "category": "Relation",
+      "label": "Cercles qui se chevauchent",
+      "description": "Deux ou trois idées qui ont des points communs (diagramme de Venn).",
+      "example": [
+        "Idée A",
+        "Idée B",
+        "Idée C"
+      ]
+    },
+    {
+      "id": "cible",
+      "fn": "schema-cible",
+      "category": "Relation",
+      "label": "Cible",
+      "description": "Des anneaux, du plus général (dehors) au plus précis (au centre).",
+      "example": [
+        "Général",
+        "Précis",
+        "Cœur"
+      ]
+    },
+    {
+      "id": "matrice",
+      "fn": "schema-matrice",
+      "category": "Matrice",
+      "label": "Matrice 2 × 2",
+      "description": "Quatre cases deux par deux : forces, faiblesses, chances, risques…",
+      "example": [
+        "Forces",
+        "Faiblesses",
+        "Opportunités",
+        "Menaces"
+      ]
+    },
+    {
+      "id": "pyramide",
+      "fn": "schema-pyramide",
+      "category": "Pyramide",
+      "label": "Pyramide",
+      "description": "Des niveaux qui s'élargissent vers le bas : la base porte tout le reste.",
+      "example": [
+        "Sommet",
+        "Milieu",
+        "Base"
+      ]
+    },
+    {
+      "id": "entonnoir",
+      "fn": "schema-entonnoir",
+      "category": "Pyramide",
+      "label": "Entonnoir",
+      "description": "Du plus large en haut au plus étroit en bas : un tri, une sélection.",
+      "example": [
+        "Tous",
+        "Intéressés",
+        "Choisis"
+      ]
+    },
+    {
+      "id": "frise",
+      "fn": "schema-frise",
+      "category": "Chronologie",
+      "label": "Frise",
+      "description": "Des dates ou des moments sur une ligne, dans l'ordre.",
+      "example": [
+        "1789",
+        "1848",
+        "1870",
+        "1914"
+      ]
+    }
+  ],
+  "colors": [
+    "couleurs",
+    "bleu",
+    "vert",
+    "gris",
+    "chaud"
+  ],
+  "swatches": {
+    "couleurs": {
+      "label": "Couleurs vives",
+      "colors": [
+        "#e46c0a",
+        "#7f7f7f",
+        "#d4a000",
+        "#3d6fc4"
+      ]
+    },
+    "bleu": {
+      "label": "Bleus",
+      "colors": [
+        "#1f4e79",
+        "#2e75b6",
+        "#4a8ad0",
+        "#2f5f8f"
+      ]
+    },
+    "vert": {
+      "label": "Verts",
+      "colors": [
+        "#2f5a1f",
+        "#4f8a2e",
+        "#62a33c",
+        "#3c7027"
+      ]
+    },
+    "gris": {
+      "label": "Gris",
+      "colors": [
+        "#3a3a3a",
+        "#5a5a5a",
+        "#767676",
+        "#4a4a4a"
+      ]
+    },
+    "chaud": {
+      "label": "Couleurs chaudes",
+      "colors": [
+        "#b31b1b",
+        "#d9560b",
+        "#c98a00",
+        "#9c3d10"
+      ]
+    }
+  }
+}

@@ -49,6 +49,8 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   const target = pane ?? (s.panes.length === 0 ? 0 : s.focus);
   const panes = [...s.panes];
   const replaced = panes[target];
+  // Le projet remplacé se ferme : ses annotations pas encore gardées sont proposées d’abord (avant, elles étaient perdues).
+  if (replaced && replaced !== root && !panes.some((p, i) => i !== target && p === replaced) && !(await askKeepAnnotations(replaced))) return;
   if (replaced && replaced !== root && !(await saveAll(replaced))) {
     const go = await askConfirm({ title: "Fichiers non enregistrés", message: "Certaines modifications de ce dossier n'ont pas pu être enregistrées. Fermer quand même ?", confirm: "Fermer quand même", danger: true });
     if (!go) return;

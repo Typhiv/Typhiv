@@ -165,6 +165,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         slashCompletions(() => !isReadOnly(root) && /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["slashMenu"] !== false, {
           table: () => useStore.setState({ modal: { type: "table-builder", root } }),
           math: () => useStore.setState({ modal: { type: "math-builder", root } }),
+          schema: () => useStore.setState({ modal: { type: "schema-picker", root } }),
           notes: () => void ensureDiapo(root, current.current),
           steps: () => void ensureDiapo(root, current.current),
         })],

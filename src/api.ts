@@ -60,7 +60,9 @@ export interface AiStepRequest {
 }
 
 /** `notes` : notes du présentateur de la page ; `group` : même numéro pour les étapes d'une même diapositive (voir slides.rs). */
-export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number }
+export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace }
+/** Endroit d'une note `#notes[…]` dans le texte (positions des textes du JavaScript), pour la retoucher depuis l'écran du présentateur. */
+export interface NotePlace { file: string; from: number; to: number; text: string }
 export interface Diag {
   severity: "error" | "warning";
   file: string | null;
@@ -261,11 +263,13 @@ export const api = {
   /** Compilation d'essai (modifications de l'IA pas encore acceptées) : ne touche pas l'aperçu. */
   checkCompile: (request: CompileRequest) => c<CompileOutput>("check_compile", { request }),
   slidesHelper: (rootPath: string) => c<boolean>("slides_helper", { rootPath }),
+  schemasHelper: (rootPath: string) => c<boolean>("schemas_helper", { rootPath }),
+  schemaPreview: (rootPath: string, code: string) => c<{ svg: string; width: number; height: number }>("schema_preview", { rootPath, code }),
   annotationsRead: (rootPath: string) => c<string | null>("annotations_read", { rootPath }),
   annotationsWrite: (rootPath: string, json: string) => c<void>("annotations_write", { rootPath, json }),
-  annotationPreview: (rootPath: string, code: string, width?: number) => c<{ svg: string; width: number; height: number }>("annotation_preview", { rootPath, code, width: width ?? null }),
+  annotationPreview: (rootPath: string, code: string, width?: number, size?: number) => c<{ svg: string; width: number; height: number; pad?: number }>("annotation_preview", { rootPath, code, width: width ?? null, size: size ?? null }),
   renderPage: (rootPath: string, index: number, hash: string, widthPx: number) => c<RenderedPage | null>("render_page", { rootPath, index, hash, widthPx }),
-  exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
+  exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg" | "handout" | "handout-notes", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
   scanComments: (rootPath: string, overrides?: Record<string, string>) => c<CommentItem[]>("scan_comments", { rootPath, overrides: overrides ?? null }),
   suggestionsList: (rootPath: string) => c<Suggestion[]>("suggestions_list", { rootPath }),

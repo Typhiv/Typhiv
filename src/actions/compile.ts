@@ -85,7 +85,7 @@ async function runCompile(root: string) {
   const pages: PageData[] = out.pages.map((pg) => {
     const reused = old.get(pg.hash);
     // Les notes ne se voient pas sur la page : elles peuvent changer sans que l'empreinte change.
-    const mark = { notes: pg.notes, group: pg.group };
+    const mark = { notes: pg.notes, group: pg.group, noteAt: pg.noteAt };
     return reused ? { ...reused, index: pg.index, ...mark } : { index: pg.index, width: pg.width, height: pg.height, hash: pg.hash, url: null, ...mark };
   });
   const keep = new Set(pages.map((pg) => pg.url).filter(Boolean));
@@ -226,7 +226,8 @@ export function setView(root: string, view: View) {
 }
 
 /** pdfa : PDF/A-2b, la norme d'archivage (même rendu, métadonnées et polices vérifiées). */
-export type ExportFormat = "pdf" | "pdfa" | "png" | "svg";
+/** handout : polycopié des diapositives (dernière étape de chacune, deux par feuille A4 ; avec notes : trois, notes à côté). */
+export type ExportFormat = "pdf" | "pdfa" | "png" | "svg" | "handout" | "handout-notes";
 
 /** `where` : demander, dossier build/, ou un fichier donné (« comme la dernière fois »). */
 export async function exportDoc(root: string, format: ExportFormat, where: "ask" | "build" | { path: string }, ppi = 150) {
@@ -235,9 +236,10 @@ export async function exportDoc(root: string, format: ExportFormat, where: "ask"
   const main = compileTarget(p);
   if (!main) return toast("error", "Aucun fichier .typ à compiler.");
   await saveAll(root);
-  const ext = format === "pdfa" ? "pdf" : format;
-  const label = format === "pdfa" ? "PDF/A" : format.toUpperCase();
-  const name = basename(main).replace(/\.typ$/i, "") + "." + ext;
+  const handout = format === "handout" || format === "handout-notes";
+  const ext = format === "pdfa" || handout ? "pdf" : format;
+  const label = format === "pdfa" ? "PDF/A" : handout ? t("Polycopié") : format.toUpperCase();
+  const name = basename(main).replace(/\.typ$/i, "") + (handout ? t("-polycopie") : "") + "." + ext;
   let dest: string | null;
   const before = lastExport(useStore.getState().settings.prefs, root);
   if (typeof where === "object") {
@@ -259,7 +261,10 @@ export async function exportDoc(root: string, format: ExportFormat, where: "ask"
     useStore.setState({ problemsOpen: true });
     return;
   }
-  const what = format === "pdf" ? "PDF enregistré" : format === "pdfa" ? "PDF/A enregistré" : files.length > 1 ? `${files.length} images ${format.toUpperCase()} enregistrées` : `Image ${format.toUpperCase()} enregistrée`;
+  const pdfpc = (format === "pdf" || format === "pdfa") && files.some((f) => /\.pdfpc$/i.test(f));
+  const what = handout ? t("Polycopié enregistré")
+    : format === "pdf" || format === "pdfa" ? (format === "pdf" ? t("PDF enregistré") : t("PDF/A enregistré")) + (pdfpc ? t(" (avec un fichier .pdfpc : les notes, pour d'autres lecteurs de présentation)") : "")
+    : files.length > 1 ? `${files.length} images ${format.toUpperCase()} enregistrées` : `Image ${format.toUpperCase()} enregistrée`;
   void refreshTree(root, true); // exporté dans le projet : il apparaît tout de suite dans les fichiers
   toast("success", what, { label: "Afficher", run: () => void revealItemInDir(files[0] ?? target) });
   await setPref(EXPORT_PREF, rememberExport(useStore.getState().settings.prefs, root, { format, dest: target, ppi }));

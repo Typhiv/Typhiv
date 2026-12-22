@@ -25,6 +25,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "box", label: "Encadré", detail: "#rect[…]", keys: "encadré cadre boîte box", tpl: "#rect(inset: 8pt, radius: 4pt, stroke: 0.5pt)[${}]" },
   { id: "cols", label: "Deux colonnes", detail: "#columns(2)[…]", keys: "colonnes columns", tpl: "#columns(2)[\n  ${}\n  #colbreak()\n  \n]" },
   { id: "page", label: "Saut de page", detail: "#pagebreak()", keys: "saut page pagebreak", tpl: "#pagebreak()\n${}" },
+  { id: "schema", label: "Schéma", detail: "liste, étapes, cycle, organigramme, pyramide…", keys: "schema schéma smartart diagramme graphique organigramme cycle processus pyramide frise chronologie venn matrice étapes" },
   { id: "notes", label: "Note du présentateur", detail: "#notes[…] : visible seulement par vous", keys: "note présentateur diapositive présentation speaker", tpl: "#notes[${}]" },
   { id: "steps", label: "Apparition pas à pas", detail: "#pas-a-pas + #apparait(2)[…]", keys: "apparition étape animation pause diapositive présentation", tpl: "#pas-a-pas[\n  ${Premier point}\n\n  #apparait(2)[${Deuxième point}]\n]" },
   { id: "toc", label: "Table des matières", detail: "#outline()", keys: "table des matières sommaire outline", tpl: "#outline()\n${}" },

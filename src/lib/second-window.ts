@@ -11,8 +11,13 @@ export const EV = {
   layer: "typhiv-layer", layerOp: "typhiv-layer-op",
   /** Pointeur laser (page à partir de 1, position en points ; null : caché), et écran noir / blanc demandé par le présentateur. */
   laser: "typhiv-laser", screen: "typhiv-screen",
+  /** Note retouchée dans l'écran du présentateur (→ principale), et la réponse (→ présentateur). */
+  noteEdit: "typhiv-note-edit", noteDone: "typhiv-note-done",
 } as const;
-export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number }
+export interface NoteEditMsg { root: string; place: NotePlace; text: string }
+export interface NoteDoneMsg { root: string; ok: boolean; error?: string }
+import type { NotePlace } from "../api";
+export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace }
 export interface PagesMsg { root: string; pages: PageInfo[] }
 /** `screen` : ce que voit le public (noir ou blanc : la page est cachée). */
 export type Screen = "page" | "black" | "white";
@@ -36,8 +41,8 @@ export function windowParams(search: string): { kind: WindowKind; root: string }
 }
 
 /** Ce qu'il faut annoncer d'une page (sans son image : l'autre fenêtre la redemande au moteur). */
-export const pageInfos = (pages: { index: number; hash: string; width: number; height: number; notes?: string; group?: number }[]): PageInfo[] =>
-  pages.map(({ index, hash, width, height, notes, group }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}) }));
+export const pageInfos = (pages: PageInfo[]): PageInfo[] =>
+  pages.map(({ index, hash, width, height, notes, group, noteAt }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}), ...(noteAt ? { noteAt } : {}) }));
 
 /** Chronomètre « 4:05 », « 1:02:09 » (heures seulement au-delà d'une heure). */
 export function clock(ms: number): string {

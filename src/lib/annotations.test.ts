@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bounds, checkAnn, handleAt, handles, recolored, resized, clearPage, count, diapoInsert, emptyLayer, hit, isEmpty, layerInsert, layerJson, moved, onPage, parseLayer,
+  arrowGeom, bounds, checkAnn, starPoints, handleAt, handles, recolored, resized, clearPage, count, diapoInsert, emptyLayer, hit, isEmpty, layerInsert, layerJson, moved, onPage, parseLayer,
   replaceAnn, simplify, usesLayer, withAnn, withoutAnn, type Ann, type Pt,
 } from "./annotations";
 
@@ -129,7 +129,7 @@ describe("retoucher une annotation (poignées)", () => {
     expect((resized(e, "se", [0, h * 2]) as Extract<Ann, { type: "texte" }>).taille).toBe(40);
     expect((resized(e, "se", [0, -50]) as Extract<Ann, { type: "texte" }>).taille).toBe(6);
     const b: Ann = { id: "b", type: "typst", x: 100, y: 50, code: "#info-box[x]" };
-    expect(handles(b, { w: 80, h: 30 })).toEqual([{ h: "e", p: [180, 65] }]);
+    expect(handles(b, { w: 80, h: 30 })).toEqual([{ h: "e", p: [180, 65] }, { h: "se", p: [180, 80] }]);
     expect(resized(b, "e", [300, 0])).toMatchObject({ l: 200, x: 100, y: 50 });
     expect(resized(b, "e", [90, 0])).toMatchObject({ l: 20 });
   });
@@ -138,5 +138,79 @@ describe("retoucher une annotation (poignées)", () => {
     expect(recolored(c, "#2563eb")).toMatchObject({ couleur: "#2563eb" });
     const b: Ann = { id: "b", type: "typst", x: 0, y: 0, code: "x" };
     expect(recolored(b, "#2563eb")).toBe(b);
+  });
+});
+
+describe("calque et fichier principal rangé dans un sous-dossier", () => {
+  it("l'import part de la racine du projet, là où est annotations.typ", () => {
+    const i = layerInsert("#set page(width: 10cm)\n= A\n", "chapitres/main.typ")!;
+    expect(i.insert).toContain('#import "/annotations.typ": annotations');
+    expect(layerInsert("#set page(width: 10cm)\n", "main.typ")!.insert).toContain('#import "annotations.typ": annotations');
+    expect(usesLayer('#import "/annotations.typ": annotations')).toBe(true);
+    expect(layerInsert('#import "/annotations.typ": annotations\n', "a/b.typ")).toBeNull();
+  });
+});
+
+describe("flèches et formes", () => {
+  const f = (pointe?: "simple" | "double" | "aucune"): Extract<Ann, { type: "fleche" }> => ({ id: "f", type: "fleche", de: [0, 0], a: [100, 0], couleur: "#e11d48", epaisseur: 3, ...(pointe ? { pointe } : {}) });
+  it("une pointe : le trait s'arrête dans l'encoche (il ne dépasse pas du bout), la pointe finit au bout", () => {
+    const g = arrowGeom(f());
+    expect(g.heads).toHaveLength(1);
+    expect(g.heads[0]![0]).toEqual([100, 0]);
+    expect(g.line[0]).toEqual([0, 0]);
+    expect(g.line[1][0]).toBeLessThan(100);
+    expect(g.line[1][0]).toBeGreaterThan(80);
+    // pointe symétrique de part et d'autre du trait
+    expect(g.heads[0]![1][1]).toBeCloseTo(-g.heads[0]![3][1]);
+  });
+  it("deux pointes, ou aucune ; une flèche très courte garde une pointe plus petite qu'elle", () => {
+    expect(arrowGeom(f("double")).heads).toHaveLength(2);
+    expect(arrowGeom(f("double")).line[0][0]).toBeGreaterThan(0);
+    expect(arrowGeom(f("aucune"))).toEqual({ line: [[0, 0], [100, 0]], heads: [] });
+    const court = arrowGeom({ ...f(), a: [10, 0] });
+    expect(court.heads[0]![1][0]).toBeGreaterThanOrEqual(5);
+  });
+  it("étoile : dix points dans son rectangle", () => {
+    const p = starPoints(10, 20, 40, 40);
+    expect(p).toHaveLength(10);
+    for (const [x, y] of p) { expect(x).toBeGreaterThanOrEqual(10); expect(x).toBeLessThanOrEqual(50); expect(y).toBeGreaterThanOrEqual(20); expect(y).toBeLessThanOrEqual(60); }
+  });
+  it("lues d'un fichier : forme connue gardée, forme inconnue ou sans taille écartée ; pointe inconnue : une pointe", () => {
+    expect(checkAnn({ type: "forme", forme: "coeur", x: 1, y: 2, l: 30, h: 30 })).toMatchObject({ type: "forme", forme: "coeur", couleur: "#e11d48" });
+    expect(checkAnn({ type: "forme", forme: "licorne", x: 1, y: 2, l: 30, h: 30 })).toBeNull();
+    expect(checkAnn({ type: "forme", forme: "etoile", x: 1, y: 2, l: 0, h: 30 })).toBeNull();
+    expect(checkAnn({ type: "fleche", de: [0, 0], a: [1, 1], pointe: "double" })).toMatchObject({ pointe: "double" });
+    expect(checkAnn({ type: "fleche", de: [0, 0], a: [1, 1], pointe: "zigzag" })).not.toHaveProperty("pointe");
+  });
+  it("une forme se déplace, s'agrandit par ses coins et se touche partout à l'intérieur", () => {
+    const e: Ann = { id: "e", type: "forme", forme: "etoile", x: 10, y: 10, l: 40, h: 40, couleur: "#e11d48", epaisseur: 3 };
+    expect(moved(e, 5, 5)).toMatchObject({ x: 15, y: 15 });
+    expect(resized(e, "se", [90, 90])).toMatchObject({ x: 10, y: 10, l: 80, h: 80 });
+    expect(hit([e], [30, 30])).toBe(e);
+  });
+});
+
+describe("encadré Typst : taille du texte et largeur", () => {
+  const box: Ann = { id: "b", type: "typst", x: 10, y: 10, l: 100, code: "#info-box[Info]" };
+  it("agrandi : le texte grandit avec l'encadré", () => {
+    expect(resized(box, "e", [210, 0])).toMatchObject({ l: 200, taille: 28 });
+    expect(resized(box, "se", [60, 999])).toMatchObject({ l: 50, taille: 7 });
+  });
+  it("taille verrouillée : seule la largeur change, le texte se replace", () => {
+    const r = resized({ ...box, fixe: true, taille: 20 }, "e", [210, 0]);
+    expect(r).toMatchObject({ l: 200, taille: 20, fixe: true });
+  });
+  it("sans largeur donnée : part de la largeur dessinée", () => {
+    const { l: _, ...auto } = box as Extract<Ann, { type: "typst" }>;
+    expect(resized(auto, "e", [70, 0], { w: 30, h: 20 })).toMatchObject({ l: 60, taille: 28 });
+  });
+  it("deux poignées : côté et coin", () => {
+    expect(handles(box, { w: 100, h: 40 }).map((h) => h.h)).toEqual(["e", "se"]);
+  });
+  it("lu d'un fichier : taille et verrou gardés s'ils sont valables", () => {
+    expect(checkAnn({ type: "typst", x: 1, y: 2, code: "a", taille: 22, fixe: true })).toMatchObject({ taille: 22, fixe: true });
+    const bad = checkAnn({ type: "typst", x: 1, y: 2, code: "a", taille: 9999, fixe: "oui" });
+    expect(bad).not.toHaveProperty("taille");
+    expect(bad).not.toHaveProperty("fixe");
   });
 });

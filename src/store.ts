@@ -43,6 +43,7 @@ export interface PageData {
   /** Notes du présentateur ; étapes d'une même diapositive (même `group`). */
   notes?: string;
   group?: number;
+  noteAt?: import("./api").NotePlace;
 }
 
 export type ChoiceDraft = { kind: "ours" | "theirs" | "both" } | { kind: "custom"; text: string };
@@ -107,6 +108,7 @@ export type Modal =
   | { type: "settings" }
   | { type: "tools"; root: string }
   | { type: "table-builder"; root: string; rows?: string[][] }
+  | { type: "schema-picker"; root: string }
   | { type: "math-builder"; root: string }
   | { type: "ready"; root: string }
   | { type: "save-template"; root: string }

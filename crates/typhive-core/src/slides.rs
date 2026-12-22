@@ -6,7 +6,9 @@
 //! - `annotations.typ` + `annotations.json` : le calque d'annotations posé pendant la présentation (voir `calque.typ`).
 use serde::Serialize;
 use std::path::Path;
+use std::ops::ControlFlow;
 use typst::foundations::{Content, Label, Selector, Value};
+use typst::syntax::{LinkedNode, SyntaxKind, VirtualRoot};
 use typst::introspection::{Introspector, MetadataElem};
 use typst::utils::PicoStr;
 use typst_layout::PagedDocument;
@@ -24,6 +26,9 @@ pub const ANNOTATIONS_TYP: &str = concat!(
     include_str!("calque.typ")
 );
 pub const DIAPO_FILE: &str = "diapo.typ";
+/// Schémas tout faits (comme SmartArt), ajoutés au projet par la fenêtre « Schéma ».
+pub const SCHEMAS_TYP: &str = include_str!("schemas.typ");
+pub const SCHEMAS_FILE: &str = "schemas.typ";
 pub const ANNOTATIONS_FILE: &str = "annotations.typ";
 pub const ANNOTATIONS_DATA: &str = "annotations.json";
 
@@ -36,6 +41,20 @@ pub struct PageMark {
     /// Pages d'une même diapositive en plusieurs étapes : même numéro (`None` : la page est une diapositive à elle seule).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<u64>,
+    /// Endroit de la note dans le texte, pour la retoucher depuis l'écran du présentateur (`None` : pas de note,
+    /// plusieurs notes sur la page, ou note qui ne vient pas d'un `#notes[…]` du projet).
+    #[serde(skip_serializing_if = "Option::is_none", rename = "noteAt")]
+    pub note_at: Option<NotePlace>,
+}
+
+/// Le `[…]` d'un `#notes[…]` : fichier, et texte entre les crochets. Positions en unités UTF-16 (celles des textes du
+/// JavaScript), pour que l'interface remplace exactement ce passage, après avoir vérifié qu'il n'a pas changé (`text`).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct NotePlace {
+    pub file: String,
+    pub from: usize,
+    pub to: usize,
+    pub text: String,
 }
 
 fn label(name: &str) -> Option<Selector> {
@@ -87,6 +106,11 @@ fn int(v: Option<Value>) -> Option<i64> {
 
 /// Notes et étapes de chaque page du document.
 pub fn page_marks(doc: &PagedDocument) -> Vec<PageMark> {
+    page_marks_in(doc, None)
+}
+
+/// Comme `page_marks`, avec l'endroit de chaque note dans le texte quand le monde (les fichiers du projet) est donné.
+pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> Vec<PageMark> {
     let mut marks = vec![PageMark::default(); doc.pages().len()];
     let add_note = |marks: &mut Vec<PageMark>, page: usize, text: String| {
         if text.is_empty() || page >= marks.len() {
@@ -98,7 +122,12 @@ pub fn page_marks(doc: &PagedDocument) -> Vec<PageMark> {
         }
         n.push_str(&text);
     };
+    let mut seen = vec![0usize; marks.len()];
     for (page, v) in metadata_on_pages(doc, "typhiv-notes") {
+        if let (Some(w), Some(n)) = (world, seen.get_mut(page)) {
+            *n += 1;
+            marks[page].note_at = if *n == 1 { note_place(&v, w) } else { None }; // deux notes sur une page : laquelle ? aucune
+        }
         add_note(&mut marks, page, text_of(&v));
     }
     for (page, v) in metadata_on_pages(doc, "typhiv-etape") {
@@ -134,6 +163,16 @@ pub fn ensure_diapo(root: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// Écrit `schemas.typ` dans le projet s'il n'y est pas (jamais écrasé : on a pu le modifier). Vrai s'il vient d'être écrit.
+pub fn ensure_schemas(root: &Path) -> Result<bool> {
+    let p = root.join(SCHEMAS_FILE);
+    if p.exists() {
+        return Ok(false);
+    }
+    std::fs::write(&p, SCHEMAS_TYP)?;
+    Ok(true)
+}
+
 /// Annotations gardées (contenu de `annotations.json`), ou `None` s'il n'y en a pas.
 pub fn read_annotations(root: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(root.join(ANNOTATIONS_DATA)) {
@@ -162,11 +201,22 @@ pub fn write_annotations(root: &Path, json: &str) -> Result<()> {
 }
 
 /// Code d'une annotation Typst seule, sur une page à sa taille (aperçu pendant la présentation).
-pub fn sticker_source(code: &str, width_pt: Option<f64>) -> String {
+/// Taille du texte d'un encadré Typst quand elle n'est pas donnée (même valeur dans calque.typ).
+pub const STICKER_SIZE: f64 = 14.0;
+
+/// Marge autour de l'image d'un encadré : un indice (`$x_2$`), un exposant ou une grande intégrale dépassent un peu
+/// de la boîte du texte, et l'image les coupait (vu par l'utilisateur le 22.12.2026).
+pub fn sticker_pad(size_pt: Option<f64>) -> f64 {
+    size_pt.filter(|s| s.is_finite() && *s >= 2.0 && *s <= 400.0).unwrap_or(STICKER_SIZE) * 0.6
+}
+
+pub fn sticker_source(code: &str, width_pt: Option<f64>, size_pt: Option<f64>) -> String {
     let w = width_pt.filter(|w| w.is_finite() && *w > 4.0).map(|w| format!("{w:.1}pt")).unwrap_or_else(|| "auto".into());
+    let s = size_pt.filter(|s| s.is_finite() && *s >= 2.0 && *s <= 400.0).unwrap_or(STICKER_SIZE);
     format!(
-        "{ENCADRES_TYP}\n#set page(width: auto, height: auto, margin: 0pt, fill: none)\n#set text(size: 14pt)\n#block(width: {w}, eval({}, mode: \"markup\", scope: typhiv-encadres))\n",
-        typst_string(code)
+        "{ENCADRES_TYP}\n#set page(width: auto, height: auto, margin: {p:.2}pt, fill: none)\n#set text(size: {s:.1}pt)\n#block(width: {w}, eval({}, mode: \"markup\", scope: typhiv-encadres))\n",
+        typst_string(code),
+        p = sticker_pad(size_pt)
     )
 }
 
@@ -186,4 +236,111 @@ pub fn typst_string(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// Le `[…]` du projet d'où vient le contenu d'une note : le premier morceau placé du contenu, puis le bloc `[…]` qui l'entoure.
+fn note_place(v: &Value, world: &dyn typst::World) -> Option<NotePlace> {
+    let Value::Content(c) = v else { return None };
+    let mut span = None;
+    let _ = c.traverse(&mut |x: Content| {
+        let s = x.span();
+        if s.is_detached() {
+            ControlFlow::Continue(())
+        } else {
+            span = Some(s);
+            ControlFlow::Break(())
+        }
+    });
+    let span = span?;
+    let id = span.id()?;
+    if !matches!(id.root(), VirtualRoot::Project) {
+        return None; // note écrite dans un paquet : pas à nous de la retoucher
+    }
+    let source = world.source(id).ok()?;
+    let root = LinkedNode::new(source.root());
+    let mut node = root.find(span)?;
+    while node.kind() != SyntaxKind::ContentBlock {
+        node = node.parent()?.clone();
+    }
+    let r = node.range();
+    let text = source.text();
+    let (a, b) = (r.start + 1, r.end.checked_sub(1)?);
+    if b < a || text.get(r.start..a) != Some("[") || text.get(b..r.end) != Some("]") {
+        return None;
+    }
+    let utf16 = |byte: usize| text[..byte].encode_utf16().count();
+    Some(NotePlace { file: crate::world::file_label(id), from: utf16(a), to: utf16(b), text: text[a..b].to_string() })
+}
+
+/// Diapositives : pages qui se suivent avec le même `group` = une seule (mêmes règles que `slidesOf`, slides.ts).
+pub fn slide_ranges(marks: &[PageMark]) -> Vec<std::ops::RangeInclusive<usize>> {
+    let mut out: Vec<std::ops::RangeInclusive<usize>> = vec![];
+    for (i, m) in marks.iter().enumerate() {
+        if let (Some(last), Some(g)) = (out.last_mut(), m.group) {
+            if *last.end() == i - 1 && marks[i - 1].group == Some(g) {
+                *last = *last.start()..=i;
+                continue;
+            }
+        }
+        out.push(i..=i);
+    }
+    out
+}
+
+/// Le document a-t-il des notes ou des étapes (sinon pas de fichier pdfpc) ?
+pub fn has_slide_marks(marks: &[PageMark]) -> bool {
+    marks.iter().any(|m| m.notes.is_some() || m.group.is_some())
+}
+
+/// Fichier `.pdfpc` (format 2) posé à côté du PDF : les notes et les étapes, lues par pdfpc et les lecteurs de
+/// présentation qui le comprennent. Écrit d'après la documentation de pdfpc, jamais essayé avec le vrai programme.
+pub fn pdfpc_json(marks: &[PageMark]) -> String {
+    let mut pages = vec![];
+    for (k, r) in slide_ranges(marks).into_iter().enumerate() {
+        for (step, i) in r.enumerate() {
+            let mut p = serde_json::json!({ "idx": i, "label": (k + 1).to_string(), "overlay": step, "hidden": false });
+            if let Some(n) = &marks[i].notes {
+                p["note"] = serde_json::Value::String(n.clone());
+            }
+            pages.push(p);
+        }
+    }
+    serde_json::to_string_pretty(&serde_json::json!({ "pdfpcFormat": 2, "disableMarkdown": true, "pages": pages })).unwrap_or_default()
+}
+
+/// Polycopié : la dernière étape de chaque diapositive (image `slide-<k>.svg`), deux par feuille A4, ou trois avec
+/// les notes à côté. `sizes` : largeur et hauteur de chaque page (le cadre épouse la diapositive, quelle que soit sa forme).
+/// Renvoie le document Typst et, pour chaque image, la page du document d'origine.
+pub fn handout_source(marks: &[PageMark], sizes: &[(f64, f64)], title: &str, with_notes: bool) -> (String, Vec<usize>) {
+    let ranges = slide_ranges(marks);
+    let mut src = format!(
+        "#set page(paper: \"a4\", margin: (x: 1.6cm, y: 1.5cm), header: align(right, text(size: 8pt, fill: gray, {})), footer: context align(center, text(size: 8pt, fill: gray, counter(page).display())))\n#set text(size: 10pt)\n",
+        typst_string(title)
+    );
+    let per = if with_notes { 3 } else { 2 };
+    let mut pages = vec![];
+    for (k, r) in ranges.iter().enumerate() {
+        let last = *r.end();
+        pages.push(last);
+        let notes = r.clone().find_map(|i| marks[i].notes.clone()).unwrap_or_default();
+        if k > 0 && k % per == 0 {
+            src.push_str("#pagebreak()\n");
+        }
+        let label = format!("#text(size: 8pt, fill: gray)[{}]", k + 1);
+        // Largeur de l'image : la place disponible, ou moins si la diapositive est haute (4:3, portrait…).
+        let (w, h) = sizes.get(last).copied().filter(|(w, h)| *w > 0.0 && *h > 0.0).unwrap_or((16.0, 9.0));
+        let (max_w, max_h): (f64, f64) = if with_notes { (10.0, 7.0) } else { (17.8, 11.4) };
+        let width = max_w.min(max_h * w / h);
+        if with_notes {
+            src.push_str(&format!(
+                "#block(breakable: false, below: 0.9cm, grid(columns: (10cm, 1fr), gutter: 0.6cm,\n  box(stroke: 0.5pt + gray, image(\"slide-{k}.svg\", width: {width:.2}cm)),\n  [{label} \\ #text({})],\n))\n",
+                typst_string(&notes)
+            ));
+        } else {
+            src.push_str(&format!(
+                "#block(breakable: false, below: 0.8cm, align(center, box(stroke: 0.5pt + gray, image(\"slide-{k}.svg\", width: {width:.2}cm))))\n#v(-0.6cm) {label}\n"
+            ));
+        }
+    }
+    (src, pages)
 }

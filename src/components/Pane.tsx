@@ -6,7 +6,7 @@ import {
 import { currentLang, t } from "../i18n";
 import { clampPreviewPct, pctFromPointer, PREVIEW_DEFAULT } from "../lib/split";
 import { basename } from "../lib/tree";
-import { exportLabel, lastExport } from "../lib/export-memory";
+import { exportLabel, lastExport, looksLikeSlides } from "../lib/export-memory";
 import { isDirty, useStore, type Project } from "../store";
 import { ConflictView } from "./ConflictView";
 import { Editor } from "./Editor";
@@ -23,6 +23,8 @@ export function Pane({ index, root }: { index: number; root: string }) {
   const focus = useStore((s) => s.focus);
   const [pdfMenu, setPdfMenu] = useState(false);
   const last = useStore((s) => lastExport(s.settings.prefs, root));
+  const shownPages = useStore((s) => s.projects[root]?.compile.pages);
+  const slides = looksLikeSlides(shownPages ?? []);
   const [dirMenu, setDirMenu] = useState(false);
   const tplName = useStore((s) => s.templateOf[root]);
   const templateEdit = useStore((s) => s.templateEdit[root]);
@@ -111,6 +113,13 @@ export function Pane({ index, root }: { index: number; root: string }) {
                   onClick={() => { setPdfMenu(false); void exportDoc(root, "pdfa", "ask"); }}>PDF/A (archivage) — enregistrer sous…</button>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "png", "ask"); }}>Images PNG (une par page)…</button>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "svg", "ask"); }}>Images SVG (une par page)…</button>
+                {slides && <>
+                  <div className="my-1 border-t border-line" />
+                  <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" data-testid="export-handout" title="À imprimer pour le public : chaque diapositive une seule fois (sa dernière étape), deux par feuille A4"
+                    onClick={() => { setPdfMenu(false); void exportDoc(root, "handout", "ask"); }}>Polycopié des diapositives (PDF)…</button>
+                  <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Trois diapositives par feuille A4, avec les notes du présentateur à côté"
+                    onClick={() => { setPdfMenu(false); void exportDoc(root, "handout-notes", "ask"); }}>Polycopié avec les notes (PDF)…</button>
+                </>}
               </div>
             )}
           </div>

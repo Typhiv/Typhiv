@@ -2,25 +2,30 @@
 // annotations en points (comme le calque Typst), outils (stylo, surligneur, flèche, cadre, étiquette, encadré Typst, gomme,
 // choisir : déplacer, agrandir par les poignées, double-clic pour réécrire) et pointeur laser. Une étiquette ou un encadré Typst
 // s'écrit dans une petite fenêtre, avec l'aperçu en direct dans la fenêtre et sur la page (comme dans Typage). Souris, doigt et stylet passent par les mêmes évènements (« pointer »). Règles : src/lib/annotations.ts.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
 import { t } from "../i18n";
-import { bounds, COLORS, handleAt, handles, hit, moved, newId, recolored, resized, simplify, type Ann, type Handle, type Pt } from "../lib/annotations";
+import {
+  arrowGeom, bounds, TYPST_SIZE, COCHE, COEUR, COLORS, CROIX, formeStroke, handleAt, handles, hit, moved, newId, recolored, resized, simplify, starPoints,
+  type Ann, type Forme, type Handle, type Pointe, type Pt,
+} from "../lib/annotations";
 import type { LayerOp } from "../lib/second-window";
 
-export type Tool = "stylo" | "surligneur" | "fleche" | "cadre" | "texte" | "typst" | "gomme" | "deplacer" | "laser";
-export interface Pen { color: string; label: string; code: string }
-export const DEFAULT_PEN: Pen = { color: COLORS[0], label: "Important", code: "#important-box[Important]" };
+export type Tool = "stylo" | "surligneur" | "fleche" | "cadre" | "forme" | "texte" | "typst" | "gomme" | "deplacer" | "laser";
+export interface Pen { color: string; label: string; code: string; forme: Forme; pointe: Pointe }
+export const DEFAULT_PEN: Pen = { color: COLORS[0], label: "Important", code: "#important-box[Important]", forme: "etoile", pointe: "simple" };
+/** Outils où l'on peut prendre une annotation : la déplacer en la tirant, l'agrandir par ses poignées, la réécrire d'un double-clic. */
+const HANDS: (Tool | null)[] = ["deplacer", "texte", "typst"];
 
 /** Aperçus des encadrés Typst (même code, même largeur : dessiné une fois). */
-const stickers = new Map<string, Promise<{ url: string; w: number; h: number } | { error: string }>>();
-function sticker(root: string, code: string, l?: number) {
-  const key = `${l ?? ""}\n${code}`;
+const stickers = new Map<string, Promise<{ url: string; w: number; h: number; pad: number } | { error: string }>>();
+function sticker(root: string, code: string, l?: number, taille?: number) {
+  const key = `${l ?? ""}\n${taille ?? ""}\n${code}`;
   let got = stickers.get(key);
   if (!got) {
-    got = api.annotationPreview(root, code, l)
-      .then((r) => ({ url: URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" })), w: r.width, h: r.height }))
+    got = api.annotationPreview(root, code, l, taille)
+      .then((r) => ({ url: URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" })), w: r.width, h: r.height, pad: r.pad ?? 0 }))
       .catch((e) => ({ error: String(e) }));
     stickers.set(key, got);
   }
@@ -28,34 +33,71 @@ function sticker(root: string, code: string, l?: number) {
 }
 
 function useSticker(root: string, a: Ann, skip = false) {
-  const [s, setS] = useState<{ url: string; w: number; h: number } | { error: string } | null>(null);
-  const code = a.type === "typst" && !skip ? a.code : null, l = a.type === "typst" ? a.l : undefined;
+  const [s, setS] = useState<{ url: string; w: number; h: number; pad: number } | { error: string } | null>(null);
+  const code = a.type === "typst" && !skip ? a.code : null, l = a.type === "typst" ? a.l : undefined, taille = a.type === "typst" ? a.taille : undefined;
   useEffect(() => {
     if (code === null) return;
     let live = true;
-    void sticker(root, code, l).then((r) => live && setS(r));
+    void sticker(root, code, l, taille).then((r) => live && setS(r));
     return () => { live = false; };
-  }, [root, code, l]);
+  }, [root, code, l, taille]);
   return s;
 }
 
+const pts = (ps: Pt[]) => ps.map((p) => p.join(",")).join(" ");
+
 function Arrow({ a }: { a: Extract<Ann, { type: "fleche" }> }) {
-  const [x1, y1] = a.de, [x2, y2] = a.a;
-  const ang = Math.atan2(y2 - y1, x2 - x1), l = 4 * a.epaisseur + 8;
-  const tip = (d: number) => `${x2 - l * Math.cos(ang + d)},${y2 - l * Math.sin(ang + d)}`;
-  const r = (25 * Math.PI) / 180;
+  const g = arrowGeom(a);
   return (
     <g>
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={a.couleur} strokeWidth={a.epaisseur} strokeLinecap="round" />
-      <polygon points={`${x2},${y2} ${tip(r)} ${tip(-r)}`} fill={a.couleur} />
+      <line x1={g.line[0][0]} y1={g.line[0][1]} x2={g.line[1][0]} y2={g.line[1][1]} stroke={a.couleur} strokeWidth={a.epaisseur} strokeLinecap="round" />
+      {g.heads.map((h, k) => <polygon key={k} points={pts(h)} fill={a.couleur} strokeLinejoin="round" />)}
     </g>
   );
 }
 
+/** Étiquette : largeur mesurée sur le vrai texte, texte centré (avant : largeur devinée, texte collé à gauche). */
+function Label({ a, onSize }: { a: Extract<Ann, { type: "texte" }>; onSize?: (id: string, s: { w: number; h: number }) => void }) {
+  const ref = useRef<SVGTextElement>(null);
+  const [w, setW] = useState<number | null>(null);
+  const h = bounds(a).h;
+  useLayoutEffect(() => {
+    const len = ref.current?.getComputedTextLength?.();
+    if (len) setW(len + a.taille * 0.9);
+  }, [a.texte, a.taille]);
+  useEffect(() => { if (w) onSize?.(a.id, { w, h }); }, [w, h]); // eslint-disable-line react-hooks/exhaustive-deps
+  const width = w ?? bounds(a).w;
+  return (
+    <g>
+      <rect x={a.x} y={a.y} width={width} height={h} rx={3} fill={a.couleur} />
+      <text ref={ref} x={a.x + width / 2} y={a.y + h / 2} textAnchor="middle" dominantBaseline="central" fill="#fff" fontWeight={700} fontSize={a.taille}
+        fontFamily="Inter, system-ui, sans-serif">{a.texte}</text>
+    </g>
+  );
+}
+
+function Shape2({ a }: { a: Extract<Ann, { type: "forme" }> }) {
+  const at = (q: Pt): Pt => [a.x + a.l * q[0], a.y + a.h * q[1]];
+  const sw = formeStroke(a);
+  switch (a.forme) {
+    case "etoile": return <polygon points={pts(starPoints(a.x, a.y, a.l, a.h))} fill={a.couleur} strokeLinejoin="round" />;
+    case "coche": return <polyline points={pts(COCHE.map(at))} fill="none" stroke={a.couleur} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />;
+    case "croix": return <g>{CROIX.map(([p, q], k) => { const [x1, y1] = at(p), [x2, y2] = at(q); return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={a.couleur} strokeWidth={sw} strokeLinecap="round" />; })}</g>;
+    case "cercle": return <ellipse cx={a.x + a.l / 2} cy={a.y + a.h / 2} rx={a.l / 2} ry={a.h / 2} fill="none" stroke={a.couleur} strokeWidth={a.epaisseur} />;
+    case "coeur": {
+      const d = `M ${at(COEUR.start).join(" ")} ` + COEUR.parts.map((c) => `C ${c.map((q) => at(q).join(" ")).join(", ")}`).join(" ") + " Z";
+      return <path d={d} fill={a.couleur} />;
+    }
+  }
+}
+
 function Shape({ root, a, onSize, ghost }: { root: string; a: Ann; onSize?: (id: string, s: { w: number; h: number }) => void; ghost?: { w: number; h: number } }) {
   const st = useSticker(root, a, !!ghost);
-  if (ghost && a.type === "typst") return <rect x={a.x} y={a.y} width={a.l ?? ghost.w} height={ghost.h} fill="none" stroke="#2563eb" strokeDasharray="5 4" />;
   useEffect(() => { if (st && "url" in st) onSize?.(a.id, { w: st.w, h: st.h }); }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (ghost && a.type === "typst") {
+    const w = a.l ?? ghost.w;
+    return <rect x={a.x} y={a.y} width={w} height={a.fixe ? ghost.h : (ghost.h * w) / Math.max(ghost.w, 1)} fill="none" stroke="#2563eb" strokeDasharray="5 4" />;
+  }
   switch (a.type) {
     case "trait":
       return a.points.length === 1
@@ -63,19 +105,13 @@ function Shape({ root, a, onSize, ghost }: { root: string; a: Ann; onSize?: (id:
         : <polyline points={a.points.map((p) => p.join(",")).join(" ")} fill="none" stroke={a.couleur} strokeWidth={a.epaisseur} strokeLinecap="round" strokeLinejoin="round" opacity={a.opacite ?? 1} />;
     case "fleche": return <Arrow a={a} />;
     case "cadre": return <rect x={Math.min(a.x, a.x + a.l)} y={Math.min(a.y, a.y + a.h)} width={Math.abs(a.l)} height={Math.abs(a.h)} rx={3} fill="none" stroke={a.couleur} strokeWidth={a.epaisseur} />;
-    case "texte": {
-      const b = bounds(a);
-      return (
-        <g>
-          <rect x={a.x} y={a.y} width={b.w} height={b.h} rx={3} fill={a.couleur} />
-          <text x={a.x + 6} y={a.y + b.h / 2} dominantBaseline="central" fill="#fff" fontWeight={700} fontSize={a.taille} fontFamily="Inter, system-ui, sans-serif">{a.texte}</text>
-        </g>
-      );
-    }
+    case "forme": return <Shape2 a={a} />;
+    case "texte": return <Label a={a} onSize={onSize} />;
     case "typst": {
       if (!st) return <rect x={a.x} y={a.y} width={a.l ?? 120} height={40} fill="none" stroke="#888" strokeDasharray="4 3" />;
       if ("error" in st) return <g><rect x={a.x} y={a.y} width={a.l ?? 160} height={28} fill="#fdecec" stroke="#c0262d" /><text x={a.x + 4} y={a.y + 18} fontSize={10} fill="#c0262d">{st.error.slice(0, 60)}</text></g>;
-      return <image href={st.url} x={a.x} y={a.y} width={st.w} height={st.h} />;
+      // L'image a une marge (indices, exposants) : elle commence un peu avant l'encadré.
+      return <image href={st.url} x={a.x - st.pad} y={a.y - st.pad} width={st.w + 2 * st.pad} height={st.h + 2 * st.pad} />;
     }
   }
 }
@@ -94,6 +130,8 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
   const [own, setOwn] = useState<Pt | null>(null);
   const sizes = useRef<Record<string, { w: number; h: number }>>({});
   const drag = useRef<{ from: Pt; ann: Ann; pointer: number; handle?: Handle } | null>(null);
+  /** Clic sur un endroit vide avec l'outil étiquette ou encadré : la fenêtre d'écriture s'ouvre au relâcher (pas pendant un double-clic). */
+  const fresh = useRef<Pt | null>(null);
   const [edit, setEdit] = useState<{ ann: Written; live: Written; isNew: boolean } | null>(null);
   const editRef = useRef(edit);
   editRef.current = edit;
@@ -140,26 +178,20 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
     switch (tool) {
       case "stylo": setDraft({ id, type: "trait", points: [p], couleur: pen.color, epaisseur: width3(2.2) }); break;
       case "surligneur": setDraft({ id, type: "trait", points: [p], couleur: pen.color, epaisseur: width3(10), opacite: 0.35 }); break;
-      case "fleche": setDraft({ id, type: "fleche", de: p, a: p, couleur: pen.color, epaisseur: width3(2.5) }); break;
+      case "fleche": setDraft({ id, type: "fleche", de: p, a: p, couleur: pen.color, epaisseur: width3(2.5), ...(pen.pointe !== "simple" ? { pointe: pen.pointe } : {}) }); break;
       case "cadre": setDraft({ id, type: "cadre", x: p[0], y: p[1], l: 0, h: 0, couleur: pen.color, epaisseur: width3(2) }); break;
-      case "texte": case "typst": {
-        e.preventDefault(); // sinon le clic sur la page reprend le curseur à la fenêtre d’écriture qui vient de s’ouvrir
-        // Sur une annotation du même genre : la réécrire ; ailleurs : en écrire une nouvelle à cet endroit.
-        const a = hit(anns, p, width / 120, sizes.current);
-        if (a && a.type === tool) open(a, false);
-        else open(tool === "texte"
-          ? { id, type: "texte", x: p[0], y: p[1], texte: pen.label.trim() || t("Important"), couleur: pen.color, taille: Math.max(10, width / 40) }
-          : { id, type: "typst", x: p[0], y: p[1], code: pen.code }, true);
-        break;
-      }
+      case "forme": setDraft({ id, type: "forme", forme: pen.forme, x: p[0], y: p[1], l: 0, h: 0, couleur: pen.color, epaisseur: width3(2.5) }); break;
       case "gomme": { const a = hit(anns, p, width / 120, sizes.current); if (a) onOp({ kind: "remove", page, id: a.id }); break; }
-      case "deplacer": {
+      case "texte": case "typst": case "deplacer": {
+        e.preventDefault(); // sinon le clic reprend le curseur à la fenêtre d’écriture qui va s’ouvrir
+        // Une poignée de l'annotation choisie : l'agrandir. Une annotation : la choisir, et la déplacer en tirant.
         const cur = sel ? anns.find((x) => x.id === sel) : null;
         const h = cur ? handleAt(cur, p, width / 90, sizes.current[cur.id]) : null;
         if (cur && h) { drag.current = { from: p, ann: cur, pointer: e.pointerId, handle: h }; break; }
         const a = hit(anns, p, width / 120, sizes.current);
         setSel(a?.id ?? null);
         if (a) drag.current = { from: p, ann: a, pointer: e.pointerId };
+        else if (tool !== "deplacer") fresh.current = p; // endroit vide : écrire une nouvelle étiquette ou un encadré
         break;
       }
     }
@@ -175,7 +207,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
       if (!x) return x;
       if (x.type === "trait") return { ...x, points: [...x.points, p] };
       if (x.type === "fleche") return { ...x, a: p };
-      if (x.type === "cadre") return { ...x, l: p[0] - x.x, h: p[1] - x.y };
+      if (x.type === "cadre" || x.type === "forme") return { ...x, l: p[0] - x.x, h: p[1] - x.y };
       return x;
     });
   };
@@ -184,11 +216,28 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
     drag.current = null;
     const x = draft;
     setDraft(null);
+    const f = fresh.current;
+    fresh.current = null;
+    if (f && onOp && (tool === "texte" || tool === "typst")) {
+      const id = newId();
+      open(tool === "texte"
+        ? { id, type: "texte", x: f[0], y: f[1], texte: pen.label.trim() || t("Important"), couleur: pen.color, taille: Math.max(10, width / 40) }
+        : { id, type: "typst", x: f[0], y: f[1], code: pen.code }, true);
+      return;
+    }
     if (!x || !onOp) return;
     if (d) { if (x !== d.ann) onOp({ kind: "replace", page, ann: x }); return; }
     if (x.type === "trait") onOp({ kind: "add", page, ann: { ...x, points: simplify(x.points, width / 1500) } });
     else if (x.type === "fleche") { if (Math.hypot(x.a[0] - x.de[0], x.a[1] - x.de[1]) > width / 100) onOp({ kind: "add", page, ann: x }); }
     else if (x.type === "cadre") { if (Math.abs(x.l) > 3 && Math.abs(x.h) > 3) onOp({ kind: "add", page, ann: { ...x, x: Math.min(x.x, x.x + x.l), y: Math.min(x.y, x.y + x.h), l: Math.abs(x.l), h: Math.abs(x.h) } }); }
+    else if (x.type === "forme") {
+      // Tirée : la taille voulue ; un simple clic : une forme de taille moyenne centrée sur le clic.
+      const s = width / 14;
+      const big = Math.abs(x.l) > 6 && Math.abs(x.h) > 6;
+      onOp({ kind: "add", page, ann: big
+        ? { ...x, x: Math.min(x.x, x.x + x.l), y: Math.min(x.y, x.y + x.h), l: Math.abs(x.l), h: Math.abs(x.h) }
+        : { ...x, x: x.x - s / 2, y: x.y - s / 2, l: s, h: s } });
+    }
   };
   const moving = drag.current ? drag.current.ann.id : null;
   const writing = edit?.ann.id ?? null;
@@ -196,7 +245,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
   const dbl = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!tool) return;
     e.stopPropagation();
-    if (tool !== "deplacer" || !onOp) return;
+    if (!HANDS.includes(tool) || !onOp) return;
     const a = hit(anns, toPt(e), width / 120, sizes.current);
     if (a && (a.type === "texte" || a.type === "typst")) open(a, false);
   };
@@ -205,7 +254,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
   const selBox = selected && !moving ? bounds(selected, sizes.current[selected.id]) : null;
   const knob = Math.max(4, width / 140);
   const dot = (tool === "laser" ? own : null) ?? laser ?? null;
-  const cursor = tool === "laser" ? "none" : tool === "deplacer" ? "move" : tool === "gomme" ? "cell" : tool ? "crosshair" : undefined;
+  const cursor = tool === "laser" ? "none" : tool === "deplacer" ? "move" : tool === "gomme" ? "cell" : tool === "texte" || tool === "typst" ? "text" : tool ? "crosshair" : undefined;
   return (
     <>
     <svg ref={svg} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full" data-testid="annotation-layer"
@@ -217,7 +266,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
       {draft && <Shape root={root} a={draft} ghost={ghost} />}
       {edit && <Shape root={root} a={edit.live} onSize={(id, s) => { sizes.current[id] = s; }} />}
       {selBox && <rect x={selBox.x - 3} y={selBox.y - 3} width={selBox.w + 6} height={selBox.h + 6} fill="none" stroke="#2563eb" strokeWidth={Math.max(1, width / 600)} strokeDasharray="5 4" />}
-      {selected && !moving && tool === "deplacer" && handles(selected, sizes.current[selected.id]).map((x) => (
+      {selected && !moving && HANDS.includes(tool) && handles(selected, sizes.current[selected.id]).map((x) => (
         <rect key={x.h} x={x.p[0] - knob} y={x.p[1] - knob} width={knob * 2} height={knob * 2} rx={x.h === "de" || x.h === "a" ? knob : 1.5}
           fill="#fff" stroke="#2563eb" strokeWidth={Math.max(1, width / 600)} data-handle={x.h}
           style={{ cursor: x.h === "e" ? "ew-resize" : x.h === "nw" || x.h === "se" ? "nwse-resize" : x.h === "ne" || x.h === "sw" ? "nesw-resize" : "crosshair" }} />
@@ -240,7 +289,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
 }
 
 /** Une fenêtre d’écriture d’annotation est ouverte (les raccourcis de la présentation attendent). */
-export const writing = () => typeof document !== "undefined" && !!document.querySelector("[data-testid=annotation-editor]");
+export const writing = () => typeof document !== "undefined" && !!document.querySelector("[data-testid=annotation-editor], [data-writing]");
 
 type Written = Extract<Ann, { type: "texte" | "typst" }>;
 
@@ -254,6 +303,15 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
 }) {
   const typst = ann.type === "typst";
   const [text, setText] = useState(typst ? ann.code : ann.texte);
+  const [taille, setTaille] = useState(typst ? ann.taille ?? TYPST_SIZE : TYPST_SIZE);
+  const [largeur, setLargeur] = useState<number | undefined>(typst ? ann.l : undefined);
+  const [fixe, setFixe] = useState(typst ? !!ann.fixe : false);
+  /** L'encadré tel qu'il sera posé : code, taille du texte, largeur (vide : automatique), taille verrouillée. */
+  const built = (code: string): Written => {
+    if (ann.type !== "typst") return ann;
+    const { l: _l, taille: _t, fixe: _f, ...rest } = ann;
+    return { ...rest, code, ...(largeur ? { l: largeur } : {}), ...(taille !== TYPST_SIZE ? { taille } : {}), ...(fixe ? { fixe: true } : {}) };
+  };
   const [view, setView] = useState<{ for: string; url?: string; w?: number; h?: number; error?: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   // Curseur dans la zone de texte, aussi quand le clic qui a ouvert la fenêtre se termine après (sinon les lettres tapées
@@ -269,16 +327,17 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
     if (!text.trim()) { setView({ for: text, error: t("Écrivez du code Typst.") }); return; }
     let live = true;
     const k = setTimeout(() => {
-      void sticker(root, text, ann.type === "typst" ? ann.l : undefined).then((r) => {
+      void sticker(root, text, largeur, taille).then((r) => {
         if (!live) return;
-        if ("url" in r) { setView({ for: text, url: r.url, w: r.w, h: r.h }); onLive({ ...ann, code: text } as Written); }
+        if ("url" in r) { setView({ for: text, url: r.url, w: r.w + 2 * r.pad, h: r.h + 2 * r.pad }); onLive(built(text)); }
         else setView({ for: text, error: r.error });
       });
     }, 250);
     return () => { live = false; clearTimeout(k); };
-  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, taille, largeur, fixe]); // eslint-disable-line react-hooks/exhaustive-deps
   const ok = typst ? !!view?.url && view.for === text : !!text.trim();
-  const done = () => { if (ok) onDone(typst ? { ...ann, code: text } as Written : { ...ann, texte: text.trim() } as Written); };
+  const done = () => { if (ok) onDone(typst ? built(text) : { ...ann, texte: text.trim() } as Written); };
+  const num = (v: string, lo: number, hi: number) => { const x = Math.round(Number(v.replace(",", ".")) * 10) / 10; return Number.isFinite(x) && x >= lo ? Math.min(hi, x) : null; };
   const presets = typst ? CODES.map((c) => ({ label: c.label, value: c.code })) : LABELS.map((l) => ({ label: l, value: t(l) }));
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const host = (typeof document !== "undefined" && (document.fullscreenElement as HTMLElement | null)) || document.body;
@@ -293,7 +352,7 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
       }}>
       <div className="flex items-center justify-between">
         <b>{typst ? (isNew ? "Nouvel encadré Typst" : "Modifier l'encadré Typst") : (isNew ? "Nouvelle étiquette" : "Modifier l'étiquette")}</b>
-        <span className="text-[11px] text-neutral-400">{typst ? "Ctrl+Entrée : poser · Échap : annuler" : "Entrée : poser · Échap : annuler"}</span>
+        <span className="text-[11px] text-neutral-400">{typst ? "Ctrl+Entrée : ajouter · Échap : annuler" : "Entrée : ajouter · Échap : annuler"}</span>
       </div>
       <textarea ref={area} value={text} onChange={(e) => setText(e.target.value)} rows={typst ? 5 : 2} spellCheck={!typst}
         aria-label={typst ? "Code Typst de l'encadré" : "Texte de l'étiquette"}
@@ -305,6 +364,22 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
         ))}
       </div>
       {typst && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-neutral-300">
+          <label className="flex items-center gap-1">Taille du texte
+            <input type="number" min={4} max={400} step={1} value={taille} data-testid="annotation-editor-size" aria-label="Taille du texte en points"
+              onChange={(e) => { const x = num(e.target.value, 4, 400); if (x) setTaille(x); }} className="w-16 rounded bg-neutral-800 px-1.5 py-0.5 text-right" /> pt
+          </label>
+          <label className="flex items-center gap-1">Largeur
+            <input type="number" min={20} max={2000} step={10} value={largeur ?? ""} placeholder={t("auto")} data-testid="annotation-editor-width" aria-label="Largeur en points (vide : automatique)"
+              onChange={(e) => setLargeur(e.target.value.trim() ? num(e.target.value, 20, 2000) ?? largeur : undefined)} className="w-20 rounded bg-neutral-800 px-1.5 py-0.5 text-right" /> pt
+          </label>
+          <label className="flex items-center gap-1" title="Verrouillée : agrandir l'encadré avec sa poignée ne change que sa largeur, le texte garde sa taille et se replace. Sinon, le texte grandit avec l'encadré.">
+            <input type="checkbox" checked={fixe} onChange={(e) => setFixe(e.target.checked)} data-testid="annotation-editor-lock" />
+            {fixe ? "🔒" : "🔓"} Taille verrouillée
+          </label>
+        </div>
+      )}
+      {typst && (
         <div className="max-h-56 overflow-auto rounded bg-white p-2" data-testid="annotation-editor-preview" aria-live="polite">
           {view?.url && <img src={view.url} alt={t("Aperçu")} style={{ width: (view.w ?? 0) * 1.33, maxWidth: "100%", opacity: view.for === text ? 1 : 0.5 }} />}
           {view?.error && <p className="mt-1 whitespace-pre-wrap font-mono text-[11px] text-red-700"><span className="font-sans font-semibold">{t("Ne compile pas encore :")} </span>{view.error.slice(0, 300)}</p>}
@@ -313,7 +388,7 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
       )}
       <div className="flex justify-end gap-2">
         <button className="rounded px-3 py-1 text-neutral-300 hover:bg-neutral-800" onClick={onCancel}>Annuler</button>
-        <button className="rounded bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-500 disabled:opacity-40" disabled={!ok} onClick={done}>{isNew ? "Poser" : "OK"}</button>
+        <button className="rounded bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-500 disabled:opacity-40" disabled={!ok} onClick={done}>{isNew ? "Ajouter sur la diapositive" : "Enregistrer"}</button>
       </div>
     </div>,
     host,
@@ -326,12 +401,36 @@ const TOOLS: { id: Tool; glyph: string; label: string; key?: string }[] = [
   { id: "surligneur", glyph: "🖍️", label: "Surligneur" },
   { id: "fleche", glyph: "↗", label: "Flèche" },
   { id: "cadre", glyph: "▭", label: "Cadre" },
+  { id: "forme", glyph: "★", label: "Formes : étoile, coche, croix, cercle, cœur" },
   { id: "texte", glyph: "🏷️", label: "Étiquette" },
   { id: "typst", glyph: "T", label: "Encadré Typst" },
   { id: "deplacer", glyph: "✥", label: "Choisir : déplacer, agrandir, double-clic pour réécrire (Suppr : enlever)" },
   { id: "gomme", glyph: "⌫", label: "Gomme" },
 ];
 const LABELS = ["Important", "À retenir", "Attention", "?", "✓"];
+const POINTES: { id: Pointe; glyph: string; label: string }[] = [
+  { id: "simple", glyph: "→", label: "Une pointe" },
+  { id: "double", glyph: "↔", label: "Une pointe à chaque bout" },
+  { id: "aucune", glyph: "—", label: "Trait droit, sans pointe" },
+];
+const SHAPES: { id: Forme; glyph: string; label: string }[] = [
+  { id: "etoile", glyph: "★", label: "Étoile" },
+  { id: "coche", glyph: "✓", label: "Coche" },
+  { id: "croix", glyph: "✗", label: "Croix" },
+  { id: "cercle", glyph: "◯", label: "Cercle (tirez pour l'entourer)" },
+  { id: "coeur", glyph: "♥", label: "Cœur" },
+];
+
+/** Le doigt ou le stylet a servi : boutons plus gros (demandé après un retour sur l'écran tactile). */
+export function useTouch() {
+  const [touch, setTouch] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches);
+  useEffect(() => {
+    const k = (e: PointerEvent) => setTouch(e.pointerType === "touch" || e.pointerType === "pen" ? true : e.pointerType === "mouse" ? false : touch);
+    window.addEventListener("pointerdown", k, true);
+    return () => window.removeEventListener("pointerdown", k, true);
+  }, [touch]);
+  return touch;
+}
 const CODES = [
   { label: "Important", code: "#important-box[Important]" },
   { label: "Attention", code: "#warning-box(title: \"Attention\")[…]" },
@@ -345,10 +444,12 @@ export function AnnotationToolbar({ tool, setTool, pen, setPen, onClear, onKeep,
   tool: Tool | null; setTool: (t: Tool | null) => void; pen: Pen; setPen: (p: Pen) => void;
   onClear?: () => void; onKeep?: () => void; unkept?: number;
 }) {
-  const btn = (on: boolean) => "rounded px-2 py-1 text-[15px] leading-5 " + (on ? "bg-white text-black" : "text-neutral-200 hover:bg-neutral-700");
+  const touch = useTouch();
+  const btn = (on: boolean) => "rounded leading-5 " + (touch ? "min-h-11 min-w-11 px-3 py-2 text-[22px] " : "px-2 py-1 text-[15px] ") + (on ? "bg-white text-black" : "text-neutral-200 hover:bg-neutral-700");
+  const dot = touch ? "h-9 w-9" : "h-5 w-5";
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-lg bg-neutral-900/90 px-2 py-1.5 text-[12px] text-neutral-200 shadow-xl" data-testid="annotation-toolbar"
+    <div className={"flex flex-wrap items-center gap-1 rounded-lg bg-neutral-900/90 px-2 py-1.5 text-neutral-200 shadow-xl " + (touch ? "text-[15px]" : "text-[12px]")} data-testid="annotation-toolbar" data-touch={touch || undefined}
       onClick={stop} onPointerDown={stop} onDoubleClick={stop}>
       {TOOLS.map((x) => (
         <button key={x.id} className={btn(tool === x.id)} title={t(x.label) + (x.key ? ` (${x.key})` : "")} aria-label={x.label} aria-pressed={tool === x.id}
@@ -357,14 +458,14 @@ export function AnnotationToolbar({ tool, setTool, pen, setPen, onClear, onKeep,
       <span className="mx-1 h-5 w-px bg-neutral-700" />
       {COLORS.map((c) => (
         <button key={c} aria-label={t("Couleur {c}", { c })} title={c} onClick={() => setPen({ ...pen, color: c })}
-          className={"h-5 w-5 rounded-full border " + (pen.color === c ? "border-white ring-2 ring-white" : "border-neutral-600")} style={{ background: c }} />
+          className={dot + " rounded-full border " + (pen.color === c ? "border-white ring-2 ring-white" : "border-neutral-600")} style={{ background: c }} />
       ))}
       {tool === "texte" && (
         <>
           <span className="mx-1 h-5 w-px bg-neutral-700" />
           <input value={pen.label} onChange={(e) => setPen({ ...pen, label: e.target.value })} aria-label="Texte de l'étiquette" className="w-32 rounded bg-neutral-800 px-2 py-0.5 text-neutral-100" />
           {LABELS.map((l) => <button key={l} className="rounded px-1.5 text-neutral-300 hover:bg-neutral-700" onClick={() => setPen({ ...pen, label: t(l) })}>{l}</button>)}
-          <span className="text-neutral-500">Cliquez sur la page : vous écrivez l'étiquette dans une petite fenêtre.</span>
+          <span className="text-neutral-500">Clic sur un endroit vide : nouvelle étiquette · tirer : déplacer · double-clic : réécrire</span>
         </>
       )}
       {tool === "typst" && (
@@ -372,9 +473,18 @@ export function AnnotationToolbar({ tool, setTool, pen, setPen, onClear, onKeep,
           <span className="mx-1 h-5 w-px bg-neutral-700" />
           <input value={pen.code} onChange={(e) => setPen({ ...pen, code: e.target.value })} aria-label="Code Typst de l'encadré" spellCheck={false} className="w-72 rounded bg-neutral-800 px-2 py-0.5 font-mono text-neutral-100" />
           {CODES.map((c) => <button key={c.label} className="rounded px-1.5 text-neutral-300 hover:bg-neutral-700" title={c.code} onClick={() => setPen({ ...pen, code: c.code })}>{c.label}</button>)}
-          <span className="text-neutral-500">Cliquez sur la page : vous écrivez le code, avec l'aperçu en direct.</span>
+          <span className="text-neutral-500">Clic sur un endroit vide : nouvel encadré, avec l'aperçu en direct · tirer : déplacer · double-clic : réécrire</span>
         </>
       )}
+      {tool === "fleche" && <>
+        <span className="mx-1 h-5 w-px bg-neutral-700" />
+        {POINTES.map((x) => <button key={x.id} className={btn(pen.pointe === x.id)} title={t(x.label)} aria-label={x.label} aria-pressed={pen.pointe === x.id} onClick={() => setPen({ ...pen, pointe: x.id })}>{x.glyph}</button>)}
+      </>}
+      {tool === "forme" && <>
+        <span className="mx-1 h-5 w-px bg-neutral-700" />
+        {SHAPES.map((x) => <button key={x.id} className={btn(pen.forme === x.id)} title={t(x.label)} aria-label={x.label} aria-pressed={pen.forme === x.id} onClick={() => setPen({ ...pen, forme: x.id })}>{x.glyph}</button>)}
+        <span className="text-neutral-500">Clic : forme moyenne · tirer : la taille voulue</span>
+      </>}
       {tool === "deplacer" && <><span className="mx-1 h-5 w-px bg-neutral-700" /><span className="text-neutral-500">Tirez les poignées pour agrandir · double-clic : réécrire · une couleur : la change · Suppr : enlever</span></>}
       {onClear && <><span className="mx-1 h-5 w-px bg-neutral-700" /><button className="rounded px-2 py-1 hover:bg-neutral-700" title="Enlever les annotations de cette page" onClick={onClear}>Effacer la page</button></>}
       {onKeep && <button className="rounded px-2 py-1 hover:bg-neutral-700 disabled:opacity-40" disabled={!unkept} title="Les garder dans le calque annotations.typ du projet" onClick={onKeep}>{t("Garder ({n})", { n: unkept ?? 0 })}</button>}

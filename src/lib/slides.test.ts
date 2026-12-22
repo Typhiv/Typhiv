@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notesAt, position, positionLabel, presentKey, slideAt, slideJump, slidesOf } from "./slides";
+import { bracketsOk, noteAtPage, notesAt, position, positionLabel, positionText, presentKey, replaceNote, slideAt, slideJump, slidesOf, timeState } from "./slides";
 
 // 6 pages : titre, une diapositive en 3 étapes (groupe 1), une en 2 étapes (groupe 2), fin.
 const pages = [{}, { group: 1 }, { group: 1, notes: "Note étape 2" }, { group: 1 }, { group: 2 }, { group: 2 }].map((p, i) => ({ ...p, i }));
@@ -42,5 +42,43 @@ describe("pages → diapositives", () => {
     expect([presentKey("b"), presentKey("B"), presentKey(".")]).toEqual(["black", "black", "black"]);
     expect([presentKey("w"), presentKey("g"), presentKey("l"), presentKey("d"), presentKey("Escape")]).toEqual(["white", "grid", "laser", "pen", "quit"]);
     expect(presentKey("x")).toBeNull();
+  });
+});
+
+describe("écran du présentateur : position en clair, notes à retoucher, durée prévue", () => {
+  const pages = [{}, { group: 1 }, { group: 1 }, { group: 1 }, {}];
+  const s = slidesOf(pages);
+  it("dit ce que compte chaque nombre, et combien de clics restent", () => {
+    expect(positionText(s, 0, 5)).toEqual({ slide: "Diapositive 1 sur 3", step: null, left: "Encore 4 clics avant la fin" });
+    expect(positionText(s, 2, 5)).toEqual({ slide: "Diapositive 2 sur 3", step: "Étape 2 sur 3", left: "Encore 2 clics avant la fin" });
+    expect(positionText(s, 3, 5).left).toBe("Encore 1 clic avant la fin");
+    expect(positionText(s, 4, 5).left).toBe("Dernière page");
+  });
+  it("la note retouchable est celle qui est montrée (aussi depuis une autre étape)", () => {
+    const at = { file: "main.typ", from: 3, to: 8, text: "Salut" };
+    const p = [{}, { group: 1, notes: "Salut", noteAt: at }, { group: 1 }, {}];
+    const sl = slidesOf(p);
+    expect(noteAtPage(p, sl, 2)).toBe(at);
+    expect(noteAtPage(p, sl, 0)).toBeNull();
+    expect(noteAtPage([{ notes: "x" }], slidesOf([{}]), 0)).toBeNull(); // note sans endroit connu
+  });
+  it("crochets : équilibrés, ou protégés par une barre oblique", () => {
+    expect(bracketsOk("Dire [vite] bonjour")).toBe(true);
+    expect(bracketsOk("un \\] seul")).toBe(true);
+    expect(bracketsOk("fermé ] trop tôt [")).toBe(false);
+    expect(bracketsOk("ouvert [")).toBe(false);
+  });
+  it("le passage n'est remplacé que s'il n'a pas changé", () => {
+    const text = "#notes[Salut]";
+    expect(replaceNote(text, { from: 7, to: 12, text: "Salut" }, "Bonjour")).toEqual({ from: 7, to: 12, insert: "Bonjour" });
+    expect(replaceNote("#notes[Salux]", { from: 7, to: 12, text: "Salut" }, "Bonjour")).toBeNull();
+  });
+  it("durée prévue : orange à la fin, rouge une fois dépassée", () => {
+    expect(timeState(5 * 60_000, 0)).toBe("ok");
+    expect(timeState(10 * 60_000, 20)).toBe("ok");
+    expect(timeState(18.5 * 60_000, 20)).toBe("soon");
+    expect(timeState(20 * 60_000, 20)).toBe("over");
+    expect(timeState(4.6 * 60_000, 5)).toBe("soon"); // 10 % de 5 min = 30 s
+    expect(timeState(4.4 * 60_000, 5)).toBe("ok");
   });
 });

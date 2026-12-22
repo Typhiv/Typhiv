@@ -26,6 +26,7 @@ import { WhatsNewModal } from "./WhatsNew";
 import { MyTemplates } from "./MyTemplates";
 import { ToolsModal } from "./ToolsModal";
 import { MathBuilder, TableBuilder } from "./Builders";
+import { SchemaPicker } from "./SchemaPicker";
 import { ReadyModal } from "./ReadyModal";
 import { SuggestModal } from "./Suggestions";
 import { GitManageModal } from "./GitManage";
@@ -79,6 +80,7 @@ export function Modals() {
     case "save-template": return <SaveTemplateModal root={modal.root} />;
     case "tools": return <ToolsModal root={modal.root} onClose={close} />;
     case "table-builder": return <TableBuilder root={modal.root} initial={modal.rows} />;
+    case "schema-picker": return <SchemaPicker root={modal.root} />;
     case "math-builder": return <MathBuilder root={modal.root} />;
     case "ready": return <ReadyModal root={modal.root} onClose={close} />;
     case "tag": return <TagModal root={modal.root} commit={modal.commit} />;

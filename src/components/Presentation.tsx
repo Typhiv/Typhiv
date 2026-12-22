@@ -11,6 +11,7 @@ import { applyLayerOp, hasUnkept, keepAnnotations, startAnnotating, stopAnnotati
 import { EV, pageInfos, sizeWatcher, type LaserMsg, type LayerOp, type Screen } from "../lib/second-window";
 import { count, onPage, type Pt } from "../lib/annotations";
 import { positionLabel, presentKey, slidesOf } from "../lib/slides";
+import { swipeDir } from "../lib/presenter-layout";
 import { t } from "../i18n";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { SlideGrid } from "./PageImage";
@@ -80,6 +81,8 @@ export function Presentation() {
   const gridRef = useRef(false);
   gridRef.current = grid;
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
+  /** Doigt posé sur la page (pas de zoom, pas d'outil) : un glissement vers la gauche ou la droite change de diapositive. */
+  const swipe = useRef<{ x: number; y: number; t: number; done?: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const size = () => { const r = box.current?.getBoundingClientRect(); return { w: r?.width ?? innerWidth, h: r?.height ?? innerHeight }; };
   const reset = () => { setZoom(1); setPan({ x: 0, y: 0 }); };
@@ -209,12 +212,18 @@ export function Presentation() {
 
   if (!on) return null;
   return (
-    <div ref={(el) => { box.current = el; areaRef(el); }} className={"fixed inset-0 z-[100] select-none overflow-hidden bg-black " + (zoom > 1 ? "cursor-grab active:cursor-grabbing" : "")}
+    <div ref={(el) => { box.current = el; areaRef(el); }} className={"fixed inset-0 z-[100] select-none overflow-hidden bg-black " + (zoom > 1 ? "cursor-grab active:cursor-grabbing" : "")} style={{ touchAction: "none" }}
       onDoubleClick={() => (zoom > 1 ? reset() : setZ(2.5))}
-      onPointerDown={(e) => { if (zoom > 1) { drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
+      onPointerDown={(e) => { swipe.current = zoom <= 1 && !tool && e.pointerType !== "mouse" ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; if (zoom > 1) { drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
       onPointerMove={(e) => { const d = drag.current; if (!d) return; const { w, h } = size(); if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true; setPan(clampPan({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y }, zoom, w, h)); }}
-      onPointerUp={() => { drag.current = null; }}
-      onClick={(e) => { if (zoom > 1 || tool) return; const r = e.currentTarget.getBoundingClientRect(); setI((x) => e.clientX - r.left < r.width / 3 ? Math.max(x - 1, 0) : Math.min(x + 1, Math.max(n - 1, 0))); }}>
+      onPointerUp={(e) => {
+        drag.current = null;
+        const s0 = swipe.current;
+        if (!s0) return;
+        const d = swipeDir(e.clientX - s0.x, e.clientY - s0.y, Date.now() - s0.t);
+        if (d) { s0.done = true; setI((x) => Math.min(Math.max(x + d, 0), Math.max(n - 1, 0))); } else swipe.current = null;
+      }}
+      onClick={(e) => { if (swipe.current?.done) { swipe.current = null; return; } if (zoom > 1 || tool) return; const r = e.currentTarget.getBoundingClientRect(); setI((x) => e.clientX - r.left < r.width / 3 ? Math.max(x - 1, 0) : Math.min(x + 1, Math.max(n - 1, 0))); }}>
       {n === 0 ? <p className="grid h-full place-items-center text-neutral-400">Rien à présenter : le document n'est pas encore compilé.</p>
         : <>
           {/* Pas encore prête : l'image de l'aperçu, si elle existe, plutôt qu'un écran noir. */}

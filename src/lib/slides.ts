@@ -1,5 +1,7 @@
 // Pages du PDF → diapositives : les étapes d'une même diapositive (apparition pas à pas, `group` donné par le moteur)
 // ne comptent que pour une. Règles sans effet de bord, testées seules.
+import type { NotePlace } from "../api";
+import { t } from "../i18n";
 
 export interface Slide { first: number; last: number }
 
@@ -28,7 +30,7 @@ export function position(slides: Slide[], i: number): { slide: number; slides: n
   return { slide: k + 1, slides: slides.length, step: Math.min(Math.max(i - s.first + 1, 1), s.last - s.first + 1), steps: s.last - s.first + 1 };
 }
 
-/** Texte « 3 / 12 » ou « 3 / 12 · 2/3 » (étape). */
+/** Texte court « 3 / 12 » ou « 3 / 12 · 2/3 » (étape), pour le coin de la présentation. */
 export function positionLabel(slides: Slide[], i: number): string {
   const p = position(slides, i);
   return p.steps > 1 ? `${p.slide} / ${p.slides} · ${p.step}/${p.steps}` : `${p.slide} / ${p.slides}`;
@@ -64,4 +66,56 @@ export function presentKey(key: string): PresentKey | null {
   if (key === "d" || key === "D") return "pen";
   if (key === "Escape") return "quit";
   return null;
+}
+
+/**
+ * Où l'on en est, en clair, pour l'écran du présentateur : « Diapositive 2 sur 5 », « Étape 1 sur 3 », et combien d'appuis
+ * sur « Suivante » restent avant la fin (avant : « 2 / 5 · 1/3 », on ne savait pas ce que comptait chaque nombre).
+ */
+export function positionText(slides: Slide[], i: number, n: number): { slide: string; step: string | null; left: string } {
+  const p = position(slides, i);
+  const left = Math.max(0, n - 1 - i);
+  return {
+    slide: t("Diapositive {k} sur {n}", { k: p.slide, n: p.slides }),
+    step: p.steps > 1 ? t("Étape {k} sur {n}", { k: p.step, n: p.steps }) : null,
+    left: left === 0 ? t("Dernière page") : left === 1 ? t("Encore 1 clic avant la fin") : t("Encore {n} clics avant la fin", { n: left }),
+  };
+}
+
+/** Endroit de la note montrée pour la page `i` (même choix que `notesAt`), ou null : elle ne peut pas être retouchée d'ici. */
+export function noteAtPage(pages: { notes?: string | null; noteAt?: NotePlace }[], slides: Slide[], i: number): NotePlace | null {
+  if (pages[i]?.notes) return pages[i]!.noteAt ?? null;
+  const s = slides[slideAt(slides, i)];
+  if (!s) return null;
+  for (let k = s.first; k <= s.last; k++) if (pages[k]?.notes) return pages[k]!.noteAt ?? null;
+  return null;
+}
+
+/** Crochets `[ ]` équilibrés (sans compter `\[`) : sinon la note retouchée fermerait trop tôt le `#notes[…]`. */
+export function bracketsOk(text: string): boolean {
+  let d = 0;
+  for (let k = 0; k < text.length; k++) {
+    const c = text[k];
+    if (c === "\\") { k++; continue; }
+    if (c === "[") d++;
+    else if (c === "]" && --d < 0) return false;
+  }
+  return d === 0;
+}
+
+/**
+ * Remplace la note dans le texte du fichier. null : le passage a changé depuis (le fichier a été modifié entre-temps),
+ * on ne touche à rien.
+ */
+export function replaceNote(text: string, place: { from: number; to: number; text: string }, next: string): { from: number; to: number; insert: string } | null {
+  if (text.slice(place.from, place.to) !== place.text) return null;
+  return { from: place.from, to: place.to, insert: next };
+}
+
+/** Chronomètre avec durée prévue : « ok », « bientôt » (moins de 10 % du temps, au plus 2 minutes, restant) ou « dépassé ». */
+export function timeState(elapsedMs: number, plannedMin: number): "ok" | "soon" | "over" {
+  if (!(plannedMin > 0)) return "ok";
+  const total = plannedMin * 60_000;
+  if (elapsedMs >= total) return "over";
+  return total - elapsedMs <= Math.min(total * 0.1, 120_000) ? "soon" : "ok";
 }

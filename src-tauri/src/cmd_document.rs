@@ -18,6 +18,19 @@ pub async fn slides_helper(root_path: String) -> Result<bool> {
     blocking(move || typhive_core::slides::ensure_diapo(&root(&root_path))).await
 }
 
+/// Ajoute `schemas.typ` (schémas tout faits) au projet s'il n'y est pas. Vrai s'il vient d'être ajouté.
+#[tauri::command]
+pub async fn schemas_helper(root_path: String) -> Result<bool> {
+    blocking(move || typhive_core::slides::ensure_schemas(&root(&root_path))).await
+}
+
+/// Aperçu d'un schéma en SVG (rien n'est écrit dans le projet).
+#[tauri::command]
+pub async fn schema_preview(state: S<'_>, root_path: String, code: String) -> Result<Sticker> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.schema_svg(&root_path, &code).map(|(svg, width, height)| Sticker { svg, width, height, pad: 0.0 })).await
+}
+
 /// Annotations gardées du projet (`annotations.json`), ou rien.
 #[tauri::command]
 pub async fn annotations_read(root_path: String) -> Result<Option<String>> {
@@ -35,13 +48,15 @@ pub struct Sticker {
     svg: String,
     width: f64,
     height: f64,
+    /// Marge autour de l'encadré dans l'image (pour ne pas couper un indice ou un exposant).
+    pad: f64,
 }
 
 /// Une annotation Typst seule, en SVG (rien n'est écrit dans le projet).
 #[tauri::command]
-pub async fn annotation_preview(state: S<'_>, root_path: String, code: String, width: Option<f64>) -> Result<Sticker> {
+pub async fn annotation_preview(state: S<'_>, root_path: String, code: String, width: Option<f64>, size: Option<f64>) -> Result<Sticker> {
     let st = state.inner().clone();
-    blocking(move || st.engine.sticker_svg(&root_path, &code, width).map(|(svg, width, height)| Sticker { svg, width, height })).await
+    blocking(move || st.engine.sticker_svg(&root_path, &code, width, size).map(|(svg, width, height, pad)| Sticker { svg, width, height, pad })).await
 }
 
 #[tauri::command]

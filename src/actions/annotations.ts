@@ -11,7 +11,9 @@ import {
   ANNOTATIONS_JSON, checkAnn, diapoInsert, clearPage, count, emptyLayer, isEmpty, layerInsert, layerJson, parseLayer, replaceAnn, withAnn, withoutAnn,
   type Ann, type Layer,
 } from "../lib/annotations";
-import { EV, type LayerOp } from "../lib/second-window";
+import { EV, type LayerOp, type NoteDoneMsg, type NoteEditMsg } from "../lib/second-window";
+import { bracketsOk, replaceNote } from "../lib/slides";
+import { schemasImport } from "../lib/schemas";
 import { askChoice, getProject, toast } from "../store";
 import { previewOverlay, requestCompile } from "./compile";
 import { saveFile, writeRange } from "./files";
@@ -112,7 +114,7 @@ export async function keepAnnotations(root: string): Promise<boolean> {
     const main = p.main;
     if (main) {
       const text = p.buffers[main] ?? (await api.readText(root, main));
-      const ins = layerInsert(text);
+      const ins = layerInsert(text, main);
       if (ins) {
         await writeRange(root, main, text, { from: ins.at, to: ins.at, insert: ins.insert });
         await saveFile(root, main);
@@ -180,12 +182,52 @@ export async function ensureDiapo(root: string, file: string) {
   }
 }
 
+/** Ajoute schemas.typ au projet (s'il n'y est pas) et son import en haut du fichier (fenêtre « Schéma »). */
+export async function ensureSchemas(root: string, file: string) {
+  try {
+    if (await api.schemasHelper(root)) void refreshTree(root, true);
+    const p = getProject(root);
+    if (!p) return;
+    const h = editors[root];
+    const text = p.active === file && h ? h.getText() : (p.buffers[file] ?? (await api.readText(root, file)));
+    const ins = schemasImport(text, file);
+    if (ins) await writeRange(root, file, text, { from: ins.at, to: ins.at, insert: ins.insert });
+  } catch (e) {
+    toast("error", t("Impossible d'ajouter schemas.typ : {err}", { err: errMsg(e) }));
+  }
+}
+
 /** Fenêtre principale : écoute l'écran du présentateur (il annote aussi) ; à appeler une fois au démarrage. */
 export function watchLayerOps() {
   if (!isTauri()) return;
   void listen<{ root: string; op: LayerOp }>(EV.layerOp, (e) => applyLayerOp(e.payload.root, e.payload.op)).catch(() => {});
+  void listen<NoteEditMsg>(EV.noteEdit, async (e) => {
+    const r = await editNote(e.payload);
+    void emit(EV.noteDone, { root: e.payload.root, ...r } satisfies NoteDoneMsg).catch(() => {});
+  }).catch(() => {});
   void listen<{ root: string }>(EV.hello, (e) => {
     const h = useAnnotations.getState().held[e.payload.root];
     if (h) void emit(EV.layer, { root: e.payload.root, layer: h.layer }).catch(() => {});
   }).catch(() => {});
+}
+
+/**
+ * Note retouchée dans l'écran du présentateur : remplace le texte entre les crochets de son `#notes[…]`, puis enregistre.
+ * Rien n'est changé si le passage a bougé depuis la dernière compilation, ou si les crochets ne sont pas équilibrés.
+ */
+export async function editNote(m: NoteEditMsg): Promise<{ ok: boolean; error?: string }> {
+  const p = getProject(m.root);
+  if (!p) return { ok: false, error: t("Le projet n'est plus ouvert.") };
+  if (!bracketsOk(m.text)) return { ok: false, error: t("Il manque un crochet [ ou ] : la note n'a pas été changée.") };
+  try {
+    const h = editors[m.root];
+    const text = p.active === m.place.file && h ? h.getText() : (p.buffers[m.place.file] ?? (await api.readText(m.root, m.place.file)));
+    const at = replaceNote(text, m.place, m.text);
+    if (!at) return { ok: false, error: t("Le fichier a changé entre-temps : réessayez dans un instant.") };
+    await writeRange(m.root, m.place.file, text, at);
+    await saveFile(m.root, m.place.file);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errMsg(e) };
+  }
 }

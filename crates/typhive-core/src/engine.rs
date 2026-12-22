@@ -230,19 +230,41 @@ impl Engine {
         .unwrap_or_else(|_| Err(failed()))
     }
 
+    /// Aperçu d'un schéma de la fenêtre « Schéma », en SVG, sur une page de présentation (rien n'est écrit).
+    /// Le `schemas.typ` du projet sert s'il existe (on a pu le modifier), sinon celui de Typhiv, en mémoire.
+    pub fn schema_svg(&self, root: &str, code: &str) -> Result<(String, f64, f64)> {
+        const MAIN: &str = ".typhive/schema-apercu.typ";
+        let mut overlay = HashMap::new();
+        if !Path::new(root).join(crate::slides::SCHEMAS_FILE).exists() {
+            overlay.insert(crate::slides::SCHEMAS_FILE.to_string(), crate::slides::SCHEMAS_TYP.to_string());
+        }
+        overlay.insert(MAIN.to_string(), format!("#import \"/{}\": *\n#set page(width: 25.4cm, height: auto, margin: 0.6cm, fill: white)\n#set text(size: 18pt)\n{code}\n", crate::slides::SCHEMAS_FILE));
+        let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+                Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()))
+            })?;
+            let p = doc.pages().first().ok_or_else(|| Error::msg("Schéma vide."))?;
+            Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt(), p.frame.height().to_pt()))
+        }))
+        .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+    }
+
     /// Une annotation Typst seule, en SVG (aperçu pendant la présentation, avant de la garder dans le calque).
-    /// Renvoie l'image, sa largeur et sa hauteur en points ; une erreur de Typst est renvoyée telle quelle.
-    pub fn sticker_svg(&self, root: &str, code: &str, width_pt: Option<f64>) -> Result<(String, f64, f64)> {
+    /// Renvoie l'image, la largeur et la hauteur de l'encadré en points, et la marge autour de lui dans l'image
+    /// (`sticker_pad`) ; une erreur de Typst est renvoyée telle quelle.
+    pub fn sticker_svg(&self, root: &str, code: &str, width_pt: Option<f64>, size_pt: Option<f64>) -> Result<(String, f64, f64, f64)> {
         const MAIN: &str = ".typhive/annotation-essai.typ";
         let mut overlay = HashMap::new();
-        overlay.insert(MAIN.to_string(), crate::slides::sticker_source(code, width_pt));
+        overlay.insert(MAIN.to_string(), crate::slides::sticker_source(code, width_pt, size_pt));
         let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
                 Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()))
             })?;
             let p = doc.pages().first().ok_or_else(|| Error::msg("Annotation vide."))?;
-            Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt(), p.frame.height().to_pt()))
+            let pad = crate::slides::sticker_pad(size_pt);
+            Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt() - 2.0 * pad, p.frame.height().to_pt() - 2.0 * pad, pad))
         }))
         .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
     }
@@ -275,7 +297,7 @@ impl Engine {
         match output {
             Ok(doc) => {
                 let diagnostics = warnings.iter().map(|d| convert(&world, d)).collect();
-                let pages = page_infos(&doc);
+                let pages = page_infos(&doc, &world);
                 let words = count_words(&doc);
                 self.sessions
                     .lock()
@@ -335,6 +357,14 @@ impl Engine {
     pub fn export(&self, req: &CompileRequest, dest: &Path, format: &str, ppi: u32) -> Result<Vec<String>> {
         if format == "pdf" || format == "pdfa" {
             self.export_pdf_as(req, dest, format == "pdfa")?;
+            let mut out = vec![dest.to_string_lossy().into_owned()];
+            if let Some(p) = self.write_pdfpc(req, dest) {
+                out.push(p);
+            }
+            return Ok(out);
+        }
+        if format == "handout" || format == "handout-notes" {
+            self.export_handout(req, dest, format == "handout-notes")?;
             return Ok(vec![dest.to_string_lossy().into_owned()]);
         }
         let _turn = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
@@ -343,6 +373,62 @@ impl Engine {
             .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))));
         comemo::evict(3);
         r
+    }
+
+    /// Présentation avec notes ou étapes : `nom.pdfpc` à côté du PDF (`None` : rien à écrire, ou écriture impossible ;
+    /// le PDF, lui, est déjà là).
+    fn write_pdfpc(&self, req: &CompileRequest, dest: &Path) -> Option<String> {
+        let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone()).ok()?;
+        let doc = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| typst::compile::<PagedDocument>(&world).output.ok())).ok()??;
+        let marks = crate::slides::page_marks(&doc);
+        if !crate::slides::has_slide_marks(&marks) {
+            return None;
+        }
+        let file = dest.with_extension("pdfpc");
+        std::fs::write(&file, crate::slides::pdfpc_json(&marks)).ok()?;
+        Some(file.to_string_lossy().into_owned())
+    }
+
+    /// Polycopié en PDF : dernière étape de chaque diapositive, deux par feuille (trois avec les notes à côté).
+    pub fn export_handout(&self, req: &CompileRequest, dest: &Path, with_notes: bool) -> Result<u64> {
+        let _turn = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
+        let _turn = _turn.lock().unwrap_or_else(|e| e.into_inner());
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.export_handout_now(req, dest, with_notes)))
+            .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))));
+        comemo::evict(3);
+        r
+    }
+
+    fn export_handout_now(&self, req: &CompileRequest, dest: &Path, with_notes: bool) -> Result<u64> {
+        let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
+        let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errs| {
+            let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
+            Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
+        })?;
+        let marks = crate::slides::page_marks(&doc);
+        let title = dest.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let sizes: Vec<(f64, f64)> = doc.pages().iter().map(|p| (p.frame.width().to_pt(), p.frame.height().to_pt())).collect();
+        let (src, pages) = crate::slides::handout_source(&marks, &sizes, &title, with_notes);
+        // Les images des diapositives et le document du polycopié, en mémoire seulement : rien n'est écrit dans le projet.
+        const DIR: &str = ".typhive/polycopie";
+        let mut overlay = HashMap::new();
+        for (k, &i) in pages.iter().enumerate() {
+            overlay.insert(format!("{DIR}/slide-{k}.svg"), typst_svg::svg(&doc.pages()[i], &SvgOptions::default()));
+        }
+        let main = format!("{DIR}/polycopie.typ");
+        overlay.insert(main.clone(), src);
+        let hw = ProjectWorld::new(Path::new(&req.root), &main, overlay)?;
+        let hdoc = typst::compile::<PagedDocument>(&hw).output.map_err(|errs| {
+            Error::msg(format!("Polycopié impossible : {}", errs.first().map(|d| d.message.to_string()).unwrap_or_default()))
+        })?;
+        let bytes = typst_pdf::pdf(&hdoc, &pdf_options(false)?).map_err(|errs| {
+            Error::msg(format!("Polycopié impossible : {}", errs.first().map(|d| d.message.to_string()).unwrap_or_default()))
+        })?;
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(dest, &bytes)?;
+        Ok(bytes.len() as u64)
     }
 
     fn export_pages_now(&self, req: &CompileRequest, dest: &Path, format: &str, ppi: u32) -> Result<Vec<String>> {
@@ -602,14 +688,14 @@ fn image_weight(frame: &Frame) -> usize {
         .sum()
 }
 
-fn page_infos(doc: &PagedDocument) -> Vec<PageOut> {
+fn page_infos(doc: &PagedDocument, world: &ProjectWorld) -> Vec<PageOut> {
     doc.pages()
         .iter()
         .enumerate()
         .map(|(index, page)| {
             PageOut { index, width: page.frame.width().to_pt(), height: page.frame.height().to_pt(), hash: format!("{:016x}", frame_hash(&page.frame)), mark: Default::default() }
         })
-        .zip(crate::slides::page_marks(doc))
+        .zip(crate::slides::page_marks_in(doc, Some(world)))
         .map(|(mut p, m)| {
             p.mark = m;
             p

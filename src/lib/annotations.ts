@@ -8,12 +8,19 @@ export type Pt = [number, number];
 interface Base { id: string }
 export type Ann = Base & (
   | { type: "trait"; points: Pt[]; couleur: string; epaisseur: number; opacite?: number }
-  | { type: "fleche"; de: Pt; a: Pt; couleur: string; epaisseur: number }
+  | { type: "fleche"; de: Pt; a: Pt; couleur: string; epaisseur: number; pointe?: Pointe }
+  | { type: "forme"; forme: Forme; x: number; y: number; l: number; h: number; couleur: string; epaisseur: number }
   | { type: "cadre"; x: number; y: number; l: number; h: number; couleur: string; epaisseur: number }
   | { type: "texte"; x: number; y: number; texte: string; couleur: string; taille: number }
-  | { type: "typst"; x: number; y: number; l?: number; code: string }
+  /** `taille` : taille du texte (14 points si absente) ; `fixe` : agrandir l'encadré ne change que sa largeur, pas la taille du texte. */
+  | { type: "typst"; x: number; y: number; l?: number; code: string; taille?: number; fixe?: boolean }
 );
 export type AnnType = Ann["type"];
+/** Bout d'une flèche : une pointe (par défaut), une à chaque bout, ou aucune (un simple trait droit). */
+export type Pointe = "simple" | "double" | "aucune";
+/** Formes toutes faites (demandé par l'utilisateur : « des étoiles ou autre chose ») ; « cercle » se dessine en tirant, comme un cadre. */
+export type Forme = "etoile" | "coche" | "croix" | "cercle" | "coeur";
+export const FORMES: Forme[] = ["etoile", "coche", "croix", "cercle", "coeur"];
 /** Clé : numéro de page à partir de 1 (comme `here().page()` dans Typst). */
 export interface Layer { version: 1; pages: Record<string, Ann[]> }
 
@@ -44,10 +51,15 @@ export function checkAnn(v: unknown): Ann | null {
       if (!points.length) return null;
       return { id, type: "trait", points, couleur: c, epaisseur: e, ...(num(o.opacite) ? { opacite: Math.min(1, Math.max(0.05, o.opacite)) } : {}) };
     }
-    case "fleche": return pt(o.de) && pt(o.a) ? { id, type: "fleche", de: o.de, a: o.a, couleur: c, epaisseur: e } : null;
+    case "fleche": return pt(o.de) && pt(o.a)
+      ? { id, type: "fleche", de: o.de, a: o.a, couleur: c, epaisseur: e, ...(o.pointe === "double" || o.pointe === "aucune" ? { pointe: o.pointe } : {}) } : null;
+    case "forme": return FORMES.includes(o.forme as Forme) && num(o.x) && num(o.y) && num(o.l) && num(o.h) && o.l > 0 && o.h > 0
+      ? { id, type: "forme", forme: o.forme as Forme, x: o.x, y: o.y, l: o.l, h: o.h, couleur: c, epaisseur: e } : null;
     case "cadre": return num(o.x) && num(o.y) && num(o.l) && num(o.h) ? { id, type: "cadre", x: o.x, y: o.y, l: o.l, h: o.h, couleur: c, epaisseur: e } : null;
     case "texte": return num(o.x) && num(o.y) && typeof o.texte === "string" && o.texte ? { id, type: "texte", x: o.x, y: o.y, texte: o.texte, couleur: c, taille: num(o.taille) && o.taille > 0 ? o.taille : 14 } : null;
-    case "typst": return num(o.x) && num(o.y) && typeof o.code === "string" && o.code.trim() ? { id, type: "typst", x: o.x, y: o.y, code: o.code, ...(num(o.l) && o.l > 4 ? { l: o.l } : {}) } : null;
+    case "typst": return num(o.x) && num(o.y) && typeof o.code === "string" && o.code.trim()
+      ? { id, type: "typst", x: o.x, y: o.y, code: o.code, ...(num(o.l) && o.l > 4 ? { l: o.l } : {}), ...(num(o.taille) && o.taille >= 2 && o.taille <= 400 ? { taille: o.taille } : {}), ...(o.fixe === true ? { fixe: true } : {}) }
+      : null;
     default: return null;
   }
 }
@@ -114,7 +126,7 @@ export function bounds(a: Ann, size?: { w: number; h: number }): Box {
   switch (a.type) {
     case "trait": return pts(a.points, a.epaisseur / 2);
     case "fleche": return pts([a.de, a.a], a.epaisseur * 2 + 4);
-    case "cadre": return { x: Math.min(a.x, a.x + a.l), y: Math.min(a.y, a.y + a.h), w: Math.abs(a.l), h: Math.abs(a.h) };
+    case "cadre": case "forme": return { x: Math.min(a.x, a.x + a.l), y: Math.min(a.y, a.y + a.h), w: Math.abs(a.l), h: Math.abs(a.h) };
     case "texte": return { x: a.x, y: a.y, w: size?.w ?? a.texte.length * a.taille * 0.62 + 12, h: size?.h ?? a.taille * 1.4 + 8 };
     case "typst": return { x: a.x, y: a.y, w: size?.w ?? a.l ?? 120, h: size?.h ?? 40 };
   }
@@ -167,11 +179,10 @@ export function simplify(points: Pt[], tol = 0.6): Pt[] {
   return points.filter((_, k) => keep[k]).map(([x, y]) => [r1(x), r1(y)] as Pt);
 }
 
-const IMPORT_LINE = `#import "${ANNOTATIONS_TYP}": annotations`;
 const SET_LINE = "#set page(foreground: annotations) // calque d'annotations de Typhiv";
 
 /** Le fichier utilise déjà le calque. */
-export const usesLayer = (text: string) => /#import\s+"annotations\.typ"/.test(text);
+export const usesLayer = (text: string) => /#import\s+"\/?annotations\.typ"/.test(text);
 
 /** Fin (index après le « ) ») d'un appel qui commence à `open` (la parenthèse ouvrante), chaînes et commentaires compris. */
 function closing(text: string, open: number): number {
@@ -191,9 +202,12 @@ function closing(text: string, open: number): number {
  * du début (sinon ses réglages de page passeraient après), sinon après les `#import` du début, sinon tout en haut.
  * Renvoie le changement à faire (`null` : déjà là).
  */
-export function layerInsert(text: string): { at: number; insert: string } | null {
+export function layerInsert(text: string, file = "main.typ"): { at: number; insert: string } | null {
   if (usesLayer(text)) return null;
-  const block = `${IMPORT_LINE}\n${SET_LINE}\n`;
+  // Le calque est à la racine du projet : un fichier principal rangé dans un sous-dossier l’importe depuis la racine
+  // (sinon Typst le cherchait à côté de lui, et le calque gardé n’apparaissait pas).
+  const path = /[\\/]/.test(file) ? `/${ANNOTATIONS_TYP}` : ANNOTATIONS_TYP;
+  const block = `#import "${path}": annotations\n${SET_LINE}\n`;
   const lineEnd = (k: number) => { const n = text.indexOf("\n", k); return n < 0 ? text.length : n + 1; };
   let at = -1;
   const re = /^#set page\(/gm;
@@ -227,12 +241,15 @@ export function diapoInsert(text: string, file = "main.typ"): { at: number; inse
 /** Poignée : bout d'une flèche (`de`, `a`), coin (`nw`, `ne`, `sw`, `se`) ou bord droit (`e`, largeur d'un encadré Typst). */
 export type Handle = "de" | "a" | "nw" | "ne" | "sw" | "se" | "e";
 
+/** Taille du texte d'un encadré Typst quand elle n'est pas donnée (même valeur dans slides.rs et calque.typ). */
+export const TYPST_SIZE = 14;
+
 /** Poignées montrées sur l'annotation choisie. */
 export function handles(a: Ann, size?: { w: number; h: number }): { h: Handle; p: Pt }[] {
   if (a.type === "fleche") return [{ h: "de", p: a.de }, { h: "a", p: a.a }];
   const b = a.type === "trait" ? bounds({ ...a, epaisseur: 0 }) : bounds(a, size);
-  if (a.type === "cadre") return [{ h: "nw", p: [b.x, b.y] }, { h: "ne", p: [b.x + b.w, b.y] }, { h: "sw", p: [b.x, b.y + b.h] }, { h: "se", p: [b.x + b.w, b.y + b.h] }];
-  if (a.type === "typst") return [{ h: "e", p: [b.x + b.w, b.y + b.h / 2] }];
+  if (a.type === "cadre" || a.type === "forme") return [{ h: "nw", p: [b.x, b.y] }, { h: "ne", p: [b.x + b.w, b.y] }, { h: "sw", p: [b.x, b.y + b.h] }, { h: "se", p: [b.x + b.w, b.y + b.h] }];
+  if (a.type === "typst") return [{ h: "e", p: [b.x + b.w, b.y + b.h / 2] }, { h: "se", p: [b.x + b.w, b.y + b.h] }];
   return [{ h: "se", p: [b.x + b.w, b.y + b.h] }]; // trait, étiquette : agrandir depuis le coin
 }
 
@@ -249,18 +266,25 @@ export function handleAt(a: Ann, p: Pt, tol: number, size?: { w: number; h: numb
 /**
  * L'annotation `a` dont la poignée `h` est tirée jusqu'au point `p`. Flèche : le bout suit. Cadre : le coin suit, le coin
  * opposé reste. Trait et étiquette : agrandis ou réduits sans être déformés, le coin en haut à gauche reste. Encadré Typst :
- * sa largeur. Jamais plus petit que 4 points (6 pour un texte, 20 pour un encadré).
+ * sa largeur, et la taille de son texte dans la même proportion, sauf si elle est verrouillée (`fixe`). Jamais plus petit que 4 points (6 pour un texte, 20 pour un encadré).
  */
 export function resized(a: Ann, h: Handle, p: Pt, size?: { w: number; h: number }): Ann {
   switch (a.type) {
     case "fleche": return h === "de" ? { ...a, de: p } : h === "a" ? { ...a, a: p } : a;
-    case "cadre": {
+    case "cadre": case "forme": {
       const b = bounds(a);
       const fx = h === "nw" || h === "sw" ? b.x + b.w : b.x, fy = h === "nw" || h === "ne" ? b.y + b.h : b.y; // coin qui reste
       const x0 = Math.min(fx, p[0]), y0 = Math.min(fy, p[1]);
       return { ...a, x: x0, y: y0, l: Math.max(4, Math.abs(p[0] - fx)), h: Math.max(4, Math.abs(p[1] - fy)) };
     }
-    case "typst": return h === "e" ? { ...a, l: Math.max(20, p[0] - a.x) } : a;
+    case "typst": {
+      if (h !== "e" && h !== "se") return a;
+      // Largeur nouvelle ; le texte grandit avec l'encadré (même mise en page, plus grande), sauf taille verrouillée : il se replace.
+      const w0 = a.l ?? size?.w ?? 120, w = Math.max(20, p[0] - a.x);
+      if (a.fixe) return { ...a, l: w };
+      const taille = Math.min(400, Math.max(4, Math.round((a.taille ?? TYPST_SIZE) * (w / w0) * 10) / 10));
+      return { ...a, l: w, taille };
+    }
     case "texte": {
       const b = bounds(a, size);
       const k = Math.max(0.1, (p[1] - b.y) / b.h);
@@ -278,3 +302,48 @@ export function resized(a: Ann, h: Handle, p: Pt, size?: { w: number; h: number 
 
 /** Annotation qui a une couleur (tout sauf l'encadré Typst, dont la couleur est dans son code). */
 export const recolored = (a: Ann, couleur: string): Ann => (a.type === "typst" || a.couleur === couleur ? a : { ...a, couleur });
+
+// ── Dessin des flèches et des formes : mêmes calculs à l'écran (AnnotationLayer.tsx) et dans le calque Typst (calque.typ).
+
+/** Pointe en « flèche de navire » : bout, aile gauche, encoche, aile droite. Plus fine que l'ancien triangle. */
+export function arrowGeom(a: Extract<Ann, { type: "fleche" }>): { line: [Pt, Pt]; heads: Pt[][] } {
+  const [x1, y1] = a.de, [x2, y2] = a.a;
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+  const L = Math.min(3.5 * a.epaisseur + 10, len * 0.45), W = L * 0.42;
+  const head = (tx: number, ty: number, dx: number, dy: number): { poly: Pt[]; notch: Pt } => {
+    const bx = tx - dx * L, by = ty - dy * L;
+    return { poly: [[tx, ty], [bx - dy * W, by + dx * W], [tx - dx * L * 0.7, ty - dy * L * 0.7], [bx + dy * W, by - dx * W]], notch: [tx - dx * L * 0.7, ty - dy * L * 0.7] };
+  };
+  const p = a.pointe ?? "simple";
+  if (p === "aucune") return { line: [a.de, a.a], heads: [] };
+  const end = head(x2, y2, ux, uy);
+  if (p === "simple") return { line: [a.de, end.notch], heads: [end.poly] };
+  const start = head(x1, y1, -ux, -uy);
+  return { line: [start.notch, end.notch], heads: [start.poly, end.poly] };
+}
+
+/** Points de l'étoile à cinq branches dans le rectangle (x, y, l, h). */
+export function starPoints(x: number, y: number, l: number, h: number): Pt[] {
+  const out: Pt[] = [];
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 ? 0.2 : 0.5, ang = -Math.PI / 2 + (k * Math.PI) / 5;
+    out.push([x + l * (0.5 + r * Math.cos(ang)), y + h * (0.53 + r * Math.sin(ang))]);
+  }
+  return out;
+}
+/** Coche et croix : traits en coordonnées de 0 à 1 dans le rectangle de la forme. */
+export const COCHE: Pt[] = [[0.08, 0.55], [0.38, 0.85], [0.92, 0.15]];
+export const CROIX: [Pt, Pt][] = [[[0.15, 0.15], [0.85, 0.85]], [[0.85, 0.15], [0.15, 0.85]]];
+/** Cœur : courbes de Bézier (départ, puis pour chaque morceau : contrôle 1, contrôle 2, arrivée), de 0 à 1. */
+export const COEUR: { start: Pt; parts: [Pt, Pt, Pt][] } = {
+  start: [0.5, 0.92],
+  parts: [
+    [[0.1, 0.65], [0, 0.4], [0.12, 0.2]],
+    [[0.25, 0.02], [0.45, 0.08], [0.5, 0.25]],
+    [[0.55, 0.08], [0.75, 0.02], [0.88, 0.2]],
+    [[1, 0.4], [0.9, 0.65], [0.5, 0.92]],
+  ],
+};
+/** Épaisseur du trait d'une coche ou d'une croix : suit la taille de la forme. */
+export const formeStroke = (a: { l: number; h: number; epaisseur: number }) => Math.max(a.epaisseur, Math.min(Math.abs(a.l), Math.abs(a.h)) * 0.14);

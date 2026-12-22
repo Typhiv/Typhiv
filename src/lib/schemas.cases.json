@@ -1,0 +1,229 @@
+{
+  "$comment": "Écrit par src/lib/schemas.test.ts (WRITE_CASES=1) : code produit par la fenêtre « Schéma », compilé par tests/builders.rs.",
+  "cases": [
+    {
+      "name": "blocs (exemple)",
+      "typst": "#schema-blocs((\n  [Idée],\n  [Idée],\n  [Idée],\n  [Idée],\n  [Idée],\n))"
+    },
+    {
+      "name": "blocs (un seul)",
+      "typst": "#schema-blocs((\n  [Seul],\n))"
+    },
+    {
+      "name": "blocs (signes)",
+      "typst": "#schema-blocs((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "blocs (huit, bleu)",
+      "typst": "#schema-blocs((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "liste (exemple)",
+      "typst": "#schema-liste((\n  [Premier point],\n  [Deuxième point],\n  [Troisième point],\n))"
+    },
+    {
+      "name": "liste (un seul)",
+      "typst": "#schema-liste((\n  [Seul],\n))"
+    },
+    {
+      "name": "liste (signes)",
+      "typst": "#schema-liste((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "liste (huit, bleu)",
+      "typst": "#schema-liste((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "processus (exemple)",
+      "typst": "#schema-processus((\n  [Étape 1],\n  [Étape 2],\n  [Étape 3],\n))"
+    },
+    {
+      "name": "processus (un seul)",
+      "typst": "#schema-processus((\n  [Seul],\n))"
+    },
+    {
+      "name": "processus (signes)",
+      "typst": "#schema-processus((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "processus (huit, bleu)",
+      "typst": "#schema-processus((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "chevrons (exemple)",
+      "typst": "#schema-chevrons((\n  [Avant],\n  [Pendant],\n  [Après],\n))"
+    },
+    {
+      "name": "chevrons (un seul)",
+      "typst": "#schema-chevrons((\n  [Seul],\n))"
+    },
+    {
+      "name": "chevrons (signes)",
+      "typst": "#schema-chevrons((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "chevrons (huit, bleu)",
+      "typst": "#schema-chevrons((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "escalier (exemple)",
+      "typst": "#schema-escalier((\n  [Débutant],\n  [Moyen],\n  [Avancé],\n  [Expert],\n))"
+    },
+    {
+      "name": "escalier (un seul)",
+      "typst": "#schema-escalier((\n  [Seul],\n))"
+    },
+    {
+      "name": "escalier (signes)",
+      "typst": "#schema-escalier((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "escalier (huit, bleu)",
+      "typst": "#schema-escalier((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "cycle (exemple)",
+      "typst": "#schema-cycle((\n  [Planifier],\n  [Faire],\n  [Vérifier],\n  [Améliorer],\n))"
+    },
+    {
+      "name": "cycle (un seul)",
+      "typst": "#schema-cycle((\n  [Seul],\n))"
+    },
+    {
+      "name": "cycle (signes)",
+      "typst": "#schema-cycle((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "cycle (huit, bleu)",
+      "typst": "#schema-cycle((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "organigramme (exemple)",
+      "typst": "#schema-organigramme(([Direction],\n  ([Équipe A],\n    ([Personne 1],),\n    ([Personne 2],),\n  ),\n  ([Équipe B],),\n))"
+    },
+    {
+      "name": "organigramme (un seul)",
+      "typst": "#schema-organigramme(([Seul],))"
+    },
+    {
+      "name": "organigramme (signes)",
+      "typst": "#schema-organigramme(([Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  ([\\- tiret au début],),\n  ([1\\. numéro],),\n  ([\\= égal],),\n  ([Été, « guillemets » et \"autres\"],),\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "organigramme (profond)",
+      "typst": "#schema-organigramme(([A],\n  ([B],\n    ([C],\n      ([D],),\n    ),\n    ([E],),\n  ),\n  ([F],),\n  ([G],),\n), couleurs: \"vert\")"
+    },
+    {
+      "name": "radial (exemple)",
+      "typst": "#schema-radial((\n  [Thème],\n  [Partie],\n  [Partie],\n  [Partie],\n  [Partie],\n))"
+    },
+    {
+      "name": "radial (un seul)",
+      "typst": "#schema-radial((\n  [Seul],\n))"
+    },
+    {
+      "name": "radial (signes)",
+      "typst": "#schema-radial((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "radial (huit, bleu)",
+      "typst": "#schema-radial((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "venn (exemple)",
+      "typst": "#schema-venn((\n  [Idée A],\n  [Idée B],\n  [Idée C],\n))"
+    },
+    {
+      "name": "venn (un seul)",
+      "typst": "#schema-venn((\n  [Seul],\n))"
+    },
+    {
+      "name": "venn (signes)",
+      "typst": "#schema-venn((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "venn (huit, bleu)",
+      "typst": "#schema-venn((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "cible (exemple)",
+      "typst": "#schema-cible((\n  [Général],\n  [Précis],\n  [Cœur],\n))"
+    },
+    {
+      "name": "cible (un seul)",
+      "typst": "#schema-cible((\n  [Seul],\n))"
+    },
+    {
+      "name": "cible (signes)",
+      "typst": "#schema-cible((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "cible (huit, bleu)",
+      "typst": "#schema-cible((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "matrice (exemple)",
+      "typst": "#schema-matrice((\n  [Forces],\n  [Faiblesses],\n  [Opportunités],\n  [Menaces],\n))"
+    },
+    {
+      "name": "matrice (un seul)",
+      "typst": "#schema-matrice((\n  [Seul],\n))"
+    },
+    {
+      "name": "matrice (signes)",
+      "typst": "#schema-matrice((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "matrice (huit, bleu)",
+      "typst": "#schema-matrice((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "pyramide (exemple)",
+      "typst": "#schema-pyramide((\n  [Sommet],\n  [Milieu],\n  [Base],\n))"
+    },
+    {
+      "name": "pyramide (un seul)",
+      "typst": "#schema-pyramide((\n  [Seul],\n))"
+    },
+    {
+      "name": "pyramide (signes)",
+      "typst": "#schema-pyramide((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "pyramide (huit, bleu)",
+      "typst": "#schema-pyramide((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "entonnoir (exemple)",
+      "typst": "#schema-entonnoir((\n  [Tous],\n  [Intéressés],\n  [Choisis],\n))"
+    },
+    {
+      "name": "entonnoir (un seul)",
+      "typst": "#schema-entonnoir((\n  [Seul],\n))"
+    },
+    {
+      "name": "entonnoir (signes)",
+      "typst": "#schema-entonnoir((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "entonnoir (huit, bleu)",
+      "typst": "#schema-entonnoir((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    },
+    {
+      "name": "frise (exemple)",
+      "typst": "#schema-frise((\n  [1789],\n  [1848],\n  [1870],\n  [1914],\n))"
+    },
+    {
+      "name": "frise (un seul)",
+      "typst": "#schema-frise((\n  [Seul],\n))"
+    },
+    {
+      "name": "frise (signes)",
+      "typst": "#schema-frise((\n  [Prix : 5 \\$ et 50 % \\#1 \\[note\\] \\*gras\\* \\_x\\_ \\@ref \\<a\\> \\/\\/ pas un commentaire \\\\ fin \\~ \\`code\\`],\n  [\\- tiret au début],\n  [1\\. numéro],\n  [\\= égal],\n  [Été, « guillemets » et \"autres\"],\n), couleurs: \"chaud\")"
+    },
+    {
+      "name": "frise (huit, bleu)",
+      "typst": "#schema-frise((\n  [Élément 1],\n  [Élément 2],\n  [Élément 3],\n  [Élément 4],\n  [Élément 5],\n  [Élément 6],\n  [Élément 7],\n  [Élément 8],\n), couleurs: \"bleu\")"
+    }
+  ]
+}

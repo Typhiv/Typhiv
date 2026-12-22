@@ -6,6 +6,14 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.4", items: [
+    "Schémas comme dans PowerPoint : tapez « /schema » et choisissez parmi 14 schémas (étapes, cycle, organigramme, pyramide, frise…). Écrivez une ligne par élément, l'aperçu suit.",
+    "Écran du présentateur : position en clair (« Diapositive 2 sur 5 »), zones redimensionnables, durée prévue avec un chronomètre qui passe à l'orange puis au rouge, et notes modifiables sur place.",
+    "Annotations : étoiles, coches, croix, cercles, cœurs et flèches plus jolies. Double-clic pour réécrire une étiquette, glisser pour la déplacer.",
+    "Encadré Typst : choisissez la taille du texte et la largeur ; agrandi, le texte grandit avec lui, sauf si vous verrouillez la taille (🔒). Les indices comme x₂ ne sont plus coupés.",
+    "Écran tactile : glissez le doigt pour changer de diapositive ; les boutons sont plus gros au doigt ou au stylet.",
+    "Export : polycopié des diapositives (deux par feuille, ou trois avec vos notes), et un fichier .pdfpc avec vos notes à côté du PDF.",
+  ] },
   { version: "0.5.3", items: [
     "Présentation (F5) : appuyez sur G pour voir toutes les diapositives, B ou W pour un écran noir ou blanc, L pour un pointeur laser.",
     "Écran du présentateur : la diapositive en cours et la suivante en grand, vos notes en dessous, et le nombre de diapositives.",

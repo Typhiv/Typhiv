@@ -1,12 +1,13 @@
 // Deuxième fenêtre : l'aperçu seul (pour un deuxième écran) ou l'écran du présentateur (page actuelle, suivante,
 // chronomètre, heure). Elle ne compile rien : la fenêtre principale lui annonce les pages, elle les fait dessiner par le moteur.
 import { emit, listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { detectLang, startI18n, t, type UiLang } from "../i18n";
 import { emptyLayer, onPage, type Layer, type Pt } from "../lib/annotations";
-import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type WindowKind, sizeWatcher } from "../lib/second-window";
-import { notesAt, positionLabel, presentKey, slidesOf } from "../lib/slides";
+import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type NoteDoneMsg, type NoteEditMsg, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type WindowKind, sizeWatcher } from "../lib/second-window";
+import { bracketsOk, noteAtPage, notesAt, positionText, presentKey, slidesOf, timeState } from "../lib/slides";
+import { clampSplit, readSplit, saveSplit, swipeDir, type Split } from "../lib/presenter-layout";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { Page, SlideGrid } from "./PageImage";
 
@@ -72,6 +73,22 @@ export function PreviewOnly({ root }: { root: string }) {
 const fitWidth = (pg: PageInfo | undefined, w: number, h: number) => (pg ? Math.max(40, Math.min(w, (h * pg.width) / Math.max(pg.height, 1))) : 0);
 
 const NOTES_SIZE = "typhiv-notes-size";
+const PLANNED = "typhiv-duree-prevue";
+const readPlanned = () => { try { const n = Number(localStorage.getItem(PLANNED)); return n > 0 && n < 1000 ? n : 0; } catch { return 0; } };
+
+/** Poignée à tirer entre deux zones de l'écran du présentateur. */
+function Splitter({ dir, onMove, label }: { dir: "x" | "y"; onMove: (clientX: number, clientY: number) => void; label: string }) {
+  const [on, setOn] = useState(false);
+  return (
+    <div role="separator" aria-orientation={dir === "x" ? "vertical" : "horizontal"} aria-label={label} title={label}
+      className={"group relative shrink-0 touch-none " + (dir === "x" ? "w-3 cursor-col-resize" : "h-3 cursor-row-resize")}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setOn(true); }}
+      onPointerMove={(e) => on && onMove(e.clientX, e.clientY)}
+      onPointerUp={() => setOn(false)} onPointerCancel={() => setOn(false)}>
+      <div className={"absolute rounded bg-neutral-700 group-hover:bg-neutral-400 " + (on ? "bg-neutral-300 " : "") + (dir === "x" ? "inset-y-6 left-1 w-1" : "inset-x-6 top-1 h-1")} />
+    </div>
+  );
+}
 const readSize = () => { try { const n = Number(localStorage.getItem(NOTES_SIZE)); return n >= 12 && n <= 48 ? n : 20; } catch { return 20; } };
 
 /**
@@ -90,6 +107,13 @@ export function Presenter({ root }: { root: string }) {
   const [pen, setPen] = useState<Pen>(() => ({ ...DEFAULT_PEN, label: t(DEFAULT_PEN.label) }));
   const [laser, setLaser] = useState<Pt | null>(null);
   const [size, setSize] = useState(readSize);
+  const [split, setSplit] = useState<Split>(readSplit);
+  const [planned, setPlanned] = useState(readPlanned);
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [noteMsg, setNoteMsg] = useState<string | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const topRow = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   const [cur, curSize] = useSize();
   const [nxt, nxtSize] = useSize();
   useEffect(() => {
@@ -98,10 +122,16 @@ export function Presenter({ root }: { root: string }) {
       if (e.payload.on) { setSt(e.payload); setEnded(false); } else setEnded(true);
     });
     const off2 = listen<{ root: string; layer: Layer }>(EV.layer, (e) => { if (e.payload.root === root) setLayer(e.payload.layer); });
-    return () => { void off.then((f) => f()).catch(() => {}); void off2.then((f) => f()).catch(() => {}); };
+    const off3 = listen<NoteDoneMsg>(EV.noteDone, (e) => {
+      if (e.payload.root !== root) return;
+      if (e.payload.ok) { setNoteDraft(null); setNoteMsg(null); } else setNoteMsg(e.payload.error ?? t("La note n'a pas été changée."));
+    });
+    return () => { for (const o of [off, off2, off3]) void o.then((f) => f()).catch(() => {}); };
   }, [root]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, []);
   useEffect(() => { try { localStorage.setItem(NOTES_SIZE, String(size)); } catch { /* stockage indisponible */ } }, [size]);
+  useEffect(() => { try { localStorage.setItem(PLANNED, String(planned)); } catch { /* stockage indisponible */ } }, [planned]);
+  useEffect(() => saveSplit(split), [split]);
   const all = pages ?? [];
   const slides = slidesOf(all);
   const i = st?.i ?? 0, n = st?.n ?? all.length;
@@ -133,14 +163,47 @@ export function Presenter({ root }: { root: string }) {
     return () => window.removeEventListener("keydown", k);
   }); // nouvelle page ou nombre de pages : l'écouteur est reposé
   useEffect(() => { if (tool !== "laser" && laser) sendLaser(null); }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setNoteDraft(null); setNoteMsg(null); }, [i]);
   const page = all[i], next = all[i + 1];
   const notes = notesAt(all, slides, i);
+  const place = noteAtPage(all, slides, i);
+  const pos = n ? positionText(slides, i, n) : null;
+  const spent = elapsed(timer, now);
+  const ts = timeState(spent, planned);
+  const left = planned > 0 ? planned * 60_000 - spent : 0;
+  const saveNote = () => {
+    if (noteDraft === null || !place) return;
+    if (!bracketsOk(noteDraft)) { setNoteMsg(t("Il manque un crochet [ ou ] : la note n'a pas été changée.")); return; }
+    if (noteDraft === place.text) { setNoteDraft(null); return; }
+    setNoteMsg(t("Enregistrement…"));
+    void emit(EV.noteEdit, { root, place, text: noteDraft } satisfies NoteEditMsg).catch(() => {});
+  };
+  // Glisser le doigt sur la diapositive montrée : suivante (vers la gauche) ou précédente (vers la droite), si aucun outil n'est pris.
+  const swipeStart = (e: React.PointerEvent) => { if (!tool && e.pointerType !== "mouse") swipe.current = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+  const swipeEnd = (e: React.PointerEvent) => {
+    const s0 = swipe.current;
+    swipe.current = null;
+    if (!s0 || tool) return;
+    const d = swipeDir(e.clientX - s0.x, e.clientY - s0.y, Date.now() - s0.t);
+    if (d) go(i + d);
+  };
   const small = "rounded bg-neutral-800 px-2 py-1 hover:bg-neutral-700";
   const on = (b: boolean) => (b ? "rounded bg-white px-2 py-1 text-black" : small);
   return (
     <div className="flex h-screen flex-col gap-3 bg-black p-3 text-neutral-200">
       <div className="flex flex-wrap items-center gap-3 text-[13px]">
-        <span className="text-3xl font-semibold tabular-nums" data-no-i18n data-testid="presenter-timer">{clock(elapsed(timer, now))}</span>
+        <span className={"text-3xl font-semibold tabular-nums " + (ts === "over" ? "text-red-500" : ts === "soon" ? "text-amber-400" : "")} data-no-i18n data-testid="presenter-timer" data-state={ts}>{clock(spent)}</span>
+        {planned > 0 && (
+          <span className={"tabular-nums " + (ts === "over" ? "font-semibold text-red-500" : ts === "soon" ? "text-amber-400" : "text-neutral-400")} data-testid="presenter-left">
+            {left >= 0 ? t("reste {d}", { d: clock(left) }) : t("dépassé de {d}", { d: clock(-left) })}
+          </span>
+        )}
+        <label className="flex items-center gap-1 text-neutral-400" title="Durée prévue : le chronomètre devient orange à la fin, rouge une fois dépassée (0 : pas de durée)">
+          Durée prévue
+          <input type="number" min={0} max={999} value={planned || ""} placeholder="—" onChange={(e) => setPlanned(Math.max(0, Math.min(999, Math.round(Number(e.target.value) || 0))))}
+            className="w-14 rounded bg-neutral-800 px-1.5 py-0.5 text-right text-neutral-100" aria-label="Durée prévue en minutes" data-testid="presenter-planned" />
+          min
+        </label>
         <button className={small} onClick={() => setTimer((x) => pause(x, Date.now()))}>{timer.since === null ? "▶ Reprendre" : "⏸ Pause"}</button>
         <button className={small} onClick={() => setTimer({ since: timer.since === null ? null : Date.now(), kept: 0 })}>↺ Remettre à zéro</button>
         <span className="tabular-nums text-neutral-400" data-no-i18n>{new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
@@ -148,19 +211,23 @@ export function Presenter({ root }: { root: string }) {
         <button className={small} onClick={() => setGrid(true)} title="Toutes les diapositives (G)">▦ Toutes les diapositives</button>
         <button className={on(screen === "black")} onClick={() => setScreen("black")} title="Le public voit un écran noir (B) ; encore une fois pour revenir">⬛ Écran noir</button>
         <button className={on(screen === "white")} onClick={() => setScreen("white")} title="Le public voit un écran blanc (W)">⬜ Blanc</button>
-        <span className="text-xl tabular-nums" data-no-i18n data-testid="presenter-position">{n ? positionLabel(slides, i) : ""}</span>
+        <span className="flex flex-col items-end leading-tight" data-testid="presenter-position">
+          {pos && <span className="text-xl tabular-nums">{pos.slide}{pos.step && <span className="text-neutral-400"> · {pos.step}</span>}</span>}
+          {pos && <span className="text-[12px] text-neutral-500">{pos.left}</span>}
+        </span>
       </div>
       {ended ? <p className="grid flex-1 place-items-center text-neutral-400">La présentation est terminée. Vous pouvez fermer cette fenêtre.</p>
         : !st ? <p className="grid flex-1 place-items-center text-neutral-400">Lancez la présentation (F5) dans la fenêtre principale.</p>
         : (
           <>
-            <div className="flex min-h-0 flex-[3] gap-3">
-              <div className="flex min-w-0 flex-[3] flex-col">
+            <div ref={area} className="flex min-h-0 flex-1 flex-col">
+            <div ref={topRow} className="flex min-h-0" style={{ flex: `${split.top} 1 0` }}>
+              <div className="flex min-w-0 flex-col" style={{ flex: `${split.cur} 1 0` }}>
                 <div className="mb-1 flex items-center gap-2 text-[12px] text-neutral-500">
                   <span>Diapositive montrée</span>
                   {screen !== "page" && <span className="rounded bg-amber-500 px-1.5 text-black">{screen === "black" ? "Le public voit un écran noir" : "Le public voit un écran blanc"}</span>}
                 </div>
-                <div ref={cur} className="grid min-h-0 flex-1 place-items-center">
+                <div ref={cur} className="grid min-h-0 flex-1 place-items-center" onPointerDown={swipeStart} onPointerUp={swipeEnd} onPointerCancel={() => { swipe.current = null; }}>
                   {page && curSize.w > 0 && (
                     <Page key={page.hash} root={root} pg={page} width={fitWidth(page, curSize.w, curSize.h)} eager label={`Page ${i + 1}`}>
                       <AnnotationLayer root={root} page={i + 1} width={page.width} height={page.height} anns={onPage(layer, i + 1)} tool={tool} pen={pen} onOp={op} laser={laser} onLaser={sendLaser} />
@@ -168,7 +235,11 @@ export function Presenter({ root }: { root: string }) {
                   )}
                 </div>
               </div>
-              <div className="flex min-w-0 flex-[2] flex-col">
+              <Splitter dir="x" label="Tirer pour changer la place de la diapositive montrée et de la suivante" onMove={(x) => {
+                const b = topRow.current?.getBoundingClientRect();
+                if (b && b.width > 0) setSplit((v) => clampSplit({ ...v, cur: (x - b.left) / b.width }));
+              }} />
+              <div className="@container flex min-w-[150px] flex-col" style={{ flex: `${1 - split.cur} 1 0` }}>
                 <div className="mb-1 text-[12px] text-neutral-500">Suivante</div>
                 <div ref={nxt} className="grid min-h-0 flex-1 place-items-center">
                   {next ? nxtSize.w > 0 && (
@@ -178,21 +249,45 @@ export function Presenter({ root }: { root: string }) {
                   ) : <p className="text-neutral-500">Fin du document</p>}
                 </div>
                 <div className="mt-2 flex gap-2">
-                  <button className="flex-1 rounded bg-neutral-800 py-2.5 text-lg hover:bg-neutral-700 disabled:opacity-40" disabled={i <= 0} onClick={() => go(i - 1)}>◀ Précédente</button>
-                  <button className="flex-1 rounded bg-neutral-700 py-2.5 text-lg hover:bg-neutral-600 disabled:opacity-40" disabled={i >= n - 1} onClick={() => go(i + 1)}>Suivante ▶</button>
+                  {/* Zone étroite : flèches seules (avant, le texte passait sur deux lignes). */}
+                  <button className="min-h-12 min-w-0 flex-1 truncate whitespace-nowrap rounded bg-neutral-800 px-2 py-2.5 text-lg hover:bg-neutral-700 disabled:opacity-40" disabled={i <= 0} onClick={() => go(i - 1)}
+                    title="Précédente" aria-label="Précédente" data-testid="presenter-prev">◀<span className="hidden @[260px]:inline"> Précédente</span></button>
+                  <button className="min-h-12 min-w-0 flex-1 truncate whitespace-nowrap rounded bg-neutral-700 px-2 py-2.5 text-lg hover:bg-neutral-600 disabled:opacity-40" disabled={i >= n - 1} onClick={() => go(i + 1)}
+                    title="Suivante" aria-label="Suivante" data-testid="presenter-next"><span className="hidden @[260px]:inline">Suivante </span>▶</button>
                 </div>
               </div>
             </div>
-            <div className="flex min-h-[90px] flex-1 flex-col rounded-lg bg-neutral-900 p-3">
+            <Splitter dir="y" label="Tirer pour changer la place des diapositives et des notes" onMove={(_, y) => {
+              const b = area.current?.getBoundingClientRect();
+              if (b && b.height > 0) setSplit((v) => clampSplit({ ...v, top: (y - b.top) / b.height }));
+            }} />
+            <div className="flex min-h-[70px] flex-col rounded-lg bg-neutral-900 p-3" style={{ flex: `${1 - split.top} 1 0` }}>
               <div className="mb-1 flex items-center gap-2 text-[12px] text-neutral-500">
                 <span>Notes</span>
+                {noteMsg && <span className="text-amber-400" data-testid="presenter-note-msg">{noteMsg}</span>}
                 <span className="flex-1" />
+                {noteDraft === null && place && <button className="rounded px-1.5 hover:bg-neutral-700" data-testid="presenter-note-edit" title="Changer la note dans le document (texte Typst entre les crochets de #notes[…])" onClick={() => { setNoteMsg(null); setNoteDraft(place.text); }}>✎ Modifier</button>}
+                {noteDraft !== null && <>
+                  <button className="rounded bg-neutral-200 px-2 text-black hover:bg-white" data-testid="presenter-note-save" onClick={saveNote}>Enregistrer</button>
+                  <button className="rounded px-1.5 hover:bg-neutral-700" onClick={() => { setNoteDraft(null); setNoteMsg(null); }}>Annuler</button>
+                </>}
                 <button className="rounded px-1.5 hover:bg-neutral-700" title="Texte plus petit" onClick={() => setSize((x) => Math.max(12, x - 2))}>A−</button>
                 <button className="rounded px-1.5 hover:bg-neutral-700" title="Texte plus grand" onClick={() => setSize((x) => Math.min(48, x + 2))}>A+</button>
               </div>
-              <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap leading-snug" style={{ fontSize: size }} data-testid="presenter-notes" data-no-i18n={notes ? true : undefined}>
-                {notes || <span className="text-[13px] text-neutral-500">Pas de note pour cette diapositive. Écrivez #notes[…] dans le document (menu « / » : Note du présentateur).</span>}
-              </div>
+              {noteDraft !== null ? (
+                <textarea autoFocus value={noteDraft} spellCheck data-writing data-testid="presenter-note-text" aria-label="Texte de la note"
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { setNoteDraft(null); setNoteMsg(null); } if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } }}
+                  className="min-h-0 flex-1 resize-none rounded bg-neutral-950 p-2 font-mono leading-snug text-neutral-100 outline-none ring-1 ring-neutral-700 focus:ring-neutral-400" style={{ fontSize: Math.min(size, 24) }} />
+              ) : (
+                <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap leading-snug" style={{ fontSize: size }} data-testid="presenter-notes" data-no-i18n={notes ? true : undefined}
+                  onDoubleClick={() => { if (place) { setNoteMsg(null); setNoteDraft(place.text); } }}>
+                  {notes || <span className="text-[13px] text-neutral-500">Pas de note pour cette diapositive. Écrivez #notes[…] dans le document (menu « / » : Note du présentateur).</span>}
+                </div>
+              )}
+              {noteDraft !== null && <div className="mt-1 text-[11px] text-neutral-500">Ctrl+Entrée : enregistrer dans le document · Échap : annuler</div>}
+              {noteDraft === null && notes && !place && <div className="mt-1 text-[11px] text-neutral-600">Cette note ne peut être changée que dans l'éditeur (plusieurs notes sur la page, ou note écrite autrement que #notes[…]).</div>}
+            </div>
             </div>
             <div className="flex justify-center">
               <AnnotationToolbar tool={tool} setTool={setTool} pen={pen} setPen={setPen} onClear={() => op({ kind: "clear", page: i + 1 })} />

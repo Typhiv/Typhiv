@@ -7,7 +7,9 @@ use typhive_core::slides::{self, PageMark};
 fn compile(files: &[(&str, &str)]) -> (tempfile::TempDir, CompileOutput) {
     let d = tempfile::tempdir().unwrap();
     for (name, text) in files {
-        std::fs::write(d.path().join(name), text).unwrap();
+        let p = d.path().join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
     }
     let out = Engine::new().compile(&CompileRequest { root: d.path().to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() });
     let errors: Vec<_> = out.diagnostics.iter().filter(|x| x.severity == "error").map(|x| x.message.clone()).collect();
@@ -99,7 +101,14 @@ const CALQUE: &str = r##"{ "version": 1, "pages": {
     { "type": "cadre", "x": 30, "y": 60, "l": 120, "h": 40, "couleur": "#16a34a", "epaisseur": 2 },
     { "type": "texte", "x": 200, "y": 30, "texte": "Important", "taille": 16 },
     { "type": "typst", "x": 220, "y": 90, "l": 180, "code": "#important-box(title: \"À retenir\")[$a^2 + b^2 = c^2$]" },
-    { "type": "typst", "x": 220, "y": 200, "code": "Texte *simple* et \"guillemets\"" }
+    { "type": "typst", "x": 220, "y": 200, "code": "Texte *simple* et \"guillemets\"" },
+    { "type": "fleche", "de": [300, 300], "a": [400, 260], "pointe": "double", "epaisseur": 3 },
+    { "type": "fleche", "de": [300, 330], "a": [400, 330], "pointe": "aucune", "epaisseur": 3 },
+    { "type": "forme", "forme": "etoile", "x": 10, "y": 300, "l": 40, "h": 40, "couleur": "#facc15", "epaisseur": 3 },
+    { "type": "forme", "forme": "coche", "x": 60, "y": 300, "l": 40, "h": 40, "couleur": "#16a34a", "epaisseur": 3 },
+    { "type": "forme", "forme": "croix", "x": 110, "y": 300, "l": 40, "h": 40, "epaisseur": 3 },
+    { "type": "forme", "forme": "cercle", "x": 160, "y": 300, "l": 60, "h": 40, "epaisseur": 3 },
+    { "type": "forme", "forme": "coeur", "x": 230, "y": 300, "l": 40, "h": 40, "epaisseur": 3 }
   ],
   "3": [ { "type": "inconnu" } ]
 } }"##;
@@ -139,7 +148,7 @@ fn ecrire_les_annotations() {
     slides::write_annotations(d.path(), CALQUE).unwrap();
     assert_eq!(std::fs::read_to_string(d.path().join("annotations.typ")).unwrap(), slides::ANNOTATIONS_TYP);
     let back: serde_json::Value = serde_json::from_str(&slides::read_annotations(d.path()).unwrap().unwrap()).unwrap();
-    assert_eq!(back["pages"]["1"].as_array().unwrap().len(), 8);
+    assert_eq!(back["pages"]["1"].as_array().unwrap().len(), 15);
     // annotations.typ modifié à la main : jamais écrasé.
     std::fs::write(d.path().join("annotations.typ"), "// à moi\n").unwrap();
     slides::write_annotations(d.path(), "{\"version\":1,\"pages\":{}}").unwrap();
@@ -163,11 +172,187 @@ fn apercu_d_une_annotation_typst() {
     let d = tempfile::tempdir().unwrap();
     let e = Engine::new();
     let root = d.path().to_string_lossy().to_string();
-    let (svg, w, h) = e.sticker_svg(&root, "#warning-box[Attention \"ici\" \\ $x^2$]", Some(150.0)).unwrap();
+    let (svg, w, h, _) = e.sticker_svg(&root, "#warning-box[Attention \"ici\" \\ $x^2$]", Some(150.0), None).unwrap();
     assert!(svg.starts_with("<svg") && (w - 150.0).abs() < 0.5 && h > 10.0, "{w} × {h}");
-    let (_, w2, _) = e.sticker_svg(&root, "Court", None).unwrap();
+    let (_, w2, _, _) = e.sticker_svg(&root, "Court", None, None).unwrap();
     assert!(w2 < 100.0, "largeur du texte seulement : {w2}");
-    let err = e.sticker_svg(&root, "#fonction-inconnue[x]", None).unwrap_err().to_string();
+    let err = e.sticker_svg(&root, "#fonction-inconnue[x]", None, None).unwrap_err().to_string();
     assert!(err.contains("unknown variable"), "{err}");
     assert!(!d.path().join(".typhive").exists(), "rien n'est écrit dans le projet");
+}
+
+#[test]
+fn chaque_forme_et_chaque_pointe_est_dessinee() {
+    let main = "#import \"annotations.typ\": annotations\n#set page(width: 300pt, height: 200pt, foreground: annotations)\nTexte";
+    let vide = "{\"version\":1,\"pages\":{}}";
+    let (_v, sans) = compile(&[("main.typ", main), ("annotations.typ", slides::ANNOTATIONS_TYP), ("annotations.json", vide)]);
+    let une = |a: &str| {
+        let json = format!("{{\"version\":1,\"pages\":{{\"1\":[{a}]}}}}");
+        let (_d, out) = compile(&[("main.typ", main), ("annotations.typ", slides::ANNOTATIONS_TYP), ("annotations.json", &json)]);
+        assert!(out.ok, "{a} : {:?}", out.diagnostics);
+        out.pages[0].hash.clone()
+    };
+    let mut vus = std::collections::HashSet::new();
+    for a in [
+        r#"{"type":"forme","forme":"etoile","x":10,"y":10,"l":50,"h":50}"#,
+        r#"{"type":"forme","forme":"coche","x":10,"y":10,"l":50,"h":50}"#,
+        r#"{"type":"forme","forme":"croix","x":10,"y":10,"l":50,"h":50}"#,
+        r#"{"type":"forme","forme":"cercle","x":10,"y":10,"l":50,"h":50}"#,
+        r#"{"type":"forme","forme":"coeur","x":10,"y":10,"l":50,"h":50}"#,
+        r#"{"type":"fleche","de":[10,10],"a":[200,100]}"#,
+        r#"{"type":"fleche","de":[10,10],"a":[200,100],"pointe":"double"}"#,
+        r#"{"type":"fleche","de":[10,10],"a":[200,100],"pointe":"aucune"}"#,
+    ] {
+        let h = une(a);
+        assert_ne!(h, sans.pages[0].hash, "{a} : rien de dessiné");
+        assert!(vus.insert(h), "{a} : même dessin qu'une autre annotation");
+    }
+}
+
+#[test]
+fn l_endroit_de_chaque_note_est_retrouve_pour_la_retoucher() {
+    // Accents et emoji avant la note : positions en unités UTF-16, comme les textes du JavaScript.
+    let src = "#import \"diapo.typ\": *\n= Été 🌞\n#notes[Dire *bonjour* à tous]\n#pagebreak()\n= Deux\n#notes[A]\n#notes[B]\n#pagebreak()\n#notes(\"texte\")\n= Trois";
+    let (_d, out) = compile(&[("main.typ", src), ("diapo.typ", slides::DIAPO_TYP)]);
+    assert!(out.ok, "{:?}", out.diagnostics);
+    let m = marks(&out);
+    let p = m[0].note_at.as_ref().expect("note de la page 1 retrouvée");
+    assert_eq!(p.file, "main.typ");
+    assert_eq!(p.text, "Dire *bonjour* à tous");
+    let u: Vec<u16> = src.encode_utf16().collect();
+    assert_eq!(String::from_utf16(&u[p.from..p.to]).unwrap(), p.text);
+    // Deux notes sur une page : on ne sait pas laquelle retoucher, aucune.
+    assert_eq!(m[1].notes.as_deref(), Some("A\n\nB"));
+    assert!(m[1].note_at.is_none());
+    // Note donnée en texte entre guillemets : pas de [ … ] à retoucher.
+    assert!(m[2].note_at.is_none());
+}
+
+#[test]
+fn une_note_dans_un_autre_fichier_donne_ce_fichier() {
+    let (_d, out) = compile(&[
+        ("main.typ", "#import \"diapo.typ\": *\n#include \"parties/un.typ\""),
+        ("parties/un.typ", "#import \"../diapo.typ\": *\n= Un\n#notes[Note de la partie]"),
+        ("diapo.typ", slides::DIAPO_TYP),
+    ]);
+    assert!(out.ok, "{:?}", out.diagnostics);
+    let p = marks(&out)[0].note_at.clone().expect("note retrouvée");
+    assert_eq!((p.file.as_str(), p.text.as_str()), ("parties/un.typ", "Note de la partie"));
+}
+
+#[test]
+fn la_taille_du_texte_d_un_encadre_change_son_apercu_et_le_calque() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().to_string_lossy().to_string();
+    let e = Engine::new();
+    let (_, w14, h14, _) = e.sticker_svg(&root, "Texte assez long pour la mesure", None, None).unwrap();
+    let (_, w28, h28, _) = e.sticker_svg(&root, "Texte assez long pour la mesure", None, Some(28.0)).unwrap();
+    assert!((w28 / w14 - 2.0).abs() < 0.05, "deux fois plus grand en largeur : {w14} → {w28}");
+    assert!((h28 / h14 - 2.0).abs() < 0.1, "et en hauteur : {h14} → {h28}");
+    // Largeur fixe : le texte va à la ligne, plus haut, pas plus large.
+    let (_, wl, hl, _) = e.sticker_svg(&root, "Texte assez long pour la mesure", Some(80.0), Some(14.0)).unwrap();
+    assert!(wl <= 80.5 && hl > h14 * 1.5, "{wl} × {hl}");
+    // Taille absurde : celle par défaut.
+    let (_, wx, _, _) = e.sticker_svg(&root, "Texte assez long pour la mesure", None, Some(f64::NAN)).unwrap();
+    assert!((wx - w14).abs() < 0.5);
+
+    // Calque : même taille que l'aperçu.
+    let main = "#import \"annotations.typ\": annotations\n#set page(width: 400pt, height: 300pt, foreground: annotations)\n";
+    let one = |taille: &str| {
+        let json = format!(r#"{{"version":1,"pages":{{"1":[{{"type":"typst","x":10,"y":10,"code":"Mot","taille":{taille}}}]}}}}"#);
+        let (_d, out) = compile(&[("main.typ", main), ("annotations.typ", slides::ANNOTATIONS_TYP), ("annotations.json", &json)]);
+        assert!(out.ok, "{:?}", out.diagnostics);
+        out.pages[0].hash.clone()
+    };
+    assert_ne!(one("14"), one("30"));
+}
+
+#[test]
+fn export_pdf_d_une_presentation_ajoute_les_notes_pour_pdfpc() {
+    let (d, _) = compile(&[("main.typ", SLIDES), ("diapo.typ", slides::DIAPO_TYP)]);
+    let root = d.path().to_string_lossy().to_string();
+    let dest = d.path().join("build").join("expose.pdf");
+    let req = CompileRequest { root: root.clone(), main: "main.typ".into(), overlay: HashMap::new() };
+    let files = Engine::new().export(&req, &dest, "pdf", 150).unwrap();
+    assert_eq!(files.len(), 2, "{files:?}");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(d.path().join("build").join("expose.pdfpc")).unwrap()).unwrap();
+    assert_eq!(v["pdfpcFormat"], 2);
+    let pages = v["pages"].as_array().unwrap();
+    let marks = marks(&compile(&[("main.typ", SLIDES), ("diapo.typ", slides::DIAPO_TYP)]).1);
+    assert_eq!(pages.len(), marks.len(), "une entrée par page du PDF");
+    assert_eq!(pages[0]["note"], "Dire bonjour lentement.");
+    assert_eq!(pages[0]["label"], "1");
+    // Les étapes d'une même diapositive : même numéro, « overlay » 0, 1, 2…
+    assert_eq!((pages[1]["label"].as_str(), pages[1]["overlay"].as_u64()), (Some("2"), Some(0)));
+    assert_eq!((pages[2]["label"].as_str(), pages[2]["overlay"].as_u64()), (Some("2"), Some(1)));
+
+    // Document ordinaire : pas de fichier en plus.
+    let (e, _) = compile(&[("main.typ", "= Rapport\nTexte")]);
+    let dest = e.path().join("rapport.pdf");
+    let req = CompileRequest { root: e.path().to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() };
+    assert_eq!(Engine::new().export(&req, &dest, "pdf", 150).unwrap().len(), 1);
+    assert!(!e.path().join("rapport.pdfpc").exists());
+}
+
+#[test]
+fn polycopie_une_image_par_diapositive_avec_ou_sans_notes() {
+    let (d, out) = compile(&[("main.typ", SLIDES), ("diapo.typ", slides::DIAPO_TYP)]);
+    let m = marks(&out);
+    let ranges = slides::slide_ranges(&m);
+    assert!(ranges.len() < m.len(), "les étapes comptent pour une diapositive");
+    let req = CompileRequest { root: d.path().to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() };
+    let e = Engine::new();
+    for (format, per) in [("handout", 2usize), ("handout-notes", 3)] {
+        let dest = d.path().join(format!("{format}.pdf"));
+        e.export(&req, &dest, format, 150).unwrap();
+        let bytes = std::fs::read(&dest).unwrap();
+        assert!(bytes.starts_with(b"%PDF"), "{format}");
+        let n = hayro::hayro_syntax::Pdf::new(bytes).map(|p| p.pages().len()).unwrap_or(0);
+        let want = ranges.len().div_ceil(per);
+        assert_eq!(n, want, "{format} : {n} pages pour {want} attendues");
+    }
+    // La source contient bien la dernière étape de chaque diapositive, et le texte des notes.
+    let sizes = vec![(800.0, 450.0); m.len()];
+    let (src, pages) = slides::handout_source(&m, &sizes, "Exposé", true);
+    assert!(src.contains("width: 10.00cm"), "16:9 avec notes : toute la largeur de la colonne");
+    let (haute, _) = slides::handout_source(&m, &vec![(400.0, 400.0); m.len()], "Carré", false);
+    assert!(haute.contains("width: 11.40cm"), "diapositive carrée : limitée par la hauteur");
+    assert_eq!(pages, ranges.iter().map(|r| *r.end()).collect::<Vec<_>>());
+    assert!(src.contains("Dire bonjour lentement."));
+    // Rien n'est écrit dans le projet.
+    assert!(!d.path().join(".typhive").join("polycopie").exists());
+}
+
+#[test]
+fn un_indice_n_est_plus_coupe_par_l_image_d_un_encadre() {
+    // Vu par l'utilisateur : « $x_2$ » dans un encadré, le 2 coupé en bas. L'image a maintenant une marge autour du texte.
+    let d = tempfile::tempdir().unwrap();
+    let e = Engine::new();
+    let (svg, w, h, pad) = e.sticker_svg(&d.path().to_string_lossy(), "$x_2$", None, Some(40.0)).unwrap();
+    assert!(pad >= 20.0, "marge {pad}");
+    assert!(w > 0.0 && h > 0.0);
+    // Taille de l'image = encadré + marge de chaque côté.
+    let vb = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap();
+    let n: Vec<f64> = vb.split_whitespace().map(|x| x.parse().unwrap()).collect();
+    assert!((n[2] - (w + 2.0 * pad)).abs() < 0.5 && (n[3] - (h + 2.0 * pad)).abs() < 0.5, "{vb} / {w} × {h} + {pad}");
+}
+
+#[test]
+fn schemas_typ_ajoute_une_fois_et_apercu_sans_rien_ecrire() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().to_string_lossy().to_string();
+    let e = Engine::new();
+    // Aperçu sans schemas.typ dans le projet : celui de Typhiv, en mémoire ; rien n'est écrit.
+    let (svg, w, h) = e.schema_svg(&root, "#schema-cycle(([Un], [Deux], [Trois]))").unwrap();
+    assert!(svg.contains("<svg") && w > 600.0 && h > 100.0, "{w} × {h}");
+    assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0, "l'aperçu n'écrit rien");
+    assert!(e.schema_svg(&root, "#schema-inconnu(())").is_err());
+    // Ajouté une fois, jamais écrasé (on a pu le modifier).
+    assert!(typhive_core::slides::ensure_schemas(d.path()).unwrap());
+    std::fs::write(d.path().join("schemas.typ"), "#let schema-cycle(x) = [MODIFIE]").unwrap();
+    assert!(!typhive_core::slides::ensure_schemas(d.path()).unwrap());
+    assert_eq!(std::fs::read_to_string(d.path().join("schemas.typ")).unwrap(), "#let schema-cycle(x) = [MODIFIE]");
+    // L'aperçu suit alors le fichier du projet.
+    let (_, _, h2) = e.schema_svg(&root, "#schema-cycle(([Un],))").unwrap();
+    assert!(h2 < h, "le schemas.typ du projet sert pour l'aperçu");
 }

@@ -16,7 +16,7 @@ describe("deuxième fenêtre (affichage)", { timeout: 30_000 }, () => {
   });
   it("présentateur : chronomètre parti de zéro, invitation à lancer la présentation", () => {
     const html = renderToStaticMarkup(createElement(Presenter, { root: "C:/p" }));
-    expect(/data-testid="presenter-timer">([^<]*)</.exec(html)?.[1]).toBe("0:00");
+    expect(/data-testid="presenter-timer"[^>]*>([^<]*)</.exec(html)?.[1]).toBe("0:00");
     expect(html).toContain("Lancez la présentation (F5) dans la fenêtre principale.");
     expect(html).toContain("⏸ Pause");
   });

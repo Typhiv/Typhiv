@@ -20,6 +20,8 @@ import {
   addAnn, askKeepAnnotations, dropAnnotations, ensureDiapo, forgetAnnotations, hasUnkept, keepAnnotations, layerOf, startAnnotating, stopAnnotating,
 } from "../actions";
 import { previewOverlay } from "../actions/compile";
+import { openProjectAt } from "../actions/projects";
+import { editNote } from "../actions/annotations";
 import { emptyProject, useStore } from "../store";
 import { count, onPage, parseLayer, type Ann } from "./annotations";
 
@@ -132,5 +134,57 @@ describe("bouton « Calque » de l'aperçu", () => {
     expect(previewOverlay.has(R)).toBe(true);
     stopAnnotating(R);
     expect(previewOverlay.has(R)).toBe(false);
+  });
+});
+
+describe("ouvrir un autre projet à la place de celui-ci", () => {
+  it("les annotations pas gardées sont proposées d'abord ; « rester » garde le projet ouvert", async () => {
+    useStore.setState({ panes: [R], focus: 0 });
+    addAnn(R, 1, arrow("a"));
+    const going = openProjectAt("C:\\Cours\\Autre");
+    (await choice()).resolve(null);
+    await going;
+    expect(useStore.getState().panes).toEqual([R]);
+    expect(hasUnkept(R)).toBe(true);
+  });
+  it("« Garder » : le calque est écrit avant que le projet ne se ferme", async () => {
+    useStore.setState({ panes: [R], focus: 0 });
+    addAnn(R, 1, arrow("a"));
+    const going = openProjectAt("C:\\Cours\\Autre");
+    (await choice()).resolve("keep");
+    await going.catch(() => {});
+    expect(count(parseLayer(disk["annotations.json"]))).toBe(1);
+  });
+});
+
+describe("note retouchée depuis l'écran du présentateur", () => {
+  const SRC = "#import \"diapo.typ\": *\n= Été\n#notes[Dire bonjour]\n";
+  const at = () => { const from = SRC.indexOf("Dire"); return { file: "main.typ", from, to: from + "Dire bonjour".length, text: "Dire bonjour" }; };
+  beforeEach(() => {
+    disk["main.typ"] = SRC;
+    useStore.setState((s) => ({ settings: { ...s.settings!, autosave: false }, projects: { ...s.projects, [R]: { ...s.projects[R]!, buffers: { "main.typ": SRC }, saved: { "main.typ": SRC } } } }));
+  });
+  it("le texte entre les crochets est remplacé, et le fichier enregistré", async () => {
+    expect(await editNote({ root: R, place: at(), text: "Dire *bonjour* lentement" })).toEqual({ ok: true });
+    expect(disk["main.typ"]).toBe("#import \"diapo.typ\": *\n= Été\n#notes[Dire *bonjour* lentement]\n");
+    expect(useStore.getState().projects[R]!.buffers["main.typ"]).toBe(disk["main.typ"]);
+  });
+  it("une note dans un fichier qui n'est pas ouvert : lue sur le disque", async () => {
+    disk["parties/a.typ"] = "#notes[Vieux]";
+    expect(await editNote({ root: R, place: { file: "parties/a.typ", from: 7, to: 12, text: "Vieux" }, text: "Neuf" })).toEqual({ ok: true });
+    expect(disk["parties/a.typ"]).toBe("#notes[Neuf]");
+  });
+  it("le fichier a changé entre-temps : rien n'est touché", async () => {
+    const changed = SRC.replace("Dire bonjour", "Dire salut!!");
+    useStore.setState((s) => ({ projects: { ...s.projects, [R]: { ...s.projects[R]!, buffers: { "main.typ": changed } } } }));
+    const r = await editNote({ root: R, place: at(), text: "X" });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/changé/);
+    expect(useStore.getState().projects[R]!.buffers["main.typ"]).toBe(changed);
+  });
+  it("crochet en trop : refusé, sinon la note fermerait trop tôt", async () => {
+    const r = await editNote({ root: R, place: at(), text: "Dire ] bonjour" });
+    expect(r.ok).toBe(false);
+    expect(disk["main.typ"]).toBe(SRC);
   });
 });

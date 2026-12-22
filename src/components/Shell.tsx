@@ -417,6 +417,8 @@ export function CommandPalette() {
         { label: "Enregistrer le projet comme modèle…", run: () => useStore.setState({ modal: { type: "save-template", root } }) },
         { label: "Exporter en images PNG…", run: () => void exportDoc(root, "png", "ask") },
         { label: "Exporter en images SVG…", run: () => void exportDoc(root, "svg", "ask") },
+        { label: "Exporter le polycopié des diapositives (PDF)…", run: () => void exportDoc(root, "handout", "ask") },
+        { label: "Exporter le polycopié avec les notes (PDF)…", run: () => void exportDoc(root, "handout-notes", "ask") },
         { label: "Compiler maintenant", hint: "", run: () => requestCompile(root, true) },
         { label: "Enregistrer tout", hint: "Ctrl+S", run: () => void saveAll(root) },
         { label: "Compiler le fichier principal", run: () => setCompileMode(root, "main") },
