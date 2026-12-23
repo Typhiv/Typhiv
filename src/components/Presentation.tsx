@@ -7,7 +7,7 @@ import { useStore, type Project } from "../store";
 import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { announcePresent, openSecondWindow } from "../actions/windows";
-import { applyLayerOp, hasUnkept, keepAnnotations, startAnnotating, stopAnnotating, useAnnotations } from "../actions/annotations";
+import { askKeepAnnotations, applyLayerOp, hasUnkept, keepAnnotations, startAnnotating, stopAnnotating, useAnnotations } from "../actions/annotations";
 import { EV, pageInfos, sizeWatcher, type LaserMsg, type LayerOp, type Screen } from "../lib/second-window";
 import { count, onPage, type Pt } from "../lib/annotations";
 import { positionLabel, presentKey, slidesOf } from "../lib/slides";
@@ -107,7 +107,12 @@ export function Presentation() {
   useEffect(() => {
     if (!on || !root) return;
     void startAnnotating(root);
-    return () => stopAnnotating(root);
+    return () => {
+      stopAnnotating(root);
+      // Notes ou annotations pas gardées : la question est posée en quittant (sans réponse, elle revient à la fermeture du projet).
+      const s = useStore.getState();
+      if (!s.presenting && s.panes.includes(root)) void askKeepAnnotations(root);
+    };
   }, [on, root]);
   useEffect(() => {
     if (!on || !root || !isTauri()) return;

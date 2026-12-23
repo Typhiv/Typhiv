@@ -592,6 +592,11 @@ impl Engine {
             let text = source.text().lines().nth(l).unwrap_or("").trim().chars().take(90).collect();
             choices.push(JumpChoice { file, line: l + 1, column: c + 1, text });
         }
+        // La même ligne répétée juste en dessous (un vers bissé) : demander laquelle n'aiderait personne, la première suffit.
+        choices.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+        if choices.windows(2).all(|w| w[0].file == w[1].file && w[0].line + 1 == w[1].line && w[0].text == w[1].text) {
+            choices.truncate(1);
+        }
         let Some(first) = choices.first() else { return self.jump_from_click(root, page, x, y) };
         let mut t = JumpTarget::empty("file");
         t.file = Some(first.file.clone());

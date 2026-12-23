@@ -46,7 +46,7 @@ export function requestCompile(root: string, immediate = false) {
  */
 export const previewOverlay = new Map<string, Record<string, string>>();
 
-function overlayOf(p: Project): Record<string, string> {
+export function overlayOf(p: Project): Record<string, string> {
   return Object.fromEntries(dirtyPaths(p).filter((f) => isTypst(f) || f.endsWith(".bib") || f.endsWith(".yml")).map((f) => [f, p.buffers[f]]));
 }
 

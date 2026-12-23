@@ -72,6 +72,18 @@ pub async fn check_compile(state: S<'_>, request: CompileRequest) -> Result<Comp
     blocking(move || Ok(st.engine.check(&request))).await
 }
 
+/// Note ajoutée depuis l'écran du présentateur : endroits possibles dans le document (rien n'est écrit).
+#[tauri::command]
+pub async fn note_spots(request: CompileRequest, first: usize, last: usize) -> Result<typhive_core::note_spot::NoteSpots> {
+    blocking(move || typhive_core::note_spot::note_spots(&request, first, last)).await
+}
+
+/// Essai en mémoire d'un de ces endroits : « ok », « error » ou « moved ».
+#[tauri::command]
+pub async fn note_fits(request: CompileRequest, changed: std::collections::HashMap<String, String>, first: usize, last: usize, wanted: bool) -> Result<&'static str> {
+    blocking(move || typhive_core::note_spot::note_fits(&request, changed, first, last, wanted)).await
+}
+
 /// Image d'une page (PNG en base64) et nombre de pages, modifications proposées comprises.
 #[tauri::command]
 pub async fn page_image(state: S<'_>, request: CompileRequest, page: usize) -> Result<(String, usize)> {

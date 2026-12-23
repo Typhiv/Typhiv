@@ -13,9 +13,18 @@ export const EV = {
   laser: "typhiv-laser", screen: "typhiv-screen",
   /** Note retouchée dans l'écran du présentateur (→ principale), et la réponse (→ présentateur). */
   noteEdit: "typhiv-note-edit", noteDone: "typhiv-note-done",
+  /** Note en cours de frappe (→ principale, qui la garde en mémoire), et toutes les notes en attente (→ présentateur). */
+  noteDraft: "typhiv-note-draft", noteDrafts: "typhiv-note-drafts",
 } as const;
-export interface NoteEditMsg { root: string; place: NotePlace; text: string }
-export interface NoteDoneMsg { root: string; ok: boolean; error?: string }
+/**
+ * Note tapée, pas encore dans le document. `first` / `last` : pages de la diapositive (à partir de 0) ; `slide` : son numéro ;
+ * `hash` : image de la première page, pour la retrouver ; `was` : le texte qu'elle avait (null : il n'y en avait pas).
+ */
+export interface NoteDraft { first: number; last: number; slide: number; hash: string; text: string; was: string | null }
+export interface NoteDraftMsg { root: string; first: number; draft: NoteDraft | null }
+export interface NoteDraftsMsg { root: string; drafts: NoteDraft[] }
+export interface NoteSaveMsg { root: string; draft: NoteDraft }
+export interface NoteDoneMsg { root: string; first: number; text: string; ok: boolean; error?: string }
 import type { NotePlace } from "../api";
 export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace }
 export interface PagesMsg { root: string; pages: PageInfo[] }

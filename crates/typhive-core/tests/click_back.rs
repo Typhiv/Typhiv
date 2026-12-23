@@ -140,6 +140,12 @@ fn dans_le_doute_on_demande() {
 }
 
 #[test]
+fn un_vers_repete_deux_fois_de_suite_ne_demande_rien() {
+    let d = doc(&[("main.typ", "#let vers(p) = for l in p.text.split(\"\\n\") [#l\\ ]\n#vers(```\nAu ciel montent plus joyeux\nAu ciel montent plus joyeux\nLes accents\n```)\n")]);
+    assert_eq!(d.at("Au ciel montent", 1), place("main.typ", 3));
+}
+
+#[test]
 fn un_champ_ou_un_parametre_du_meme_nom_n_est_pas_un_appel() {
     let lib = "#let titre = [Grand titre]\n#let autre(titre: 1) = [Autre #titre]\n#let fiche = (titre: 3)\n#let boucle() = for titre in (1, 2) [B#titre ]\n#let bloc() = {\n  let titre = 5\n  [Bloc #titre]\n}\n";
     let d = doc(&[("main.typ", "#import \"lib.typ\"\n#lib.autre(titre: 2) #lib.fiche.titre #lib.boucle() #lib.bloc()\n\n#lib.titre\n"), ("lib.typ", lib)]);

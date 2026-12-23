@@ -43,6 +43,7 @@ export * from "./actions/team-admin";
 export * from "./actions/team-templates";
 export * from "./actions/relocate";
 export * from "./actions/annotations";
+export * from "./actions/notes";
 export * from "./actions/pinned";
 export * from "./actions/mentions";
 export * from "./actions/suggestions";

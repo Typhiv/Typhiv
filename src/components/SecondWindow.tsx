@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { detectLang, startI18n, t, type UiLang } from "../i18n";
 import { emptyLayer, onPage, type Layer, type Pt } from "../lib/annotations";
-import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type NoteDoneMsg, type NoteEditMsg, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type WindowKind, sizeWatcher } from "../lib/second-window";
-import { bracketsOk, noteAtPage, notesAt, positionText, presentKey, slidesOf, timeState } from "../lib/slides";
+import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type NoteDoneMsg, type NoteDraft, type NoteDraftMsg, type NoteDraftsMsg, type NoteSaveMsg, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type WindowKind, sizeWatcher } from "../lib/second-window";
+import { noteAtPage, notesAt, positionText, presentKey, slideAt, slidesOf, timeState } from "../lib/slides";
 import { clampSplit, readSplit, saveSplit, swipeDir, type Split } from "../lib/presenter-layout";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { Page, SlideGrid } from "./PageImage";
@@ -109,10 +109,13 @@ export function Presenter({ root }: { root: string }) {
   const [size, setSize] = useState(readSize);
   const [split, setSplit] = useState<Split>(readSplit);
   const [planned, setPlanned] = useState(readPlanned);
-  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  /** Notes tapées, pas encore dans le document (clé : première page de la diapositive) ; la fenêtre principale en garde une copie. */
+  const [drafts, setDrafts] = useState<Record<number, NoteDraft>>({});
+  const [writingNote, setWritingNote] = useState(false);
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const topRow = useRef<HTMLDivElement>(null);
+  const firstRef = useRef(-1);
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   const [cur, curSize] = useSize();
   const [nxt, nxtSize] = useSize();
@@ -124,9 +127,14 @@ export function Presenter({ root }: { root: string }) {
     const off2 = listen<{ root: string; layer: Layer }>(EV.layer, (e) => { if (e.payload.root === root) setLayer(e.payload.layer); });
     const off3 = listen<NoteDoneMsg>(EV.noteDone, (e) => {
       if (e.payload.root !== root) return;
-      if (e.payload.ok) { setNoteDraft(null); setNoteMsg(null); } else setNoteMsg(e.payload.error ?? t("La note n'a pas été changée."));
+      const { first, text, ok, error } = e.payload;
+      if (!ok) { setNoteMsg(error ?? t("La note n'a pas été changée.")); return; }
+      setDrafts((d) => { if (d[first]?.text !== text) return d; const next = { ...d }; delete next[first]; return next; });
+      setNoteMsg(null);
+      if (firstRef.current === first) setWritingNote(false);
     });
-    return () => { for (const o of [off, off2, off3]) void o.then((f) => f()).catch(() => {}); };
+    const offD = listen<NoteDraftsMsg>(EV.noteDrafts, (e) => { if (e.payload.root === root) setDrafts(Object.fromEntries(e.payload.drafts.map((d) => [d.first, d]))); });
+    return () => { for (const o of [off, off2, off3, offD]) void o.then((f) => f()).catch(() => {}); };
   }, [root]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, []);
   useEffect(() => { try { localStorage.setItem(NOTES_SIZE, String(size)); } catch { /* stockage indisponible */ } }, [size]);
@@ -163,21 +171,38 @@ export function Presenter({ root }: { root: string }) {
     return () => window.removeEventListener("keydown", k);
   }); // nouvelle page ou nombre de pages : l'écouteur est reposé
   useEffect(() => { if (tool !== "laser" && laser) sendLaser(null); }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setNoteDraft(null); setNoteMsg(null); }, [i]);
   const page = all[i], next = all[i + 1];
   const notes = notesAt(all, slides, i);
   const place = noteAtPage(all, slides, i);
+  const slide = slides[slideAt(slides, i)];
+  firstRef.current = slide?.first ?? -1;
+  useEffect(() => { setWritingNote(false); setNoteMsg(null); }, [slide?.first]);
+  const draft = slide ? drafts[slide.first] : undefined;
+  /** Une note peut être écrite ici : celle du document, ou une nouvelle s'il n'y en a pas. */
+  const canWrite = !!slide && (!!place || !notes);
   const pos = n ? positionText(slides, i, n) : null;
   const spent = elapsed(timer, now);
   const ts = timeState(spent, planned);
   const left = planned > 0 ? planned * 60_000 - spent : 0;
-  const saveNote = () => {
-    if (noteDraft === null || !place) return;
-    if (!bracketsOk(noteDraft)) { setNoteMsg(t("Il manque un crochet [ ou ] : la note n'a pas été changée.")); return; }
-    if (noteDraft === place.text) { setNoteDraft(null); return; }
-    setNoteMsg(t("Enregistrement…"));
-    void emit(EV.noteEdit, { root, place, text: noteDraft } satisfies NoteEditMsg).catch(() => {});
+  const typeNote = (text: string) => {
+    if (!slide) return;
+    const was = draft ? draft.was : place?.text ?? null;
+    const d: NoteDraft = { first: slide.first, last: slide.last, slide: slides.indexOf(slide) + 1, hash: all[slide.first]?.hash ?? "", text, was };
+    setDrafts((x) => ({ ...x, [slide.first]: d }));
+    void emit(EV.noteDraft, { root, first: slide.first, draft: d } satisfies NoteDraftMsg).catch(() => {});
   };
+  const forgetNote = () => {
+    setWritingNote(false); setNoteMsg(null);
+    if (!slide) return;
+    setDrafts((x) => { const next = { ...x }; delete next[slide.first]; return next; });
+    void emit(EV.noteDraft, { root, first: slide.first, draft: null } satisfies NoteDraftMsg).catch(() => {});
+  };
+  const saveNote = () => {
+    if (!draft || draft.text === (draft.was ?? "")) { forgetNote(); return; }
+    setNoteMsg(t("Enregistrement…"));
+    void emit(EV.noteEdit, { root, draft } satisfies NoteSaveMsg).catch(() => {});
+  };
+  const startNote = () => { if (canWrite) { setNoteMsg(null); setWritingNote(true); } };
   // Glisser le doigt sur la diapositive montrée : suivante (vers la gauche) ou précédente (vers la droite), si aucun outil n'est pris.
   const swipeStart = (e: React.PointerEvent) => { if (!tool && e.pointerType !== "mouse") swipe.current = { x: e.clientX, y: e.clientY, t: Date.now() }; };
   const swipeEnd = (e: React.PointerEvent) => {
@@ -266,27 +291,28 @@ export function Presenter({ root }: { root: string }) {
                 <span>Notes</span>
                 {noteMsg && <span className="text-amber-400" data-testid="presenter-note-msg">{noteMsg}</span>}
                 <span className="flex-1" />
-                {noteDraft === null && place && <button className="rounded px-1.5 hover:bg-neutral-700" data-testid="presenter-note-edit" title="Changer la note dans le document (texte Typst entre les crochets de #notes[…])" onClick={() => { setNoteMsg(null); setNoteDraft(place.text); }}>✎ Modifier</button>}
-                {noteDraft !== null && <>
+                {!writingNote && canWrite && <button className="rounded px-1.5 hover:bg-neutral-700" data-testid="presenter-note-edit" title="La note est ajoutée à votre document, sans rien changer à la diapositive" onClick={startNote}>{draft || place?.text ? "✎ Modifier" : "＋ Ajouter une note"}</button>}
+                {(writingNote || draft) && <>
                   <button className="rounded bg-neutral-200 px-2 text-black hover:bg-white" data-testid="presenter-note-save" onClick={saveNote}>Enregistrer</button>
-                  <button className="rounded px-1.5 hover:bg-neutral-700" onClick={() => { setNoteDraft(null); setNoteMsg(null); }}>Annuler</button>
+                  <button className="rounded px-1.5 hover:bg-neutral-700" onClick={forgetNote}>Annuler</button>
                 </>}
                 <button className="rounded px-1.5 hover:bg-neutral-700" title="Texte plus petit" onClick={() => setSize((x) => Math.max(12, x - 2))}>A−</button>
                 <button className="rounded px-1.5 hover:bg-neutral-700" title="Texte plus grand" onClick={() => setSize((x) => Math.min(48, x + 2))}>A+</button>
               </div>
-              {noteDraft !== null ? (
-                <textarea autoFocus value={noteDraft} spellCheck data-writing data-testid="presenter-note-text" aria-label="Texte de la note"
-                  onChange={(e) => setNoteDraft(e.target.value)}
-                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { setNoteDraft(null); setNoteMsg(null); } if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } }}
+              {writingNote ? (
+                <textarea autoFocus value={draft?.text ?? place?.text ?? ""} spellCheck data-writing data-testid="presenter-note-text" aria-label="Texte de la note"
+                  onChange={(e) => typeNote(e.target.value)}
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setWritingNote(false); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } }}
                   className="min-h-0 flex-1 resize-none rounded bg-neutral-950 p-2 font-mono leading-snug text-neutral-100 outline-none ring-1 ring-neutral-700 focus:ring-neutral-400" style={{ fontSize: Math.min(size, 24) }} />
               ) : (
-                <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap leading-snug" style={{ fontSize: size }} data-testid="presenter-notes" data-no-i18n={notes ? true : undefined}
-                  onDoubleClick={() => { if (place) { setNoteMsg(null); setNoteDraft(place.text); } }}>
-                  {notes || <span className="text-[13px] text-neutral-500">Pas de note pour cette diapositive. Écrivez #notes[…] dans le document (menu « / » : Note du présentateur).</span>}
+                <div className={"min-h-0 flex-1 overflow-auto whitespace-pre-wrap leading-snug" + (canWrite && !notes && !draft ? " cursor-text" : "")} style={{ fontSize: size }} data-testid="presenter-notes" data-no-i18n={notes || draft ? true : undefined}
+                  onClick={() => { if (!notes && !draft) startNote(); }} onDoubleClick={startNote}>
+                  {draft?.text || notes || <span className="text-[13px] text-neutral-500">Pas de note pour cette diapositive. Cliquez ici pour en écrire une.</span>}
                 </div>
               )}
-              {noteDraft !== null && <div className="mt-1 text-[11px] text-neutral-500">Ctrl+Entrée : enregistrer dans le document · Échap : annuler</div>}
-              {noteDraft === null && notes && !place && <div className="mt-1 text-[11px] text-neutral-600">Cette note ne peut être changée que dans l'éditeur (plusieurs notes sur la page, ou note écrite autrement que #notes[…]).</div>}
+              {writingNote ? <div className="mt-1 text-[11px] text-neutral-500">Ctrl+Entrée : enregistrer dans le document · Échap : fermer sans perdre le texte</div>
+                : draft && <div className="mt-1 text-[11px] text-amber-400" data-testid="presenter-note-waiting">Pas encore dans le document : Typhiv vous proposera de l'enregistrer quand vous quitterez la présentation.</div>}
+              {!writingNote && notes && !place && <div className="mt-1 text-[11px] text-neutral-600">Cette note ne peut être changée que dans l'éditeur (plusieurs notes sur la page, ou note écrite autrement que #notes[…]).</div>}
             </div>
             </div>
             <div className="flex justify-center">

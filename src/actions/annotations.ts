@@ -11,12 +11,12 @@ import {
   ANNOTATIONS_JSON, checkAnn, diapoInsert, clearPage, count, emptyLayer, isEmpty, layerInsert, layerJson, parseLayer, replaceAnn, withAnn, withoutAnn,
   type Ann, type Layer,
 } from "../lib/annotations";
-import { EV, type LayerOp, type NoteDoneMsg, type NoteEditMsg } from "../lib/second-window";
-import { bracketsOk, replaceNote } from "../lib/slides";
+import { EV, type LayerOp } from "../lib/second-window";
 import { schemasImport } from "../lib/schemas";
 import { askChoice, getProject, toast } from "../store";
 import { previewOverlay, requestCompile } from "./compile";
 import { saveFile, writeRange } from "./files";
+import { draftsOf, dropNotes, keepNotes } from "./notes";
 import { refreshTree } from "./projects";
 import { editors } from "../lib/bridge";
 
@@ -140,27 +140,36 @@ export function dropAnnotations(root: string) {
 export function forgetAnnotations(root: string) {
   previewOverlay.delete(root);
   annotating.delete(root);
+  dropNotes(root);
   useLayerHidden.setState({ [root]: false });
   useAnnotations.setState((s) => { const next = { ...s.held }; delete next[root]; return { held: next }; });
 }
 
 /**
- * Avant de fermer le projet : s'il reste des annotations pas gardées, on demande. Renvoie `false` si l'utilisateur reste.
+ * En quittant la présentation, et avant de fermer le projet : s'il reste des annotations ou des notes pas gardées, on demande.
+ * Renvoie `false` si l'utilisateur reste (ou si quelque chose n'a pas pu être écrit) : rien n'est alors oublié.
  */
 export async function askKeepAnnotations(root: string): Promise<boolean> {
-  if (!hasUnkept(root)) return true;
-  const n = count(layerOf(root));
+  const drawn = hasUnkept(root), notes = draftsOf(root);
+  if (!drawn && !notes.length) return true;
+  const said: string[] = [];
+  if (notes.length) said.push(t("Vous avez écrit des notes pendant la présentation (diapositive(s) {list}). Les ajouter au document ? Elles ne se voient que dans l'écran du présentateur, jamais dans le PDF.", { list: notes.map((d) => d.slide).join(", ") }));
+  if (drawn) said.push(t("Vous avez annoté la présentation ({n} annotation(s)). Les garder dans un calque « annotations.typ » ? Votre texte n'est pas modifié : seules deux lignes sont ajoutées en haut du fichier principal pour afficher le calque.", { n: count(layerOf(root)) }));
   const r = await askChoice({
-    title: "Garder vos annotations ?",
-    message: t("Vous avez annoté la présentation ({n} annotation(s)). Les garder dans un calque « annotations.typ » ? Votre texte n'est pas modifié : seules deux lignes sont ajoutées en haut du fichier principal pour afficher le calque.", { n }),
+    title: !notes.length ? "Garder vos annotations ?" : drawn ? "Enregistrer vos notes et vos annotations ?" : "Enregistrer vos notes ?",
+    message: said.join("\n\n"),
     options: [
-      { id: "drop", label: "Ne pas garder", kind: "ghost" },
-      { id: "keep", label: "Garder dans annotations.typ", kind: "primary" },
+      { id: "drop", label: notes.length ? "Ne pas enregistrer" : "Ne pas garder", kind: "ghost" },
+      { id: "keep", label: notes.length ? "Enregistrer" : "Garder dans annotations.typ", kind: "primary" },
     ],
   });
   if (r === null) return false;
-  if (r === "keep") return keepAnnotations(root);
-  dropAnnotations(root);
+  if (r === "keep") {
+    const written = await keepNotes(root);
+    return (!drawn || (await keepAnnotations(root))) && written;
+  }
+  if (drawn) dropAnnotations(root);
+  dropNotes(root);
   return true;
 }
 
@@ -201,33 +210,9 @@ export async function ensureSchemas(root: string, file: string) {
 export function watchLayerOps() {
   if (!isTauri()) return;
   void listen<{ root: string; op: LayerOp }>(EV.layerOp, (e) => applyLayerOp(e.payload.root, e.payload.op)).catch(() => {});
-  void listen<NoteEditMsg>(EV.noteEdit, async (e) => {
-    const r = await editNote(e.payload);
-    void emit(EV.noteDone, { root: e.payload.root, ...r } satisfies NoteDoneMsg).catch(() => {});
-  }).catch(() => {});
   void listen<{ root: string }>(EV.hello, (e) => {
     const h = useAnnotations.getState().held[e.payload.root];
     if (h) void emit(EV.layer, { root: e.payload.root, layer: h.layer }).catch(() => {});
   }).catch(() => {});
 }
 
-/**
- * Note retouchée dans l'écran du présentateur : remplace le texte entre les crochets de son `#notes[…]`, puis enregistre.
- * Rien n'est changé si le passage a bougé depuis la dernière compilation, ou si les crochets ne sont pas équilibrés.
- */
-export async function editNote(m: NoteEditMsg): Promise<{ ok: boolean; error?: string }> {
-  const p = getProject(m.root);
-  if (!p) return { ok: false, error: t("Le projet n'est plus ouvert.") };
-  if (!bracketsOk(m.text)) return { ok: false, error: t("Il manque un crochet [ ou ] : la note n'a pas été changée.") };
-  try {
-    const h = editors[m.root];
-    const text = p.active === m.place.file && h ? h.getText() : (p.buffers[m.place.file] ?? (await api.readText(m.root, m.place.file)));
-    const at = replaceNote(text, m.place, m.text);
-    if (!at) return { ok: false, error: t("Le fichier a changé entre-temps : réessayez dans un instant.") };
-    await writeRange(m.root, m.place.file, text, at);
-    await saveFile(m.root, m.place.file);
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: errMsg(e) };
-  }
-}

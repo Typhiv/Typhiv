@@ -1,5 +1,6 @@
 // Pages du PDF → diapositives : les étapes d'une même diapositive (apparition pas à pas, `group` donné par le moteur)
 // ne comptent que pour une. Règles sans effet de bord, testées seules.
+import { diapoInsert } from "./annotations";
 import type { NotePlace } from "../api";
 import { t } from "../i18n";
 
@@ -82,13 +83,37 @@ export function positionText(slides: Slide[], i: number, n: number): { slide: st
   };
 }
 
-/** Endroit de la note montrée pour la page `i` (même choix que `notesAt`), ou null : elle ne peut pas être retouchée d'ici. */
+/**
+ * Endroit de la note montrée pour la page `i` (même choix que `notesAt`), ou null : elle ne peut pas être retouchée d'ici.
+ * Une note vidée (`#notes[]`) garde son endroit : on y écrit de nouveau, sans en ajouter une deuxième.
+ */
 export function noteAtPage(pages: { notes?: string | null; noteAt?: NotePlace }[], slides: Slide[], i: number): NotePlace | null {
   if (pages[i]?.notes) return pages[i]!.noteAt ?? null;
   const s = slides[slideAt(slides, i)];
   if (!s) return null;
   for (let k = s.first; k <= s.last; k++) if (pages[k]?.notes) return pages[k]!.noteAt ?? null;
+  for (let k = s.first; k <= s.last; k++) if (pages[k]?.noteAt) return pages[k]!.noteAt!;
   return null;
+}
+
+/** Note écrite comme du simple texte : les signes que Typst comprendrait autrement sont protégés. */
+export const plainNote = (text: string) =>
+  text.replace(/[\\#$*_`<>@[\]~]|\/(?=[/*])/g, "\\$&").replace(/^([ \t]*)([=+\-/])(?=\s|=)/gm, "$1\\$2");
+
+/** Retours à la ligne tapés : gardés (Typst les remplacerait par une espace), sauf autour des listes et des lignes vides. */
+export function noteLines(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const own = (l: string | undefined) => !l?.trim() || /^\s*([-+/=]|\d+\.)/.test(l);
+  return lines.map((l, k) => (k === lines.length - 1 || own(l) || own(lines[k + 1]) || /\\\s*$/.test(l) ? l : `${l} \\`)).join("\n");
+}
+
+/** Import à ajouter pour que `#notes` existe dans ce fichier (null : il y est déjà). */
+export function notesImport(text: string, file: string): { at: number; insert: string } | null {
+  const has = [...text.matchAll(/^[ \t]*#import\s+"\/?diapo\.typ"\s*(:[^\n]*)?/gm)];
+  if (has.some((m) => /\*|[:(,\s]notes(?![\w-])/.test(m[1] ?? ""))) return null;
+  if (!has.length) return diapoInsert(text, file);
+  const at = has[0]!.index!;
+  return { at, insert: `#import "${/[\\/]/.test(file) ? "/diapo.typ" : "diapo.typ"}": notes\n` };
 }
 
 /** Crochets `[ ]` équilibrés (sans compter `\[`) : sinon la note retouchée fermerait trop tôt le `#notes[…]`. */
@@ -101,15 +126,6 @@ export function bracketsOk(text: string): boolean {
     else if (c === "]" && --d < 0) return false;
   }
   return d === 0;
-}
-
-/**
- * Remplace la note dans le texte du fichier. null : le passage a changé depuis (le fichier a été modifié entre-temps),
- * on ne touche à rien.
- */
-export function replaceNote(text: string, place: { from: number; to: number; text: string }, next: string): { from: number; to: number; insert: string } | null {
-  if (text.slice(place.from, place.to) !== place.text) return null;
-  return { from: place.from, to: place.to, insert: next };
 }
 
 /** Chronomètre avec durée prévue : « ok », « bientôt » (moins de 10 % du temps, au plus 2 minutes, restant) ou « dépassé ». */

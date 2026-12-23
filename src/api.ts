@@ -62,6 +62,9 @@ export interface AiStepRequest {
 /** `notes` : notes du présentateur de la page ; `group` : même numéro pour les étapes d'une même diapositive (voir slides.rs). */
 export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace }
 /** Endroit d'une note `#notes[…]` dans le texte (positions des textes du JavaScript), pour la retoucher depuis l'écran du présentateur. */
+/** Endroit possible pour une nouvelle note : `before` + `#notes[…]` + `after` à la position `at`. */
+export interface NoteSpot { file: string; at: number; before: string; after: string }
+export interface NoteSpots { note: NotePlace | null; spots: NoteSpot[] }
 export interface NotePlace { file: string; from: number; to: number; text: string }
 export interface Diag {
   severity: "error" | "warning";
@@ -272,6 +275,10 @@ export const api = {
   compile: (request: CompileRequest) => c<CompileOutput>("compile", { request }),
   /** Compilation d'essai (modifications de l'IA pas encore acceptées) : ne touche pas l'aperçu. */
   checkCompile: (request: CompileRequest) => c<CompileOutput>("check_compile", { request }),
+  noteSpots: (request: CompileRequest, first: number, last: number) => c<NoteSpots>("note_spots", { request, first, last }),
+  /** Essai en mémoire d'une note : « ok », « error » (ne compile pas), « moved » (une page change, ou la note tombe ailleurs). */
+  noteFits: (request: CompileRequest, changed: Record<string, string>, first: number, last: number, wanted: boolean) =>
+    c<"ok" | "error" | "moved">("note_fits", { request, changed, first, last, wanted }),
   slidesHelper: (rootPath: string) => c<boolean>("slides_helper", { rootPath }),
   schemasHelper: (rootPath: string) => c<boolean>("schemas_helper", { rootPath }),
   schemaPreview: (rootPath: string, code: string) => c<{ svg: string; width: number; height: number }>("schema_preview", { rootPath, code }),

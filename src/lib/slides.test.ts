@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bracketsOk, noteAtPage, notesAt, position, positionLabel, positionText, presentKey, replaceNote, slideAt, slideJump, slidesOf, timeState } from "./slides";
+import { bracketsOk, noteAtPage, noteLines, notesAt, notesImport, plainNote, position, positionLabel, positionText, presentKey, slideAt, slideJump, slidesOf, timeState } from "./slides";
 
 // 6 pages : titre, une diapositive en 3 étapes (groupe 1), une en 2 étapes (groupe 2), fin.
 const pages = [{}, { group: 1 }, { group: 1, notes: "Note étape 2" }, { group: 1 }, { group: 2 }, { group: 2 }].map((p, i) => ({ ...p, i }));
@@ -68,10 +68,24 @@ describe("écran du présentateur : position en clair, notes à retoucher, duré
     expect(bracketsOk("fermé ] trop tôt [")).toBe(false);
     expect(bracketsOk("ouvert [")).toBe(false);
   });
-  it("le passage n'est remplacé que s'il n'a pas changé", () => {
-    const text = "#notes[Salut]";
-    expect(replaceNote(text, { from: 7, to: 12, text: "Salut" }, "Bonjour")).toEqual({ from: 7, to: 12, insert: "Bonjour" });
-    expect(replaceNote("#notes[Salux]", { from: 7, to: 12, text: "Salut" }, "Bonjour")).toBeNull();
+  it("note vidée : son endroit reste connu, on y écrit de nouveau", () => {
+    const at = { file: "main.typ", from: 7, to: 7, text: "" };
+    expect(noteAtPage([{ noteAt: at }], slidesOf([{}]), 0)).toBe(at);
+  });
+  it("simple texte : les signes de Typst sont protégés, le reste ne bouge pas", () => {
+    expect(plainNote("50 $ [a] *b* c_d #1 a@b.ch <x>")).toBe("50 \\$ \\[a\\] \\*b\\* c\\_d \\#1 a\\@b.ch \\<x\\>");
+    expect(plainNote("= titre\n- point\nhttp://a.ch // fin")).toBe("\\= titre\n\\- point\nhttp:\\//a.ch \\// fin");
+    expect(plainNote("Bonjour, l'été – ça va ?")).toBe("Bonjour, l'été – ça va ?");
+  });
+  it("retours à la ligne gardés, sauf autour des listes et des lignes vides", () => {
+    expect(noteLines("un\ndeux")).toBe("un \\\ndeux");
+    expect(noteLines("un\n\ndeux\n- a\n- b")).toBe("un\n\ndeux\n- a\n- b");
+  });
+  it("import de #notes : ajouté seulement s'il manque", () => {
+    expect(notesImport('#import "diapo.typ": *\n= A', "main.typ")).toBeNull();
+    expect(notesImport('#import "/diapo.typ": pas-a-pas, notes\n', "a/b.typ")).toBeNull();
+    expect(notesImport('#import "diapo.typ": pas-a-pas\n= A', "main.typ")).toEqual({ at: 0, insert: '#import "diapo.typ": notes\n' });
+    expect(notesImport("= A", "parties/a.typ")).toEqual({ at: 0, insert: '#import "/diapo.typ": *\n' });
   });
   it("durée prévue : orange à la fin, rouge une fois dépassée", () => {
     expect(timeState(5 * 60_000, 0)).toBe("ok");
