@@ -9,8 +9,8 @@
   caption: legende,
 )
 
-/// Le même texte en français ou en anglais, selon la langue du guide (`#set text(lang: …)`).
-#let selon(fr, en) = context if text.lang == "en" { en } else { fr }
+/// Le même texte en français, en anglais ou en allemand, selon la langue du guide (`#set text(lang: …)`).
+#let selon(fr, en, de) = context if text.lang == "en" { en } else if text.lang == "de" { de } else { fr }
 
 /// Encadré coloré : astuce, attention, à savoir.
 #let encadre(titre, couleur, corps) = block(
@@ -18,10 +18,10 @@
   fill: couleur.lighten(88%), stroke: (left: 3pt + couleur),
   [#text(weight: "bold", fill: couleur.darken(20%), titre) \ #corps],
 )
-#let astuce(corps) = encadre(selon[Astuce][Tip], rgb("#1f8a4c"), corps)
-#let attention(corps) = encadre(selon[Attention][Warning], rgb("#c0392b"), corps)
-#let savoir(corps) = encadre(selon[Bon à savoir][Good to know], rgb("#2e6fb5"), corps)
-#let pasteste(corps) = encadre(selon[Pas encore essayé partout][Not tried everywhere yet], rgb("#b07a00"), corps)
+#let astuce(corps) = encadre(selon[Astuce][Tip][Tipp], rgb("#1f8a4c"), corps)
+#let attention(corps) = encadre(selon[Attention][Warning][Achtung], rgb("#c0392b"), corps)
+#let savoir(corps) = encadre(selon[Bon à savoir][Good to know][Gut zu wissen], rgb("#2e6fb5"), corps)
+#let pasteste(corps) = encadre(selon[Pas encore essayé partout][Not tried everywhere yet][Noch nicht überall ausprobiert], rgb("#b07a00"), corps)
 
 /// Une touche du clavier : #touche[Ctrl] + #touche[S]
 #let touche(k) = box(
@@ -48,7 +48,7 @@
 }
 
 /// Tableau à deux colonnes « quoi / comment », avec une ligne de titre.
-#let tableau(..lignes, titres: (selon[Quoi][What], selon[Comment][How])) = table(
+#let tableau(..lignes, titres: (selon[Quoi][What][Was], selon[Comment][How][Wie])) = table(
   columns: (auto, 1fr), inset: 6pt, align: (left + horizon, left + horizon),
   stroke: (x, y) => (bottom: 0.4pt + luma(200)),
   fill: (x, y) => if y == 0 { accent.lighten(85%) },

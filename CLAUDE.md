@@ -158,8 +158,8 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
 - Supprimer un projet entier (accueil, « Supprimer le dossier… » / 🗑, demandé par l'utilisateur) : nom du dossier à recopier (`typed` d'`askConfirm`), dossier entier à la corbeille
   (`recycle::delete_project`), jamais d'effacement définitif ; refusé pour un disque, le dossier personnel, Bureau, Documents… et un dossier sans `.typ` (`project_folder`). Essayé par les tests seulement, pas avec la vraie corbeille.
 - « Compilation… » n'apparaît qu'après 600 ms (`src/lib/calm-busy.ts`) et sa place est fixe : avant, il clignotait à chaque frappe et faisait bouger « − 100 % + ».
-- Guide complet (demandé par l'utilisateur, 23.12.2026) : `docs/guide` (français et anglais, mêmes chapitres), PDF inclus dans le programme (`cmd_app::guide_pdf`, `guide_save`, `GuideModal.tsx`), lisible hors ligne ; compilé par `tests/guide.rs`.
-  Une fonction change : corriger les DEUX langues et refaire les deux PDF. Sous Linux, téléchargement seulement (la fenêtre n'y affiche pas de PDF). Vidéo : lien GitHub `VIDEO_URL` (`src/lib/guide.ts`), téléchargée par le navigateur.
+- Guide complet (demandé par l'utilisateur, 23.12.2026) : `docs/guide` (français, anglais, allemand, mêmes chapitres), PDF inclus dans le programme (`cmd_app::guide_pdf`, `guide_save`, `GuideModal.tsx`), lisible hors ligne ; compilé par `tests/guide.rs`.
+  Une fonction change : corriger les TROIS langues et refaire les trois PDF. Sous Linux, téléchargement seulement (la fenêtre n'y affiche pas de PDF). Vidéo : lien GitHub `VIDEO_URL` (`src/lib/guide.ts`), téléchargée par le navigateur.
 - Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `recycle.rs`) ;
   si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille macOS / Linux jamais essayée par un test.
 - Fichiers de plus de 100 Mo (`git_repair.rs`) : laissés hors des versions (`.git/info/exclude`), « Réparer l'envoi » réécrit seulement les versions

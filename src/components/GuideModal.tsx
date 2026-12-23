@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { saveGuide } from "../actions";
 import { api, errMsg } from "../api";
 import { currentLang } from "../i18n";
-import { GUIDES, guideFor, type GuideLang } from "../lib/guide";
+import { GUIDES, type GuideLang } from "../lib/guide";
 import { useStore } from "../store";
 import { Btn, Seg } from "./ui";
 
 export function GuideModal({ onClose }: { onClose: () => void }) {
-  const [lang, setLang] = useState<GuideLang>(guideFor(currentLang()));
+  const [lang, setLang] = useState<GuideLang>(currentLang());
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

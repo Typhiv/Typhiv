@@ -1,4 +1,4 @@
-//! Les deux guides (docs/guide) compilent, avec les mêmes chapitres et les mêmes fonctions de schémas que l'application.
+//! Les trois guides (docs/guide) compilent, avec les mêmes chapitres et les mêmes fonctions de schémas que l'application.
 use std::collections::HashMap;
 use std::path::PathBuf;
 use typhive_core::engine::{CompileRequest, Engine};
@@ -26,13 +26,19 @@ fn english_guide_compiles() {
 }
 
 #[test]
-fn both_guides_have_the_same_chapters_and_sections() {
+fn german_guide_compiles() {
+    compiles("guide-de.typ");
+}
+
+#[test]
+fn the_guides_have_the_same_chapters_and_sections() {
     let sections = |sub: &str| {
         let mut files: Vec<_> = std::fs::read_dir(dir().join(sub)).unwrap().map(|e| e.unwrap().path()).collect();
         files.sort();
         files.iter().map(|f| std::fs::read_to_string(f).unwrap().lines().filter(|l| l.trim_start().starts_with("== ")).count()).collect::<Vec<_>>()
     };
     assert_eq!(sections("chapitres"), sections("chapters"));
+    assert_eq!(sections("chapitres"), sections("kapitel"));
 }
 
 #[test]

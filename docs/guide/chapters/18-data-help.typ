@@ -28,7 +28,7 @@
 #touche[F1] or *?* at the bottom left: *How it works*, by topic (getting started, writing, files, Git and GitHub, teams, spelling,
 preview and export, without internet, Zotero) and the list of your shortcuts. You will also find:
 
-- #bouton[📖 Open the guide]: *this guide*, to read in Typhiv without internet, in English or French. #bouton[⬇ Download the PDF…] saves it wherever you want;
+- #bouton[📖 Open the guide]: *this guide*, to read in Typhiv without internet, in English, French or German. #bouton[⬇ Download the PDF…] saves it wherever you want;
 - #bouton[🎬 Watch the video (5 min)]: your browser downloads the introduction video from GitHub (106 MB, internet needed);
 - #bouton[Replay the guided tour];
 - #bouton[Show the error log]: the file to attach to a report;

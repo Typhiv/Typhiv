@@ -2646,7 +2646,7 @@ export const DE: Record<string, string> = {
   "Page affichée": "Angezeigte Seite",
   "Page suivante": "Nächste Seite",
   "Fin du document": "Ende des Dokuments",
-  "◀ Précédente": "◀ Zurück",
+  "Précédente": "Vorherige",
   "Suivante ▶": "Weiter ▶",
   "Flèches, espace ou Page suivante / précédente : changer de page. Posez cette fenêtre sur votre écran, la présentation sur le projecteur.": "Pfeiltasten, Leertaste oder Bild ab / auf: Seite wechseln. Legen Sie dieses Fenster auf Ihren Bildschirm und die Präsentation auf den Projektor.",
   "Accueil : survolez une couverture pour épingler, renommer, déplacer ou retirer le projet. « Mes projets » se replie, et la page de garde est montrée en entier, même en format portrait.": "Startseite: Fahren Sie über ein Cover, um das Projekt anzuheften, umzubenennen, zu verschieben oder zu entfernen. „Meine Projekte“ lässt sich einklappen, und die Titelseite wird vollständig gezeigt, auch im Hochformat.",

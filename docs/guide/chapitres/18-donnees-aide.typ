@@ -27,7 +27,7 @@
 #touche[F1] ou *?* en bas à gauche : *Comment ça marche*, par thème (premiers pas, écrire, fichiers, Git et GitHub, équipes, orthographe,
 aperçu et export, sans internet, Zotero) et la liste de vos raccourcis. Vous y trouvez aussi :
 
-- #bouton[📖 Ouvrir le guide] : *ce guide*, à lire dans Typhiv sans internet, en français ou en anglais. #bouton[⬇ Télécharger le PDF…] l'enregistre où vous voulez ;
+- #bouton[📖 Ouvrir le guide] : *ce guide*, à lire dans Typhiv sans internet, en français, en anglais ou en allemand. #bouton[⬇ Télécharger le PDF…] l'enregistre où vous voulez ;
 - #bouton[🎬 Voir la vidéo (5 min)] : votre navigateur télécharge la vidéo de présentation depuis GitHub (106 Mo, il faut internet) ;
 - #bouton[Revoir la visite guidée] ;
 - #bouton[Afficher le journal d'erreurs] : le fichier à joindre à un signalement ;

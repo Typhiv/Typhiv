@@ -1,0 +1,87 @@
+#import "../outils.typ": *
+#import "../schemas.typ": *
+
+= Präsentieren
+
+Typhiv zeigt Ihr Dokument *im Vollbild, Seite für Seite*, wie eine Diashow. Mit einem Dokument im Präsentationsformat
+haben Sie alles, was Sie brauchen: Notizen, schrittweises Einblenden, Referentenansicht, Stift, Laser.
+
+== Die Präsentation starten
+
+#bouton[▶ Präsentieren] oben oder #touche[F5]. #touche[Esc] beendet sie.
+
+#ecran("images-de/presentation.jpg", [Die Präsentation im Vollbild, mit den Schaltflächen oben.])
+
+#tableau(titres: ([Taste / Geste], [Wirkung]),
+  ([#touche[→] #touche[Leertaste] / #touche[←]], [Nächste / vorherige Folie (oder nächster / vorheriger Schritt).]),
+  ([Mit dem Finger wischen], [Weiter / zurück auf einem Touchscreen.]),
+  ([#touche[G]], [*Raster* aller Folien: Ein Klick führt dorthin.]),
+  ([#touche[B] / #touche[W]], [*Schwarzer* / *weißer* Bildschirm (um die Aufmerksamkeit auf Sie zu lenken).]),
+  ([#touche[L]], [*Laser*: Ein roter Punkt folgt der Maus.]),
+  ([#touche[D]], [Mit dem Stift *zeichnen*.]),
+  ([#touche[P]], [Die *Referentenansicht* öffnen.]),
+  ([#touche[Strg] + Mausrad, Doppelklick], [Ein Detail vergrößern; Doppelklick zeigt wieder die ganze Seite.]),
+)
+
+#ecran("images-de/presentation-grille.jpg", [Das Raster (#touche[G]).], largeur: 70%)
+
+== Die Folien vorbereiten
+
+Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblenden*. Es fügt die Datei `diapo.typ` zum Projekt hinzu:
+
+```typ
+#import "diapo.typ": *
+
+= Drei Arten von Ausbrüchen
+#notes[Mit dem Foto vom Ätna beginnen.]
+#pas-a-pas[
+  - Effusiv: Die Lava fließt
+  #apparait(2)[- Explosiv: Asche und Bomben]
+  #apparait(3)[- Gemischt: von beidem etwas]
+]
+```
+
+- `#notes[…]`: *nur für Sie* sichtbar, in der Referentenansicht. Nichts davon im PDF.
+- `#pas-a-pas[…]` („Schritt für Schritt“) umschließt eine Folie, die in mehreren Schritten erscheint.
+- `#apparait(2)[…]` („erscheint“): Dieses Stück erscheint erst beim *2. Schritt*. Das exportierte PDF zeigt die vollständige Folie.
+
+#ecran("images-de/presentation-etape.jpg", [Eine Folie beim ersten Schritt.], largeur: 70%)
+
+#savoir[Präsentationen mit den Paketen *touying* oder *polylux* werden ebenfalls unterstützt: Ihre Notizen werden gelesen.]
+
+== Die Referentenansicht
+
+Auf einem zweiten Bildschirm (oder in einem eigenen Fenster) sehen Sie, was das Publikum nicht sieht.
+
+#ecran("images-de/presentateur.jpg", [Die Referentenansicht.])
+
+- *Stoppuhr* und *Uhrzeit*; *Geplante Dauer*: Die verbleibende Zeit wird angezeigt und wird orange, dann rot; Schaltflächen zum Anhalten und Zurücksetzen.
+- *Aktuelle* und *nächste Folie* und Ihre Position in klaren Worten (Folie 1 von 3 und wie viele Klicks noch bleiben).
+- Ihre *Notizen* in groß: #bouton[A−] #bouton[A+] ändern die Größe, #bouton[✎ Bearbeiten] korrigiert sie an Ort und Stelle (der Code wird angepasst).
+- Schaltflächen für *alle Folien*, *schwarzen* und *weißen Bildschirm*, #bouton[←] #bouton[→].
+- Die Bereiche lassen sich durch Ziehen an ihren Rändern *vergrößern und verkleinern*; Typhiv merkt sich Ihre Anordnung.
+
+== Während der Präsentation Anmerkungen machen
+
+Die Schaltfläche für Anmerkungen (oder #touche[D]) öffnet die Werkzeugleiste.
+
+#ecran("images-de/presentation-annoter.jpg", [Die Leiste für Anmerkungen, unten am Bildschirm.])
+
+#tableau(titres: ([Werkzeug], [Verwendung]),
+  ([Laser, Stift, Textmarker], [Zeigen, schreiben, von Hand unterstreichen.]),
+  ([Pfeil, Rahmen, Formen ★], [Pfeile (mit oder ohne Spitze), Rahmen, Stern, Häkchen, Kreuz, Kreis, Herz.]),
+  ([Beschriftung], [Ein Wort, zentriert auf der angeklickten Stelle.]),
+  ([Typst-Kasten (T)], [Echtes Typst: Formeln, Listen… Schriftgröße und Breite einstellbar; 🔒 behält die Textgröße, wenn Sie den Kasten vergrößern.]),
+  ([Verschieben ✥], [Eine Anmerkung auswählen, verschieben, an den Griffen vergrößern, ihre Farbe ändern.]),
+  ([Radierer, Seite leeren], [Eine Anmerkung entfernen oder alle auf der Seite.]),
+  ([Behalten (n)], [Beim Schließen des Projekts bietet Typhiv an, die Anmerkungen zu behalten.]),
+)
+
+Behaltene Anmerkungen werden zu einer *Ebene* (`annotations.typ`), die zum PDF hinzukommt. #bouton[✏️ Ebene] in der Vorschau zeigt oder verbirgt sie.
+
+== Eine Präsentation exportieren
+
+Menü *Exportieren*: *Folien-Handout* (der letzte Schritt jeder Folie, mehrere pro Seite) und *Handout mit Notizen*.
+Neben das PDF schreibt Typhiv auch eine `.pdfpc`-Datei für Programme, die PDFs vorführen (pdfpc, Impressive…).
+
+#pasteste[Nie mit zwei echten Bildschirmen, einem Touchscreen oder einem Eingabestift ausprobiert. Die `.pdfpc`-Datei wurde nicht mit dem echten Programm pdfpc getestet.]

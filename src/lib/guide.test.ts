@@ -17,9 +17,10 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 import { saveGuide } from "../actions";
+import { UI_LANGS } from "../i18n";
 import { HelpModal } from "../components/HelpModal";
 import { useStore } from "../store";
-import { GUIDES, guideFor, VIDEO_URL } from "./guide";
+import { GUIDES, VIDEO_URL } from "./guide";
 
 const saves = () => calls.filter(([c]) => c === "guide_save").map(([, a]) => a);
 beforeEach(() => { calls.length = 0; refuse = false; picked = ["C:/Users/Public/guide.pdf"]; useStore.setState({ toasts: [], modal: null }); });
@@ -31,12 +32,11 @@ it("chaque langue proposée a son vrai PDF, inclus dans le programme", () => {
     expect(readFileSync(`docs/guide/${g.file}`).subarray(0, 5).toString()).toBe("%PDF-");
     expect(rust).toContain(`"${g.lang}" => Ok(include_bytes!("../../docs/guide/${g.file}"))`);
   }
-  const [fr, en] = GUIDES.map((g) => readFileSync(`docs/guide/${g.file}`));
-  expect(fr!.equals(en!), "l'anglais n'est pas une copie du français").toBe(false);
+  expect(new Set(GUIDES.map((g) => readFileSync(`docs/guide/${g.file}`).toString("base64"))).size, "aucun n'est la copie d'un autre").toBe(3);
 });
 
-it("français en français, anglais ailleurs", () => {
-  expect([guideFor("fr"), guideFor("en"), guideFor("de")]).toEqual(["fr", "en", "en"]);
+it("un guide pour chaque langue de l'interface", () => {
+  expect(GUIDES.map((g) => g.lang).sort()).toEqual(UI_LANGS.map(([l]) => l).sort());
 });
 
 it("télécharger : la langue et l'endroit choisis ; annulé ou refusé, pas de faux message", async () => {

@@ -248,6 +248,7 @@ fn guide_bytes(lang: &str) -> Result<&'static [u8]> {
     match lang {
         "fr" => Ok(include_bytes!("../../docs/guide/guide-typhiv.pdf")),
         "en" => Ok(include_bytes!("../../docs/guide/typhiv-guide-en.pdf")),
+        "de" => Ok(include_bytes!("../../docs/guide/typhiv-handbuch-de.pdf")),
         _ => Err(Error::msg("Ce guide n'existe pas dans cette langue.")),
     }
 }

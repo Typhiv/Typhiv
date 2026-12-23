@@ -2646,7 +2646,7 @@ export const EN: Record<string, string> = {
   "Page affichée": "Current page",
   "Page suivante": "Next page",
   "Fin du document": "End of document",
-  "◀ Précédente": "◀ Previous",
+  "Précédente": "Previous",
   "Suivante ▶": "Next ▶",
   "Flèches, espace ou Page suivante / précédente : changer de page. Posez cette fenêtre sur votre écran, la présentation sur le projecteur.": "Arrows, space or Page Down / Up: change page. Put this window on your screen and the presentation on the projector.",
   "Accueil : survolez une couverture pour épingler, renommer, déplacer ou retirer le projet. « Mes projets » se replie, et la page de garde est montrée en entier, même en format portrait.": "Home: hover over a cover to pin, rename, move or remove the project. “My projects” can be collapsed, and the title page is shown in full, even in portrait.",

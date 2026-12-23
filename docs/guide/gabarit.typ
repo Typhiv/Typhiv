@@ -1,4 +1,4 @@
-// Mise en page commune aux deux guides (français : guide.typ, anglais : guide-en.typ).
+// Mise en page commune aux trois guides (français : guide.typ, anglais : guide-en.typ, allemand : guide-de.typ).
 #import "outils.typ": *
 
 #let gabarit(langue: "fr", titre: "", surtitre: [], accroche: [], couverture: none, edition: [], corps) = [
