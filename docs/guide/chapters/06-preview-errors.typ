@@ -10,7 +10,7 @@ for a short document. Typhiv only rereads what has changed: even a large documen
 
 #tableau(titres: ([Gesture], [Effect]),
   ([Click on the preview], [The editor goes where *you wrote* this text or placed this image, even if they go through a function. If there are several possible places, Typhiv asks you which one.]),
-  ([#touche[Alt] + click on the preview], [Goes into the function that lays out this text, to adjust it.]),
+  ([#touche[Alt] + click on the preview], [Goes into the function that lays out this text, to adjust it. A box in the *Settings* swaps the two clicks.]),
   ([#touche[Ctrl] + #touche[J]], [The reverse: the preview shows where your cursor is.]),
   ([#bouton[⇢ Preview] on], [The preview *follows your cursor* by itself. Off, you can look at another page while writing elsewhere.]),
   ([Long press on a page], [A *magnifier* enlarges the spot under the mouse.]),

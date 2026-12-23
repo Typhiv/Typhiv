@@ -3064,6 +3064,8 @@ export const EN: Record<string, string> = {
   "« {f} » : la version du dossier est affichée.": "“{f}”: the version in the folder is shown.",
   "« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».": "“{f}” had also changed outside Typhiv: your version is kept in “{g}”.",
   "Quel endroit ouvrir ?": "Which place to open?",
+  "Clic dans l'aperçu : aller au texte que vous avez écrit": "Click in the preview: go to the text you wrote",
+  "Un clic mène à votre texte, même s'il est mis en page par une fonction. Décochée : le clic va dans cette fonction. Alt + clic fait toujours l'autre choix.": "A click takes you to your text, even if a function lays it out. Unticked: the click goes into that function. Alt + click always does the other one.",
   "Voir la définition ici, sans quitter la ligne": "See the definition here, without leaving the line",
   "Voir le code ici": "See the code here",
   "Rien à montrer ici : placez le curseur sur une fonction de votre projet ou une étiquette (@fig). Pour une fonction de Typst, survolez son nom.": "Nothing to show here: place the cursor on a function of your project or a label (@fig). For a Typst function, hover over its name.",

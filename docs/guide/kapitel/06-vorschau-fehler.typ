@@ -10,7 +10,7 @@ fast bei jedem Buchstaben. Typhiv liest nur neu ein, was sich geändert hat: Auc
 
 #tableau(titres: ([Geste], [Wirkung]),
   ([Klick auf die Vorschau], [Der Editor geht dorthin, wo *Sie* diesen Text *geschrieben* oder dieses Bild eingefügt haben, auch wenn eine Funktion dazwischen liegt. Bei mehreren möglichen Stellen fragt Typhiv nach.]),
-  ([#touche[Alt] + Klick auf die Vorschau], [Geht in die Funktion, die diesen Text gestaltet, um sie anzupassen.]),
+  ([#touche[Alt] + Klick auf die Vorschau], [Geht in die Funktion, die diesen Text gestaltet, um sie anzupassen. Ein Häkchen in den *Einstellungen* tauscht die beiden Klicks.]),
   ([#touche[Strg] + #touche[J]], [Umgekehrt: Die Vorschau zeigt die Stelle Ihres Cursors.]),
   ([#bouton[⇢ Vorschau] an], [Die Vorschau *folgt Ihrem Cursor* von selbst. Aus: Sie können eine andere Seite ansehen, während Sie woanders schreiben.]),
   ([Langes Drücken auf eine Seite], [Eine *Lupe* vergrößert die Stelle unter der Maus.]),

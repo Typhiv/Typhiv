@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { directClick } from "../lib/click-pref";
 import { ensurePage, followJump, setLayerHidden, setNear, useLayerHidden } from "../actions";
 import { previews } from "../lib/bridge";
 import { useStore, type Project } from "../store";
@@ -177,7 +178,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const onClick = async (e: React.MouseEvent<HTMLImageElement>, index: number, pw: number, ph: number) => {
     if (loupe.swallow()) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const t = await api.previewClick(root, index + 1, ((e.clientX - r.left) / r.width) * pw, ((e.clientY - r.top) / r.height) * ph, e.altKey).catch(() => null);
+    const t = await api.previewClick(root, index + 1, ((e.clientX - r.left) / r.width) * pw, ((e.clientY - r.top) / r.height) * ph, directClick(e.altKey, useStore.getState().settings.prefs)).catch(() => null);
     if (t) await followJump(root, t);
   };
 
