@@ -72,7 +72,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
     },
     listTree: async (): Promise<Entry[]> => {
       const dirs = [...allDirs()].map((p) => ({ path: p, is_dir: true, kind: "dir" as const, size: 0 }));
-      const files = [...disk.files].map(([p, t]) => ({ path: p, is_dir: false, kind: kindOf(p), size: t.length }));
+      const files = [...disk.files].map(([p, t]) => ({ path: p, is_dir: false, kind: kindOf(p), size: t.length, modified: [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1e9, 7) }));
       return [...dirs, ...files].sort((a, b) => a.path.localeCompare(b.path));
     },
     readText: async (_r: string, p: string) => {

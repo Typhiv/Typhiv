@@ -32,6 +32,7 @@ import { ReadyModal } from "./ReadyModal";
 import { SuggestModal } from "./Suggestions";
 import { GitManageModal } from "./GitManage";
 import { Dialog, closeModal } from "./Dialog";
+import { DiffModal } from "./DiffModal";
 import { DiscussionModal } from "./Discussion";
 import { SubteamModal } from "./TeamAdmin";
 import { TeamTemplateModal } from "./TeamTemplates";
@@ -578,21 +579,6 @@ function CompareModal({ root, a, b: b0 }: { root: string; a: string; b: string }
           ))}
         </div>
       </div>
-      <div className="mt-3 flex justify-end"><Btn onClick={close}>Fermer</Btn></div>
-    </Dialog>
-  );
-}
-
-function DiffModal({ root, path, staged }: { root: string; path: string; staged: boolean }) {
-  const [diff, setDiff] = useState<string | null>(null);
-  useEffect(() => { api.gitDiff(root, path, staged).then(setDiff).catch((e) => setDiff(errMsg(e))); }, [root, path, staged]);
-  return (
-    <Dialog title={path} wide>
-      <pre className="max-h-[60vh] overflow-auto rounded bg-bg p-2 font-mono text-[12px]">
-        {diff === null ? "Chargement…" : diff.trim() === "" ? "(aucune différence textuelle)" : diff.split("\n").map((l, i) => (
-          <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "bg-ok/15 text-ok" : l.startsWith("-") && !l.startsWith("---") ? "bg-bad/15 text-bad" : l.startsWith("@@") ? "text-acc" : "text-dim"}>{l || " "}</div>
-        ))}
-      </pre>
       <div className="mt-3 flex justify-end"><Btn onClick={close}>Fermer</Btn></div>
     </Dialog>
   );

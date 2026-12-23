@@ -14,6 +14,7 @@ import { leaveQuestion } from "../lib/leave";
 import { loadProjectWords } from "../spell-actions";
 import { askChoice, askConfirm, askText, emptyProject, getProject, toast, updateProject, useStore } from "../store";
 import { guard, isLocalMode, refreshRecent } from "./base";
+import { clashesAnswered, followDisk, touched } from "./disk";
 import { countTrash, saveAll, saveBeforeClosing, openFile, setActive } from "./files";
 import { holdCompile, keepPreviewNow, requestCompile, releaseUrl, near, showKeptPreview } from "./compile";
 import { refreshGit } from "./git";
@@ -214,7 +215,8 @@ const orAfter = <T>(p: Promise<T>, otherwise: T): Promise<T> => {
 async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | "answered" | "clean"> {
   const name = getProject(root)?.name ?? root;
   let forced = false;
-  if (!(await orAfter(saveAll(root), false))) {
+  // Fichier modifié aussi en dehors de Typhiv : on attend la réponse (quelle version garder), puis on enregistre.
+  if (!(await orAfter(saveAll(root), false)) && !((await clashesAnswered(root)) && (await orAfter(saveAll(root), false)))) {
     const go = await askConfirm({ title: "Fichiers non enregistrés", message: "Certaines modifications n'ont pas pu être enregistrées sur le disque. Fermer quand même ?", confirm: "Fermer quand même", danger: true });
     if (!go) return false;
     forced = true;
@@ -288,7 +290,8 @@ export function teamOfRoot(roots: string[]): string | null {
 let treeAsked = 0;
 /** Dernière lecture affichée de chaque projet : une lecture plus ancienne, arrivée en retard, ne la remplace pas. */
 const treeShown = new Map<string, number>();
-export async function refreshTree(root: string, quiet = false) {
+/** `follow` : les fichiers modifiés en dehors de Typhiv sont relus aussi (contenu des onglets, aperçu). */
+export async function refreshTree(root: string, quiet = false, follow = true) {
   const turn = ++treeAsked;
   const [tree, main] = await Promise.all([api.listTree(root), api.getMainFile(root)]).catch((e) => {
     if (!quiet) toast("error", errMsg(e));
@@ -300,7 +303,9 @@ export async function refreshTree(root: string, quiet = false) {
   const before = p.tree;
   const changed = before.length !== tree.length || tree.some((e, i) => e.path !== before[i]?.path || e.is_dir !== before[i]?.is_dir);
   // Relu toutes les quelques secondes : sans changement, rien n'est redessiné.
-  if (changed || p.main !== (main ?? null) || tree.some((e, i) => e.size !== before[i]?.size)) updateProject(root, { tree, main: main ?? null });
+  if (changed || p.main !== (main ?? null) || tree.some((e, i) => e.size !== before[i]?.size || e.modified !== before[i]?.modified)) updateProject(root, { tree, main: main ?? null });
+  const news = follow ? touched(before, tree) : [];
+  if (news.length) void followDisk(root, news);
   // Un fichier ajouté ou retiré à la main (image collée dans le dossier…) : l'aperçu est recalculé avec. Un PDF exporté
   // dans build/ ne change pas le document.
   const used = (l: typeof tree) => l.filter((e) => !/^build(?:\/|$)/.test(e.path)).map((e) => e.path).join("\n");
@@ -324,7 +329,7 @@ export function refreshTreesOnFocus(now = Date.now()) {
 
 const TREE_EVERY_MS = 3000;
 /**
- * Dossier ou fichier créé en dehors de Typhiv : il apparaît tout seul en quelques secondes, même si la fenêtre de Typhiv
+ * Dossier ou fichier créé ou modifié en dehors de Typhiv : il apparaît (et son texte est relu) tout seul en quelques secondes, même si la fenêtre de Typhiv
  * n'a jamais perdu la main (fenêtres côte à côte, synchronisation OneDrive…). Fenêtre réduite : rien n'est lu.
  * Un dossier long à lire (gros projet, disque réseau) est relu moins souvent. Renvoie de quoi arrêter.
  */

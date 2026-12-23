@@ -7,6 +7,7 @@ import { isReadOnly } from "../lib/readonly";
 import { askConfirm, getProject, toast, updateProject, useStore, type ChoiceDraft } from "../store";
 import { explainPullConflict } from "./access";
 import { guard, requireOnline } from "./base";
+import { checkTabs } from "./disk";
 import { saveAll, reloadAll } from "./files";
 
 // ───────────────────────── Git ─────────────────────────
@@ -18,6 +19,8 @@ export async function refreshGit(root: string) {
     const git = await api.gitStatus(root);
     const log = git.is_repo ? await api.gitLog(root, 100) : [];
     updateProject(root, { git, log });
+    // Git annonce une modification : l'onglet du fichier doit montrer cette version-là.
+    void checkTabs(root, git.files.filter((f) => f.worktree !== "D" && f.index !== "D").map((f) => f.path));
     const conflicted = git.files.filter((f) => f.conflicted);
     if (git.in_merge && conflicted.length && !getProject(root)?.conflict) await loadConflicts(root);
   } catch (e) {

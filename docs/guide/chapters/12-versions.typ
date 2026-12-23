@@ -45,6 +45,7 @@ In a folder without history, the *Versions* panel offers #bouton[Turn on history
 - If a colleague sends *at the same time* as you, Typhiv fetches their work and sends yours again by itself.
 - A *lock* left behind after a power cut is removed automatically.
 - The long list of changed files can be *folded*; cache folders can be left out of the versions in one click.
+- A click on a changed file shows what has changed. #bouton[Go there →], or a click on a line, opens the file *at that place*.
 
 == Conflicts
 

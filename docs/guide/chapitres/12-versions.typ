@@ -45,6 +45,7 @@ Dans un dossier sans historique, le panneau *Versions* propose #bouton[Activer l
 - Si un collègue envoie *en même temps* que vous, Typhiv récupère son travail et renvoie le vôtre tout seul.
 - Un *verrou* oublié après une coupure de courant est enlevé automatiquement.
 - La longue liste des fichiers modifiés se *replie* ; les dossiers de cache peuvent être laissés hors des versions en un clic.
+- Un clic sur un fichier modifié montre ce qui a changé. #bouton[Aller voir →], ou un clic sur une ligne, ouvre le fichier *à cet endroit*.
 
 == Les conflits
 

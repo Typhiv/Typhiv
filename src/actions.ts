@@ -7,6 +7,7 @@
 //   projects   ouvrir / fermer / dupliquer un projet, archives zip, modèles
 //   mark-template « Ce projet est un modèle » : pour moi, ou pour l'équipe du projet
 //   files      fichiers et onglets, enregistrement, renommage, import
+//   disk       fichiers modifiés en dehors de Typhiv : relus, et jamais écrasés sans demander
 //   compile    compilation, aperçu, export, liens aperçu ⇄ code
 //   access     projets « lecture seule » : droits sur GitHub, verrou, copie modifiable
 //   git        versions, envoi et récupération, étiquettes, conflits, sauvegardes
@@ -30,6 +31,7 @@ export * from "./actions/app";
 export * from "./actions/projects";
 export * from "./actions/mark-template";
 export * from "./actions/files";
+export * from "./actions/disk";
 export * from "./actions/compile";
 export * from "./actions/access";
 export * from "./actions/git";

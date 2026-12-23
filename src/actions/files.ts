@@ -6,6 +6,7 @@ import { editors } from "../lib/bridge";
 import { basename, isTypst, keepExtension } from "../lib/tree";
 import { pathFrom } from "../lib/relpath";
 import { makeSerial } from "../lib/serial";
+import { sameText } from "../lib/eol";
 import { t } from "../i18n";
 import { deletesInstructions, renameLosesInstructions } from "../lib/instructions";
 import { followSpellOffRename, loadProjectWords } from "../spell-actions";
@@ -13,6 +14,7 @@ import { askConfirm, askNameIn, askText, dirtyPaths, focusedRoot, getProject, to
 import { refuseIfReadOnly } from "./access";
 import { guard, refreshRecent } from "./base";
 import { refreshTree } from "./projects";
+import { checkTabs, clashesAnswered, keepCopy, outsideText, settleClash } from "./disk";
 import { requestCompile } from "./compile";
 import { refreshGit } from "./git";
 import { loadClaims } from "./claims";
@@ -35,6 +37,7 @@ export async function openFile(root: string, path: string) {
     if (text === undefined) return;
     updateProject(root, (q) => ({ buffers: { ...q.buffers, [path]: text }, saved: { ...q.saved, [path]: text } }));
   }
+  else if (p.buffers[path] !== undefined) await checkTabs(root, [path]); // déjà ouvert : a-t-il changé dans le dossier ?
   updateProject(root, (q) => ({ tabs: q.tabs.includes(path) ? q.tabs : [...q.tabs, path], active: path }));
   const q = getProject(root)!;
   if (q.compileMode === "current" && isTypst(path)) requestCompile(root);
@@ -44,7 +47,7 @@ export async function openFile(root: string, path: string) {
 export async function closeTab(root: string, path: string) {
   const p = getProject(root);
   if (!p) return;
-  if (p.buffers[path] !== undefined && p.buffers[path] !== p.saved[path] && !(await saveFile(root, path))) {
+  if (p.buffers[path] !== undefined && p.buffers[path] !== p.saved[path] && !(await saveFile(root, path)) && !((await clashesAnswered(root, path)) && (await saveFile(root, path)))) {
     const go = await askConfirm({ title: "Fichier non enregistré", message: `« ${path} » n'a pas pu être enregistré. Fermer l'onglet fait perdre ses dernières modifications.`, confirm: "Fermer quand même", danger: true });
     if (!go) return;
   }
@@ -91,15 +94,18 @@ export async function writeRange(root: string, file: string, text: string, at: {
 }
 
 /** Les écritures d'un même fichier passent l'une après l'autre (jamais une ancienne version écrite en dernier). */
-const writeQueue = makeSerial();
+export const fileQueue = makeSerial();
 
 /** Écrit le fichier sur le disque. Renvoie `false` si l'écriture a échoué (l'erreur est affichée). */
 export function saveFile(root: string, path: string): Promise<boolean> {
-  return writeQueue(root + "\0" + path, async () => {
+  return fileQueue(root + "\0" + path, async () => {
+    const before = getProject(root);
+    const typed = before?.buffers[path];
+    if (typed === undefined || typed === before?.saved[path]) return true;
+    // Changé ailleurs depuis la dernière lecture : ne jamais écrire par-dessus, demander.
+    if ((await outsideText(root, path, before?.saved[path], typed)) !== null) { void settleClash(root, path); return false; }
     // Le texte est lu au moment d'écrire : c'est toujours la version la plus récente qui part sur le disque.
-    const p = getProject(root);
-    const text = p?.buffers[path];
-    if (text === undefined || text === p?.saved[path]) return true;
+    const text = getProject(root)?.buffers[path] ?? typed;
     const ok = await guard(async () => { await api.writeText(root, path, text); return true; });
     if (ok) {
       updateProject(root, (q) => ({ saved: { ...q.saved, [path]: text } }));
@@ -130,19 +136,25 @@ export function saveBeforeClosing(root: string): Promise<boolean> {
     clearTimeout(saveTimers.get(key));
     saveTimers.delete(key);
     const text = p.buffers[path]!;
-    return writeQueue(key, async () => !!(await guard(async () => { await api.writeText(root, path, text); return true; })));
+    const saved = p.saved[path];
+    return fileQueue(key, async () => !!(await guard(async () => {
+      // Changé ailleurs, et plus personne pour répondre : les deux versions sont gardées.
+      if ((await outsideText(root, path, saved, text)) !== null) toast("info", t("« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».", { f: path, g: await keepCopy(root, path, text) }));
+      else await api.writeText(root, path, text);
+      return true;
+    })));
   });
   return Promise.all(jobs).then((r) => r.every(Boolean));
 }
 
-function scheduleGitRefresh(root: string) {
+export function scheduleGitRefresh(root: string) {
   clearTimeout(gitTimers.get(root));
   gitTimers.set(root, setTimeout(() => void refreshGit(root), 600));
 }
 
 /** Relit le disque : arbre, onglets ouverts, état Git, puis recompile. */
 export async function reloadAll(root: string) {
-  await refreshTree(root);
+  await refreshTree(root, false, false); // les fichiers ouverts sont relus ci-dessous
   void loadClaims(root);
   void checkMentions(root); // un collègue a pu vous viser dans un commentaire
   void loadSuggestions(root);
@@ -167,7 +179,7 @@ export async function reloadAll(root: string) {
       // Fichier inchangé sur le disque depuis sa dernière lecture ou écriture : le texte tapé mais pas encore
       // enregistré (enregistrement automatique 0,8 s après la frappe) reste. Sans cela, supprimer ou renommer un
       // autre fichier juste après avoir tapé effaçait les derniers mots.
-      if (q.saved[t] === text) continue;
+      if (q.saved[t] !== undefined && sameText(q.saved[t], text)) continue;
       const typed = buffers[t];
       if (typed !== undefined && typed !== q.saved[t] && typed !== text) overwritten.push([t, typed]);
       if (typed !== text) rev[t] = (rev[t] ?? 0) + 1;

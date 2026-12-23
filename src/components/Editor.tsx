@@ -8,6 +8,7 @@ import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/sea
 import { lintGutter, lintKeymap, setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { typstHighlight, typstLanguage } from "../lib/typst-lang";
 import { highlightExtension, setHighlight, type Highlight } from "../lib/editor-ext";
+import { sameText, smallestChange, toLf } from "../lib/eol";
 import { aiReviewExtension, proposalsOf, resolveProposal, setProposals } from "../lib/cm-ai-review";
 import { decide, mayAccept, onReviews, planProposals, reviewsFor } from "../lib/ai-review";
 import { hasFields, toCmTemplate } from "../lib/snippet-syntax";
@@ -448,10 +449,10 @@ export function Editor({ root, path }: { root: string; path: string }) {
   // Texte modifié hors de l'éditeur (pull, restauration, remplacement…)
   useEffect(() => {
     const v = view.current;
-    if (!v || text === undefined || v.state.doc.toString() === text) return;
+    if (!v || text === undefined || sameText(v.state.doc.toString(), text)) return;
     silent.current = true;
-    // Texte remplacé en entier : les modifications de l'IA affichées sont replacées d'après le nouveau texte.
-    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, effects: setProposals.of([]) });
+    // Seul le morceau différent est remplacé (le curseur reste où il était) ; les modifications de l'IA affichées sont replacées.
+    v.dispatch({ changes: smallestChange(v.state.doc.toString(), toLf(text)), effects: setProposals.of([]) });
     silent.current = false;
     syncAi();
     // eslint-disable-next-line react-hooks/exhaustive-deps

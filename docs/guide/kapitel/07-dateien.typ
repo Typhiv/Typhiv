@@ -33,6 +33,7 @@ Ein Typhiv-Projekt ist ein *gewöhnlicher Ordner* auf Ihrem Computer: Sie könne
 - *Eine Datei in einen anderen Ordner ziehen* verschiebt sie, und Typhiv passt die betroffenen `#include` an.
 - *Vom Desktop ziehen*: Bilder und PDFs werden nach `assets/` kopiert, `.typ`-Dateien in den Hauptordner.
 - Eine *außerhalb* von Typhiv erstellte Datei (zum Beispiel ein Bild aus einem anderen Programm) erscheint von selbst.
+- Eine *außerhalb geänderte* Datei (KI-Assistent, anderer Editor, Synchronisierung) wird nach wenigen Sekunden von selbst neu gelesen. Haben Sie sie auch hier geändert, überschreibt Typhiv nichts: Es fragt, welche Fassung bleiben soll, oder behält *beide*.
 - Der Ordner `build/` (für exportierte PDFs) ist hier sichtbar, wird aber überall sonst ignoriert.
 
 == Etwas anderes als Typst öffnen

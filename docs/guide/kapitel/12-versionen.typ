@@ -45,6 +45,7 @@ In einem Ordner ohne Verlauf bietet der Bereich *Versionen* #bouton[Verlauf akti
 - Sendet ein Kollege *gleichzeitig* mit Ihnen, holt Typhiv seine Arbeit und sendet Ihre von selbst noch einmal.
 - Eine nach einem Stromausfall übrig gebliebene *Sperre* wird automatisch entfernt.
 - Die lange Liste der geänderten Dateien lässt sich *einklappen*; Cache-Ordner können mit einem Klick aus den Versionen herausgehalten werden.
+- Ein Klick auf eine geänderte Datei zeigt, was sich geändert hat. #bouton[Dorthin →] oder ein Klick auf eine Zeile öffnet die Datei *an dieser Stelle*.
 
 == Konflikte
 

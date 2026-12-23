@@ -33,6 +33,7 @@ Un projet Typhiv est un *dossier ordinaire* de votre ordinateur : vous pouvez au
 - *Glisser-déposer* un fichier dans un autre dossier le déplace, et Typhiv corrige les `#include` qui le concernent.
 - *Glisser depuis le bureau* : les images et PDF sont copiés dans `assets/`, les `.typ` à la racine.
 - Un fichier créé *en dehors* de Typhiv (par exemple une image enregistrée depuis un autre logiciel) apparaît tout seul.
+- Un fichier *modifié en dehors* de Typhiv (assistant IA, autre éditeur, synchronisation) est relu tout seul en quelques secondes. Si vous l'aviez aussi changé ici, Typhiv n'écrase rien : il demande quelle version garder, ou garde *les deux*.
 - Le dossier `build/` (où vont les PDF exportés) est visible ici, mais ignoré partout ailleurs.
 
 == Ouvrir autre chose que du Typst

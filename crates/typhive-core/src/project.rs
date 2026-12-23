@@ -17,6 +17,16 @@ pub struct Entry {
     /// "typst", "image", "pdf", "bib", "text" ou "other"
     pub kind: &'static str,
     pub size: u64,
+    /// Dernière modification, en millisecondes depuis 1970 (0 : dossier, ou date inconnue) : un fichier changé par un autre
+    /// programme est ainsi reconnu, même si sa taille est la même.
+    pub modified: u64,
+}
+
+/// Taille et date de modification (en millisecondes).
+fn size_and_time(e: &walkdir::DirEntry) -> (u64, u64) {
+    let Ok(m) = e.metadata() else { return (0, 0) };
+    let time = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
+    (m.len(), time)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -98,12 +108,8 @@ pub fn list_tree(root: &Path) -> Result<Vec<Entry>> {
         };
         let path = to_rel(root, e.path());
         let is_dir = e.file_type().is_dir();
-        out.push(Entry {
-            kind: if is_dir { "dir" } else { kind_of(&path) },
-            size: if is_dir { 0 } else { e.metadata().map(|m| m.len()).unwrap_or(0) },
-            path,
-            is_dir,
-        });
+        let (size, modified) = if is_dir { (0, 0) } else { size_and_time(&e) };
+        out.push(Entry { kind: if is_dir { "dir" } else { kind_of(&path) }, size, modified, path, is_dir });
     }
     // Dossiers d'abord à chaque niveau n'est pas nécessaire : le frontend construit l'arbre.
     Ok(out)
@@ -118,7 +124,8 @@ pub fn list_shown(root: &Path) -> Result<Vec<Entry>> {
     let mut out = list_tree(root)?;
     for e in WalkDir::new(root.join("build")).sort_by_file_name().into_iter().flatten().take(BUILD_SHOWN) {
         let (path, is_dir) = (to_rel(root, e.path()), e.file_type().is_dir());
-        out.push(Entry { kind: if is_dir { "dir" } else { kind_of(&path) }, size: if is_dir { 0 } else { e.metadata().map(|m| m.len()).unwrap_or(0) }, path, is_dir });
+        let (size, modified) = if is_dir { (0, 0) } else { size_and_time(&e) };
+        out.push(Entry { kind: if is_dir { "dir" } else { kind_of(&path) }, size, modified, path, is_dir });
     }
     Ok(out)
 }
@@ -927,6 +934,23 @@ pub fn outline_document(root: &Path, main: &str, overrides: &std::collections::H
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_fichier_change_ailleurs_se_reconnait_meme_a_taille_egale() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir(d.path().join("sous")).unwrap();
+        std::fs::write(d.path().join("sous/a.typ"), "deux").unwrap();
+        let read = || list_tree(d.path()).unwrap().into_iter().find(|e| e.path == "sous/a.typ").unwrap();
+        let (one, same) = (read(), read());
+        assert!(one.modified > 1_600_000_000_000, "millisecondes : {}", one.modified);
+        assert_eq!((one.size, one.modified), (same.size, same.modified));
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(d.path().join("sous/a.typ"), "DEUX").unwrap();
+        let two = read();
+        assert_eq!(two.size, one.size);
+        assert!(two.modified > one.modified);
+        assert!(list_shown(d.path()).unwrap().iter().any(|e| e.path == "sous/a.typ" && e.modified == two.modified));
+    }
 
     #[test]
     fn a_picture_is_replaced_under_the_same_name() {

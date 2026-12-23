@@ -696,7 +696,11 @@ describe("parcours dans le panneau", () => {
   describe("demande courte : jamais de fausse modification", () => {
     const blk = (a: string, b: string, why = "accord.") => `Voilà.\n\nPourquoi : ${why}\n<<<<<<< main.typ\n${a}\n=======\n${b}\n>>>>>>>`;
     const PHRASE = "Les valeurs se trouvent dans le tableau.";
-    beforeEach(() => useStore.setState((s) => ({ projects: { [ROOT]: { ...s.projects[ROOT]!, buffers: { "main.typ": `= Labo\n\nDébut du texte. ${PHRASE}\n` }, saved: { "main.typ": `= Labo\n\nDébut du texte. ${PHRASE}\n` } } } })));
+    beforeEach(async () => {
+      const text = `= Labo\n\nDébut du texte. ${PHRASE}\n`;
+      await api.writeText(ROOT, "main.typ", text); // même texte dans le dossier : un onglet différent serait relu
+      useStore.setState((s) => ({ projects: { [ROOT]: { ...s.projects[ROOT]!, buffers: { "main.typ": text }, saved: { "main.typ": text } } } }));
+    });
     const calls = () => vi.mocked(api.aiChat).mock.calls.map((c) => c[0]);
 
     it("faute inventée : écartée avec une explication, sans erreur rouge ni nouvel appel", async () => {

@@ -33,6 +33,7 @@ A Typhiv project is an *ordinary folder* on your computer: you can also open it 
 - *Dragging* a file into another folder moves it, and Typhiv corrects the `#include` lines concerned.
 - *Dragging from the desktop*: images and PDFs are copied into `assets/`, `.typ` files to the root.
 - A file created *outside* Typhiv (for example an image saved from another program) appears by itself.
+- A file *changed outside* Typhiv (AI assistant, another editor, syncing) is read again by itself within a few seconds. If you had also changed it here, Typhiv overwrites nothing: it asks which version to keep, or keeps *both*.
 - The `build/` folder (where exported PDFs go) is visible here, but ignored everywhere else.
 
 == Opening something other than Typst

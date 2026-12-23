@@ -9,7 +9,7 @@ import { trackGit } from "./lib/git-activity";
 import { announceTemplates } from "./lib/template-watch";
 
 export type EntryKind = "dir" | "typst" | "image" | "pdf" | "bib" | "text" | "other";
-export interface Entry { path: string; is_dir: boolean; kind: EntryKind; size: number }
+export interface Entry { path: string; is_dir: boolean; kind: EntryKind; size: number; /** dernière modification, en millisecondes */ modified?: number }
 
 /** Question à l'assistant IA (les champs restent en camelCase : Rust les lit tels quels). */
 /** Fonction définie dans le projet (`#let nom(…)`). */
