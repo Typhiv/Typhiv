@@ -256,8 +256,10 @@ pub async fn spell_zones(text: String) -> Result<typhive_core::spell::SpellZones
 }
 
 #[tauri::command]
-pub fn preview_click(state: S<'_>, root_path: String, page: usize, x: f64, y: f64) -> Option<JumpTarget> {
-    state.engine.jump_from_click(&root_path, page, x, y)
+pub async fn preview_click(state: S<'_>, root_path: String, page: usize, x: f64, y: f64, direct: bool) -> Result<Option<JumpTarget>> {
+    let st = state.inner().clone();
+    // `direct` (Alt + clic) : l'endroit qui dessine, même à l'intérieur d'une fonction.
+    blocking(move || Ok(if direct { st.engine.jump_from_click(&root_path, page, x, y) } else { st.engine.jump_to_written(&root_path, page, x, y) })).await
 }
 
 #[tauri::command]

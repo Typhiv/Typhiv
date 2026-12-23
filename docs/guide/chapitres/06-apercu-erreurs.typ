@@ -9,7 +9,8 @@
 pour un document court. Typhiv ne relit que ce qui a changé : même un gros document avec des images reste rapide.
 
 #tableau(titres: ([Geste], [Effet]),
-  ([Clic sur l'aperçu], [L'éditeur saute à l'endroit du code qui a produit ce texte.]),
+  ([Clic sur l'aperçu], [L'éditeur va là où *vous avez écrit* ce texte ou mis cette image, même s'ils passent par une fonction. S'il y a plusieurs endroits possibles, Typhiv vous demande lequel.]),
+  ([#touche[Alt] + clic sur l'aperçu], [Va dans la fonction qui met ce texte en page, pour la régler.]),
   ([#touche[Ctrl] + #touche[J]], [L'inverse : l'aperçu montre l'endroit où se trouve votre curseur.]),
   ([#bouton[⇢ Aperçu] allumé], [L'aperçu *suit votre curseur* tout seul. Éteint, vous pouvez regarder une autre page tout en écrivant ailleurs.]),
   ([Appui long sur une page], [Une *loupe* agrandit l'endroit sous la souris.]),

@@ -33,6 +33,7 @@ import { SuggestModal } from "./Suggestions";
 import { GitManageModal } from "./GitManage";
 import { Dialog, closeModal } from "./Dialog";
 import { DiffModal } from "./DiffModal";
+import { PlacesModal } from "./PlacesModal";
 import { DiscussionModal } from "./Discussion";
 import { SubteamModal } from "./TeamAdmin";
 import { TeamTemplateModal } from "./TeamTemplates";
@@ -61,6 +62,7 @@ export function Modals() {
     case "prompt": return <PromptModal m={modal} />;
     case "confirm": return <ConfirmModal key={modal.title + (modal.typed ?? "")} m={modal} />;
     case "choice": return <ChoiceModal m={modal} />;
+    case "places": return <PlacesModal places={modal.places} resolve={modal.resolve} />;
     case "pick-file": return <PickFileModal m={modal} />;
     case "login": return <LoginModal extra={modal.extra} thenDelete={modal.thenDelete} />;
     case "git-manage": return <GitManageModal pendingDelete={modal.pendingDelete} />;

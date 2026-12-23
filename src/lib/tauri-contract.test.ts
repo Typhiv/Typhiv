@@ -233,7 +233,7 @@ const PAIRS: [string, string, string][] = [
   ["Diag", "engine.rs", "Diag"],
   ["CompileOutput", "engine.rs", "CompileOutput"],
   ["CompileRequest", "engine.rs", "CompileRequest"],
-  ["JumpTarget", "engine.rs", "JumpTarget"],
+  ["JumpTarget", "engine.rs", "JumpTarget"], ["JumpChoice", "engine.rs", "JumpChoice"],
   ["PreviewHit", "engine.rs", "PreviewHit"],
   ["RenderedPage", "engine.rs", "RenderedPage"],
   ["Backup", "backup.rs", "Backup"],

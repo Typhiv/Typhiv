@@ -48,6 +48,62 @@ describe("langage Typst", () => {
   });
 });
 
+// À l'intérieur du code, Typst refuse le « # » : les mots doivent être reconnus sans lui (signalé par l'utilisateur, 23.12.2026).
+describe("code Typst sans #", () => {
+  const plain = (t: [string, string][], text: string) => expect(t.some(([, x]) => x === text), text).toBe(false);
+
+  it("l'exemple du carnet de chants : chaque mot a sa couleur", () => {
+    const t = tokens(`#let etiquette-de-page = context {
+  let info = info-etiquette(here().page())
+  if info != none {
+    if info.a-gauche {
+      place(top + left, dx: marge-gauche, dy: 12pt, info.etiq)
+    } else {
+      place(top + right, dx: -(largeur - 3), info.etiq)
+    }
+  }
+}
+
+// Couverture
+Texte normal : if, let et else restent du texte, 1 fois.`);
+    expect(t.filter(([n]) => n === "keyword").map(([, x]) => x)).toEqual(["#let", "context", "let", "if", "if", "else"]);
+    expect(t.filter(([n]) => n === "func").map(([, x]) => x)).toEqual(["info-etiquette", "here", "page", "place", "place"]);
+    expect(t.filter(([n]) => n === "number").map(([, x]) => x)).toEqual(["none", "12pt", "3", "1"]);
+    expect(has(t, "comment", "// Couverture")).toBe(true);
+    for (const x of ["info", "a-gauche", "marge-gauche", "dx"]) plain(t, x);
+  });
+  it("le texte entre crochets redevient du texte, et le code reprend après", () => {
+    const t = tokens("#let f(x) = {\n  let a = [Il dit if et *gras* [entre] #x puis]\n  return a\n}\nreturn normal");
+    expect(t.filter(([n]) => n === "keyword").map(([, x]) => x)).toEqual(["#let", "let", "return"]);
+    expect(has(t, "strong", "*gras*")).toBe(true);
+    expect(has(t, "func", "#x")).toBe(true);
+    expect(has(t, "func", "f")).toBe(true);
+  });
+  it("sur une ligne de texte, le code s'arrête au bon endroit", () => {
+    for (const doc of ["#if a [oui] else [non] let if", "#for x in (1, 2) [#x] let if", "#text(red)[bon] let if", "#context here().page() let if", "#f(1).let let if", "#(1 + 2) let if", "#let x = 1; let if", "#x let if", "$x$ let if", "#let x = 1\nlet if", "#set text(red)\n\nlet if", "#show: f\nlet if", '#import "a.typ": *\nlet if']) {
+      const t = tokens(doc);
+      expect(t.some(([n, x]) => n === "keyword" && (x === "let" || x === "if")), doc).toBe(false);
+    }
+  });
+  it("une instruction qui continue à la ligne suivante reste du code", () => {
+    expect(has(tokens("#let x =\n  context 1"), "keyword", "context")).toBe(true);
+    expect(has(tokens("#if a {\n}\nelse if b {\n}"), "keyword", "if")).toBe(true);
+    expect(has(tokens("#let f = x =>\n  if x { 1 }"), "keyword", "if")).toBe(true);
+    expect(has(tokens('#let s = "un\ndeux if"\n= Titre'), "heading", "= Titre")).toBe(true);
+    expect(tokens('#let s = {\n  "un\nif deux"\n}').some(([n, x]) => n === "keyword" && x === "if")).toBe(false);
+  });
+  it("une accolade oubliée ne change pas les couleurs jusqu'à la fin du fichier", () => {
+    const t = tokens("#let f(x) = {\n  if x { 1\n\n#let g = 2\nif texte");
+    expect(t.filter(([n]) => n === "keyword").map(([, x]) => x)).toEqual(["#let", "if", "#let"]);
+  });
+  it("paroles entre accents graves, adresses et signes protégés", () => {
+    const t = tokens('#chant("Titre", ```\nlet if {\n```)\nVoir https://a.ch/x puis #f[http://b.ch] let \\#if');
+    expect(t.some(([n]) => n === "keyword" || n === "comment")).toBe(false);
+    expect(has(t, "string", '"Titre"')).toBe(true);
+    expect(has(t, "func", "#f")).toBe(true);
+  });
+});
+
 // Blocs ```langage : le code est coloré avec les couleurs de l'aperçu (thème « Typst Light » de Typst).
 // Noms des jetons : rawKeyword (rouge), rawConstant (framboise), rawString (vert), rawEscape (bleu-vert),
 // rawComment (gris), rawFunc (bleu) ; sans couleur = null (noms de variables, ponctuation).

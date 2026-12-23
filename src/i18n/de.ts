@@ -3054,4 +3054,6 @@ export const DE: Record<string, string> = {
   "Votre version est gardée dans « {f} ».": "Ihre Fassung ist in „{f}“ gespeichert.",
   "« {f} » : la version du dossier est affichée.": "„{f}“: Die Fassung aus dem Ordner wird angezeigt.",
   "« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».": "„{f}“ hatte sich auch außerhalb von Typhiv geändert: Ihre Fassung ist in „{g}“ gespeichert.",
+  "Quel endroit ouvrir ?": "Welche Stelle öffnen?",
+  "Ce passage vient de plusieurs endroits du projet.": "Diese Stelle kommt an mehreren Orten im Projekt vor.",
 };

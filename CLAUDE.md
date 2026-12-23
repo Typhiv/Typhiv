@@ -178,6 +178,9 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
 - Projets récents : la liste appartient au moteur (`recent_list` enlève les dossiers supprimés, `recent_change`) ; `save_settings` ignore `recent_projects`.
 - Fichier modifié en dehors de Typhiv (vu chez l'utilisateur, 23.12.2026 : l'onglet gardait l'ancien texte) : `src/actions/disk.ts`. `Entry.modified` (date en ms) est comparée à chaque lecture de la liste (3 s), puis `followDisk` relit l'onglet ;
   `saveFile` relit le fichier avant d'écrire et n'écrase jamais une version pas encore lue (`settleClash` : la mienne / les deux / celle du dossier). Toujours passer par `fileQueue` pour lire puis changer un onglet, et comparer avec `sameText` (fins de ligne de Windows).
+- Clic dans l'aperçu (demandé par l'utilisateur, 23.12.2026) : `click_back.rs` remonte de la fonction qui dessine jusqu'au texte écrit (texte ou nom d'image cherché dans les `.typ` lus, sinon endroits où le `#let` est utilisé ; départage par les voisins sur la page).
+  Doute : liste (`PlacesModal`), jamais deviné ; Alt + clic = ancien comportement. Les erreurs ne passent pas par là.
+- Couleurs du code sans « # » : `src/lib/typst-lang.ts` garde une pile (`stack`) des accolades, parenthèses et crochets ouverts.
 - « Aller voir » dans la fenêtre des modifications Git : `DiffModal.tsx`, `src/lib/diff-view.ts` (ligne retrouvée si le texte a été retouché depuis).
 - Réservations « ✋ je travaille dessus » : branche Git `typhive-claims`, jamais testée contre un vrai GitHub
   (une protection de branche pourrait en interdire la création).

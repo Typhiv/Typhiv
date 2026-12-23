@@ -8,7 +8,7 @@ import { compileDelay, ERROR_QUIET_MS } from "../lib/compile-delay";
 import { basename, isTypst } from "../lib/tree";
 import { t } from "../i18n";
 import { EXPORT_PREF, lastExport, rememberExport } from "../lib/export-memory";
-import { dirtyPaths, getProject, toast, updateProject, useStore, type CompileMode, type PageData, type Project, type View } from "../store";
+import { askPlace, dirtyPaths, getProject, toast, updateProject, useStore, type CompileMode, type PageData, type Project, type View } from "../store";
 import { guard, setPref } from "./base";
 import { saveAll, openFile } from "./files";
 import { loadRefs } from "./editing";
@@ -284,6 +284,10 @@ export async function followJump(root: string, t: JumpTarget) {
   if (t.kind === "url" && t.url) {
     if (/^https?:\/\//i.test(t.url)) await openUrl(t.url);
   } else if (t.kind === "file" && t.file) {
+    if (t.choices?.length) {
+      const c = await askPlace(t.choices);
+      return c ? followJump(root, { ...t, file: c.file, line: c.line, column: c.column, choices: undefined }) : undefined;
+    }
     if (t.file.startsWith("@")) return toast("info", `Code d'un paquet : ${t.file}`);
     await openFile(root, t.file);
     setTimeout(() => editors[root]?.goTo(t.line, t.column), 30);

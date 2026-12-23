@@ -81,7 +81,10 @@ export interface JumpTarget {
   kind: "file" | "url" | "page";
   file: string | null; line: number; column: number; url: string | null;
   page: number; x: number; y: number;
+  /** Plusieurs endroits possibles : on demande lequel. */
+  choices?: JumpChoice[];
 }
+export interface JumpChoice { file: string; line: number; column: number; text: string }
 export interface FileIssue { kind: "broken" | "mentioned" | "unused"; file: string; line: number; target: string; bytes: number; mentions: string[] }
 export interface ReduceReport { files: number; before: number; after: number; folder: string }
 export interface CommentItem { file: string; line: number; start: number; end: number; raw: string; author: string | null; message: string; block: boolean }
@@ -335,7 +338,8 @@ export const api = {
   checkFiles: (rootPath: string) => c<FileIssue[]>("check_files", { rootPath }),
   reduceImages: (rootPath: string, minKb: number, maxPx: number, quality: number) => c<ReduceReport>("reduce_images", { rootPath, minKb, maxPx, quality }),
   exportPdf: (request: CompileRequest, dest: string) => c<number>("export_pdf", { request, dest }),
-  previewClick: (rootPath: string, page: number, x: number, y: number) => c<JumpTarget | null>("preview_click", { rootPath, page, x, y }),
+  /** `direct` : l'endroit qui dessine ce qu'on voit, même à l'intérieur d'une fonction (Alt + clic). */
+  previewClick: (rootPath: string, page: number, x: number, y: number, direct: boolean) => c<JumpTarget | null>("preview_click", { rootPath, page, x, y, direct }),
   previewLocate: (rootPath: string, file: string, line: number, column: number) =>
     c<JumpTarget | null>("preview_locate", { rootPath, file, line, column }),
   previewSearch: (rootPath: string, query: string, caseSensitive: boolean) =>

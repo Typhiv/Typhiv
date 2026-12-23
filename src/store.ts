@@ -3,7 +3,7 @@ import { api } from "./api";
 import type { OutboxItem } from "./lib/outbox";
 import type { News } from "./lib/whats-new";
 import type { Fault, SpellLang } from "./lib/spell";
-import type { Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
+import type { Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, JumpChoice, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
 
 export type View = "both" | "code" | "preview";
 export interface Notice {
@@ -90,6 +90,8 @@ export type Modal =
   | { type: "prompt"; title: string; label: string; initial: string; confirm: string; folders?: string[]; folder?: string; resolve: (v: string | null, folder?: string) => void }
   | { type: "confirm"; title: string; message: string; confirm: string; cancel?: string; danger: boolean; typed?: string; resolve: (v: boolean) => void }
   | { type: "choice"; title: string; message: string; options: ChoiceOption[]; resolve: (v: string | null) => void }
+  /** Clic dans l'aperçu : plusieurs endroits possibles. */
+  | { type: "places"; places: JumpChoice[]; resolve: (p: JumpChoice | null) => void }
   /** Choisir un fichier du projet ; `resolve("")` : « Importer… », `null` : rien. */
   | { type: "pick-file"; title: string; files: string[]; resolve: (v: string | null) => void }
   /** thenDelete : dépôt à supprimer juste après la connexion (« owner/nom ») */
@@ -349,6 +351,9 @@ export interface ChoiceOption { id: string; label: string; kind?: "primary" | "p
 export const askChoice = (o: { title: string; message: string; options: ChoiceOption[] }) =>
   new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "choice", ...o, resolve } }));
 
+export const askPlace = (places: JumpChoice[]) =>
+  new Promise<JumpChoice | null>((resolve) => useStore.setState({ modal: { type: "places", places, resolve } }));
+
 export const askFile = (o: { title: string; files: string[] }) =>
   new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "pick-file", ...o, resolve } }));
 
@@ -363,5 +368,5 @@ export function dismissModal() {
   const m = useStore.getState().modal;
   useStore.setState({ modal: null });
   if (m?.type === "confirm") m.resolve(false);
-  else if (m?.type === "prompt" || m?.type === "choice") m.resolve(null);
+  else if (m?.type === "prompt" || m?.type === "choice" || m?.type === "places") m.resolve(null);
 }

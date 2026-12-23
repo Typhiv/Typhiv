@@ -6,6 +6,7 @@ pub mod ai;
 pub mod backup;
 pub mod signature;
 pub mod bib;
+mod click_back;
 pub mod snippet_catalog;
 pub mod engine;
 pub mod error;

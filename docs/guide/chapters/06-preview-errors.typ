@@ -9,7 +9,8 @@ On the right, the preview shows the PDF exactly as it will be exported. It updat
 for a short document. Typhiv only rereads what has changed: even a large document with images stays fast.
 
 #tableau(titres: ([Gesture], [Effect]),
-  ([Click on the preview], [The editor jumps to the place in the code that produced this text.]),
+  ([Click on the preview], [The editor goes where *you wrote* this text or placed this image, even if they go through a function. If there are several possible places, Typhiv asks you which one.]),
+  ([#touche[Alt] + click on the preview], [Goes into the function that lays out this text, to adjust it.]),
   ([#touche[Ctrl] + #touche[J]], [The reverse: the preview shows where your cursor is.]),
   ([#bouton[⇢ Preview] on], [The preview *follows your cursor* by itself. Off, you can look at another page while writing elsewhere.]),
   ([Long press on a page], [A *magnifier* enlarges the spot under the mouse.]),

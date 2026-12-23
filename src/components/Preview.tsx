@@ -177,7 +177,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const onClick = async (e: React.MouseEvent<HTMLImageElement>, index: number, pw: number, ph: number) => {
     if (loupe.swallow()) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const t = await api.previewClick(root, index + 1, ((e.clientX - r.left) / r.width) * pw, ((e.clientY - r.top) / r.height) * ph).catch(() => null);
+    const t = await api.previewClick(root, index + 1, ((e.clientX - r.left) / r.width) * pw, ((e.clientY - r.top) / r.height) * ph, e.altKey).catch(() => null);
     if (t) await followJump(root, t);
   };
 

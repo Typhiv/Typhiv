@@ -3054,4 +3054,6 @@ export const EN: Record<string, string> = {
   "Votre version est gardée dans « {f} ».": "Your version is kept in “{f}”.",
   "« {f} » : la version du dossier est affichée.": "“{f}”: the version in the folder is shown.",
   "« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».": "“{f}” had also changed outside Typhiv: your version is kept in “{g}”.",
+  "Quel endroit ouvrir ?": "Which place to open?",
+  "Ce passage vient de plusieurs endroits du projet.": "This passage comes from several places in the project.",
 };

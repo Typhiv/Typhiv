@@ -85,11 +85,23 @@ pub struct JumpTarget {
     pub page: usize,
     pub x: f64,
     pub y: f64,
+    /// Plusieurs endroits possibles (voir `click_back`) : l'interface demande lequel.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<JumpChoice>,
+}
+
+/// Un des endroits possibles, avec sa ligne de code pour le reconnaître.
+#[derive(Debug, Clone, Serialize)]
+pub struct JumpChoice {
+    pub file: String,
+    pub line: usize,
+    pub column: usize,
+    pub text: String,
 }
 
 impl JumpTarget {
     fn empty(kind: &'static str) -> Self {
-        Self { kind, file: None, line: 1, column: 1, url: None, page: 0, x: 0.0, y: 0.0 }
+        Self { kind, file: None, line: 1, column: 1, url: None, page: 0, x: 0.0, y: 0.0, choices: vec![] }
     }
 }
 
@@ -555,6 +567,40 @@ impl Engine {
                 Some(t)
             }
         }
+    }
+
+    /// Clic dans l'aperçu : l'endroit où l'utilisateur a écrit ce qu'il voit, plutôt que l'intérieur de la fonction qui le
+    /// dessine (voir `click_back`). Sans meilleure réponse, comme `jump_from_click`.
+    pub fn jump_to_written(&self, root: &str, page: usize, x: f64, y: f64) -> Option<JumpTarget> {
+        let s = self.session(root)?;
+        let click = Point::new(Abs::pt(x), Abs::pt(y));
+        let pos = PagedPosition { page: NonZeroUsize::new(page)?, point: click };
+        let drawn = match jump_from_click(&s.world, &s.doc, &pos) {
+            Some(Jump::File(file, offset)) => Some(crate::click_back::Place { file, offset }),
+            None => None,
+            Some(_) => return self.jump_from_click(root, page, x, y), // un lien
+        };
+        let places = crate::click_back::climb(&s.world, &s.doc.pages().get(page - 1)?.frame, click, drawn);
+        let mut choices: Vec<JumpChoice> = vec![];
+        for p in places {
+            let Ok(source) = typst::World::source(&s.world, p.file) else { continue };
+            let Some((l, c)) = source.lines().byte_to_line_column(p.offset) else { continue };
+            let file = file_label(p.file);
+            if choices.iter().any(|o| o.file == file && o.line == l + 1) {
+                continue;
+            }
+            let text = source.text().lines().nth(l).unwrap_or("").trim().chars().take(90).collect();
+            choices.push(JumpChoice { file, line: l + 1, column: c + 1, text });
+        }
+        let Some(first) = choices.first() else { return self.jump_from_click(root, page, x, y) };
+        let mut t = JumpTarget::empty("file");
+        t.file = Some(first.file.clone());
+        t.line = first.line;
+        t.column = first.column;
+        if choices.len() > 1 {
+            t.choices = choices;
+        }
+        Some(t)
     }
 
     /// Aide au survol : documentation d'une fonction, valeur d'une variable… (`(type, texte)`).
