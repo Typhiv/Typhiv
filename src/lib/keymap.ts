@@ -8,7 +8,7 @@ const mod = (s: string) => s.replace(/^Mod/, isMac ? "Cmd" : "Ctrl").replace("+M
 
 export type ActionId =
   | "palette" | "save" | "search" | "locate" | "sidebar" | "open" | "clone" | "newFile" | "closeTab" | "exportPdf" | "compile"
-  | "theme" | "settings" | "help" | "git" | "files" | "symbols" | "refs" | "comments" | "spell" | "snippets" | "outline" | "quickOpen" | "format" | "present" | "formatCode" | "bold" | "italic" | "definition" | "rename";
+  | "theme" | "settings" | "help" | "git" | "files" | "symbols" | "refs" | "comments" | "spell" | "snippets" | "outline" | "quickOpen" | "format" | "present" | "formatCode" | "bold" | "italic" | "definition" | "peek" | "rename";
 
 export interface ActionDef { id: ActionId; label: string; group: string; def: string }
 
@@ -29,6 +29,7 @@ export const ACTIONS: ActionDef[] = [
   { id: "bold", label: "Gras", group: "Éditeur", def: "Mod+B" },
   { id: "italic", label: "Italique", group: "Éditeur", def: "Mod+I" },
   { id: "definition", label: "Aller à l'origine (étiquette, fonction, fichier)", group: "Éditeur", def: "F12" },
+  { id: "peek", label: "Voir la définition ici, sans quitter la ligne", group: "Éditeur", def: "Alt+F12" },
   { id: "rename", label: "Renommer partout (étiquette ou fonction)", group: "Éditeur", def: "F2" },
   { id: "sidebar", label: "Afficher / masquer le panneau de gauche", group: "Affichage", def: "Mod+Alt+B" },
   { id: "search", label: "Recherche dans le projet", group: "Affichage", def: "Mod+Shift+F" },
@@ -74,7 +75,7 @@ export function findAction(c: string, o: Overrides): ActionDef | undefined {
 }
 
 /** Actions arrivées après coup : un snippet qui avait déjà ce raccourci le garde. */
-export const LATE_ACTIONS: ReadonlySet<ActionId> = new Set(["bold", "italic", "definition", "rename"]);
+export const LATE_ACTIONS: ReadonlySet<ActionId> = new Set(["bold", "italic", "definition", "peek", "rename"]);
 
 /** Pourquoi cette combinaison ne peut pas être attribuée (null = elle peut l'être). */
 export function checkCombo(c: string, o: Overrides, selfId: string, others: { id: string; shortcut: string; name: string }[] = []): string | null {

@@ -15,6 +15,7 @@ A *red dot* on a tab (and in the Files panel) marks a file that is not saved yet
   ([Parameter bubble], [While you write a function, a bubble shows all its possible parameters and highlights the one you are filling in.]),
   ([Hover help], [Hover over a Typst function: its documentation appears (can be turned off).]),
   ([#touche[F12] or #touche[Ctrl] + click], [Go to the origin: where a label, a function or a file is defined.]),
+  ([#touche[Alt] + #touche[F12]], [See that code *right below the line*, without leaving it; #touche[Esc] closes it.]),
   ([#touche[F2]], [Rename everywhere: a label or a function is renamed in the *whole project* at once.]),
   ([#touche[Ctrl] + #touche[B] / #touche[I]], [Bold / italic on the selection; press again to remove it.]),
   ([#touche[Ctrl] + #touche[Alt] + #touche[L]], [Tidy up the code (indentation, spaces).]),

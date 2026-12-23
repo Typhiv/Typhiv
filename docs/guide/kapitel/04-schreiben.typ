@@ -15,6 +15,7 @@ Ein *roter Punkt* an einem Tab (und im Bereich „Dateien“) zeigt eine noch ni
   ([Parameter-Hinweis], [Beim Schreiben einer Funktion zeigt eine Sprechblase alle möglichen Parameter und hebt den hervor, den Sie gerade ausfüllen.]),
   ([Hilfe beim Überfahren], [Fahren Sie über eine Typst-Funktion: Ihre Dokumentation erscheint (abschaltbar).]),
   ([#touche[F12] oder #touche[Strg] + Klick], [Zum Ursprung gehen: dorthin, wo ein Label, eine Funktion oder eine Datei definiert ist.]),
+  ([#touche[Alt] + #touche[F12]], [Diesen Code *direkt unter der Zeile* anzeigen, ohne sie zu verlassen; #touche[Esc] schließt ihn.]),
   ([#touche[F2]], [Überall umbenennen: Ein Label oder eine Funktion wird im *ganzen Projekt* auf einmal umbenannt.]),
   ([#touche[Strg] + #touche[B] / #touche[I]], [Fett / kursiv für die Auswahl; nochmals drücken entfernt es.]),
   ([#touche[Strg] + #touche[Alt] + #touche[L]], [Code aufräumen (Einrückungen, Leerzeichen).]),

@@ -412,6 +412,7 @@ export function CommandPalette() {
         { label: "Mode présentation (plein écran)", key: "present" as const, run: () => useStore.setState({ presenting: true }) },
         ...(readOnly ? [{ label: "Faire ma copie modifiable…", run: () => void copyToEdit(root) }] : [
           { label: "Mettre le code en forme", key: "formatCode" as const, run: () => void formatCurrent() },
+          ...(p.active && p.buffers[p.active] !== undefined ? [{ label: "Historique du fichier ouvert (comparer, reprendre un passage)", run: () => useStore.setState({ modal: { type: "file-history", root, path: p.active! } }) }] : []),
           { label: "Outils du projet (zip, polices, vérifier les fichiers…)", run: () => useStore.setState({ modal: { type: "tools", root } }) },
         ]),
         { label: "Ouverture rapide : fichier, titre, étiquette", key: "quickOpen" as const, run: () => useStore.setState({ quickOpen: true }) },

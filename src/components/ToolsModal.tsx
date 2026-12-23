@@ -95,12 +95,14 @@ export function ToolsModal({ root, onClose }: { root: string; onClose: () => voi
 
 function BackupsSection({ root }: { root: string }) {
   const [list, setList] = useState<Backup[] | null>(null);
+  const active = useStore((s) => { const p = s.projects[root]; return p?.active && p.buffers[p.active] !== undefined ? p.active : null; });
   const load = () => api.backupList(root).then(setList).catch(() => setList([]));
   useEffect(() => { void load(); }, [root]);
   const when = (t: number) => new Date(t * 1000).toLocaleString();
   return (
     <Section title="Sauvegardes" hint="Copies automatiques du projet, gardées sur cet ordinateur (les 20 dernières). Activez-les dans Réglages ; vous pouvez aussi en créer une à la main.">
-      <div className="mb-2"><Btn onClick={() => void backupNow(root).then(load)}>Sauvegarder maintenant</Btn></div>
+      <div className="mb-2"><Btn onClick={() => void backupNow(root).then(load)}>Sauvegarder maintenant</Btn>
+        {active && <Btn className="ml-2" onClick={() => useStore.setState({ modal: { type: "file-history", root, path: active } })} title="Compare ce fichier avec ses anciennes versions, et reprend un seul passage">Historique du fichier ouvert…</Btn>}</div>
       {list?.length === 0 && <div className="text-[12px] text-dim">Aucune sauvegarde pour l'instant.</div>}
       {list?.map((b) => (
         <div key={b.id} className="flex items-center gap-2 border-b border-line/60 py-1 text-[12px]">

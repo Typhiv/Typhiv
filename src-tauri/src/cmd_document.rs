@@ -139,6 +139,13 @@ pub async fn backup_now(state: S<'_>, root_path: String) -> Result<Option<typhiv
     blocking(move || typhive_core::backup::create(&dir, &root(&root_path))).await
 }
 
+/// Historique d'un fichier : son texte dans chaque sauvegarde où il est différent.
+#[tauri::command]
+pub async fn backup_versions(state: S<'_>, root_path: String, path: String) -> Result<Vec<typhive_core::backup::FileVersion>> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || typhive_core::backup::versions_of(&dir, &root(&root_path), &path)).await
+}
+
 #[tauri::command]
 pub async fn backup_list(state: S<'_>, root_path: String) -> Result<Vec<typhive_core::backup::Backup>> {
     let dir = state.store.dir().to_path_buf();

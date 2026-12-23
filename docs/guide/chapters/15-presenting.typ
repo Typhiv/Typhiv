@@ -57,7 +57,7 @@ On a second screen (or in a separate window), you see what the audience does not
 
 - *Timer* and *clock*; *Planned duration*: the remaining time is displayed and turns orange, then red; buttons to pause and reset it.
 - *Current* and *next slide*, and your position in plain words (slide 1 of 3, and how many clicks are left).
-- Your *notes*, in large: #bouton[A−] #bouton[A+] change their size, #bouton[✎ Edit] corrects them in place (the code is updated).
+- Your *notes*, in large: #bouton[A−] #bouton[A+] change their size, #bouton[✎ Edit] corrects them in place (the code is updated). No note yet? Click #bouton[＋ Add a note]: Typhiv puts it in the right place in the document, without changing anything on the slide. Whatever is not saved is offered to you *when you leave the presentation*.
 - Buttons for *all slides*, *black screen*, *white*, #bouton[←] #bouton[→].
 - The areas can be *resized* by dragging their edges; Typhiv remembers your layout.
 

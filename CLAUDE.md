@@ -156,6 +156,9 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
   note retouchée sur place (`noteAt` donné par `slides::note_place`, positions UTF-16 ; la fenêtre principale vérifie le passage puis écrit : `editNote`). Glisser le doigt : diapositive suivante / précédente (`swipeDir`).
   Export : `nom.pdfpc` à côté du PDF d'une présentation (`pdfpc_json`, écrit d'après la documentation, jamais essayé avec le vrai pdfpc) ; polycopié (`export_handout`, dernière étape de chaque diapositive, images SVG en mémoire).
   Gros boutons au doigt : `useTouch`. Encadré Typst : l'image a une marge (`sticker_pad`), sinon `$x_2$` était coupé.
+- Notes écrites depuis l'écran du présentateur (23.12.2026, demandé par l'utilisateur) : gardées en mémoire (`src/actions/notes.ts`, `useNoteDrafts`), question en quittant la présentation avec les annotations (`askKeepAnnotations`).
+  Note nouvelle : endroits proposés par `note_spot.rs` (`note_spots`), chacun ESSAYÉ en mémoire (`note_fits` : bonne diapositive, aucune page changée, `drawn`) avant d'écrire. Texte qui ne compile pas (« 50 $ ») : écrit en simple texte (`plainNote`).
+- « Voir la définition ici » (Alt+F12, `src/lib/peek.ts`) et historique d'un fichier (`FileHistory.tsx`, `file-history.ts` : versions Git + sauvegardes, `backup::versions_of`), demandés par l'utilisateur le 23.12.2026.
 - Schémas façon SmartArt (22.12.2026, demandé par l'utilisateur, à la place des « diapositives toutes faites » jugées « nulles ») : menu « / » → `SchemaPicker.tsx`
   (catégories, vignettes et aperçu compilés par `schema_preview`, rien d'écrit), texte → code par `src/lib/schemas.ts` (une ligne par élément, lignes décalées = organigramme),
   fonctions dans `crates/typhive-core/src/schemas.typ` (ajouté au projet par `schemas_helper`, jamais écrasé). Tailles en em (suivent le texte), schéma trop grand réduit (`_sch-ajuste`, 70 % de la hauteur) ;

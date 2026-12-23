@@ -109,6 +109,8 @@ export interface PackageFetch { spec: string; ok: boolean; cached: boolean; erro
 
 export interface GrammarMatch { offset: number; length: number; message: string; replacements: string[]; rule: string }
 
+/** Texte qu'avait un fichier dans une sauvegarde automatique (`time` en secondes). */
+export interface FileVersion { id: string; time: number; text: string }
 export interface Backup { id: string; time: number; bytes: number }
 
 export interface ReceivedInvitation { id: number; repo: string; html_url: string; clone_url: string; inviter: string; inviter_avatar: string; role: string; created_at: string }
@@ -330,6 +332,7 @@ export const api = {
   logTail: (lines: number) => c<string>("log_tail", { lines }),
   backupNow: (rootPath: string) => c<Backup | null>("backup_now", { rootPath }),
   backupList: (rootPath: string) => c<Backup[]>("backup_list", { rootPath }),
+  backupVersions: (rootPath: string, path: string) => c<FileVersion[]>("backup_versions", { rootPath, path }),
   backupRestore: (rootPath: string, id: string) => c<number>("backup_restore", { rootPath, id }),
   githubReceivedInvitations: () => c<ReceivedInvitation[]>("github_received_invitations"),
   /** Équipes (organisations GitHub) qui m'invitent et que je n'ai pas encore rejointes. */

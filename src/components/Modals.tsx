@@ -4,7 +4,9 @@ import { open as openDialog } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "../lib/clipboard";
 import { isMac } from "../lib/keymap";
-import { sideBySide, type Row } from "../lib/linediff";
+import { sideBySide } from "../lib/linediff";
+import { Inter, toItems } from "./DiffRows";
+import { FileHistoryModal } from "./FileHistory";
 import {
   afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, makeTemplate, templateSpaces, saveSettingsPatch, setIdentity, setPref, toastGitError,
 } from "../actions";
@@ -71,6 +73,7 @@ export function Modals() {
     case "identity": return <IdentityModal then={modal.then} />;
     case "compare": return <CompareModal root={modal.root} a={modal.a} b={modal.b} />;
     case "diff": return <DiffModal root={modal.root} path={modal.path} staged={modal.staged} />;
+    case "file-history": return <FileHistoryModal root={modal.root} path={modal.path} />;
     case "settings": return <SettingsModal onClose={close} />;
     case "paste-image": return <PasteImageModal m={modal} onClose={close} />;
     case "clean-comments": return <CleanCommentsModal root={modal.root} onClose={close} />;
@@ -465,40 +468,6 @@ function IdentityModal({ then }: { then?: () => void }) {
       </form>
     </Dialog>
   );
-}
-
-type Item = { kind: "row"; row: Row; i: number } | { kind: "fold"; id: number; rows: Row[]; i: number };
-
-/** Regroupe les lignes : les longues zones identiques sont repliées (3 lignes de contexte gardées autour de chaque changement). */
-function toItems(rows: Row[], open: Set<number>): { items: Item[]; marks: { at: number; kind: Row["kind"] }[] } {
-  const near = new Array<boolean>(rows.length).fill(false);
-  rows.forEach((r, k) => { if (r.kind !== "same") for (let d = -3; d <= 3; d++) if (rows[k + d]) near[k + d] = true; });
-  const items: Item[] = [];
-  const marks: { at: number; kind: Row["kind"] }[] = [];
-  let k = 0, foldId = 0;
-  while (k < rows.length) {
-    if (near[k] || rows[k]!.kind !== "same") {
-      if (rows[k]!.kind !== "same" && (k === 0 || rows[k - 1]!.kind === "same")) marks.push({ at: items.length, kind: rows[k]!.kind });
-      items.push({ kind: "row", row: rows[k]!, i: items.length }); k++;
-    } else {
-      let e = k; while (e < rows.length && !near[e]) e++;
-      const run = rows.slice(k, e);
-      const id = foldId++;
-      if (run.length < 4 || open.has(id)) run.forEach((r) => items.push({ kind: "row", row: r, i: items.length }));
-      else items.push({ kind: "fold", id, rows: run, i: items.length });
-      k = e;
-    }
-  }
-  return { items, marks };
-}
-
-/** Surligne, dans une ligne modifiée, la partie qui change (entre le début et la fin communs). */
-function Inter({ a, b, side }: { a: string; b: string; side: "l" | "r" }) {
-  let s = 0; while (s < a.length && s < b.length && a[s] === b[s]) s++;
-  let e = 0; while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-  const t = side === "l" ? a : b;
-  const mid = t.slice(s, t.length - e);
-  return <>{t.slice(0, s)}{mid && <span className={side === "l" ? "rounded-sm bg-bad/40" : "rounded-sm bg-ok/40"}>{mid}</span>}{t.slice(t.length - e)}</>;
 }
 
 function CompareModal({ root, a, b: b0 }: { root: string; a: string; b: string }) {

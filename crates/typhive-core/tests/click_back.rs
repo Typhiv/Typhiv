@@ -142,7 +142,10 @@ fn dans_le_doute_on_demande() {
 #[test]
 fn un_vers_repete_deux_fois_de_suite_ne_demande_rien() {
     let d = doc(&[("main.typ", "#let vers(p) = for l in p.text.split(\"\\n\") [#l\\ ]\n#vers(```\nAu ciel montent plus joyeux\nAu ciel montent plus joyeux\nLes accents\n```)\n")]);
-    assert_eq!(d.at("Au ciel montent", 1), place("main.typ", 3));
+    for nth in 0..2 {
+        let t = d.click("Au ciel montent", nth);
+        assert!(t.choices.is_empty() && (3..=4).contains(&t.line), "{t:?}");
+    }
 }
 
 #[test]

@@ -34,6 +34,7 @@ Voici les raccourcis de départ. Ils se changent tous dans *Réglages → Raccou
     ([Gras], k("Ctrl", "B")),
     ([Italique], k("Ctrl", "I")),
     ([Aller à la définition], k("F12")),
+    ([Voir la définition sur place], k("Alt", "F12")),
     ([Renommer partout], k("F2")),
     ([Mettre le code au propre], k("Ctrl", "Alt", "L")),
     ([Menu d'insertion], k("/")),

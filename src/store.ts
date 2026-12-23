@@ -105,6 +105,7 @@ export type Modal =
   | { type: "welcome-new"; tpl?: string; team?: string; sub?: string }
   | { type: "clone"; url?: string }
   | { type: "identity"; then?: () => void }
+  | { type: "file-history"; root: string; path: string }
   | { type: "diff"; root: string; path: string; staged: boolean }
   | { type: "compare"; root: string; a: string; b: string }
   | { type: "settings" }

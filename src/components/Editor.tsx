@@ -30,7 +30,8 @@ import { fnTip, labelAt, projectFns, wordAt, callParenAfter } from "../lib/fn-ho
 import { toggleMark } from "../lib/marks";
 import { passageAt } from "../lib/suggestions";
 import { lineErrors, setLineErrors } from "../lib/inline-error";
-import { api } from "../api";
+import { api, type JumpTarget } from "../api";
+import { definitionLines, peekExtension, setPeek } from "../lib/peek";
 import { signatureHelp, sigDom } from "../lib/signature-help";
 import { toast, useStore } from "../store";
 import type { Diag } from "../api";
@@ -140,7 +141,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         return true;
       },
     }),
-    lintGutter(), search({ top: true }),
+    lintGutter(), search({ top: true }), peekExtension,
     EditorView.lineWrapping, EditorState.tabSize.of(2), typstLanguage, typstHighlight,
     // Clic droit sur un passage sélectionné : menu « Demander à l'IA » (si l'assistant est activé).
     EditorView.domEventHandlers({
@@ -229,7 +230,12 @@ export function Editor({ root, path }: { root: string; path: string }) {
             const where = document.createElement("div");
             where.className = "cm-fn-where";
             where.textContent = t("Définie dans {file}, ligne {line} (Ctrl+clic pour y aller)", { file: tip.file, line: tip.line });
-            dom.appendChild(where);
+            const see = document.createElement("button");
+            see.type = "button";
+            see.className = "cm-fn-see";
+            see.textContent = t("Voir le code ici");
+            see.onclick = () => void showOrigin(root, current.current, view, pos);
+            dom.append(where, see);
           } else if (info) {
             const body = document.createElement(info[0] === "code" ? "pre" : "div");
             body.textContent = info[1].length > 900 ? info[1].slice(0, 900) + " …" : info[1];
@@ -245,7 +251,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
         if (pos === null) return false;
         e.preventDefault();
-        void goToOrigin(root, current.current, view.state, pos);
+        void findOrigin(root, current.current, view.state, pos).then((to) => { if (to) void followJump(root, to); });
         return true;
       },
       paste(e) {
@@ -369,8 +375,12 @@ export function Editor({ root, path }: { root: string; path: string }) {
         void renameAt(root, l.text, head - l.from);
       },
       definition() {
-        void goToOrigin(root, current.current, v.state, v.state.selection.main.head).then((found) => { if (!found) toast("info", "Rien à ouvrir ici : placez le curseur sur une étiquette (@fig), une fonction ou un nom de fichier."); });
+        void findOrigin(root, current.current, v.state, v.state.selection.main.head).then((to) => {
+          if (to) void followJump(root, to);
+          else toast("info", "Rien à ouvrir ici : placez le curseur sur une étiquette (@fig), une fonction ou un nom de fichier.");
+        });
       },
+      peek() { void showOrigin(root, current.current, v, v.state.selection.main.head); },
       linePrefix: edit((prefix: string) => {
         const { from, to } = v.state.selection.main;
         const first = v.state.doc.lineAt(from).number;
@@ -522,18 +532,18 @@ async function autocorrect(v: EditorView, faults: Fault[]) {
 }
 
 /**
- * Ouvre l'endroit où est écrit ce qui se trouve à `pos` : définition trouvée par Typst ; sinon (document qui ne compile pas)
- * fonction du projet de ce nom (#let), puis étiquette ou source citée. Renvoie `false` si rien n'est trouvé.
+ * Cherche l'endroit où est écrit ce qui se trouve à `pos` : définition trouvée par Typst ; sinon (document qui ne compile pas)
+ * fonction du projet de ce nom (#let), puis étiquette ou source citée. Renvoie `null` si rien n'est trouvé.
  */
-async function goToOrigin(root: string, file: string, state: EditorState, pos: number): Promise<boolean> {
+async function findOrigin(root: string, file: string, state: EditorState, pos: number): Promise<JumpTarget | null> {
   const l = state.doc.lineAt(pos);
   const col = pos - l.from;
-  const at = (f: string, line: number, column = 1) => { void followJump(root, { kind: "file", file: f, line, column, url: null, page: 0, x: 0, y: 0 }); return true; };
+  const at = (f: string, line: number, column = 1): JumpTarget => ({ kind: "file", file: f, line, column, url: null, page: 0, x: 0, y: 0 });
   // Curseur juste après le nom (« @fig| ») : Typst regarde ce qui suit, on demande alors aussi la lettre d'avant.
   for (const c of [col, col - 1]) {
     if (c < 0) continue;
     const t = await api.definitionAt(root, file, l.number, c + 1).catch(() => null);
-    if (t) { void followJump(root, t); return true; }
+    if (t) return t;
   }
   const label = labelAt(l.text, col);
   if (label) {
@@ -545,7 +555,20 @@ async function goToOrigin(root: string, file: string, state: EditorState, pos: n
   }
   const word = wordAt(l.text, col);
   const fn = word ? (await projectFns(root, () => unsavedOf(root))).find((x) => x.name === word) : undefined;
-  return fn ? at(fn.file, fn.line) : false;
+  return fn ? at(fn.file, fn.line) : null;
+}
+
+/** Alt+F12 : montre sous la ligne le code de ce qui est à `pos` (fonction, étiquette, fichier), sans bouger le curseur. */
+async function showOrigin(root: string, file: string, v: EditorView, pos: number) {
+  const to = await findOrigin(root, file, v.state, pos);
+  if (!to?.file || !/\.(typ|bib|ya?ml|csv|json|txt|md)$/i.test(to.file)) {
+    toast("info", "Rien à montrer ici : placez le curseur sur une fonction de votre projet ou une étiquette (@fig). Pour une fonction de Typst, survolez son nom.");
+    return;
+  }
+  const p = useStore.getState().projects[root];
+  const text = to.file === file ? v.state.doc.toString() : p?.buffers[to.file] ?? (await api.readText(root, to.file).then(toLf).catch(() => null));
+  if (text === null || pos > v.state.doc.length || !v.dom.isConnected) return;
+  v.dispatch({ effects: setPeek.of({ at: pos, file: to.file, line: to.line, ...definitionLines(text, to.line), open: () => void followJump(root, to) }) });
 }
 
 /** Textes modifiés mais pas encore enregistrés (pour lire les fonctions du projet à jour). */

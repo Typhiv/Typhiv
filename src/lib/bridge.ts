@@ -31,6 +31,8 @@ export interface EditorHandle {
   mark(mark: import("./marks").Mark): void;
   /** F12 : ouvre l'endroit où est écrit ce qui est sous le curseur. */
   definition(): void;
+  /** Alt+F12 : montre ce code sous la ligne, sans quitter l'endroit. */
+  peek(): void;
   /** F2 : renommer partout ce qui est sous le curseur. */
   rename(): void;
   /** Met un préfixe au début des lignes sélectionnées (`= `, `- `…) ; un second clic l'enlève. */

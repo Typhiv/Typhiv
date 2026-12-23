@@ -140,7 +140,7 @@ pub fn run() {
             // outils d'écriture : orthographe, grammaire, bibliographie, commentaires, vérifications, sauvegardes
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,
             cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::suggestions_list, cmd_document::suggestion_save, cmd_document::suggestion_delete, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,
-            cmd_document::backup_now, cmd_document::backup_list, cmd_document::backup_restore,
+            cmd_document::backup_now, cmd_document::backup_list, cmd_document::backup_versions, cmd_document::backup_restore,
             // Git
             cmd_git::git_status, cmd_git::git_init, cmd_git::git_stage, cmd_git::git_stage_all, cmd_git::git_repair_push, cmd_git::git_unstage, cmd_git::git_discard, cmd_git::git_commit, cmd_git::git_log, cmd_git::git_diff,
             cmd_git::git_create_tag, cmd_git::git_delete_tag, cmd_git::git_share_tag, cmd_git::git_restore_version, cmd_git::git_file_at, cmd_git::git_changed_between,

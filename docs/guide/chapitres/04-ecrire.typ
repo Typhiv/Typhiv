@@ -15,6 +15,7 @@ Un *point rouge* sur un onglet (et dans le panneau Fichiers) signale un fichier 
   ([Bulle des paramètres], [En écrivant une fonction, une bulle montre tous ses paramètres possibles et met en valeur celui que vous remplissez.]),
   ([Aide au survol], [Survolez une fonction de Typst : sa documentation s'affiche (réglable).]),
   ([#touche[F12] ou #touche[Ctrl] + clic], [Aller à l'origine : là où une étiquette, une fonction ou un fichier est défini.]),
+  ([#touche[Alt] + #touche[F12]], [Voir ce code *juste sous la ligne*, sans la quitter ; #touche[Échap] le ferme.]),
   ([#touche[F2]], [Renommer partout : une étiquette ou une fonction est renommée dans *tout le projet* d'un coup.]),
   ([#touche[Ctrl] + #touche[B] / #touche[I]], [Gras / italique sur la sélection ; un second appui l'enlève.]),
   ([#touche[Ctrl] + #touche[Alt] + #touche[L]], [Mettre le code au propre (indentation, espaces).]),

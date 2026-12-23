@@ -101,6 +101,39 @@ pub fn list(data: &Path, root: &Path) -> Vec<Backup> {
     v
 }
 
+/// Texte d'un fichier dans une sauvegarde.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FileVersion {
+    pub id: String,
+    pub time: u64,
+    pub text: String,
+}
+
+/// Textes différents qu'a eus ce fichier, d'après les sauvegardes, le plus récent d'abord. Chacun porte la date de la
+/// première sauvegarde où il apparaît. Une archive illisible, ou un fichier qui n'est pas du texte, est ignoré.
+pub fn versions_of(data: &Path, root: &Path, path: &str) -> Result<Vec<FileVersion>> {
+    use std::io::Read;
+    const MOST: u64 = 4 * 1024 * 1024;
+    let dir = project_dir(data, root);
+    let path = path.replace('\\', "/");
+    let mut out: Vec<FileVersion> = vec![];
+    for b in list(data, root) {
+        let read = || -> Option<String> {
+            let mut zip = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(dir.join(&b.id)).ok()?)).ok()?;
+            let entry = zip.by_name(&path).ok().filter(|e| e.size() <= MOST)?;
+            let mut text = String::new();
+            entry.take(MOST).read_to_string(&mut text).ok()?;
+            Some(text)
+        };
+        let Some(text) = read() else { continue };
+        match out.last_mut() {
+            Some(last) if last.text == text => (last.id, last.time) = (b.id, b.time),
+            _ => out.push(FileVersion { id: b.id, time: b.time, text }),
+        }
+    }
+    Ok(out)
+}
+
 /// Garde les `KEEP` plus récentes, dans la limite de place `MAX_TOTAL_BYTES` (les deux dernières restent toujours).
 fn prune(data: &Path, root: &Path) {
     prune_with(data, root, KEEP, MAX_TOTAL_BYTES);

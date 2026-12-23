@@ -44,3 +44,28 @@ fn restaurer_la_plus_ancienne_quand_la_liste_est_pleine() {
     restore(data.path(), r, &after[0].id).unwrap();
     assert_eq!(std::fs::read_to_string(r.join("main.typ")).unwrap(), "travail du jour");
 }
+
+/// Historique d'un fichier : une ligne par texte différent, à la date où ce texte est apparu, sans rien écrire dans le projet.
+#[test]
+fn versions_d_un_fichier_dans_les_sauvegardes() {
+    let (data, dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (data, root) = (data.path(), dir.path());
+    let put = |name: &str, text: &str| {
+        std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
+        std::fs::write(root.join(name), text).unwrap();
+        create(data, root).unwrap().expect("sauvegarde faite");
+    };
+    put("main.typ", "= Un");
+    put("parties/a.typ", "Été 😀");
+    put("main.typ", "= Deux");
+    put("autre.typ", "x");
+    let of = |p: &str| versions_of(data, root, p).unwrap().into_iter().map(|v| v.text).collect::<Vec<_>>();
+    assert_eq!(of("main.typ"), ["= Deux", "= Un"]);
+    assert_eq!(of("parties/a.typ"), ["Été 😀"]);
+    assert_eq!(of("parties\\a.typ"), ["Été 😀"]);
+    assert!(of("jamais.typ").is_empty());
+    let all = list(data, root);
+    assert_eq!(versions_of(data, root, "main.typ").unwrap()[0].id, all[1].id, "le texte est apparu avec la troisième sauvegarde");
+    std::fs::write(data.join("backups").read_dir().unwrap().next().unwrap().unwrap().path().join("99-s000-abcd.zip"), b"abime").unwrap();
+    assert_eq!(of("main.typ"), ["= Deux", "= Un"], "une archive illisible est ignorée");
+}

@@ -30,6 +30,7 @@ export function runAction(id: ActionId) {
     case "locate": if (root) void locateInPreview(root); return;
     case "bold": case "italic": if (root) editors[root]?.mark(id); return;
     case "definition": if (root) editors[root]?.definition(); return;
+    case "peek": if (root) editors[root]?.peek(); return;
     case "rename": if (root) editors[root]?.rename(); return;
     case "sidebar": return useStore.setState({ sidebarOpen: !st.sidebarOpen });
     case "open": return void pickAndOpenProject();

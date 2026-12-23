@@ -56,7 +56,7 @@ Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public
 
 - *Chrono* et *heure* ; *Durée prévue* : le temps restant s'affiche (« reste 0:50 ») et vire à l'orange puis au rouge ; #bouton[Pause], #bouton[Remettre à zéro].
 - *Diapositive actuelle* et *suivante*, la position en clair (« Diapositive 1 sur 3 · Encore 4 clics avant la fin »).
-- Vos *notes*, en grand : #bouton[A−] #bouton[A+] changent leur taille, #bouton[✎ Modifier] les corrige sur place (le code est mis à jour).
+- Vos *notes*, en grand : #bouton[A−] #bouton[A+] changent leur taille, #bouton[✎ Modifier] les corrige sur place (le code est mis à jour). Pas encore de note ? Cliquez sur #bouton[＋ Ajouter une note] : Typhiv la range au bon endroit du document, sans rien changer à la diapositive. Ce qui n'est pas enregistré vous est proposé *quand vous quittez la présentation*.
 - Boutons *Toutes les diapositives*, *Écran noir*, *Blanc*, #bouton[←] #bouton[→].
 - Les zones se *redimensionnent* en tirant leurs bords ; Typhiv retient votre disposition.
 

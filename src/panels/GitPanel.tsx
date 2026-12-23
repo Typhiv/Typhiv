@@ -266,6 +266,10 @@ function History({ project, showAuto, setShowAuto, open, setOpen, readOnly = fal
         <section>
           <div className="mb-1 flex items-center text-[11px] text-dim">
             <span className="flex-1">Historique</span>
+            {project.active && project.buffers[project.active] !== undefined && (
+              <button className="mr-2 text-acc hover:underline" data-testid="file-history-open" title={t("Toutes les anciennes versions de {file}, pour comparer et reprendre un passage", { file: project.active })}
+                onClick={() => useStore.setState({ modal: { type: "file-history", root, path: project.active! } })}>🕘 Fichier ouvert</button>
+            )}
             {project.log.some((c, i) => i > 0 && c.subject === AUTO_VERSION_SUBJECT && !c.tags.length) && (
               <button className="hover:text-fg" aria-expanded={showAuto} onClick={() => setShowAuto(!showAuto)}>
                 {showAuto ? "▾ Replier les versions automatiques" : "▸ Afficher les versions automatiques"}

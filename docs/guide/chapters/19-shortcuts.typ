@@ -35,6 +35,7 @@ Here are the initial shortcuts. They can all be changed in *Settings → Shortcu
     ([Bold], k("Ctrl", "B")),
     ([Italic], k("Ctrl", "I")),
     ([Go to definition], k("F12")),
+    ([See the definition in place], k("Alt", "F12")),
     ([Rename everywhere], k("F2")),
     ([Tidy up the code], k("Ctrl", "Alt", "L")),
     ([Insertion menu], k("/")),

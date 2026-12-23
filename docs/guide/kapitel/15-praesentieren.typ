@@ -57,7 +57,7 @@ Auf einem zweiten Bildschirm (oder in einem eigenen Fenster) sehen Sie, was das 
 
 - *Stoppuhr* und *Uhrzeit*; *Geplante Dauer*: Die verbleibende Zeit wird angezeigt und wird orange, dann rot; Schaltflächen zum Anhalten und Zurücksetzen.
 - *Aktuelle* und *nächste Folie* und Ihre Position in klaren Worten (Folie 1 von 3 und wie viele Klicks noch bleiben).
-- Ihre *Notizen* in groß: #bouton[A−] #bouton[A+] ändern die Größe, #bouton[✎ Bearbeiten] korrigiert sie an Ort und Stelle (der Code wird angepasst).
+- Ihre *Notizen* in groß: #bouton[A−] #bouton[A+] ändern die Größe, #bouton[✎ Bearbeiten] korrigiert sie an Ort und Stelle (der Code wird angepasst). Noch keine Notiz? Klicken Sie auf #bouton[＋ Notiz hinzufügen]: Typhiv legt sie an der richtigen Stelle im Dokument ab, ohne die Folie zu verändern. Was nicht gespeichert ist, wird Ihnen angeboten, *wenn Sie die Präsentation beenden*.
 - Schaltflächen für *alle Folien*, *schwarzen* und *weißen Bildschirm*, #bouton[←] #bouton[→].
 - Die Bereiche lassen sich durch Ziehen an ihren Rändern *vergrößern und verkleinern*; Typhiv merkt sich Ihre Anordnung.
 
