@@ -73,7 +73,7 @@ export function watchSecondWindows() {
     if (!used) return;
     if (s.panes !== before.panes) closeOrphans(s.panes);
     for (const [root, p] of Object.entries(s.projects)) {
-      const key = p.compile.pages.map((g) => `${g.hash}:${g.group ?? ""}:${g.notes ?? ""}:${g.noteAt ? JSON.stringify(g.noteAt) : ""}`).join("\n");
+      const key = p.compile.pages.map((g) => `${g.hash}:${g.group ?? ""}:${g.notes ?? ""}:${g.noteAt ? JSON.stringify(g.noteAt) : ""}:${g.videos?.length ?? 0}`).join("\n");
       if (last.get(root) === key) continue;
       last.set(root, key);
       announcePages(root);

@@ -33,6 +33,13 @@ pub struct CompileRequest {
     pub overlay: HashMap<String, String>,
 }
 
+pub struct SvgPage {
+    pub width: f64,
+    pub height: f64,
+    pub mark: crate::slides::PageMark,
+    pub svg: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct PageOut {
     pub index: usize,
@@ -429,6 +436,26 @@ impl Engine {
         }
         std::fs::write(dest, &bytes)?;
         Ok(bytes.len() as u64)
+    }
+
+    /// Chaque page en SVG, avec ses étapes et ses vidéos (export « Présentation web »).
+    pub fn pages_svg(&self, req: &CompileRequest) -> Result<Vec<SvgPage>> {
+        let _turn = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
+        let _turn = _turn.lock().unwrap_or_else(|e| e.into_inner());
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
+            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errs| {
+                let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
+                Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
+            })?;
+            let marks = crate::slides::page_marks(&doc);
+            Ok(doc.pages().iter().zip(marks).map(|(p, mark)| SvgPage {
+                width: p.frame.width().to_pt(), height: p.frame.height().to_pt(), mark, svg: typst_svg::svg(p, &SvgOptions::default()),
+            }).collect())
+        }))
+        .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))));
+        comemo::evict(3);
+        r
     }
 
     fn export_pages_now(&self, req: &CompileRequest, dest: &Path, format: &str, ppi: u32) -> Result<Vec<String>> {

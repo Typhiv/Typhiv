@@ -13,7 +13,15 @@ export const EV = {
   laser: "typhiv-laser", screen: "typhiv-screen",
   /** Note retouchée dans l'écran du présentateur (→ principale), et la réponse (→ présentateur). */
   noteEdit: "typhiv-note-edit", noteDone: "typhiv-note-done",
+  /** Vidéos de la diapositive montrée (principale → présentateur) et commandes (présentateur → principale). */
+  videos: "typhiv-videos", videoOp: "typhiv-video-op",
 } as const;
+/** Lecteur d'une vidéo, vu de l'écran du présentateur (temps en secondes). `ready` : elle peut être lancée. */
+export interface PlayerState { key: string; name: string; ready: boolean; paused: boolean; muted: boolean; t: number; d: number }
+export interface VideosMsg { root: string; videos: PlayerState[] }
+export type PlayerOp = "toggle" | "mute" | "restart";
+/** `key` absent : la première vidéo de la diapositive. */
+export interface VideoOpMsg { root: string; key?: string; op: PlayerOp }
 export interface NoteEditMsg { root: string; place: NotePlace; text: string }
 export interface NoteDoneMsg { root: string; ok: boolean; error?: string }
 import type { NotePlace } from "../api";

@@ -28,7 +28,7 @@
       "dangerousDisableAssetCspModification": [
         "style-src"
       ],
-      "csp": "default-src 'self'; img-src 'self' data: blob: https://avatars.githubusercontent.com https://*.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; frame-src blob: data:; object-src blob: data:"
+      "csp": "default-src 'self'; img-src 'self' data: blob: https://avatars.githubusercontent.com https://*.githubusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src typhiv-video: http://typhiv-video.localhost; connect-src 'self' ipc: http://ipc.localhost; frame-src blob: data: https://www.youtube-nocookie.com https://player.vimeo.com; object-src blob: data:"
     }
   },
   "bundle": {

@@ -29,6 +29,7 @@ import { ToolsModal } from "./ToolsModal";
 import { MathBuilder, TableBuilder } from "./Builders";
 import { SchemaPicker } from "./SchemaPicker";
 import { ReadyModal } from "./ReadyModal";
+import { VideoPicker } from "./VideoPicker";
 import { SuggestModal } from "./Suggestions";
 import { GitManageModal } from "./GitManage";
 import { Dialog, closeModal } from "./Dialog";
@@ -83,6 +84,7 @@ export function Modals() {
     case "tools": return <ToolsModal root={modal.root} onClose={close} />;
     case "table-builder": return <TableBuilder root={modal.root} initial={modal.rows} />;
     case "schema-picker": return <SchemaPicker root={modal.root} />;
+    case "video-picker": return <VideoPicker root={modal.root} />;
     case "math-builder": return <MathBuilder root={modal.root} />;
     case "ready": return <ReadyModal root={modal.root} onClose={close} />;
     case "tag": return <TagModal root={modal.root} commit={modal.commit} />;

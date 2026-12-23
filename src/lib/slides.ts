@@ -53,7 +53,7 @@ export function notesAt(pages: { notes?: string | null }[], slides: Slide[], i: 
 }
 
 /** Actions des touches pendant la présentation (les deux fenêtres). */
-export type PresentKey = "next" | "prev" | "first" | "last" | "black" | "white" | "laser" | "grid" | "pen" | "quit";
+export type PresentKey = "next" | "prev" | "first" | "last" | "black" | "white" | "laser" | "grid" | "pen" | "play" | "mute" | "quit";
 export function presentKey(key: string): PresentKey | null {
   if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(key)) return "next";
   if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(key)) return "prev";
@@ -64,6 +64,8 @@ export function presentKey(key: string): PresentKey | null {
   if (key === "l" || key === "L") return "laser";
   if (key === "g" || key === "G") return "grid";
   if (key === "d" || key === "D") return "pen";
+  if (key === "k" || key === "K") return "play"; // comme sur YouTube (l'espace avance)
+  if (key === "m" || key === "M") return "mute";
   if (key === "Escape") return "quit";
   return null;
 }

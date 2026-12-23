@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { detectLang, startI18n, t, type UiLang } from "../i18n";
 import { emptyLayer, onPage, type Layer, type Pt } from "../lib/annotations";
-import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type NoteDoneMsg, type NoteEditMsg, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type WindowKind, sizeWatcher } from "../lib/second-window";
+import { clock, elapsed, EV, pause, type LaserMsg, type LayerOp, type NoteDoneMsg, type NoteEditMsg, type PageInfo, type PagesMsg, type PresentMsg, type Screen, type Timer, type PlayerOp, type PlayerState, type VideoOpMsg, type VideosMsg, type WindowKind, sizeWatcher } from "../lib/second-window";
 import { bracketsOk, noteAtPage, notesAt, positionText, presentKey, slidesOf, timeState } from "../lib/slides";
 import { clampSplit, readSplit, saveSplit, swipeDir, type Split } from "../lib/presenter-layout";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
@@ -111,6 +111,7 @@ export function Presenter({ root }: { root: string }) {
   const [planned, setPlanned] = useState(readPlanned);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
+  const [videos, setVideos] = useState<PlayerState[]>([]);
   const area = useRef<HTMLDivElement>(null);
   const topRow = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -126,7 +127,8 @@ export function Presenter({ root }: { root: string }) {
       if (e.payload.root !== root) return;
       if (e.payload.ok) { setNoteDraft(null); setNoteMsg(null); } else setNoteMsg(e.payload.error ?? t("La note n'a pas été changée."));
     });
-    return () => { for (const o of [off, off2, off3]) void o.then((f) => f()).catch(() => {}); };
+    const off4 = listen<VideosMsg>(EV.videos, (e) => { if (e.payload.root === root) setVideos(e.payload.videos); });
+    return () => { for (const o of [off, off2, off3, off4]) void o.then((f) => f()).catch(() => {}); };
   }, [root]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, []);
   useEffect(() => { try { localStorage.setItem(NOTES_SIZE, String(size)); } catch { /* stockage indisponible */ } }, [size]);
@@ -139,6 +141,7 @@ export function Presenter({ root }: { root: string }) {
   const go = (k: number) => void emit(EV.go, { root, i: Math.max(0, Math.min(k, n - 1)) }).catch(() => {});
   const setScreen = (s: Screen) => void emit(EV.screen, { root, screen: screen === s ? "page" : s }).catch(() => {});
   const op = (o: LayerOp) => void emit(EV.layerOp, { root, op: o }).catch(() => {});
+  const videoOp = (op: PlayerOp, key?: string) => void emit(EV.videoOp, { root, op, ...(key ? { key } : {}) } satisfies VideoOpMsg).catch(() => {});
   const sendLaser = (at: Pt | null) => { setLaser(at); void emit(EV.laser, { root, at: at ? { page: i + 1, x: at[0], y: at[1] } : null } satisfies LaserMsg).catch(() => {}); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -146,7 +149,7 @@ export function Presenter({ root }: { root: string }) {
       if (grid) return; // la grille a ses propres touches
       if (writing()) return; // fenêtre d’écriture d’une annotation ouverte
       const a = presentKey(e.key);
-      if (!a) return;
+      if (!a || ((a === "play" || a === "mute") && (e.repeat || e.ctrlKey || e.metaKey))) return;
       e.preventDefault();
       if (a === "next") go(i + 1);
       else if (a === "prev") go(i - 1);
@@ -157,6 +160,8 @@ export function Presenter({ root }: { root: string }) {
       else if (a === "grid") setGrid(true);
       else if (a === "laser") setTool((x) => (x === "laser" ? null : "laser"));
       else if (a === "pen") setTool((x) => (x === "stylo" ? null : "stylo"));
+      else if (a === "play") videoOp("toggle");
+      else if (a === "mute") videoOp("mute");
       else if (a === "quit") setTool(null);
     };
     window.addEventListener("keydown", k);
@@ -220,6 +225,7 @@ export function Presenter({ root }: { root: string }) {
         : !st ? <p className="grid flex-1 place-items-center text-neutral-400">Lancez la présentation (F5) dans la fenêtre principale.</p>
         : (
           <>
+            {videos.map((v) => <VideoBar key={v.key} v={v} run={(op) => videoOp(op, v.key)} />)}
             <div ref={area} className="flex min-h-0 flex-1 flex-col">
             <div ref={topRow} className="flex min-h-0" style={{ flex: `${split.top} 1 0` }}>
               <div className="flex min-w-0 flex-col" style={{ flex: `${split.cur} 1 0` }}>
@@ -295,6 +301,20 @@ export function Presenter({ root }: { root: string }) {
           </>
         )}
       {grid && pages && <SlideGrid root={root} pages={pages} slides={slides} current={i} onPick={(k) => { go(k); setGrid(false); }} onClose={() => setGrid(false)} />}
+    </div>
+  );
+}
+
+/** Vidéo de la diapositive, commandée d'ici ; l'image et le son restent dans la présentation. */
+export function VideoBar({ v, run }: { v: PlayerState; run: (op: PlayerOp) => void }) {
+  const b = "min-h-10 rounded bg-neutral-700 px-3 py-1.5 text-[15px] hover:bg-neutral-600 disabled:opacity-40";
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-neutral-900 px-3 py-2" data-testid="presenter-video" data-paused={v.paused} data-muted={v.muted}>
+      <button className={b} disabled={!v.ready} onClick={() => run("toggle")} title={t("Lancer ou arrêter la vidéo (K)")} data-testid="presenter-video-toggle">{v.paused ? t("▶ Lancer la vidéo") : t("⏸ Arrêter la vidéo")}</button>
+      <button className={b} disabled={!v.ready} onClick={() => run("mute")} title={t("Couper ou remettre le son (M)")} data-testid="presenter-video-mute">{v.muted ? t("🔇 Remettre le son") : t("🔊 Couper le son")}</button>
+      <button className={b} disabled={!v.ready} onClick={() => run("restart")} title={t("Recommencer la vidéo depuis le début")} aria-label={t("Recommencer la vidéo depuis le début")}>↺</button>
+      <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-400" data-no-i18n>{v.name}</span>
+      {v.d > 0 && <span className="tabular-nums" data-testid="presenter-video-time">{clock(v.t * 1000)} / {clock(v.d * 1000)} · {t("reste {d}", { d: clock(Math.max(0, v.d - v.t) * 1000) })}</span>}
     </div>
   );
 }

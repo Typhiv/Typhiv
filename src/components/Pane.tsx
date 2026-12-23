@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, toggleTemplateFlag, updateTemplate, exportDoc, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
+  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, toggleTemplateFlag, updateTemplate, exportDoc, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
   setCompileMode, setPref, setView,
 } from "../actions";
 import { currentLang, t } from "../i18n";
@@ -120,6 +120,8 @@ export function Pane({ index, root }: { index: number; root: string }) {
                     onClick={() => { setPdfMenu(false); void exportDoc(root, "handout", "ask"); }}>Polycopié des diapositives (PDF)…</button>
                   <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Trois diapositives par feuille A4, avec les notes du présentateur à côté"
                     onClick={() => { setPdfMenu(false); void exportDoc(root, "handout-notes", "ask"); }}>Polycopié avec les notes (PDF)…</button>
+                  <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" data-testid="export-web" title="Un dossier à ouvrir par double-clic dans un navigateur, sans internet ni installation, avec les vidéos (clé USB, autre ordinateur)"
+                    onClick={() => { setPdfMenu(false); void exportWeb(root); }}>Présentation web (dossier)…</button>
                 </>}
               </div>
             )}

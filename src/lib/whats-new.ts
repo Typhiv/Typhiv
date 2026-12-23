@@ -6,6 +6,12 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.6.0", items: [
+    "Vidéos dans la présentation : tapez « / » puis « Vidéo », choisissez un fichier MP4 ou WebM (même hors du projet) ou collez un lien YouTube ou Vimeo. Elle se lance dans la diapositive (F5), avec K ou un clic.",
+    "Écran du présentateur : lancez ou arrêtez la vidéo, coupez le son et voyez le temps qui reste.",
+    "Vidéo hors du projet : Typhiv demande une fois votre accord avant de la lire. « ✓ Prêt ? » signale celles que vos collègues n'auront pas et les copie dans le projet en un clic.",
+    "Export « Présentation web » : un dossier avec les diapositives et les vidéos, à ouvrir par double-clic dans un navigateur, sans internet ni installation.",
+  ] },
   { version: "0.5.6", items: [
     "Tableaux (« /tableau ») : cases plus grandes, couleur d'une case, d'une ligne ou d'une colonne, choix des bordures, et le tableau dessiné en direct.",
     "Formules (« /formule ») : la formule se dessine pendant que vous l'écrivez, et une erreur est expliquée tout de suite.",

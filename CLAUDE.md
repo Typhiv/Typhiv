@@ -160,6 +160,12 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
   (catégories, vignettes et aperçu compilés par `schema_preview`, rien d'écrit), texte → code par `src/lib/schemas.ts` (une ligne par élément, lignes décalées = organigramme),
   fonctions dans `crates/typhive-core/src/schemas.typ` (ajouté au projet par `schemas_helper`, jamais écrasé). Tailles en em (suivent le texte), schéma trop grand réduit (`_sch-ajuste`, 70 % de la hauteur) ;
   chaque cas de `schemas.cases.json` est compilé, et doit laisser les marges vierges à 24 pt (`tests/builders.rs`, vérifié sur l'image).
+- Vidéos (`#video("…")`, 23.12.2026, demandé par l'utilisateur) : `video.typ` ajouté au projet par le menu « / » (anciens projets compris) ; `video.rs` contrôle les fichiers (vrai MP4 / WebM, réseau refusé, liens suivis,
+  accord par projet gardé dans `videos.json` des réglages, jamais dans le projet) ; lecture par l'adresse interne `typhiv-video` (morceaux de 2 Mo, `cmd_video::serve`). Rien ne démarre tout seul (`automatique: false`) : K, M, clic ou
+  écran du présentateur (`src/lib/players.ts`, `EV.videoOp`). YouTube / Vimeo : accord par projet (`typhiv-videos-sites`), page du site chargée seulement au lancement, commandée par messages (`siteOrder`, `siteNews`).
+  Essayé en vrai sous Windows : 90 Mo, YouTube depuis l'application. Jamais essayés : Vimeo, Mac, Linux, téléchargement OneDrive, deux vrais écrans.
+  Un lien direct https vers un .mp4 s'ouvre dans le navigateur : ne pas élargir la CSP sans l'accord de l'utilisateur.
+- Export « Présentation web » (`web_export.rs`, `web_export.html`) : dossier autonome, jamais écrit dans un dossier existant, sans les notes ; YouTube refuse une page ouverte par double-clic : image et bouton.
 - Supprimer un projet entier (accueil, « Supprimer le dossier… » / 🗑, demandé par l'utilisateur) : nom du dossier à recopier (`typed` d'`askConfirm`), dossier entier à la corbeille
   (`recycle::delete_project`), jamais d'effacement définitif ; refusé pour un disque, le dossier personnel, Bureau, Documents… et un dossier sans `.typ` (`project_folder`). Essayé par les tests seulement, pas avec la vraie corbeille.
 - « Compilation… » n'apparaît qu'après 600 ms (`src/lib/calm-busy.ts`) et sa place est fixe : avant, il clignotait à chaque frappe et faisait bouger « − 100 % + ».

@@ -3,7 +3,7 @@ import { VIDEO_URL } from "../lib/guide";
 import { shortcutOf, type ActionId } from "../lib/keymap";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import type { GitStatus } from "../api";
@@ -424,6 +424,7 @@ export function CommandPalette() {
         { label: "Exporter en images SVG…", run: () => void exportDoc(root, "svg", "ask") },
         { label: "Exporter le polycopié des diapositives (PDF)…", run: () => void exportDoc(root, "handout", "ask") },
         { label: "Exporter le polycopié avec les notes (PDF)…", run: () => void exportDoc(root, "handout-notes", "ask") },
+        { label: "Exporter en présentation web (dossier avec les vidéos)…", run: () => void exportWeb(root) },
         { label: "Compiler maintenant", key: "compile" as const, run: () => requestCompile(root, true) },
         { label: "Enregistrer tout", key: "save" as const, run: () => void saveAll(root) },
         { label: "Compiler le fichier principal", run: () => setCompileMode(root, "main") },

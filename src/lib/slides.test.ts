@@ -41,6 +41,7 @@ describe("pages → diapositives", () => {
     expect(presentKey("PageUp")).toBe("prev");
     expect([presentKey("b"), presentKey("B"), presentKey(".")]).toEqual(["black", "black", "black"]);
     expect([presentKey("w"), presentKey("g"), presentKey("l"), presentKey("d"), presentKey("Escape")]).toEqual(["white", "grid", "laser", "pen", "quit"]);
+    expect([presentKey("k"), presentKey("K"), presentKey("m")]).toEqual(["play", "play", "mute"]);
     expect(presentKey("x")).toBeNull();
   });
 });

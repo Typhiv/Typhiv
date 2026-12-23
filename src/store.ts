@@ -44,6 +44,7 @@ export interface PageData {
   notes?: string;
   group?: number;
   noteAt?: import("./api").NotePlace;
+  videos?: import("./api").VideoMark[];
 }
 
 export type ChoiceDraft = { kind: "ours" | "theirs" | "both" } | { kind: "custom"; text: string };
@@ -110,6 +111,7 @@ export type Modal =
   | { type: "table-builder"; root: string; rows?: string[][] }
   | { type: "schema-picker"; root: string }
   | { type: "math-builder"; root: string }
+  | { type: "video-picker"; root: string }
   | { type: "ready"; root: string }
   | { type: "save-template"; root: string; /** marquer aussi le dossier comme modèle */ mark?: boolean }
   | { type: "help" }

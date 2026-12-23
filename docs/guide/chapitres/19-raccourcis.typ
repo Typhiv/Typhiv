@@ -59,6 +59,7 @@ Voici les raccourcis de départ. Ils se changent tous dans *Réglages → Raccou
     ([Écran noir / blanc], [#k("B") #k("W")]),
     ([Laser], k("L")),
     ([Stylo], k("D")),
+    ([Vidéo : lancer / son], [#k("K") #k("M")]),
     ([Écran du présentateur], k("P")),
     ([Quitter], k("Échap")),
   )

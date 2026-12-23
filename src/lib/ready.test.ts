@@ -54,6 +54,6 @@ describe("Prêt à rendre ?", () => {
       { kind: "error", file: "z.typ", line: 1, text: "" },
     ]);
     expect(s.map((i) => `${i.kind}:${i.file}:${i.line}`)).toEqual(["error:z.typ:1", "todo:a.typ:3", "todo:b.typ:9", "caption:b.typ:1"]);
-    expect(new Set(READY_GROUPS.map((g) => g[0])).size).toBe(6);
+    expect(new Set(READY_GROUPS.map((g) => g[0])).size).toBe(7);
   });
 });

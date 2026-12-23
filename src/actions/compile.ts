@@ -46,7 +46,7 @@ export function requestCompile(root: string, immediate = false) {
  */
 export const previewOverlay = new Map<string, Record<string, string>>();
 
-function overlayOf(p: Project): Record<string, string> {
+export function overlayOf(p: Project): Record<string, string> {
   return Object.fromEntries(dirtyPaths(p).filter((f) => isTypst(f) || f.endsWith(".bib") || f.endsWith(".yml")).map((f) => [f, p.buffers[f]]));
 }
 
@@ -85,7 +85,7 @@ async function runCompile(root: string) {
   const pages: PageData[] = out.pages.map((pg) => {
     const reused = old.get(pg.hash);
     // Les notes ne se voient pas sur la page : elles peuvent changer sans que l'empreinte change.
-    const mark = { notes: pg.notes, group: pg.group, noteAt: pg.noteAt };
+    const mark = { notes: pg.notes, group: pg.group, noteAt: pg.noteAt, videos: pg.videos };
     return reused ? { ...reused, index: pg.index, ...mark } : { index: pg.index, width: pg.width, height: pg.height, hash: pg.hash, url: null, ...mark };
   });
   const keep = new Set(pages.map((pg) => pg.url).filter(Boolean));

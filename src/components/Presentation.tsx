@@ -4,17 +4,21 @@ import { api } from "../api";
 import { around, fit, PageLoader } from "../lib/page-loader";
 import { clampPan, zoomAt, type Pan } from "../lib/zoom";
 import { useStore, type Project } from "../store";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { announcePresent, openSecondWindow } from "../actions/windows";
 import { applyLayerOp, hasUnkept, keepAnnotations, startAnnotating, stopAnnotating, useAnnotations } from "../actions/annotations";
-import { EV, pageInfos, sizeWatcher, type LaserMsg, type LayerOp, type Screen } from "../lib/second-window";
+import { EV, pageInfos, sizeWatcher, type VideoOpMsg, type VideosMsg, type LaserMsg, type LayerOp, type Screen } from "../lib/second-window";
 import { count, onPage, type Pt } from "../lib/annotations";
 import { positionLabel, presentKey, slidesOf } from "../lib/slides";
 import { swipeDir } from "../lib/presenter-layout";
 import { t } from "../i18n";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { SlideGrid } from "./PageImage";
+import { VideoLayer } from "./VideoLayer";
+import { useVideoStatus, VideoCheck } from "./VideoState";
+import { playerOp, shrinkVideo, usePlayers } from "../lib/players";
+import { allSources, needsAttention, placedVideos, stateOf } from "../lib/videos";
 
 /** Page prête : déjà dessinée à la taille de l'écran (l'afficher est immédiat), et son image nette pour le zoom. */
 interface Ready { canvas: HTMLCanvasElement; url: string; own: boolean }
@@ -91,6 +95,16 @@ export function Presentation() {
     const r = zoomAt(zoom, pan, next, cx ?? w / 2, cy ?? h / 2, w, h);
     setZoom(r.zoom); setPan(r.pan);
   };
+  // Vidéos : leur état est lu en entrant ; ce qui reste à régler est montré avant la première diapositive.
+  const video = useVideoStatus(root, allSources(pages ?? []), on);
+  const [checked, setChecked] = useState<"wait" | "ask" | "done">("wait");
+  const checkRef = useRef(checked);
+  checkRef.current = checked;
+  useEffect(() => { if (!on) setChecked("wait"); }, [on]);
+  useEffect(() => {
+    if (!on || checked !== "wait" || !video.list) return;
+    setChecked(Object.values(video.list).some((s) => needsAttention(stateOf(s, video.sites))) ? "ask" : "done");
+  }, [on, checked, video.list, video.sites]);
   const n = pages?.length ?? 0;
   const slides = slidesOf(pages ?? []);
   const last = () => Math.max((pagesRef.current?.length ?? 0) - 1, 0);
@@ -108,6 +122,17 @@ export function Presentation() {
     if (!on || !root) return;
     void startAnnotating(root);
     return () => stopAnnotating(root);
+  }, [on, root]);
+  // L'écran du présentateur voit les vidéos de la diapositive (temps, pause, son) et les commande.
+  useEffect(() => {
+    if (!on || !root || !isTauri()) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tell = () => { timer = undefined; void emit(EV.videos, { root, videos: usePlayers.getState().list.map((x) => x.state) } satisfies VideosMsg).catch(() => {}); };
+    const soon = () => { timer ??= setTimeout(tell, 150); };
+    const off = usePlayers.subscribe(soon);
+    const ops = listen<VideoOpMsg>(EV.videoOp, (e) => { if (e.payload.root === root) playerOp(e.payload.op, e.payload.key); });
+    const hello = listen<{ root: string }>(EV.hello, (e) => { if (e.payload.root === root) soon(); });
+    return () => { off(); clearTimeout(timer); void emit(EV.videos, { root, videos: [] } satisfies VideosMsg).catch(() => {}); for (const o of [ops, hello]) void o.then((f) => f()).catch(() => {}); };
   }, [on, root]);
   useEffect(() => {
     if (!on || !root || !isTauri()) return;
@@ -128,10 +153,10 @@ export function Presentation() {
     void enterFullscreen(box.current);
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
-      if (gridRef.current) return; // la grille a ses propres touches
+      if (gridRef.current || checkRef.current === "ask") return; // la grille et la liste des vidéos ont leurs propres touches
       if (writing()) return; // fenêtre d’écriture d’une annotation ouverte : pas de raccourcis
       const a = presentKey(e.key);
-      if (a === "quit") { if (toolRef.current) setTool(null); else quit(); }
+      if (a === "quit") { if (toolRef.current) setTool(null); else if (!shrinkVideo()) quit(); }
       else if (e.key === "+" || e.key === "=") zoomKey(1.25);
       else if (e.key === "-" || e.key === "_") zoomKey(0.8);
       else if (e.key === "0") zoomKey(0);
@@ -144,6 +169,7 @@ export function Presentation() {
       else if (a === "grid") setGrid(true);
       else if (a === "laser") setTool((x) => (x === "laser" ? null : "laser"));
       else if (a === "pen") { setTools(true); setTool((x) => (x === "stylo" ? null : "stylo")); }
+      else if (a === "play" || a === "mute") { if (e.repeat || e.ctrlKey || e.metaKey || !playerOp(a === "play" ? "toggle" : "mute")) return; }
       else if ((e.key === "p" || e.key === "P") && root) void openSecondWindow("presenter", root);
       else return;
       e.preventDefault(); e.stopPropagation();
@@ -231,6 +257,16 @@ export function Presentation() {
             : <p className="grid h-full place-items-center text-neutral-500">Chargement…</p>)}
           <div ref={holder} role="img" aria-label={`Page ${i + 1}`} className="absolute inset-0" style={{ ...move, willChange: zoom > 1 ? "transform" : undefined }} />
           {ready && sharp && <img src={ready.url} onError={() => setSharp(false)} alt="" className="absolute inset-0 h-full w-full object-contain" style={move} draggable={false} />}
+          {pg && root && area.w > 0 && checked === "done" && !!pg.videos?.length && (() => {
+            const f = fit(pg.width, pg.height, area.w, area.h);
+            return (
+              <div className="pointer-events-none absolute inset-0" style={move}>
+                <div className="absolute" style={{ left: (area.w - f.w) / 2, top: (area.h - f.h) / 2, width: f.w, height: f.h }}>
+                  <VideoLayer root={root} placed={placedVideos(pages ?? [], slides, i)} k={f.w / pg.width} area={area} page={f} status={video.list} sites={video.sites} reload={video.reload} hidden={screen !== "page"} />
+                </div>
+              </div>
+            );
+          })()}
           {pg && root && area.w > 0 && (() => {
             const f = fit(pg.width, pg.height, area.w, area.h);
             const laser: Pt | null = remoteLaser && remoteLaser.page === i + 1 ? [remoteLaser.x, remoteLaser.y] : null;
@@ -245,13 +281,14 @@ export function Presentation() {
         </>}
       {screen !== "page" && <div className={"absolute inset-0 z-10 " + (screen === "black" ? "bg-black" : "bg-white")} data-testid="present-screen" onClick={(e) => { e.stopPropagation(); setScreen("page"); }} />}
       <div className="pointer-events-none absolute bottom-3 right-4 z-20 text-[12px] text-neutral-500" data-no-i18n>{n ? `${positionLabel(slides, i)}${zoom > 1 ? ` · ${Math.round(zoom * 100)} %` : ""}` : ""}</div>
-      {!tools && <div className="pointer-events-none absolute bottom-3 left-4 z-20 text-[12px] text-neutral-600">G : toutes les diapositives · B : écran noir · L : laser · D : dessiner · Ctrl+molette : zoom</div>}
+      {!tools && <div className="pointer-events-none absolute bottom-3 left-4 z-20 text-[12px] text-neutral-600">{pg?.videos?.length ? t("K : lancer ou arrêter la vidéo · M : son · B : écran noir") : t("G : toutes les diapositives · B : écran noir · L : laser · D : dessiner · Ctrl+molette : zoom")}</div>}
       {tools && (
         <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
           <AnnotationToolbar tool={tool} setTool={setTool} pen={pen} setPen={setPen} onClear={() => op({ kind: "clear", page: i + 1 })}
             onKeep={root ? () => void keepAnnotations(root) : undefined} unkept={root && hasUnkept(root) && layer ? count(layer) : 0} />
         </div>
       )}
+      {checked === "ask" && root && video.list && <VideoCheck root={root} list={Object.values(video.list)} sites={video.sites} reload={video.reload} onStart={() => setChecked("done")} onQuit={quit} />}
       {grid && root && pages && <SlideGrid root={root} pages={pageInfos(pages)} slides={slides} current={i} onPick={(k) => { setI(k); setGrid(false); zoomKey(0); }} onClose={() => setGrid(false)} />}
       <div className="absolute right-4 top-3 z-20 flex gap-2">
         <button className={"rounded px-2 py-1 text-[12px] " + (tools ? "bg-white text-black" : "bg-neutral-800/70 text-neutral-300 hover:bg-neutral-700")} title="Stylo, flèches, cadres, étiquettes, laser (D)"

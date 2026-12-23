@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Typhiv">
+<!-- Tout est dans ce dossier : aucune connexion n'est permise à cette page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>__TITLE__</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; color: #eee; font: 15px/1.4 system-ui, sans-serif; overflow: hidden; }
+#stage { position: absolute; background: #fff; }
+#page { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+body.idle { cursor: none; }
+.v { position: absolute; overflow: hidden; }
+.v.big { z-index: 5; background: #000; }
+.v video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; opacity: 0; pointer-events: none; }
+.v.on video { opacity: 1; pointer-events: auto; }
+.v .go { position: absolute; inset: 0; width: 100%; background: none; border: 0; cursor: pointer; }
+.v.on .go { display: none; }
+.v .full { position: absolute; top: 8px; left: 8px; opacity: 0; }
+.v:hover .full, .v .full:focus-visible { opacity: 1; }
+.note { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; background: rgba(0,0,0,.8); font-size: 13px; }
+.note a { display: inline-block; margin-top: 6px; padding: 5px 10px; border-radius: 4px; background: #0284c7; color: #fff; text-decoration: none; }
+.b { padding: 5px 9px; border: 0; border-radius: 4px; background: rgba(0,0,0,.65); color: #fff; font: inherit; cursor: pointer; }
+#bar { position: fixed; right: 12px; top: 10px; display: flex; gap: 6px; align-items: center; z-index: 8; transition: opacity .2s; }
+#bar span { background: rgba(0,0,0,.65); padding: 5px 9px; border-radius: 4px; }
+#help { position: fixed; left: 12px; top: 10px; pointer-events: none; max-width: 60vw; background: rgba(0,0,0,.65); color: #ccc; font-size: 12px; padding: 5px 9px; border-radius: 4px; z-index: 8; transition: opacity .2s; }
+body.idle #bar, body.idle #help { opacity: 0; }
+body.big #bar, body.big #help { display: none; }
+#cover { position: fixed; inset: 0; z-index: 9; display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><img id="page" alt="" draggable="false"></div>
+<div id="help"></div>
+<div id="bar"><button class="b" id="prev">◀</button><span id="pos"></span><button class="b" id="next">▶</button><button class="b" id="fs">⛶</button></div>
+<div id="cover"></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("data").textContent), P = D.pages, T = D.texts;
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage"), img = $("page"), cover = $("cover");
+  var i = 0, screen = "", boxes = {}, kept = {}, big = null;
+  // Diapositives : les étapes qui se suivent avec le même numéro n'en font qu'une.
+  var slide = 0;
+  P.forEach(function (p, k) { if (k && !(p.group !== null && P[k - 1].group === p.group)) slide++; p.slide = slide; });
+
+  function load(k) {
+    if (!P[k] || kept[k]) return;
+    kept[k] = new Image();
+    kept[k].src = P[k].file;
+  }
+  function place(b) {
+    var W = innerWidth, H = innerHeight, p = P[i], k = Math.min(W / p.w, H / p.h), left = (W - p.w * k) / 2, top = (H - p.h * k) / 2, m = b.mark, s = b.el.style;
+    if (big === b) { s.left = -left + "px"; s.top = -top + "px"; s.width = W + "px"; s.height = H + "px"; }
+    else { s.left = m.x * k + "px"; s.top = m.y * k + "px"; s.width = m.width * k + "px"; s.height = m.height * k + "px"; }
+    b.el.classList.toggle("big", big === b);
+  }
+  function layout() {
+    var W = innerWidth, H = innerHeight, p = P[i], k = Math.min(W / p.w, H / p.h), s = stage.style;
+    s.width = p.w * k + "px"; s.height = p.h * k + "px"; s.left = (W - p.w * k) / 2 + "px"; s.top = (H - p.h * k) / 2 + "px";
+    for (var key in boxes) place(boxes[key]);
+    document.body.classList.toggle("big", !!big);
+  }
+  function button(cls, text, title, run) {
+    var b = document.createElement("button");
+    b.className = cls; b.textContent = text; b.title = title; b.setAttribute("aria-label", title);
+    b.onclick = function () { b.blur(); run(); };
+    return b;
+  }
+  function note(b, text, url) {
+    if (b.note) b.note.remove();
+    b.note = document.createElement("div");
+    b.note.className = "note";
+    b.note.appendChild(document.createElement("div")).textContent = text;
+    if (/^https?:\/\//i.test(url || "")) {
+      var a = b.note.appendChild(document.createElement("a"));
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = T.open;
+    }
+    b.el.appendChild(b.note);
+  }
+  function player(b) {
+    var m = b.mark, v = document.createElement("video"), stop = m.end;
+    b.v = v;
+    v.preload = "auto"; v.playsInline = true; v.muted = m.muted; v.loop = m.looped && stop === null && !m.start;
+    v.setAttribute("controlsList", "nodownload nofullscreen noremoteplayback"); v.disablePictureInPicture = true;
+    b.play = function () {
+      var end = stop === null ? v.duration || 0 : stop;
+      if (v.currentTime < m.start - 0.05 || (end && v.currentTime >= end - 0.15)) v.currentTime = m.start;
+      v.play().then(function () { b.el.classList.add("on"); v.controls = true; }, function (e) { if (e.name !== "AbortError" && e.name !== "NotAllowedError") bad(); });
+    };
+    function bad() { b.el.classList.remove("on"); b.dead = true; if (b.go) b.go.remove(); note(b, T.codec); }
+    v.onloadedmetadata = function () { if (m.start) v.currentTime = m.start; if (m.autoplay && !screen) b.play(); };
+    v.onerror = bad;
+    v.ontimeupdate = function () { if (stop !== null && !v.paused && v.currentTime >= stop) { if (m.looped) v.currentTime = m.start; else v.pause(); } };
+    v.onended = function () { if (m.looped) { v.currentTime = m.start; b.play(); } };
+    b.go = button("go", "", T.play, function () { b.play(); });
+    b.el.appendChild(v); b.el.appendChild(b.go);
+    b.el.appendChild(button("b full", "⛶", T.enlarge, function () { big = big === b ? null : b; layout(); }));
+    v.src = m.file;
+  }
+  function videos() {
+    var p = P[i], seen = {}, now = {};
+    p.videos.forEach(function (m) {
+      var n = seen[m.source] = (seen[m.source] || 0) + 1, key = p.slide + ":" + n + ":" + m.source, b = boxes[key];
+      // Même diapositive, étape suivante : le lecteur reste, la vidéo continue.
+      if (!b) {
+        b = { mark: m, el: document.createElement("div") };
+        b.el.className = "v";
+        stage.appendChild(b.el);
+        if (m.file) player(b); else note(b, m.web ? T.web : T.missing, m.web ? m.source : "");
+      }
+      b.mark = m; now[key] = b;
+    });
+    for (var key in boxes) if (!now[key]) {
+      var old = boxes[key];
+      if (old.v) { old.v.onerror = null; old.v.pause(); old.v.removeAttribute("src"); old.v.load(); }
+      if (big === old) big = null;
+      old.el.remove();
+    }
+    boxes = now;
+  }
+  function show(k) {
+    i = Math.max(0, Math.min(P.length - 1, k));
+    load(i); load(i + 1); load(i - 1); load(i + 2);
+    img.src = P[i].file;
+    videos(); layout();
+    $("pos").textContent = (P[i].slide + 1) + " / " + (slide + 1);
+    try { history.replaceState(null, "", "#" + (i + 1)); } catch (e) { /* certains navigateurs le refusent pour un fichier */ }
+  }
+  function setScreen(c) {
+    screen = screen === c ? "" : c;
+    cover.style.display = screen ? "block" : "none"; cover.style.background = screen;
+    for (var key in boxes) { var b = boxes[key]; if (b.v) { if (screen) { if (!b.v.paused) { b.back = true; b.v.pause(); } } else if (b.back) { b.back = false; b.play(); } } }
+  }
+  function current() { var first = null; for (var k in boxes) { var b = boxes[k]; if (b.v && !b.dead) { if (!b.v.paused) return b; first = first || b; } } return first; }
+  function full() {
+    var d = document, el = d.documentElement;
+    if (d.fullscreenElement) d.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+  }
+  function go(k) { if (screen) return setScreen(screen); show(k); }
+  addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, b, done = true;
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].indexOf(k) >= 0) { if (k === "Enter" && document.activeElement && document.activeElement.tagName === "A") return; go(i + 1); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].indexOf(k) >= 0) go(i - 1);
+    else if (k === "Home") go(0);
+    else if (k === "End") go(P.length - 1);
+    else if (/^[bB.]$/.test(k)) setScreen("#000");
+    else if (/^[wW,]$/.test(k)) setScreen("#fff");
+    else if (/^[fF]$/.test(k)) full();
+    else if (/^[kK]$/.test(k)) { b = !e.repeat && !screen && current(); if (b) { if (b.v.paused) b.play(); else b.v.pause(); } }
+    else if (/^[mM]$/.test(k)) { b = !e.repeat && current(); if (b) b.v.muted = !b.v.muted; }
+    else if (k === "Escape" && screen) setScreen(screen);
+    else if (k === "Escape" && big) { big = null; layout(); }
+    else done = false;
+    if (done) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  var touch = null;
+  addEventListener("touchstart", function (e) { touch = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  addEventListener("touchend", function (e) {
+    var t = e.changedTouches[0];
+    if (!touch || !t || (e.target.closest && e.target.closest(".v, #bar"))) return;
+    var dx = t.clientX - touch.clientX, dy = t.clientY - touch.clientY;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(i + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+  addEventListener("click", function (e) { if (!e.target.closest(".v, #bar, #help")) go(i + 1); });
+  addEventListener("resize", layout);
+  addEventListener("hashchange", function () { var k = parseInt(location.hash.slice(1), 10); if (k && k - 1 !== i) show(k - 1); });
+  var timer;
+  function awake() { document.body.classList.remove("idle"); clearTimeout(timer); timer = setTimeout(function () { document.body.classList.add("idle"); }, 2500); }
+  addEventListener("mousemove", awake);
+  $("prev").onclick = function () { this.blur(); go(i - 1); };
+  $("next").onclick = function () { this.blur(); go(i + 1); };
+  $("fs").onclick = function () { this.blur(); full(); };
+  $("prev").title = T.prev; $("next").title = T.next; $("fs").title = T.full;
+  $("help").textContent = T.help;
+  awake();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

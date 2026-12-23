@@ -14,6 +14,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "ol", label: "Liste numérotée", detail: "+ élément", keys: "liste numérotée ol numéro", tpl: "+ ${}" },
   { id: "table", label: "Tableau", detail: "grille à remplir, collage depuis Excel", keys: "tableau table excel grille" },
   { id: "image", label: "Image avec légende", detail: "#figure(image(…))", keys: "image figure photo", tpl: "#figure(\n  image(\"${chemin}\", width: 80%),\n  caption: [${Légende}],\n) <fig:${nom}>" },
+  { id: "video", label: "Vidéo", detail: "fichier de l'ordinateur ou lien YouTube", keys: "vidéo video film mp4 webm youtube vimeo clip" },
   { id: "math", label: "Formule visuelle", detail: "fraction, racine, matrice, intégrale…", keys: "formule équation math maths fraction matrice intégrale" },
   { id: "inline", label: "Formule dans le texte", detail: "$x$", keys: "formule inline math", tpl: "$${x}$" },
   { id: "block", label: "Formule centrée", detail: "$ x $", keys: "formule bloc équation centrée", tpl: "$ ${x} $" },
