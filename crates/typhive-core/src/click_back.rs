@@ -15,7 +15,7 @@ use typst::foundations::Bytes;
 use typst::layout::{Frame, FrameItem, Point};
 use typst::visualize::{FillRule, ImageKind};
 use typst::World;
-use typst_syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind};
+use typst_syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, SyntaxNode};
 
 use crate::world::{file_label, ProjectWorld};
 
@@ -427,9 +427,9 @@ fn role(leaf: &LinkedNode, module: &str) -> Role {
     let first = leaf.prev_sibling().is_none();
     let Some(parent) = leaf.parent() else { return Role::Other };
     match parent.kind() {
-        SyntaxKind::LetBinding if !leaf.prev_sibling().is_some_and(|p| p.kind() == SyntaxKind::Eq) => return Role::Definition,
+        SyntaxKind::LetBinding if !leaf.prev_sibling().is_some_and(|p| p.kind() == SyntaxKind::Eq) => return defined(parent),
         SyntaxKind::Closure if first => {
-            return if parent.parent_kind() == Some(SyntaxKind::LetBinding) { Role::Definition } else { Role::Other };
+            return parent.parent().filter(|p| p.kind() == SyntaxKind::LetBinding).map_or(Role::Other, defined);
         }
         SyntaxKind::Params | SyntaxKind::Destructuring => return Role::Other,
         SyntaxKind::Named if first => return Role::Other,
@@ -440,12 +440,53 @@ fn role(leaf: &LinkedNode, module: &str) -> Role {
     // `#import` ne montre rien ; `#show: carnet` s'applique à tout : y aller n'aiderait pas.
     let mut up = Some(parent);
     while let Some(n) = up {
-        if matches!(n.kind(), SyntaxKind::ModuleImport | SyntaxKind::ImportItems | SyntaxKind::ShowRule) {
+        if matches!(n.kind(), SyntaxKind::ModuleImport | SyntaxKind::ImportItems | SyntaxKind::ShowRule) || shadows(n, leaf.leaf_text()) {
             return Role::Other;
         }
         up = n.parent();
     }
     Role::Use
+}
+
+/// Un `let` à l'intérieur d'un bloc ne redéfinit pas le nom pour tout le fichier.
+fn defined(binding: &LinkedNode) -> Role {
+    if enclosing_let(binding).is_some() && !inside_let(binding) { Role::Definition } else { Role::Other }
+}
+
+fn inside_let(binding: &LinkedNode) -> bool {
+    let mut up = binding.parent();
+    while let Some(n) = up {
+        if n.kind() == SyntaxKind::LetBinding {
+            return true;
+        }
+        up = n.parent();
+    }
+    false
+}
+
+/// Ce nom désigne-t-il ici autre chose : un paramètre de la fonction, la variable d'une boucle, un `let` du même bloc ?
+fn shadows(around: &LinkedNode, name: &str) -> bool {
+    let names = |n: &SyntaxNode| match n.kind() {
+        SyntaxKind::Ident => n.leaf_text() == name,
+        _ => n.children().find(|c| c.kind() == SyntaxKind::Ident).is_some_and(|c| c.leaf_text() == name),
+    };
+    match around.kind() {
+        SyntaxKind::Closure => around.get().children().filter(|c| c.kind() == SyntaxKind::Params).flat_map(|p| p.children()).any(|p| {
+            if p.kind() == SyntaxKind::Destructuring { p.children().any(names) } else { names(p) }
+        }),
+        SyntaxKind::ForLoop => around.get().children().take_while(|c| c.kind() != SyntaxKind::In).any(|p| {
+            if p.kind() == SyntaxKind::Destructuring { p.children().any(names) } else { names(p) }
+        }),
+        // Le contenu d'un bloc { } ou [ ] ; pas celui du fichier, dont les `#let` sont ceux qu'on cherche.
+        SyntaxKind::Code | SyntaxKind::Markup if around.parent().is_some() => around.get().children().filter(|c| c.kind() == SyntaxKind::LetBinding).any(|l| {
+            l.children().any(|c| match c.kind() {
+                SyntaxKind::Closure => c.children().next().is_some_and(names),
+                SyntaxKind::Destructuring => c.children().any(names),
+                _ => false,
+            }) || l.children().find(|c| c.kind() == SyntaxKind::Ident).is_some_and(names)
+        }),
+        _ => false,
+    }
 }
 
 /// Le `#let` le plus extérieur autour d'un endroit, s'il définit quelque chose pour tout le fichier (un `let` à l'intérieur

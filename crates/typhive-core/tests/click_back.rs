@@ -141,7 +141,7 @@ fn dans_le_doute_on_demande() {
 
 #[test]
 fn un_champ_ou_un_parametre_du_meme_nom_n_est_pas_un_appel() {
-    let lib = "#let titre = [Grand titre]\n#let autre(titre: 1) = [Autre #titre]\n#let fiche = (titre: 3)\n";
-    let d = doc(&[("main.typ", "#import \"lib.typ\"\n#lib.autre(titre: 2) #lib.fiche.titre\n\n#lib.titre\n"), ("lib.typ", lib)]);
+    let lib = "#let titre = [Grand titre]\n#let autre(titre: 1) = [Autre #titre]\n#let fiche = (titre: 3)\n#let boucle() = for titre in (1, 2) [B#titre ]\n#let bloc() = {\n  let titre = 5\n  [Bloc #titre]\n}\n";
+    let d = doc(&[("main.typ", "#import \"lib.typ\"\n#lib.autre(titre: 2) #lib.fiche.titre #lib.boucle() #lib.bloc()\n\n#lib.titre\n"), ("lib.typ", lib)]);
     assert_eq!(d.at("Grand titre", 0), place("main.typ", 4));
 }

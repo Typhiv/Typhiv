@@ -280,15 +280,16 @@ export const exportPdf = (root: string, where: "ask" | "build") => exportDoc(roo
 
 // ───────────────────────── aperçu ⇄ code ─────────────────────────
 
-export async function followJump(root: string, t: JumpTarget) {
+export async function followJump(root: string, t: JumpTarget): Promise<void> {
   if (t.kind === "url" && t.url) {
     if (/^https?:\/\//i.test(t.url)) await openUrl(t.url);
   } else if (t.kind === "file" && t.file) {
     if (t.choices?.length) {
       const c = await askPlace(t.choices);
-      return c ? followJump(root, { ...t, file: c.file, line: c.line, column: c.column, choices: undefined }) : undefined;
+      if (c) await followJump(root, { ...t, file: c.file, line: c.line, column: c.column, choices: undefined });
+      return;
     }
-    if (t.file.startsWith("@")) return toast("info", `Code d'un paquet : ${t.file}`);
+    if (t.file.startsWith("@")) { toast("info", `Code d'un paquet : ${t.file}`); return; }
     await openFile(root, t.file);
     setTimeout(() => editors[root]?.goTo(t.line, t.column), 30);
   } else if (t.kind === "page") {
