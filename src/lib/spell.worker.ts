@@ -1,6 +1,6 @@
 // Correcteur orthographique : tourne dans un Worker car le chargement d'un dictionnaire (plusieurs secondes pour le français)
 // ne doit jamais figer l'interface.
-import nspell from "nspell";
+import { accepts, makeSpeller, normWord, type Speller } from "./speller";
 import enAff from "../../node_modules/dictionary-en/index.aff?url";
 import enDic from "../../node_modules/dictionary-en/index.dic?url";
 import frAff from "../../node_modules/dictionary-fr/index.aff?url";
@@ -8,33 +8,22 @@ import frDic from "../../node_modules/dictionary-fr/index.dic?url";
 import deAff from "../../node_modules/dictionary-de/index.aff?url";
 import deDic from "../../node_modules/dictionary-de/index.dic?url";
 
-type Spell = ReturnType<typeof nspell>;
 const FILES: Record<string, [string, string]> = { en: [enAff, enDic], fr: [frAff, frDic], de: [deAff, deDic] };
-const spellers = new Map<string, Promise<Spell>>();
+const spellers = new Map<string, Promise<Speller>>();
 const pendingWords = new Map<string, Set<string>>();
 
-function load(lang: string): Promise<Spell> {
+function load(lang: string): Promise<Speller> {
   let p = spellers.get(lang);
   if (!p) {
     const f = FILES[lang]!;
     p = Promise.all([fetch(f[0]).then((r) => r.text()), fetch(f[1]).then((r) => r.text())]).then(([aff, dic]) => {
-      const s = nspell(aff, dic);
+      const s = makeSpeller(lang, aff, dic);
       for (const w of pendingWords.get(lang) ?? []) s.add(w);
       return s;
     });
     spellers.set(lang, p);
   }
   return p;
-}
-
-const norm = (w: string) => w.replace(/[’‘]/g, "'");
-
-function ok(s: Spell, raw: string): boolean {
-  const w = norm(raw);
-  if (s.correct(w) || s.correct(w.toLowerCase())) return true;
-  // mots composés : « est-ce », « peut-être », « Jean-Pierre » → chaque morceau doit être correct
-  if (w.includes("-")) return w.split("-").filter(Boolean).every((p) => p.length < 2 || s.correct(p) || s.correct(p.toLowerCase()));
-  return false;
 }
 
 export type SpellRequest =
@@ -56,8 +45,8 @@ self.onmessage = async (e: MessageEvent<SpellRequest>) => {
     }
     const s = await load(m.lang);
     if (m.op === "ready") return self.postMessage({ id: m.id, result: true });
-    if (m.op === "check") return self.postMessage({ id: m.id, result: m.words.filter((w) => !ok(s, w)) });
-    if (m.op === "suggest") return self.postMessage({ id: m.id, result: s.suggest(norm(m.word)).slice(0, 6) });
+    if (m.op === "check") return self.postMessage({ id: m.id, result: m.words.filter((w) => !accepts(s, w)) });
+    if (m.op === "suggest") return self.postMessage({ id: m.id, result: s.suggest(normWord(m.word)).slice(0, 6) });
   } catch (err) {
     self.postMessage({ id: m.id, error: String(err) });
   }

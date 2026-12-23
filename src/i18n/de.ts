@@ -2999,4 +2999,8 @@ export const DE: Record<string, string> = {
   "🎬 Voir la vidéo (5 min)": "🎬 Video ansehen (5 Min.)",
   "Votre navigateur télécharge la vidéo depuis GitHub (106 Mo) : il faut internet": "Ihr Browser lädt das Video von GitHub herunter (106 MB): Internet erforderlich",
   "Vidéo de présentation de Typhiv (sur GitHub, 5 min)": "Typhiv-Einführungsvideo (auf GitHub, 5 Min.)",
+  "Guide complet dans l'application, lisible sans internet et téléchargeable, en français, en anglais et en allemand : F1, puis « 📖 Ouvrir le guide ».": "Vollständiges Handbuch in der App, ohne Internet lesbar und herunterladbar, auf Französisch, Englisch und Deutsch: F1, dann „📖 Handbuch öffnen“.",
+  "Vidéo de présentation de 5 minutes : le bouton est dans l'aide (F1). Elle se télécharge depuis GitHub.": "5-minütiges Einführungsvideo: Die Schaltfläche ist in der Hilfe (F1). Es wird von GitHub heruntergeladen.",
+  "Corbeille : un projet supprimé en entier y apparaît maintenant, et un clic sur « ↩ Remettre » le ramène avec tous ses fichiers (sauf sur Mac).": "Papierkorb: Ein vollständig gelöschtes Projekt erscheint jetzt dort, und ein Klick auf „↩ Zurücklegen“ holt es mit allen Dateien zurück (außer auf dem Mac).",
+  "Orthographe allemande : les verbes courants (« gehen », « schreiben ») et beaucoup de mots composés ne sont plus soulignés à tort.": "Deutsche Rechtschreibung: Häufige Verben („gehen“, „schreiben“) und viele zusammengesetzte Wörter werden nicht mehr fälschlich unterstrichen.",
 };

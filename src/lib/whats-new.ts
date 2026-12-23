@@ -6,6 +6,12 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.5", items: [
+    "Guide complet dans l'application, lisible sans internet et téléchargeable, en français, en anglais et en allemand : F1, puis « 📖 Ouvrir le guide ».",
+    "Vidéo de présentation de 5 minutes : le bouton est dans l'aide (F1). Elle se télécharge depuis GitHub.",
+    "Corbeille : un projet supprimé en entier y apparaît maintenant, et un clic sur « ↩ Remettre » le ramène avec tous ses fichiers (sauf sur Mac).",
+    "Orthographe allemande : les verbes courants (« gehen », « schreiben ») et beaucoup de mots composés ne sont plus soulignés à tort.",
+  ] },
   { version: "0.5.4", items: [
     "Schémas comme dans PowerPoint : tapez « /schema » et choisissez parmi 14 schémas (étapes, cycle, organigramme, pyramide, frise…). Écrivez une ligne par élément, l'aperçu suit.",
     "Écran du présentateur : position en clair (« Diapositive 2 sur 5 »), zones redimensionnables, durée prévue avec un chronomètre qui passe à l'orange puis au rouge, et notes modifiables sur place.",
