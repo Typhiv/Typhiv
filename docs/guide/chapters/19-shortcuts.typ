@@ -61,6 +61,7 @@ Here are the initial shortcuts. They can all be changed in *Settings → Shortcu
     ([Black / white screen], [#k("B") #k("W")]),
     ([Laser], k("L")),
     ([Pen], k("D")),
+    ([Video: play / sound], [#k("K") #k("M")]),
     ([Presenter view], k("P")),
     ([Quit], k("Esc")),
   )

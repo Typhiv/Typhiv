@@ -78,6 +78,7 @@ export const TOPICS: Topic[] = [
       "Fichier principal / Fichier ouvert : choisit ce qui est compilé.",
       "Code / Aperçu / Les deux : choisit ce qui est affiché.",
       "Présenter (F5) : le document en plein écran, page par page. Ctrl+molette ou pincement du pad pour zoomer, double-clic pour zoomer ou revenir à la page entière, flèches pour tourner les pages.",
+      "Vidéos : tapez « / » puis « Vidéo » pour ajouter un fichier MP4 ou WebM, ou un lien YouTube ou Vimeo. En présentation : K lance ou arrête, M coupe le son, ⛶ agrandit. Exporter → « Présentation web » crée un dossier qui marche sans Typhiv.",
       "Exporter : PDF (où vous voulez, ou dans build/), images PNG ou SVG, une par page.",
     ] },
   ] },

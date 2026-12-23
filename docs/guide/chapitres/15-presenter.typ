@@ -78,9 +78,40 @@ Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public
 
 Gardées, les annotations deviennent un *calque* (`annotations.typ`) qui s'ajoute au PDF. Le bouton #bouton[✏️ Calque] de l'aperçu le montre ou le cache.
 
+== Mettre une vidéo dans une diapositive
+
+Tapez #touche[/] puis *Vidéo*. Choisissez un fichier, ou collez son chemin ou un lien. Typhiv écrit le code et ajoute le fichier `video.typ` au projet :
+
+```typ
+#import "video.typ": video
+
+#video("videos/survol.mp4", apercu: "videos/survol.jpg", width: 80%)
+```
+
+- *Fichier de l'ordinateur* : MP4 (codage H.264, le plus sûr) ou WebM. Hors du projet, deux choix : *Lier* (le fichier reste où il est) ou *Copier dans le projet*.
+- *YouTube et Vimeo* : collez le lien. Il faut internet, et Typhiv demande votre accord une fois par projet.
+- *Autre site, ou lien OneDrive* : un bouton ouvre le navigateur.
+
+Le document et le PDF montrent une image. En présentation (#touche[F5]), la vidéo se lance *quand vous le décidez* :
+
+#tableau(titres: ([Touche / bouton], [Effet]),
+  ([#touche[K], ou un clic sur l'image], [Lancer ou arrêter la vidéo.]),
+  ([#touche[M]], [Couper ou remettre le son.]),
+  ([#bouton[⛶]], [Agrandir la vidéo à tout l'écran, puis la remettre à sa place.]),
+  ([Écran du présentateur], [Les mêmes commandes, avec le temps écoulé et le temps qui reste.]),
+)
+
+La vidéo s'arrête quand vous changez de diapositive. Elle continue d'une étape à l'autre d'un `#pas-a-pas`.
+
+Le chemin peut aussi commencer par `bureau:`, `documents:`, `videos:`, `telechargements:` ou `onedrive:`, par exemple `#video("bureau:Cours/survol.mp4")` : chaque ordinateur le comprend à sa façon. Autres options : `automatique: true`, `boucle: true`, `muet: true`, `debut: 10`, `fin: 25` (en secondes).
+
+#savoir[Avant la première diapositive, Typhiv liste les vidéos à régler : à autoriser, introuvables, ou « en ligne seulement » dans OneDrive. *✓ Prêt à rendre ?* signale aussi celles que vos collègues n'auront pas.]
+
 == Exporter une présentation
 
 Menu *Exporter* : *Polycopié des diapositives* (la dernière étape de chaque diapositive, plusieurs par page) et *Polycopié avec les notes*.
 À côté du PDF, Typhiv écrit aussi un fichier `.pdfpc` pour les logiciels de présentation de PDF (pdfpc, Impressive…).
+
+*Présentation web* crée un dossier avec les diapositives et une copie des vidéos. Double-cliquez sur `presentation.html` : il s'ouvre dans un navigateur, sans internet ni Typhiv, même depuis une clé USB. Mêmes touches qu'ici, et #touche[F] pour le plein écran. La taille est annoncée avant ; vos notes n'y sont pas. Une vidéo YouTube y est remplacée par son image et un bouton vers le site.
 
 #pasteste[Jamais essayé avec deux vrais écrans, un écran tactile ni un stylet. Le fichier `.pdfpc` n'a pas été essayé avec le vrai logiciel pdfpc.]

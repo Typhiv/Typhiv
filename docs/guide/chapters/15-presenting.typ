@@ -79,9 +79,40 @@ The annotate button (or #touche[D]) opens the toolbar.
 
 Once kept, the annotations become a *layer* (`annotations.typ`) added to the PDF. The preview's #bouton[✏️ Layer] button shows or hides it.
 
+== Putting a video in a slide
+
+Type #touche[/] then *Video*. Choose a file, or paste its path or a link. Typhiv writes the code and adds the `video.typ` file to the project:
+
+```typ
+#import "video.typ": video
+
+#video("videos/flight.mp4", apercu: "videos/flight.jpg", width: 80%)
+```
+
+- *File on the computer*: MP4 (H.264 encoding, the safest) or WebM. Outside the project, two choices: *Link* (the file stays where it is) or *Copy into the project*.
+- *YouTube and Vimeo*: paste the link. Internet is needed, and Typhiv asks once per project.
+- *Another site, or a OneDrive link*: a button opens the browser.
+
+The document and the PDF show a picture. When presenting (#touche[F5]), the video starts *when you decide*:
+
+#tableau(titres: ([Key / button], [Effect]),
+  ([#touche[K], or a click on the picture], [Play or pause the video.]),
+  ([#touche[M]], [Turn the sound off or on.]),
+  ([#bouton[⛶]], [Enlarge the video to the whole screen, then put it back.]),
+  ([Presenter view], [The same controls, with the elapsed and remaining time.]),
+)
+
+The video stops when you change slides. It goes on from one step of a `#pas-a-pas` to the next.
+
+The path can also start with `bureau:` (Desktop), `documents:`, `videos:`, `telechargements:` (Downloads) or `onedrive:`, for example `#video("bureau:Course/flight.mp4")`: each computer finds its own folder. Other options: `automatique: true` (starts by itself), `boucle: true` (repeats), `muet: true` (muted), `debut: 10`, `fin: 25` (start and end, in seconds).
+
+#savoir[Before the first slide, Typhiv lists the videos to sort out: to allow, not found, or “online-only” in OneDrive. *✓ Ready to hand in?* also lists the ones your colleagues will not have.]
+
 == Exporting a presentation
 
 *Export* menu: *Slide handout* (the last step of each slide, several per page) and *Handout with notes*.
 Next to the PDF, Typhiv also writes a `.pdfpc` file for PDF presentation programs (pdfpc, Impressive…).
+
+*Web presentation* creates a folder with the slides and a copy of the videos. Double-click `presentation.html`: it opens in a browser, without internet or Typhiv, even from a USB stick. Same keys as here, and #touche[F] for full screen. The size is announced first; your notes are not included. A YouTube video is replaced by its picture and a button to the site.
 
 #pasteste[Never tried with two real screens, a touch screen or a pen. The `.pdfpc` file has not been tried with the real pdfpc program.]

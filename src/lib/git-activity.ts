@@ -22,6 +22,7 @@ export const GIT_LABELS: Record<string, string> = {
 export const WORK_LABELS: Record<string, string> = {
   export_pdf: "Export du document en PDF…",
   export_pages: "Export du document…",
+  export_web: "Export du document…",
   template_create: "Création du projet à partir du modèle (téléchargement si besoin)…",
   universe_refresh: "Téléchargement du catalogue des modèles officiels…",
   zip_export: "Création de l'archive zip…",

@@ -28,6 +28,7 @@ mod cmd_git;
 mod cmd_github;
 mod cmd_ai;
 mod cmd_team;
+mod cmd_video;
 use tokens::*;
 use cmd_app::{updater_on, UPDATER_PUBKEY};
 
@@ -96,6 +97,11 @@ pub fn run() {
     if updater_on() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(UPDATER_PUBKEY.unwrap_or_default().trim()).build());
     }
+    // Vidéos de la présentation, lues par morceaux (rien d'autre ne passe par cette adresse).
+    builder = builder.register_asynchronous_uri_scheme_protocol("typhiv-video", |ctx, req, reply| {
+        let label = ctx.webview_label().to_string();
+        tauri::async_runtime::spawn_blocking(move || reply.respond(cmd_video::serve(&label, &req)));
+    });
     builder
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -137,6 +143,8 @@ pub fn run() {
             // compilation, aperçu, export
             cmd_document::compile, cmd_document::slides_helper, cmd_document::schemas_helper, cmd_document::schema_preview, cmd_document::annotations_read, cmd_document::annotations_write, cmd_document::annotation_preview, cmd_document::check_compile, cmd_document::note_spots, cmd_document::note_fits, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
             cmd_document::hover_info, cmd_document::rename_symbol, cmd_document::signature_help, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
+            // vidéos des présentations
+            cmd_video::video_helper, cmd_video::video_status, cmd_video::video_decide, cmd_video::video_link, cmd_video::video_describe, cmd_video::video_copy, cmd_video::video_keep_offline, cmd_video::video_open, cmd_video::video_close, cmd_video::export_web,
             // outils d'écriture : orthographe, grammaire, bibliographie, commentaires, vérifications, sauvegardes
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,
             cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::suggestions_list, cmd_document::suggestion_save, cmd_document::suggestion_delete, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,

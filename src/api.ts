@@ -60,7 +60,18 @@ export interface AiStepRequest {
 }
 
 /** `notes` : notes du présentateur de la page ; `group` : même numéro pour les étapes d'une même diapositive (voir slides.rs). */
-export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace }
+export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[] }
+/** Vidéo du document : ce qui est écrit dans `#video("…")`, et sa place sur la page en points (voir slides.rs). */
+export interface VideoMark { source: string; x: number; y: number; width: number; height: number; autoplay: boolean; looped: boolean; muted: boolean; start: number; end: number | null }
+/** Où en est une vidéo (voir video.rs). `path` : vrai chemin, ou l'endroit où elle est attendue. */
+export interface VideoStatus {
+  source: string; state: "ready" | "ask" | "denied" | "choose" | "missing" | "online" | "refused" | "web";
+  path: string | null; name: string; size: number; inside: boolean; online: boolean; share: boolean; choices: string[]; message: string | null;
+}
+/** Vidéo choisie ou collée : `source` = le texte à écrire dans le document. */
+/** Dossier « Présentation web » (`file` null : taille calculée, rien d'écrit). */
+export interface WebExport { pages: number; bytes: number; videos: { source: string; name: string; size: number; state: VideoStatus["state"] }[]; file: string | null }
+export interface VideoPicked { source: string; path: string | null; name: string; size: number; inside: boolean; online: boolean; web: boolean; share: boolean }
 /** Endroit d'une note `#notes[…]` dans le texte (positions des textes du JavaScript), pour la retoucher depuis l'écran du présentateur. */
 /** Endroit possible pour une nouvelle note : `before` + `#notes[…]` + `after` à la position `at`. */
 export interface NoteSpot { file: string; at: number; before: string; after: string }
@@ -282,12 +293,23 @@ export const api = {
   noteFits: (request: CompileRequest, changed: Record<string, string>, first: number, last: number, wanted: boolean) =>
     c<"ok" | "error" | "moved">("note_fits", { request, changed, first, last, wanted }),
   slidesHelper: (rootPath: string) => c<boolean>("slides_helper", { rootPath }),
+  videoHelper: (rootPath: string) => c<boolean>("video_helper", { rootPath }),
+  videoStatus: (rootPath: string, sources: string[]) => c<VideoStatus[]>("video_status", { rootPath, sources }),
+  videoDecide: (rootPath: string, source: string, path: string, allow: boolean) => c<VideoStatus>("video_decide", { rootPath, source, path, allow }),
+  videoLink: (rootPath: string, source: string, path: string) => c<VideoStatus>("video_link", { rootPath, source, path }),
+  videoDescribe: (rootPath: string, text: string) => c<VideoPicked>("video_describe", { rootPath, text }),
+  videoCopy: (rootPath: string, path: string) => c<string>("video_copy", { rootPath, path }),
+  videoKeepOffline: (rootPath: string, source: string) => c<void>("video_keep_offline", { rootPath, source }),
+  /** `source` : vidéo du document (accord vérifié) ; `picked` : fichier que l'utilisateur vient de choisir. Renvoie le nom de son adresse interne. */
+  videoOpen: (rootPath: string, source: string | null, picked: string | null) => c<string>("video_open", { rootPath, source, picked }),
+  videoClose: (id: string) => c<void>("video_close", { id }),
   schemasHelper: (rootPath: string) => c<boolean>("schemas_helper", { rootPath }),
   schemaPreview: (rootPath: string, code: string) => c<{ svg: string; width: number; height: number }>("schema_preview", { rootPath, code }),
   annotationsRead: (rootPath: string) => c<string | null>("annotations_read", { rootPath }),
   annotationsWrite: (rootPath: string, json: string) => c<void>("annotations_write", { rootPath, json }),
   annotationPreview: (rootPath: string, code: string, width?: number, size?: number) => c<{ svg: string; width: number; height: number; pad?: number }>("annotation_preview", { rootPath, code, width: width ?? null, size: size ?? null }),
   renderPage: (rootPath: string, index: number, hash: string, widthPx: number) => c<RenderedPage | null>("render_page", { rootPath, index, hash, widthPx }),
+  exportWeb: (request: CompileRequest, into: string | null, name: string, lang: string, texts: Record<string, string>) => c<WebExport>("export_web", { request, into, name, lang, texts }),
   exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg" | "handout" | "handout-notes", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
   scanComments: (rootPath: string, overrides?: Record<string, string>) => c<CommentItem[]>("scan_comments", { rootPath, overrides: overrides ?? null }),

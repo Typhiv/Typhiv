@@ -62,6 +62,7 @@ Manche Menüs zeigen die Tasten mit ihren französischen Namen: *Ctrl* ist Strg,
     ([Schwarz / weiß], [#k("B") #k("W")]),
     ([Laser], k("L")),
     ([Stift], k("D")),
+    ([Video: Start / Ton], [#k("K") #k("M")]),
     ([Referentenansicht], k("P")),
     ([Beenden], k("Esc")),
   )

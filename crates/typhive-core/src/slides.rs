@@ -26,6 +26,9 @@ pub const ANNOTATIONS_TYP: &str = concat!(
     include_str!("calque.typ")
 );
 pub const DIAPO_FILE: &str = "diapo.typ";
+/// Vidéos (`#video("…")`), dans un fichier à part : un projet qui a déjà son `diapo.typ` le reçoit sans perdre ses retouches.
+pub const VIDEO_TYP: &str = include_str!("video.typ");
+pub const VIDEO_FILE: &str = "video.typ";
 /// Schémas tout faits (comme SmartArt), ajoutés au projet par la fenêtre « Schéma ».
 pub const SCHEMAS_TYP: &str = include_str!("schemas.typ");
 pub const SCHEMAS_FILE: &str = "schemas.typ";
@@ -45,6 +48,25 @@ pub struct PageMark {
     /// plusieurs notes sur la page, ou note qui ne vient pas d'un `#notes[…]` du projet).
     #[serde(skip_serializing_if = "Option::is_none", rename = "noteAt")]
     pub note_at: Option<NotePlace>,
+    /// Vidéos posées sur la page, dans l'ordre du document (voir `video.typ`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub videos: Vec<VideoMark>,
+}
+
+/// Une vidéo du document : ce que l'auteur a écrit, et sa place sur la page (en points), donnée par Typst.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct VideoMark {
+    pub source: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub autoplay: bool,
+    pub looped: bool,
+    pub muted: bool,
+    /// Passage à montrer, en secondes.
+    pub start: f64,
+    pub end: Option<f64>,
 }
 
 /// Le `[…]` d'un `#notes[…]` : fichier, et texte entre les crochets. Positions en unités UTF-16 (celles des textes du
@@ -104,6 +126,60 @@ fn int(v: Option<Value>) -> Option<i64> {
     }
 }
 
+fn number(v: Option<Value>) -> Option<f64> {
+    match v? {
+        Value::Int(i) => Some(i as f64),
+        Value::Float(f) => Some(f),
+        _ => None,
+    }
+    .filter(|n| n.is_finite() && *n >= 0.0)
+}
+
+/// Vidéos du document : (page, vidéo). Chaque `<typhiv-video>` (coin haut gauche) va avec le `<typhiv-video-fin>` de même
+/// rang (coin bas droit), les deux étant toujours posés ensemble par `video.typ`.
+fn videos_on_pages(doc: &PagedDocument) -> Vec<(usize, VideoMark)> {
+    let intro = doc.introspector();
+    let found = |name: &str| -> Vec<(usize, f64, f64, Value)> {
+        let Some(sel) = label(name) else { return vec![] };
+        intro
+            .query(&sel)
+            .iter()
+            .filter_map(|c| {
+                let at = intro.elements().position(c.location()?)?;
+                let m = c.to_packed::<MetadataElem>()?;
+                Some((at.page.get() - 1, at.point.x.to_pt(), at.point.y.to_pt(), m.value.clone()))
+            })
+            .collect()
+    };
+    let (starts, ends) = (found("typhiv-video"), found("typhiv-video-fin"));
+    if starts.len() != ends.len() {
+        return vec![];
+    }
+    let yes = |v: &Value, key: &str| matches!(field(v, key), Some(Value::Bool(true)));
+    starts
+        .into_iter()
+        .zip(ends)
+        .filter(|(a, b)| a.0 == b.0)
+        .filter_map(|((page, x, y, v), (_, x2, y2, _))| {
+            let Some(Value::Str(source)) = field(&v, "source") else { return None };
+            let start = number(field(&v, "debut")).unwrap_or(0.0);
+            let mark = VideoMark {
+                source: source.to_string(),
+                x: x.min(x2),
+                y: y.min(y2),
+                width: (x2 - x).abs(),
+                height: (y2 - y).abs(),
+                autoplay: yes(&v, "automatique"),
+                looped: yes(&v, "boucle"),
+                muted: yes(&v, "muet"),
+                start,
+                end: number(field(&v, "fin")).filter(|e| *e > start),
+            };
+            Some((page, mark))
+        })
+        .collect()
+}
+
 /// Notes et étapes de chaque page du document.
 pub fn page_marks(doc: &PagedDocument) -> Vec<PageMark> {
     page_marks_in(doc, None)
@@ -135,6 +211,11 @@ pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> V
             m.group = Some(id as u64);
         }
     }
+    for (page, v) in videos_on_pages(doc) {
+        if let Some(m) = marks.get_mut(page) {
+            m.videos.push(v);
+        }
+    }
     // pdfpc (touying, polylux) : (t: "Note", v: …) et (t: "LogicalSlide", v: n). Rangé à part pour ne pas mélanger les numéros.
     for (page, v) in metadata_on_pages(doc, "pdfpc") {
         let kind = field(&v, "t").map(|t| text_of(&t)).unwrap_or_default();
@@ -161,6 +242,30 @@ pub fn ensure_diapo(root: &Path) -> Result<bool> {
     }
     std::fs::write(&p, DIAPO_TYP)?;
     Ok(true)
+}
+
+/// Ligne des anciens `diapo.typ` (jusqu'à la 0.5.6) qui cache une étape, et celle d'aujourd'hui, qui le dit à `video.typ`.
+const HIDE_OLD: &str = "else { hide(corps) }";
+const HIDE_NEW: &str = "else { hide({ state(\"typhiv-cache\", 0).update(n => n + 1); corps; state(\"typhiv-cache\", 0).update(n => n - 1) }) }";
+
+/// Écrit `video.typ` dans le projet s'il n'y est pas (jamais écrasé). Un `diapo.typ` d'avant les vidéos reçoit une seule
+/// ligne changée, sinon le lecteur d'une vidéo encore cachée par `apparait` se montrerait trop tôt ; le reste du fichier,
+/// qu'on a pu retoucher, n'est pas modifié. Vrai si un fichier a changé.
+pub fn ensure_video(root: &Path) -> Result<bool> {
+    let diapo = root.join(DIAPO_FILE);
+    let mut changed = false;
+    if let Ok(text) = std::fs::read_to_string(&diapo) {
+        if text.matches(HIDE_OLD).count() == 1 && !text.contains("typhiv-cache") {
+            crate::fsx::write_atomic(&diapo, text.replace(HIDE_OLD, HIDE_NEW).as_bytes())?;
+            changed = true;
+        }
+    }
+    let p = root.join(VIDEO_FILE);
+    if !p.exists() {
+        std::fs::write(&p, VIDEO_TYP)?;
+        changed = true;
+    }
+    Ok(changed)
 }
 
 /// Écrit `schemas.typ` dans le projet s'il n'y est pas (jamais écrasé : on a pu le modifier). Vrai s'il vient d'être écrit.

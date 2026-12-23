@@ -1,13 +1,17 @@
 // « Prêt à rendre ? » : ce qu'on oublie souvent avant d'envoyer un rapport (boîtes à faire, surlignages, figures
 // sans légende, version d'une langue laissée vide, références cassées, erreurs de compilation).
 
-export type ReadyKind = "error" | "todo" | "highlight" | "ref" | "caption" | "lang";
-export interface ReadyIssue { kind: ReadyKind; file: string; line: number; text: string }
+import type { VideoStatus } from "../api";
+
+export type ReadyKind = "error" | "todo" | "highlight" | "ref" | "caption" | "lang" | "video";
+/** `video` : la vidéo concernée (bouton « Copier dans le projet »…). */
+export interface ReadyIssue { kind: ReadyKind; file: string; line: number; text: string; video?: VideoStatus }
 
 /** Ordre d'affichage et titre de chaque groupe. */
 export const READY_GROUPS: [ReadyKind, string][] = [
   ["error", "Erreurs de compilation"],
   ["ref", "Références introuvables"],
+  ["video", "Vidéos"],
   ["todo", "Choses encore à faire"],
   ["highlight", "Passages surlignés"],
   ["caption", "Figures sans légende"],

@@ -6,6 +6,17 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.6.0", items: [
+    "Vidéos dans la présentation : tapez « / » puis « Vidéo », choisissez un fichier MP4 ou WebM (même hors du projet) ou collez un lien YouTube ou Vimeo. Elle se lance dans la diapositive (F5), avec K ou un clic.",
+    "Écran du présentateur : lancez ou arrêtez la vidéo, coupez le son et voyez le temps qui reste.",
+    "Vidéo hors du projet : Typhiv demande une fois votre accord avant de la lire. « ✓ Prêt ? » signale celles que vos collègues n'auront pas et les copie dans le projet en un clic.",
+    "Export « Présentation web » : un dossier avec les diapositives et les vidéos, à ouvrir par double-clic dans un navigateur, sans internet ni installation.",
+    "Clic dans l'aperçu : il mène au texte que vous avez écrit, même s'il est mis en page par une fonction (un chant, une fiche…). Alt + clic va dans la fonction ; une case des Réglages inverse les deux.",
+    "Fichier modifié par un autre programme ou une IA : l'onglet ouvert se met à jour tout seul. Si vous l'aviez changé aussi, Typhiv demande quelle version garder.",
+    "Écran du présentateur : « ＋ Ajouter une note » écrit une note sur une diapositive qui n'en a pas. En quittant la présentation, Typhiv propose d'enregistrer vos notes et vos annotations.",
+    "Historique d'un fichier (panneau Versions, « 🕘 Fichier ouvert ») : ses anciennes versions jour par jour, même sans Git, et « ↩ Reprendre ce passage » pour en remettre un seul morceau.",
+    "Alt + F12 montre le code d'une fonction juste sous la ligne, sans la quitter. Le code écrit sans « # » (dans un #let) est maintenant coloré, et « Aller voir » dans les modifications Git ouvre le bon endroit.",
+  ] },
   { version: "0.5.6", items: [
     "Tableaux (« /tableau ») : cases plus grandes, couleur d'une case, d'une ligne ou d'une colonne, choix des bordures, et le tableau dessiné en direct.",
     "Formules (« /formule ») : la formule se dessine pendant que vous l'écrivez, et une erreur est expliquée tout de suite.",

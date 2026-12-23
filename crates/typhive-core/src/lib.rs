@@ -34,6 +34,8 @@ pub mod typst_docs;
 pub mod typst_guide;
 pub mod universe;
 pub mod update;
+pub mod video;
+pub mod web_export;
 pub mod world;
 
 pub use error::{Error, Result};

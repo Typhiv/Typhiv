@@ -15,6 +15,8 @@ export const EV = {
   noteEdit: "typhiv-note-edit", noteDone: "typhiv-note-done",
   /** Note en cours de frappe (→ principale, qui la garde en mémoire), et toutes les notes en attente (→ présentateur). */
   noteDraft: "typhiv-note-draft", noteDrafts: "typhiv-note-drafts",
+  /** Vidéos de la diapositive montrée (principale → présentateur) et commandes (présentateur → principale). */
+  videos: "typhiv-videos", videoOp: "typhiv-video-op",
 } as const;
 /**
  * Note tapée, pas encore dans le document. `first` / `last` : pages de la diapositive (à partir de 0) ; `slide` : son numéro ;
@@ -25,6 +27,12 @@ export interface NoteDraftMsg { root: string; first: number; draft: NoteDraft | 
 export interface NoteDraftsMsg { root: string; drafts: NoteDraft[] }
 export interface NoteSaveMsg { root: string; draft: NoteDraft }
 export interface NoteDoneMsg { root: string; first: number; text: string; ok: boolean; error?: string }
+/** Lecteur d'une vidéo, vu de l'écran du présentateur (temps en secondes). `ready` : elle peut être lancée. */
+export interface PlayerState { key: string; name: string; ready: boolean; paused: boolean; muted: boolean; t: number; d: number }
+export interface VideosMsg { root: string; videos: PlayerState[] }
+export type PlayerOp = "toggle" | "mute" | "restart";
+/** `key` absent : la première vidéo de la diapositive. */
+export interface VideoOpMsg { root: string; key?: string; op: PlayerOp }
 import type { NotePlace } from "../api";
 export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace }
 export interface PagesMsg { root: string; pages: PageInfo[] }

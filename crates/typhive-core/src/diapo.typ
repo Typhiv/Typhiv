@@ -30,7 +30,7 @@
       m.insert(cle, calc.max(m.at(cle, default: 1), k))
       m
     })
-    if e.montre >= k { corps } else { hide(corps) }
+    if e.montre >= k { corps } else { hide({ state("typhiv-cache", 0).update(n => n + 1); corps; state("typhiv-cache", 0).update(n => n - 1) }) }
   }
 }
 

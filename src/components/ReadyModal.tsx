@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
-import { openFile } from "../actions";
+import { copyVideo, openFile, saveAll } from "../actions";
+import { isReadOnly } from "../lib/readonly";
+import { readyText, videoCalls, type VideoCall } from "../lib/videos";
 import { api } from "../api";
 import { editors } from "../lib/bridge";
 import { READY_GROUPS, scanText, sortIssues, type ReadyIssue } from "../lib/ready";
@@ -12,10 +14,21 @@ async function collect(root: string): Promise<ReadyIssue[]> {
   const p = getProject(root);
   if (!p) return [];
   const list: ReadyIssue[] = [];
+  const videos: (VideoCall & { file: string })[] = [];
   const files = p.tree.filter((e) => !e.is_dir && /\.typ$/i.test(e.path)).slice(0, 400);
   for (const f of files) {
     const text = p.buffers[f.path] ?? (await api.readText(root, f.path).catch(() => null));
-    if (text !== null && text.length < 2_000_000) list.push(...scanText(f.path, text));
+    if (text === null || text.length >= 2_000_000) continue;
+    list.push(...scanText(f.path, text));
+    videos.push(...videoCalls(text).map((v) => ({ ...v, file: f.path })));
+  }
+  if (videos.length) {
+    const all = await api.videoStatus(root, [...new Set(videos.map((v) => v.source))]).catch(() => []);
+    for (const v of videos) {
+      const s = all.find((x) => x.source === v.source);
+      const text = s && readyText(s);
+      if (text) list.push({ kind: "video", file: v.file, line: v.line, text: `${s.name || s.source} : ${text}`, video: s });
+    }
   }
   for (const d of p.compile.diagnostics.filter((x) => x.severity === "error")) {
     list.push({ kind: "error", file: d.file ?? p.main ?? "", line: d.line, text: d.message });
@@ -28,6 +41,7 @@ async function collect(root: string): Promise<ReadyIssue[]> {
 /** Fenêtre « Prêt à rendre ? » : liste des oublis ; un clic ouvre l'endroit dans le code. */
 export function ReadyModal({ root, onClose }: { root: string; onClose: () => void }) {
   const [issues, setIssues] = useState<ReadyIssue[] | null>(null);
+  const [copying, setCopying] = useState(false);
   const run = () => { setIssues(null); void collect(root).then(setIssues); };
   useEffect(run, [root]);
   useEffect(() => {
@@ -62,12 +76,15 @@ export function ReadyModal({ root, onClose }: { root: string; onClose: () => voi
                 </h3>
                 <ul className="space-y-0.5">
                   {g.slice(0, 100).map((i, k) => (
-                    <li key={k}>
-                      <button className="flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left text-[12px] hover:bg-raise" onClick={() => void go(i)}
+                    <li key={k} className="flex items-center gap-2">
+                      <button className="flex min-w-0 flex-1 items-baseline gap-2 rounded px-1.5 py-1 text-left text-[12px] hover:bg-raise" onClick={() => void go(i)}
                         title={t("Aller à {file}, ligne {line}", { file: i.file, line: i.line })}>
                         <span className="shrink-0 font-mono text-[11px] text-dim" data-no-i18n>{i.file}:{i.line}</span>
                         <span className="min-w-0 truncate font-mono" data-no-i18n>{i.text}</span>
                       </button>
+                      {i.video && i.video.path && !i.video.inside && !i.video.online && ["ready", "ask", "denied"].includes(i.video.state) && !isReadOnly(root) && (
+                        <Btn data-testid="ready-video-copy" disabled={copying} title={i.video.path} onClick={() => void (async () => { setCopying(true); if (await copyVideo(root, i.video!)) await saveAll(root); setCopying(false); run(); })()}>Copier dans le projet</Btn>
+                      )}
                     </li>
                   ))}
                 </ul>
