@@ -177,3 +177,45 @@ fn preview_is_cached_and_invalidated_by_edits() {
     let leftovers = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&format!("typhive-apercu-{}-", std::process::id()))).count();
     assert_eq!(leftovers, 0);
 }
+
+/// Anglais et allemand : mêmes fichiers, même mise en page, aucun avertissement, et plus un mot de français.
+#[test]
+fn bundled_templates_exist_in_english_and_german() {
+    use std::collections::HashMap;
+    use typhive_core::engine::{CompileRequest, Engine};
+    let data = tempfile::tempdir().unwrap();
+    let engine = Engine::new();
+    let run = |root: &std::path::Path| {
+        let r = engine.compile(&CompileRequest { root: root.to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() });
+        assert!(r.ok && r.diagnostics.is_empty(), "{} : {:#?}", root.display(), r.diagnostics);
+        r.pages.len()
+    };
+    // Dans le code, seuls les noms de fonctions de diapo.typ et le nom de la police restent les mêmes partout.
+    let french = ["Prénom", "Nom ", "Résum", "Méthode", "Résultats", "Titre", "Bibliographie", "exemple", "Exemple", "Conclusion :", " vous ", " votre ", " vos ", " les ", " une ", " pour ", " avec ", "fond", "gris", "quand", "chapitres", "Étape", "Éditeur"];
+    for t in list(data.path(), &[]).into_iter().filter(|t| t.id.starts_with("bundled:")) {
+        let out = tempfile::tempdir().unwrap();
+        let make = |lang: &str| typhive_core::templates::instantiate_in(data.path(), &t.id, out.path(), &format!("Zq {lang}"), lang).unwrap();
+        let fr = make("fr");
+        assert!(std::fs::read_to_string(fr.join("main.typ")).unwrap().contains("lang: \"fr\""));
+        let pages = run(&fr);
+        for lang in ["en", "de"] {
+            let root = make(lang);
+            let mut text = std::fs::read_to_string(root.join("main.typ")).unwrap();
+            assert!(text.contains(&format!("lang: \"{lang}\"")), "{} {lang}", t.id);
+            text.push_str(&std::fs::read_to_string(root.join("references.bib")).unwrap_or_default());
+            for w in french {
+                assert!(!text.contains(w), "{} {lang} : « {w} » est resté en français", t.id);
+            }
+            let same = |s: &str| s.lines().filter(|l| l.starts_with('=')).count();
+            assert_eq!(same(&text), same(&std::fs::read_to_string(fr.join("main.typ")).unwrap()), "{} {lang} : titres", t.id);
+            assert_eq!(run(&root), pages, "{} {lang} : nombre de pages", t.id);
+        }
+    }
+    // Langue inconnue : français. Nouveau projet vide : même règle.
+    let out = tempfile::tempdir().unwrap();
+    for (lang, word) in [("en", "Start writing here."), ("de", "Beginnen Sie hier"), ("xx", "Commencez à écrire")] {
+        let p = typhive_core::project::create_project_in(out.path(), &format!("Vide {lang}"), lang).unwrap();
+        assert!(std::fs::read_to_string(p.join("main.typ")).unwrap().contains(word));
+        run(&p);
+    }
+}

@@ -60,9 +60,13 @@ Type *`/`* at the start of a line (or after a space): a menu offers what you can
 - Fill in the cells. #bouton[+ Row] and #bouton[+ Column] enlarge the table; the ✕ buttons remove a row or a column.
 - *Paste directly* a table copied from *Excel*, LibreOffice or Google Sheets into a cell: everything fills in at once.
   You can also paste an Excel table straight into the editor.
-- Tick *First row as header* and *Center the text* if needed.
+- #touche[Enter] moves to the cell below; #touche[Shift] + #touche[Enter] starts a new line inside the cell.
+- Tick *First row as header*, *Center the text* or *Shade every other row* if needed.
+- *Borders*: all cells, horizontal lines, header and edges (as in books), outline only, or none.
+- *Color*: click in a cell, choose "the selected cell", "its row" or "its column", then a colour.
+  On a dark colour, the text turns white by itself.
 - A *caption* and a *label* (for example `tab:measurements`) let you then write "see `@tab:measurements`".
-- The resulting code is shown at the bottom, then #bouton[Insert table].
+- The *preview* shows the real result while you type, then #bouton[Insert table].
 
 == Formulas by clicking
 
@@ -72,6 +76,7 @@ Click the buttons to build the formula: fractions, roots, powers, subscripts, ab
 piecewise functions; sums, products, integrals, limits, derivatives; symbols (±, ≤, ∞, →, ∈, ∀…) and Greek letters.
 A *matrix* is created by choosing its size and its brackets. Then change the example letters (a, b, x…) in the box at the bottom,
 choose *Centered on its own line* or *In the text*, then #bouton[Insert formula].
+The formula is *drawn live* while you build it; if something is missing, the error appears below.
 
 #savoir[Everything these windows insert is checked by tests: the code they produce always compiles.]
 

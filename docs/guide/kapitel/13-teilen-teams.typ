@@ -62,6 +62,9 @@ Bei mehreren Organisationen hat jede ihre Karte oben auf der Seite: Nichts wird 
 Jedes Team und Unterteam hat seine Vorlagen. Alle Mitglieder *benutzen* sie (sie werden in „Neues Projekt“ zuerst angeboten);
 die *Administratoren* und die Verantwortlichen eines Unterteams verwalten sie. Offline bleiben bereits gesehene Vorlagen benutzbar.
 
+Um eine hinzuzufügen, öffnen Sie ein Projekt des Teams, dann #bouton[Ordner] → *Dieses Projekt ist eine Vorlage…*: Es kommt in die Vorlagen des Teams
+(oder eines Unterteams, oder nur in Ihre eigenen: Sie wählen). *Vorlage aktualisieren* im selben Menü sendet die neue Fassung an alle.
+
 === Werkzeuge für Administratoren
 
 Ein Administrator kann auf der Seite „Teams“ Mitglieder einladen oder entfernen, Unterteams anlegen, umbenennen, verschieben oder löschen

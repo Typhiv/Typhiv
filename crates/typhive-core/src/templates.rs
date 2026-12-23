@@ -60,7 +60,19 @@ pub(crate) fn meta_json(name: &str, description: &str, author: &str) -> Result<V
 
 pub type Files = BTreeMap<String, Vec<u8>>;
 
-fn bundled() -> Vec<(TemplateInfo, Files)> {
+/// Fichier d'un modèle inclus dans la langue demandée : `templates/…` (français), `templates/en/…`, `templates/de/…`.
+macro_rules! in_lang {
+    ($lang:expr, $file:literal) => {
+        match $lang {
+            "en" => include_str!(concat!("../templates/en/", $file)),
+            "de" => include_str!(concat!("../templates/de/", $file)),
+            _ => include_str!(concat!("../templates/", $file)),
+        }
+    };
+}
+
+/// Modèles inclus. `lang` : langue du texte d'exemple (« fr », « en », « de ») ; les noms et descriptions sont traduits par l'interface.
+fn bundled(lang: &str) -> Vec<(TemplateInfo, Files)> {
     let mk = |id: &str, name: &str, desc: &str, files: &[(&str, &str)]| {
         (
             TemplateInfo { id: format!("bundled:{id}"), name: name.into(), description: desc.into(), source: "Inclus".into(), preview: None, author: None },
@@ -69,31 +81,31 @@ fn bundled() -> Vec<(TemplateInfo, Files)> {
     };
     vec![
         mk("report", "Rapport", "Page de titre, table des matières, chapitres numérotés et bibliographie.", &[
-            ("main.typ", "#set page(paper: \"a4\", margin: 2.5cm, numbering: \"1\")\n#set text(font: \"Libertinus Serif\", size: 11pt, lang: \"fr\")\n#set heading(numbering: \"1.1\")\n#set par(justify: true)\n\n#align(center + horizon)[\n  #text(size: 28pt, weight: \"bold\")[{{name}}]\n\n  #v(1em)\n  Prénom Nom\n\n  #datetime.today().display(\"[day]/[month]/[year]\")\n]\n#pagebreak()\n\n#outline(title: \"Table des matières\")\n#pagebreak()\n\n= Introduction\n\nPrésentez ici le contexte et l'objectif.\n\n= Développement\n\n== Première partie\n\nTexte avec une citation @exemple.\n\n= Conclusion\n\n#bibliography(\"references.bib\", title: \"Bibliographie\")\n"),
-            ("references.bib", "@book{exemple,\n  author = {Nom, Prénom},\n  title = {Titre de l'ouvrage},\n  year = {2024},\n  publisher = {Éditeur},\n}\n"),
+            ("main.typ", in_lang!(lang, "report/main.typ")),
+            ("references.bib", in_lang!(lang, "report/references.bib")),
             ("assets/.gitkeep", ""),
         ]),
         mk("letter", "Lettre", "Lettre formelle avec expéditeur, destinataire, objet et signature.", &[
-            ("main.typ", "#set page(paper: \"a4\", margin: (x: 2.5cm, y: 2.5cm))\n#set text(font: \"Libertinus Serif\", size: 11pt, lang: \"fr\")\n#set par(justify: true, leading: 0.8em)\n\n// {{name}}\nPrénom Nom \\\n1 rue Exemple \\\n75000 Paris\n\n#align(right)[\n  Destinataire \\\n2 avenue Exemple \\\n69000 Lyon \\\n#v(0.5em)\n  Paris, le #datetime.today().display(\"[day]/[month]/[year]\")\n]\n\n#v(1.5em)\n*Objet : *…\n\n#v(1em)\nMadame, Monsieur,\n\nCorps de la lettre.\n\nVeuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.\n\n#v(2em)\nPrénom Nom\n"),
+            ("main.typ", in_lang!(lang, "letter/main.typ")),
         ]),
         mk("semester", "Travail de semestre", "Couverture, résumé, table des matières, chapitres, en-tête courant, bibliographie et annexes.", &[
-            ("main.typ", include_str!("../templates/semester/main.typ")),
-            ("references.bib", include_str!("../templates/semester/references.bib")),
+            ("main.typ", in_lang!(lang, "semester/main.typ")),
+            ("references.bib", in_lang!(lang, "semester/references.bib")),
             ("images/.gitkeep", ""),
         ]),
         mk("lab", "Rapport de laboratoire", "Page de titre, objectif, théorie, protocole, tableau de mesures, figure, discussion et références.", &[
-            ("main.typ", include_str!("../templates/lab/main.typ")),
-            ("references.bib", include_str!("../templates/lab/references.bib")),
+            ("main.typ", in_lang!(lang, "lab/main.typ")),
+            ("references.bib", in_lang!(lang, "lab/references.bib")),
             ("images/.gitkeep", ""),
         ]),
         mk("cv", "CV", "Une page A4 : profil, expérience, formation, compétences et langues.", &[
-            ("main.typ", include_str!("../templates/cv/main.typ")),
+            ("main.typ", in_lang!(lang, "cv/main.typ")),
         ]),
         mk("minutes", "Compte rendu de réunion", "Participants, ordre du jour, décisions et tableau des actions à mener.", &[
-            ("main.typ", include_str!("../templates/minutes/main.typ")),
+            ("main.typ", in_lang!(lang, "minutes/main.typ")),
         ]),
         mk("slides", "Présentation", "Diaporama 16:9 : diapositive de titre, plan, colonnes, image et conclusion.", &[
-            ("main.typ", include_str!("../templates/slides/main.typ")),
+            ("main.typ", in_lang!(lang, "slides/main.typ")),
             ("diapo.typ", crate::slides::DIAPO_TYP),
             ("images/.gitkeep", ""),
         ]),
@@ -208,7 +220,7 @@ pub(crate) fn read_repo_zip(path: &Path, with_files: bool, inside: Option<&str>)
 }
 
 pub fn list(data: &Path, repos: &[String]) -> Vec<TemplateInfo> {
-    let mut v: Vec<TemplateInfo> = bundled().into_iter().map(|b| b.0).collect();
+    let mut v: Vec<TemplateInfo> = bundled("fr").into_iter().map(|b| b.0).collect();
     if let Ok(rd) = std::fs::read_dir(dir(data).join("mine")) {
         let mut mine: Vec<_> = rd.flatten().filter(|e| e.path().is_dir()).collect();
         mine.sort_by_key(|e| e.file_name());
@@ -271,11 +283,16 @@ pub async fn refresh_repo(data: &Path, repo: &str, token: Option<&str>) -> Resul
 }
 
 fn files_of(data: &Path, id: &str) -> Result<Files> {
+    files_in(data, id, "fr")
+}
+
+/// Fichiers d'un modèle ; `lang` ne compte que pour les modèles inclus.
+fn files_in(data: &Path, id: &str, lang: &str) -> Result<Files> {
     if id.starts_with("team:") {
         return crate::team_templates::files(data, id);
     }
     if let Some(b) = id.strip_prefix("bundled:") {
-        return bundled().into_iter().find(|t| t.0.id.strip_prefix("bundled:") == Some(b)).map(|t| t.1).ok_or_else(|| Error::msg("Modèle inconnu."));
+        return bundled(lang).into_iter().find(|t| t.0.id.strip_prefix("bundled:") == Some(b)).map(|t| t.1).ok_or_else(|| Error::msg("Modèle inconnu."));
     }
     if let Some(m) = id.strip_prefix("mine:") {
         if m.contains(['/', '\\']) || m.contains("..") {
@@ -320,11 +337,16 @@ fn write_files(root: &Path, files: &Files, name: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// Crée `parent/name` à partir d'un modèle.
+/// Crée `parent/name` à partir d'un modèle, avec le texte d'exemple en français.
 pub fn instantiate(data: &Path, id: &str, parent: &Path, name: &str) -> Result<PathBuf> {
+    instantiate_in(data, id, parent, name, "fr")
+}
+
+/// Crée `parent/name` à partir d'un modèle ; un modèle inclus est écrit dans la langue de l'interface.
+pub fn instantiate_in(data: &Path, id: &str, parent: &Path, name: &str, lang: &str) -> Result<PathBuf> {
     let name = name.trim();
     let root = crate::project::new_project_dir(parent, name)?;
-    write_files(&root, &files_of(data, id)?, Some(name))?;
+    write_files(&root, &files_in(data, id, lang)?, Some(name))?;
     if !root.join(".gitignore").exists() {
         std::fs::write(root.join(".gitignore"), "build/\n.typhive/cache/\n")?;
     }

@@ -30,6 +30,7 @@
   /* Blocs de code ```langage : thème « Typst Light » de l'aperçu, éclairci pour rester lisible sur fond sombre */
   --raw-kw: #f0717d; --raw-const: #f06aa8; --raw-str: #5fc35a; --raw-esc: #4fbac6; --raw-com: #8b8b94; --raw-fn: #8aa3f0;
   --preview-bg: #0d0f14;
+  --scroll: #6b748a; --scroll-on: #97a1b8;
   /* Pastilles des sous-équipes (page « Équipes ») */
   --team-0: #6ea8fe; --team-1: #7cc98f; --team-2: #e5b567; --team-3: #f09483; --team-4: #c792ea; --team-5: #3cc4c4; --team-6: #f06aa8; --team-7: #a9b665;
 }
@@ -43,6 +44,7 @@
   /* Blocs de code ```langage : exactement les couleurs du thème « Typst Light » de l'aperçu (typst-library raw.rs) */
   --raw-kw: #d73948; --raw-const: #b60157; --raw-str: #198810; --raw-esc: #1d6c76; --raw-com: #74747c; --raw-fn: #4b69c6;
   --preview-bg: #dfe2ea;
+  --scroll: #747d91; --scroll-on: #4d5568;
   --team-0: #1f5fbf; --team-1: #1f7a3c; --team-2: #8f5a00; --team-3: #b23a27; --team-4: #7a33a6; --team-5: #08757a; --team-6: #b01f6b; --team-7: #5c6a13;
 }
 
@@ -53,8 +55,11 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 select, input, textarea { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+/* Contraste d'au moins 3 sur tous les fonds (vérifié par scrollbar.test.ts) : en thème clair, elle était grise sur gris. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; min-height: 36px; min-width: 36px; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--scroll-on); background-clip: content-box; }
 
 /* CodeMirror */
 /* Couleurs de la syntaxe (classes fixes : aucun style injecté à l'exécution) */

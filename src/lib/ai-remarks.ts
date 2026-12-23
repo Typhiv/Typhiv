@@ -117,9 +117,10 @@ const clean = (s: string) => s.replace(/^[ \t]*```[\w-]*[ \t]*$/gm, "").replace(
 const NO_FIX = /^[\s«"'(*_[-]*(?:aucune?|rien|none|no|keine?|n\/a|pas de correction|—|-)?(?: correction| korrektur)?[\s»"').*_\]-]*$/i;
 const REMOVE = /^[\s«"'(*_[]*(?:supprimer|delete|remove|l[oö]schen)(?: (?:ce|le) passage)?[\s»"').*_\]]*$/i;
 
-/** Remarques et résumé d'une réponse. `ok` : elle suit la forme demandée (sinon on la redemande). Une remarque incomplète est laissée de côté. */
-export function parseRemarks(reply: string): { ok: boolean; remarks: RawRemark[]; summary: string; cut: boolean } {
-  const { text, cut } = takeCut(reply.replace(/<think>[\s\S]*?<\/think>/gi, ""));
+/** Remarques et résumé d'une réponse. `ok` : elle suit la forme demandée (sinon on la redemande). Une remarque incomplète est laissée de côté.
+ *  `writing` : l'IA écrit encore ; la dernière remarque n'est donnée qu'une fois la suivante (ou le résumé) commencée. */
+export function parseRemarks(reply: string, writing = false): { ok: boolean; remarks: RawRemark[]; summary: string; cut: boolean } {
+  const { text, cut } = takeCut(reply.replace(writing ? /<think>[\s\S]*?(?:<\/think>|$)/gi : /<think>[\s\S]*?<\/think>/gi, ""));
   const found: Partial<Record<Field, string>>[] = [];
   let summary = "", ok = false, field: Field | null = null;
   const add = (f: Field, s: string) => {
@@ -135,7 +136,9 @@ export function parseRemarks(reply: string): { ok: boolean; remarks: RawRemark[]
     if (field === "REMARQUE" || (field !== "RESUME" && field !== "RIEN" && (!found.length || found.at(-1)![field] !== undefined))) found.push({});
     add(field, l.rest);
   }
-  const remarks = found.flatMap((r, i): RawRemark[] => {
+  // La dernière ligne reçue peut être un mot-clé pas encore fini : on ne s'y fie que si elle est complète.
+  const closed = field === "RESUME" || field === "RIEN";
+  const remarks = (writing && !closed ? found.slice(0, -1) : found).flatMap((r, i): RawRemark[] => {
     const kind = kindOf(r.TYPE ?? ""), excerpt = clean(r.EXTRAIT ?? ""), problem = clean(r.PROBLEME ?? "").replace(/\s*\n\s*/g, " ");
     if (!kind || !excerpt || !problem) return [];
     const said = clean(r.CORRECTION ?? "");

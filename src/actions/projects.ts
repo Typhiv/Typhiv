@@ -111,23 +111,24 @@ export async function pickAndOpenProject(pane?: number) {
 }
 
 export async function createProjectNamed(parent: string, name: string) {
-  const root = await guard(() => api.createProject(parent, name));
+  const root = await guard(() => api.createProject(parent, name, currentLang()));
   if (root) await openProjectAt(root);
   return root;
 }
 
 export async function createFromTemplate(id: string, parent: string, name: string) {
-  const root = await guard(() => api.templateCreate(id, parent, name));
+  const root = await guard(() => api.templateCreate(id, parent, name, currentLang()));
   if (root) await openProjectAt(root);
   return root;
 }
 
-export async function saveAsTemplate(root: string, name: string, description: string) {
-  if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés.");
+export async function saveAsTemplate(root: string, name: string, description: string): Promise<boolean> {
+  if (!(await saveAll(root))) { toast("error", "Certains fichiers n'ont pas pu être enregistrés."); return false; }
   try {
     await api.templateSave(root, name, description);
     toast("success", `Modèle « ${name} » enregistré : il apparaît dans « Nouveau projet »`);
-  } catch (e) { toast("error", errMsg(e)); }
+    return true;
+  } catch (e) { toast("error", errMsg(e)); return false; }
 }
 
 /** Ouvre un modèle personnel dans l'éditeur, sur place : ce qui est enregistré modifie le modèle. */
@@ -391,23 +392,3 @@ export async function duplicateProject(root: string) {
   if (dest) { toast("success", "Copie créée"); await openProjectAt(dest, undefined); }
 }
 
-/** Marque (ou démarque) le projet comme modèle. */
-export async function toggleTemplateFlag(root: string) {
-  const cur = useStore.getState().templateOf[root];
-  if (cur) {
-    await guard(() => api.projectTemplateSet(root, null));
-    toast("success", "Ce dossier n'est plus marqué comme modèle");
-  } else {
-    const name = await askText({ title: "Ce projet est un modèle", label: "Nom du modèle", initial: getProject(root)?.name ?? "", confirm: "Marquer comme modèle" });
-    if (!name?.trim()) return;
-    await guard(() => api.projectTemplateSet(root, name.trim()));
-    await saveAsTemplate(root, name.trim(), "");
-  }
-  await loadTemplateFlag(root);
-}
-
-/** Remplace le modèle enregistré par l'état actuel du projet. */
-export async function updateTemplate(root: string) {
-  const name = useStore.getState().templateOf[root];
-  if (name) await saveAsTemplate(root, name, "");
-}

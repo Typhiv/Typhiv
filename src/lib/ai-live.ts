@@ -45,9 +45,15 @@ export function shown(p: LivePart): string {
 }
 
 let started = false;
-/** Branche l'affichage en direct (une seule fois) ; sans effet hors de l'application. */
-export function onAiLive(f: (e: AiLiveEvent) => void) {
-  if (started) return;
-  started = true;
-  try { void listen<AiLiveEvent>("ai-live", (e) => f(e.payload)).catch(() => { started = false; }); } catch { started = false; }
+const hearers = new Set<(e: AiLiveEvent) => void>();
+/** Donne un morceau reçu à tous ceux qui écoutent (discussion, relecture) ; chacun reconnaît ses propres demandes. */
+export const tellLive = (e: AiLiveEvent) => hearers.forEach((f) => f(e));
+/** Écoute ce que l'IA écrit (un seul branchement au moteur) ; sans effet hors de l'application. Renvoie de quoi arrêter. */
+export function onAiLive(f: (e: AiLiveEvent) => void): () => void {
+  hearers.add(f);
+  if (!started) {
+    started = true;
+    try { void listen<AiLiveEvent>("ai-live", (e) => tellLive(e.payload)).catch(() => { started = false; }); } catch { started = false; }
+  }
+  return () => void hearers.delete(f);
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { VIDEO_URL } from "../lib/guide";
+import { shortcutOf, type ActionId } from "../lib/keymap";
 import { dirtyPaths } from "../store";
 import {
   changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
@@ -284,7 +285,7 @@ export function StatusBar() {
           {errors ? `✖ ${errors} erreur(s)` : diags.length ? `⚠ ${diags.length} avertissement(s)` : "✔ Aucune erreur"}
         </button>
         <span className="inline-block min-w-[9rem] whitespace-nowrap tabular-nums">{calm ? "Compilation…" : p.compile.done ? `Compilé en ${duration(p.compile.waited)}` : ""}</span>
-        {p.compile.done && p.compile.pages.length > 0 && <span title="Mots du texte affiché (le code n'est pas compté) et pages">{p.compile.words.toLocaleString()} mots · {p.compile.pages.length} page{p.compile.pages.length > 1 ? "s" : ""}</span>}
+        {p.compile.done && p.compile.pages.length > 0 && <span title="Mots du texte affiché (le code n'est pas compté) et pages">{p.compile.words.toLocaleString()} mots · {t(p.compile.pages.length > 1 ? "{n} pages" : "{n} page", { n: p.compile.pages.length })}</span>}
         <span className={unsaved ? "text-warn" : ""} title={unsaved ? "Ctrl+S pour enregistrer tout de suite" : "Tous les fichiers sont sur le disque"}>
           {unsaved ? `● ${unsaved} fichier${unsaved > 1 ? "s" : ""} non enregistré${unsaved > 1 ? "s" : ""}` : "✓ Enregistré"}
         </span>
@@ -367,14 +368,15 @@ export function Banners() {
 
 export { Welcome } from "./Home";
 
-interface Cmd { label: string; hint?: string; run: () => void }
+interface Cmd { label: string; key?: ActionId; run: () => void }
 
 export function CommandPalette() {
   const open = useStore((s) => s.paletteOpen);
   const root = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const p = useStore((s) => (root ? s.projects[root] : undefined));
   const snippets = useStore((s) => s.snippets);
-  const pinnedRaw = useStore((s) => s.settings.prefs[PINNED_PREF]);
+  const prefs = useStore((s) => s.settings.prefs);
+  const pinnedRaw = prefs[PINNED_PREF];
   const pinnedFilesRaw = useStore((s) => s.settings.prefs[PINNED_FILES_PREF]);
   const signedIn = useStore((s) => !!s.user);
   const readOnly = useStore((s) => !!(root && s.readOnly[root]));
@@ -407,12 +409,12 @@ export function CommandPalette() {
     for (const [k, l] of PANELS) if (panelAllowed(k, readOnly)) if (k !== "ai" || useStore.getState().settings.prefs["aiEnabled"] === true) list.push({ label: `Afficher : ${l}`, run: () => useStore.setState({ panel: k, sidebarOpen: true }) });
     if (root && p) {
       list.push(
-        { label: "Mode présentation (plein écran)", hint: "F5", run: () => useStore.setState({ presenting: true }) },
+        { label: "Mode présentation (plein écran)", key: "present" as const, run: () => useStore.setState({ presenting: true }) },
         ...(readOnly ? [{ label: "Faire ma copie modifiable…", run: () => void copyToEdit(root) }] : [
-          { label: "Mettre le code en forme", hint: "Ctrl+Alt+L", run: () => void formatCurrent() },
+          { label: "Mettre le code en forme", key: "formatCode" as const, run: () => void formatCurrent() },
           { label: "Outils du projet (zip, polices, vérifier les fichiers…)", run: () => useStore.setState({ modal: { type: "tools", root } }) },
         ]),
-        { label: "Ouverture rapide : fichier, titre, étiquette", hint: "Ctrl+P", run: () => useStore.setState({ quickOpen: true }) },
+        { label: "Ouverture rapide : fichier, titre, étiquette", key: "quickOpen" as const, run: () => useStore.setState({ quickOpen: true }) },
         { label: "Réinitialiser l'ordre des panneaux", run: () => void setPref("panelOrder", null).then(() => setPref("homeOrder", null)) },
         { label: "Exporter en PDF…", run: () => void exportPdf(root, "ask") },
         { label: "Exporter en PDF/A (archivage)…", run: () => void exportDoc(root, "pdfa", "ask") },
@@ -422,8 +424,8 @@ export function CommandPalette() {
         { label: "Exporter en images SVG…", run: () => void exportDoc(root, "svg", "ask") },
         { label: "Exporter le polycopié des diapositives (PDF)…", run: () => void exportDoc(root, "handout", "ask") },
         { label: "Exporter le polycopié avec les notes (PDF)…", run: () => void exportDoc(root, "handout-notes", "ask") },
-        { label: "Compiler maintenant", hint: "", run: () => requestCompile(root, true) },
-        { label: "Enregistrer tout", hint: "Ctrl+S", run: () => void saveAll(root) },
+        { label: "Compiler maintenant", key: "compile" as const, run: () => requestCompile(root, true) },
+        { label: "Enregistrer tout", key: "save" as const, run: () => void saveAll(root) },
         { label: "Compiler le fichier principal", run: () => setCompileMode(root, "main") },
         { label: "Compiler le fichier ouvert", run: () => setCompileMode(root, "current") },
         { label: "Afficher : code seul", run: () => setView(root, "code") },
@@ -451,7 +453,7 @@ export function CommandPalette() {
         <div className="max-h-80 overflow-auto py-1">
           {shown.map((c, i) => (
             <button key={c.label} onMouseEnter={() => setSel(i)} onClick={() => run(c)} className={cx("flex w-full justify-between px-4 py-1.5 text-left", i === sel && "bg-raise")}>
-              {c.label}<span className="text-[11px] text-dim">{c.hint}</span>
+              {c.label}<span className="text-[11px] text-dim" data-no-i18n>{c.key && shortcutOf(c.key, prefs)}</span>
             </button>
           ))}
           {!shown.length && <div className="px-4 py-2 text-dim">Aucune commande.</div>}

@@ -60,9 +60,13 @@ Tippen Sie *`/`* am Zeilenanfang (oder nach einem Leerzeichen): Ein Menü zeigt,
 - Füllen Sie die Felder aus. #bouton[+ Zeile] und #bouton[+ Spalte] vergrößern die Tabelle; die ✕ entfernen eine Zeile oder Spalte.
 - *Fügen Sie direkt* eine aus *Excel*, LibreOffice oder Google Sheets kopierte Tabelle in ein Feld ein: Alles füllt sich auf einmal.
   Sie können eine Excel-Tabelle auch direkt in den Editor einfügen.
-- Aktivieren Sie bei Bedarf *Erste Zeile als Kopfzeile* und *Text zentrieren*.
+- #touche[Eingabe] springt in das Feld darunter; #touche[Umschalt] + #touche[Eingabe] beginnt eine neue Zeile im Feld.
+- Aktivieren Sie bei Bedarf *Erste Zeile als Kopfzeile*, *Text zentrieren* oder *Jede zweite Zeile grau*.
+- *Rahmen*: alle Zellen, waagerechte Linien, Kopfzeile und Rand (wie in Büchern), nur Umriss oder keine.
+- *Einfärben*: Klicken Sie in ein Feld, wählen Sie „die gewählte Zelle“, „ihre Zeile“ oder „ihre Spalte“ und dann eine Farbe.
+  Auf einer dunklen Farbe wird der Text von selbst weiß.
 - Mit einer *Beschriftung* und einem *Label* (zum Beispiel `tab:messungen`) können Sie danach „siehe `@tab:messungen`“ schreiben.
-- Der erzeugte Code steht unten; dann #bouton[Tabelle einfügen].
+- Die *Vorschau* zeigt das echte Ergebnis, während Sie tippen; dann #bouton[Tabelle einfügen].
 
 == Formeln per Klick
 
@@ -72,6 +76,7 @@ Klicken Sie auf die Schaltflächen, um die Formel aufzubauen: Brüche, Wurzeln, 
 abschnittsweise Funktionen; Summen, Produkte, Integrale, Grenzwerte, Ableitungen; Symbole (±, ≤, ∞, →, ∈, ∀…) und griechische Buchstaben.
 Eine *Matrix* entsteht, indem Sie Größe und Klammern wählen. Ändern Sie danach die Beispielbuchstaben (a, b, x…) im unteren Feld,
 wählen Sie *Zentriert auf eigener Zeile* oder *Im Text*, dann #bouton[Formel einfügen].
+Die Formel wird *live gezeichnet*, während Sie sie aufbauen; fehlt etwas, erscheint der Fehler darunter.
 
 #savoir[Alles, was diese Fenster einfügen, wird durch Tests geprüft: Der erzeugte Code kompiliert immer.]
 

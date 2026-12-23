@@ -11,6 +11,7 @@ import { detectLang, setLang, startI18n, t, type UiLang } from "../i18n";
 import { startNotifications } from "../notifications";
 import { warmSpelling } from "../spell-actions";
 import { askChoice, dismissToast, getProject, setToastText, toast, useStore } from "../store";
+import { startersIn } from "../lib/starter-snippets";
 import { watchAccess } from "./access";
 import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "./base";
 import { leaveProjectDetailed, openProjectAt, watchTrees } from "./projects";
@@ -146,7 +147,7 @@ export async function init() {
   const lang: UiLang = saved === "fr" || saved === "en" || saved === "de" ? saved : detectLang();
   startI18n(lang);
   rememberLang(lang);
-  useStore.setState({ settings, snippets, user, accounts: book?.accounts ?? [], ready: true });
+  useStore.setState({ settings, snippets: startersIn(snippets, lang), user, accounts: book?.accounts ?? [], ready: true });
   void api.appInfo().then((info) => { useStore.setState({ info }); void showNewsIfUpdated(info.version); }).catch(() => {});
   void verifyGithub(!!user);
   window.addEventListener("online", () => void verifyGithub(!!useStore.getState().user));
@@ -321,6 +322,7 @@ function rememberLang(l: UiLang) {
 
 export async function setUiLang(l: UiLang) {
   setLang(l);
+  useStore.setState((s) => ({ snippets: startersIn(s.snippets, l) }));
   rememberLang(l);
   await saveSettingsPatch({ prefs: { ...useStore.getState().settings.prefs, uiLang: l } });
   useStore.setState((s) => ({ spellRev: s.spellRev + 1 }));

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ensurePage, followJump, setLayerHidden, setNear, useLayerHidden } from "../actions";
@@ -184,7 +185,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--preview-bg)]">
       {loupe.view && <Loupe view={loupe.view} />}
       <div className="flex items-center justify-between border-b border-line bg-pane px-3 py-1.5 text-[12px]">
-        <span className="min-w-0 truncate text-dim">Aperçu · {pages.length} page{pages.length > 1 ? "s" : ""} · clic : code · appui long : loupe</span>
+        <span className="min-w-0 truncate text-dim">Aperçu · {t(pages.length > 1 ? "{n} pages" : "{n} page", { n: pages.length })} · clic : code · appui long : loupe</span>
         <span className="flex shrink-0 items-center gap-2">
           {hasLayer && (
             <button className={cx("whitespace-nowrap rounded px-1.5 py-0.5 text-[11px]", layerHidden ? "text-dim hover:text-fg" : "bg-acc/15 text-acc")} data-testid="layer-toggle" aria-pressed={!layerHidden}

@@ -635,15 +635,25 @@ pub fn new_project_dir(parent: &Path, name: &str) -> Result<PathBuf> {
     Ok(root)
 }
 
-/// Crée un nouveau projet prêt à l'emploi (dossier, main.typ, .gitignore).
+/// Crée un nouveau projet prêt à l'emploi (dossier, main.typ, .gitignore), en français.
 pub fn create_project(parent: &Path, name: &str) -> Result<PathBuf> {
+    create_project_in(parent, name, "fr")
+}
+
+/// Le même, avec sa première phrase et la langue du document dans la langue de l'interface.
+pub fn create_project_in(parent: &Path, name: &str, lang: &str) -> Result<PathBuf> {
+    let (lang, start) = match lang {
+        "en" => ("en", "Start writing here."),
+        "de" => ("de", "Beginnen Sie hier zu schreiben."),
+        _ => ("fr", "Commencez à écrire ici."),
+    };
     let name = name.trim();
     let root = new_project_dir(parent, name)?;
     std::fs::create_dir_all(root.join("assets"))?;
     std::fs::write(
         root.join("main.typ"),
         format!(
-            "#set page(paper: \"a4\", margin: 2.2cm)\n#set text(font: \"Libertinus Serif\", lang: \"fr\")\n\n= {}\n\nCommencez à écrire ici.\n",
+            "#set page(paper: \"a4\", margin: 2.2cm)\n#set text(font: \"Libertinus Serif\", lang: \"{lang}\")\n\n= {}\n\n{start}\n",
             typst_markup_escape(name)
         ),
     )?;

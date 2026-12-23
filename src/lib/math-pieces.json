@@ -8,7 +8,7 @@
       { "label": "Puissance", "show": "xⁿ", "code": "x^(n)" },
       { "label": "Indice", "show": "xᵢ", "code": "x_(i)" },
       { "label": "Valeur absolue", "show": "|x|", "code": "abs(x)" },
-      { "label": "Vecteur", "show": "x⃗", "code": "arrow(x)" },
+      { "label": "Vecteur", "show": "→x", "code": "arrow(x)" },
       { "label": "Vecteur colonne", "show": "(a b c)", "code": "vec(a, b, c)" },
       { "label": "Système", "show": "{ …", "code": "cases(x + y = 1, x - y = 0)" },
       { "label": "Fonction par morceaux", "show": "f(x)={", "code": "f(x) = cases(x \"si\" x >= 0, -x \"sinon\")" },

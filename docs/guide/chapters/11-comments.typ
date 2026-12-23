@@ -42,4 +42,6 @@ The author sees the old text *in red* and the new one *in green*, and decides fo
 - problems of logic;
 - contradictions.
 
+Each remark appears *as soon as it is found*: you can start reading while the AI goes on.
+
 It deals with *neither spelling nor style*. Its remarks stay on your computer; you decide on each one, and nothing changes without *Accept*.

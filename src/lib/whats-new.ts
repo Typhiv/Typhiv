@@ -6,6 +6,14 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.5.6", items: [
+    "Tableaux (« /tableau ») : cases plus grandes, couleur d'une case, d'une ligne ou d'une colonne, choix des bordures, et le tableau dessiné en direct.",
+    "Formules (« /formule ») : la formule se dessine pendant que vous l'écrivez, et une erreur est expliquée tout de suite.",
+    "Équipes : dans un projet d'équipe, « Ce projet est un modèle… » (menu Dossier) l'ajoute aux modèles de toute l'équipe. « Mettre à jour le modèle » envoie la nouvelle version à tous.",
+    "Relecture par l'IA : chaque remarque s'affiche dès qu'elle est trouvée, sans attendre la fin.",
+    "Barres de défilement plus larges et bien visibles, en thème clair comme en thème sombre.",
+    "En anglais et en allemand : modèles inclus, snippets de départ, noms des touches (« Strg+Umschalt ») et messages d'erreur sont traduits.",
+  ] },
   { version: "0.5.5", items: [
     "Guide complet dans l'application, lisible sans internet et téléchargeable, en français, en anglais et en allemand : F1, puis « 📖 Ouvrir le guide ».",
     "Vidéo de présentation de 5 minutes : le bouton est dans l'aide (F1). Elle se télécharge depuis GitHub.",

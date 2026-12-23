@@ -111,7 +111,7 @@ export type Modal =
   | { type: "schema-picker"; root: string }
   | { type: "math-builder"; root: string }
   | { type: "ready"; root: string }
-  | { type: "save-template"; root: string }
+  | { type: "save-template"; root: string; /** marquer aussi le dossier comme modèle */ mark?: boolean }
   | { type: "help" }
   | { type: "guide" }
   | { type: "ai-reply"; text: string }

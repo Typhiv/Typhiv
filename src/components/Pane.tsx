@@ -7,6 +7,7 @@ import { currentLang, t } from "../i18n";
 import { clampPreviewPct, pctFromPointer, PREVIEW_DEFAULT } from "../lib/split";
 import { basename } from "../lib/tree";
 import { exportLabel, lastExport, looksLikeSlides } from "../lib/export-memory";
+import { shortcutOf } from "../lib/keymap";
 import { isDirty, useStore, type Project } from "../store";
 import { ConflictView } from "./ConflictView";
 import { Editor } from "./Editor";
@@ -130,7 +131,7 @@ export function Pane({ index, root }: { index: number; root: string }) {
               <div className="absolute right-0 top-8 z-20 w-60 rounded border border-line bg-raise p-1 shadow-xl" onMouseLeave={() => setDirMenu(false)}>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void pickAndOpenProject(index); }}>Ouvrir un autre dossier…</button>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "welcome-new" } }); }}>Nouveau projet…</button>
-                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "clone" } }); }}>Cloner depuis GitHub… <span className="text-dim">Ctrl+Maj+O</span></button>
+                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "clone" } }); }}>Cloner depuis GitHub… <span className="text-dim" data-no-i18n>{shortcutOf("clone", useStore.getState().settings.prefs)}</span></button>
                 <div className="my-1 border-t border-line" />
                 {!templateEdit && <>
                 {!noRename && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Change le nom du dossier sur l'ordinateur et, si vous le voulez, du projet sur GitHub" onClick={() => { setDirMenu(false); void renameProject(root); }}>Renommer le projet…</button>}

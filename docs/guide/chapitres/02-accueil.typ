@@ -55,7 +55,7 @@ ou cliquez sur 📌 à côté d'un fichier dans un projet. #bouton[Épingler un 
 
 #etapes(
   [Choisissez un *modèle* : Projet vide, Rapport, Lettre, Travail de semestre, Rapport de laboratoire, CV, Compte rendu, Présentation…
-   Les modèles marqués *Inclus* marchent sans internet.],
+   Les modèles marqués *Inclus* marchent sans internet ; leur texte d'exemple est écrit dans la langue de l'application.],
   [Donnez un *nom* au projet. L'aperçu de la couverture se met à jour.],
   [Choisissez une *couleur*, et l'*emplacement* (le dossier où le projet sera créé ; bouton #bouton[…] pour en choisir un autre).],
   [#bouton[Créer]. Le projet s'ouvre aussitôt.],

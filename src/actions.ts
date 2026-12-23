@@ -5,6 +5,7 @@
 //   base       outils communs (erreurs affichées, réglages, hors ligne)
 //   app        démarrage, fermeture, thème, langue, mises à jour, signalement d'un problème
 //   projects   ouvrir / fermer / dupliquer un projet, archives zip, modèles
+//   mark-template « Ce projet est un modèle » : pour moi, ou pour l'équipe du projet
 //   files      fichiers et onglets, enregistrement, renommage, import
 //   compile    compilation, aperçu, export, liens aperçu ⇄ code
 //   access     projets « lecture seule » : droits sur GitHub, verrou, copie modifiable
@@ -27,6 +28,7 @@
 export * from "./actions/base";
 export * from "./actions/app";
 export * from "./actions/projects";
+export * from "./actions/mark-template";
 export * from "./actions/files";
 export * from "./actions/compile";
 export * from "./actions/access";

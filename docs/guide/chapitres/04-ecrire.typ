@@ -60,9 +60,13 @@ Tapez *`/`* en début de ligne (ou après une espace) : un menu propose ce que v
 - Remplissez les cases. #bouton[+ Ligne] et #bouton[+ Colonne] agrandissent le tableau ; les ✕ enlèvent une ligne ou une colonne.
 - *Collez directement* un tableau copié depuis *Excel*, LibreOffice ou Google Sheets dans une case : tout se remplit d'un coup.
   Vous pouvez aussi coller un tableau d'Excel directement dans l'éditeur.
-- Cochez *Première ligne en titre* et *Centrer le texte* si besoin.
+- #touche[Entrée] passe à la case du dessous ; #touche[Maj] + #touche[Entrée] va à la ligne dans la case.
+- Cochez *Première ligne en titre*, *Centrer le texte* ou *Une ligne sur deux grisée* si besoin.
+- *Bordures* : toutes les cases, lignes horizontales, titre et bords (comme dans les livres), contour seulement, ou aucune.
+- *Colorer* : cliquez dans une case, choisissez « la case choisie », « sa ligne » ou « sa colonne », puis une couleur.
+  Sur une couleur foncée, le texte passe en blanc tout seul.
 - Une *légende* et une *étiquette* (par exemple `tab:mesures`) permettent d'écrire ensuite « voir `@tab:mesures` ».
-- Le code produit est montré en bas, puis #bouton[Insérer le tableau].
+- L'*aperçu* montre le vrai résultat pendant que vous tapez, puis #bouton[Insérer le tableau].
 
 == Les formules en cliquant
 
@@ -72,6 +76,7 @@ Cliquez sur les boutons pour construire la formule : fractions, racines, puissan
 fonctions par morceaux ; sommes, produits, intégrales, limites, dérivées ; symboles (±, ≤, ∞, →, ∈, ∀…) et lettres grecques.
 Une *matrice* se crée en choisissant sa taille et ses parenthèses. Modifiez ensuite les lettres d'exemple (a, b, x…) dans la case du bas,
 choisissez *Centrée sur sa ligne* ou *Dans le texte*, puis #bouton[Insérer la formule].
+La formule est *dessinée en direct* pendant que vous la construisez ; s'il manque quelque chose, l'erreur s'affiche dessous.
 
 #savoir[Tout ce que ces fenêtres insèrent est vérifié par des tests : le code produit compile toujours.]
 

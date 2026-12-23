@@ -62,6 +62,9 @@ Avec plusieurs organisations, chacune a sa carte en haut de la page : rien n'est
 Chaque équipe et sous-équipe a ses modèles. Tous les membres les *utilisent* (ils sont proposés en premier dans « Nouveau projet ») ;
 les *administrateurs* et les responsables d'une sous-équipe les gèrent. Hors ligne, les modèles déjà vus restent utilisables.
 
+Pour en ajouter un, ouvrez un projet de l'équipe, puis #bouton[Dossier] → *Ce projet est un modèle…* : il va dans les modèles de l'équipe
+(ou d'une sous-équipe, ou seulement dans les vôtres : vous choisissez). *Mettre à jour le modèle*, dans le même menu, envoie la nouvelle version à tous.
+
 === Outils d'administrateur
 
 Un administrateur peut, depuis la page Équipes : inviter ou retirer des membres ; créer, renommer, déplacer ou supprimer des sous-équipes ;

@@ -1,8 +1,10 @@
 // Tableaux visuels et collage depuis Excel ; formules visuelles. Le code produit est compilé par tests/builders.rs.
 import { describe, expect, it } from "vitest";
 import cases from "./table-builder.cases.json";
-import { matrixTypst, MATH_GROUPS, wrapMath } from "./math-builder";
-import { cellText, looksLikeTable, parseTsv, tableTypst, type TableOptions } from "./table-builder";
+import { localPiece, matrixTypst, MATH_GROUPS, wrapMath } from "./math-builder";
+import { setLang } from "../i18n";
+import { localTpl } from "./slash-menu";
+import { CELL_COLORS, needsWhite, paintCells, cellText, looksLikeTable, parseTsv, tableTypst, type TableOptions } from "./table-builder";
 
 describe("collage depuis un tableur", () => {
   it("colonnes séparées par des tabulations, dernière ligne vide retirée, lignes courtes complétées", () => {
@@ -24,6 +26,18 @@ describe("code Typst du tableau", () => {
   for (const c of cases.cases) {
     it(c.name, () => expect(tableTypst(c.rows, c.options as TableOptions)).toBe(c.typst));
   }
+  it("colorier la case, sa ligne ou sa colonne ; enlever ; l'ancienne grille n'est pas modifiée", () => {
+    const size = { rows: 2, cols: 2 }, none: (string | undefined)[][] = [];
+    const row = paintCells(none, size, { r: 0, c: 1 }, "row", "#dbeafe");
+    expect(row).toEqual([["#dbeafe", "#dbeafe"], [undefined, undefined]]);
+    expect(paintCells(row, size, { r: 0, c: 1 }, "col", "#fee2e2")).toEqual([["#dbeafe", "#fee2e2"], [undefined, "#fee2e2"]]);
+    expect(paintCells(row, size, { r: 0, c: 1 }, "cell", null)).toEqual([["#dbeafe", undefined], [undefined, undefined]]);
+    expect(none).toEqual([]);
+  });
+  it("texte blanc seulement sur les fonds foncés", () => {
+    expect(CELL_COLORS.map(needsWhite)).toEqual([false, false, false, false, false, false, true]);
+    expect([needsWhite("#ffffff"), needsWhite("#000000"), needsWhite("rouge")]).toEqual([false, true, false]);
+  });
   it("le texte des cellules ne casse jamais le document", () => {
     expect(cellText("  a // b  ")).toBe("a // b");
     expect(cellText("x~y`z")).toBe("x\\~y\\`z");
@@ -41,6 +55,17 @@ describe("formules visuelles", () => {
     expect(wrapMath(" frac(a, b) ", false)).toBe("$frac(a, b)$");
     expect(wrapMath("x", true)).toBe("$ x $");
     expect(wrapMath("  ", true)).toBe("");
+  });
+  it("les mots d'exemple des formules suivent la langue ; le reste du code ne change pas", () => {
+    const si = MATH_GROUPS.flatMap((g) => g.pieces).find((p) => p.code.includes('"si"'))!.code;
+    expect(localPiece(si)).toBe(si);
+    setLang("de");
+    try {
+      expect(localPiece(si)).toBe('f(x) = cases(x "wenn" x >= 0, -x "sonst")');
+      expect(localPiece("frac(a, b)")).toBe("frac(a, b)");
+      expect(localTpl("= ${Titre}")).toBe("= ${Titel}");
+      expect(localTpl("#figure(\n  image(\"${chemin}\"),\n  caption: [${Légende}],\n) <fig:${nom}>${}")).toBe("#figure(\n  image(\"${Pfad}\"),\n  caption: [${Beschriftung}],\n) <fig:${Name}>${}");
+    } finally { setLang("fr"); }
   });
   it("chaque bouton a un nom, un aperçu et un code", () => {
     const all = MATH_GROUPS.flatMap((g) => g.pieces);

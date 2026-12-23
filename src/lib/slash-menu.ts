@@ -56,6 +56,9 @@ export function slashMatches(query: string, items: SlashItem[] = SLASH_ITEMS): S
   return items.filter((i) => `${flat(t(i.label))} ${flat(i.label)} ${flat(i.keys)}`.split(/[\s-]+/).some((w) => w.startsWith(q)));
 }
 
+/** Modèle avec ses cases à remplir dans la langue de l'interface (« Titre », « Title », « Titel »). */
+export const localTpl = (tpl: string) => tpl.replace(/\$\{([^}]+)\}/g, (_, x: string) => "${" + t(x) + "}");
+
 /** Source de propositions pour l'éditeur. `open` : actions qui ouvrent une fenêtre (tableau, formule), ou à faire après l'insertion (diapo.typ). */
 export function slashCompletions(on: () => boolean, open: Partial<Record<string, () => void>> = {}) {
   return (ctx: CompletionContext): CompletionResult | null => {
@@ -67,7 +70,7 @@ export function slashCompletions(on: () => boolean, open: Partial<Record<string,
     const options = slashMatches(hit.query).map((i, n): Completion => ({
       label: "/" + t(i.label), detail: t(i.detail), type: "keyword", boost: -n,
       apply: i.tpl
-        ? (view, c, a, b) => { snippet(i.tpl!)(view, c, a, b); open[i.id]?.(); }
+        ? (view, c, a, b) => { snippet(localTpl(i.tpl!))(view, c, a, b); open[i.id]?.(); }
         : (view, _c, a, b) => { view.dispatch({ changes: { from: a, to: b, insert: "" } }); open[i.id]?.(); },
     }));
     return options.length ? { from, options, filter: false } : null;

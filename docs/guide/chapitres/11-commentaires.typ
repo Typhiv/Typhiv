@@ -42,4 +42,6 @@ L'auteur voit l'ancien texte *en rouge* et le nouveau *en vert*, et décide pour
 - les soucis de logique ;
 - les contradictions.
 
+Chaque remarque apparaît *dès qu'elle est trouvée* : vous pouvez commencer à les lire pendant que l'IA continue.
+
 Elle ne s'occupe *ni de l'orthographe ni du style*. Ses remarques restent sur votre ordinateur ; vous décidez pour chacune, et rien ne change sans *Accepter*.

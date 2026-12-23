@@ -55,7 +55,7 @@ oder klicken Sie in einem Projekt auf 📌 neben einer Datei. #bouton[Ordner anh
 
 #etapes(
   [Wählen Sie eine *Vorlage*: Leeres Projekt, Bericht, Brief, Semesterarbeit, Laborbericht, Lebenslauf, Sitzungsprotokoll, Präsentation…
-   Vorlagen mit dem Hinweis *Enthalten* funktionieren ohne Internet.],
+   Vorlagen mit dem Hinweis *Enthalten* funktionieren ohne Internet; ihr Beispieltext steht in der Sprache der App.],
   [Geben Sie dem Projekt einen *Namen*. Die Vorschau des Umschlags passt sich an.],
   [Wählen Sie eine *Farbe* und den *Speicherort* (den Ordner, in dem das Projekt angelegt wird; #bouton[…] wählt einen anderen).],
   [#bouton[Erstellen]. Das Projekt öffnet sich sofort.],

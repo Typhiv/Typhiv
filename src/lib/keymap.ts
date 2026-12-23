@@ -1,4 +1,5 @@
 // Raccourcis clavier de l'application : valeurs par défaut adaptées au système, personnalisables dans les réglages.
+import { currentLang, type UiLang } from "../i18n";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
@@ -87,7 +88,18 @@ export function checkCombo(c: string, o: Overrides, selfId: string, others: { id
   return null;
 }
 
-/** Affichage lisible : « Ctrl+Maj+K ». */
-export function pretty(c: string): string {
-  return c.replace("Shift", "Maj").replace("Comma", ",").replace("Enter", "Entrée");
+const KEYS: Record<UiLang, Record<string, string>> = {
+  fr: { Shift: "Maj", Enter: "Entrée", Delete: "Suppr", Backspace: "Retour arrière", Space: "Espace" },
+  en: { Space: "Space" },
+  de: { Ctrl: "Strg", Shift: "Umschalt", Enter: "Eingabe", Delete: "Entf", Backspace: "Rücktaste", Space: "Leertaste" },
+};
+/** Affichage lisible, avec le nom des touches dans la langue de l'interface : « Ctrl+Maj+K », « Strg+Umschalt+K ». */
+export function pretty(c: string, lang: UiLang = currentLang()): string {
+  return c.split("+").map((k) => (k === "Comma" ? "," : KEYS[lang][k] ?? k)).join("+");
+}
+
+/** Raccourci en vigueur d'une action, prêt à afficher ("" : aucun). */
+export function shortcutOf(id: ActionId, prefs: Record<string, unknown>): string {
+  const a = ACTIONS.find((x) => x.id === id);
+  return a ? pretty(comboOf(a, readOverrides(prefs))) : "";
 }

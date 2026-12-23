@@ -42,4 +42,6 @@ Der Autor sieht den alten Text *in Rot* und den neuen *in Grün* und entscheidet
 - logische Probleme;
 - Widersprüche.
 
+Jede Bemerkung erscheint, *sobald sie gefunden ist*: Sie können schon lesen, während die KI weiterarbeitet.
+
 Sie kümmert sich *weder um Rechtschreibung noch um Stil*. Ihre Bemerkungen bleiben auf Ihrem Computer; Sie entscheiden über jede einzelne, und ohne *Annehmen* ändert sich nichts.

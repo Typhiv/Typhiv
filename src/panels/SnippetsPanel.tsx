@@ -3,6 +3,7 @@ import { exportSnippets, importSnippets, insertSnippet, moveSnippetScope, persis
 import { api, errMsg, type CatalogItem, type Snippet } from "../api";
 import { combo, validateShortcut } from "../lib/shortcuts";
 import { setPref } from "../actions";
+import { pretty } from "../lib/keymap";
 import { toast, useStore } from "../store";
 import { Btn, cx } from "../components/ui";
 import { t } from "../i18n";
@@ -142,7 +143,7 @@ export function SnippetsPanel() {
               <pre className="mt-2 max-h-12 overflow-hidden whitespace-pre-wrap break-all font-mono text-[11px] text-dim" data-no-i18n>{s.body}</pre>
               <button onClick={() => setRec(rec === s.id ? null : s.id)}
                 className={cx("mt-1.5 rounded border px-2 py-0.5 font-mono text-[11px]", rec === s.id ? "animate-pulse border-acc text-acc" : "border-line text-dim hover:text-fg")}>
-                {rec === s.id ? "Appuyez sur la combinaison… (Échap : annuler, ⌫ : effacer)" : s.shortcut || "Définir un raccourci"}
+                {rec === s.id ? "Appuyez sur la combinaison… (Échap : annuler, ⌫ : effacer)" : s.shortcut ? pretty(s.shortcut) : "Définir un raccourci"}
               </button>
             </div>
           ))}

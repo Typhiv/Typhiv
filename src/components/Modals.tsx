@@ -6,7 +6,7 @@ import { copyText } from "../lib/clipboard";
 import { isMac } from "../lib/keymap";
 import { sideBySide, type Row } from "../lib/linediff";
 import {
-  afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, saveAsTemplate, saveSettingsPatch, setIdentity, setPref, toastGitError,
+  afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, makeTemplate, templateSpaces, saveSettingsPatch, setIdentity, setPref, toastGitError,
 } from "../actions";
 import { colorOf, COLORS_PREF, COVER_COLORS, withColor, type CoverColor } from "../lib/covers";
 import { ColorPicker, Cover } from "./Cover";
@@ -79,7 +79,7 @@ export function Modals() {
     case "ai-reply": return <AiReplyModal text={modal.text} />;
     case "whats-new": return <WhatsNewModal news={modal.news} />;
     case "my-templates": return <MyTemplates />;
-    case "save-template": return <SaveTemplateModal root={modal.root} />;
+    case "save-template": return <SaveTemplateModal root={modal.root} mark={modal.mark ?? false} />;
     case "tools": return <ToolsModal root={modal.root} onClose={close} />;
     case "table-builder": return <TableBuilder root={modal.root} initial={modal.rows} />;
     case "schema-picker": return <SchemaPicker root={modal.root} />;
@@ -378,16 +378,31 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   );
 }
 
-function SaveTemplateModal({ root }: { root: string }) {
+function SaveTemplateModal({ root, mark }: { root: string; mark: boolean }) {
   const [name, setName] = useState(useStore.getState().projects[root]?.name ?? "");
   const [desc, setDesc] = useState("");
+  // Projet d'une équipe : le modèle va d'abord à l'équipe (« Mes modèles » reste au choix).
+  const [team, setTeam] = useState<Awaited<ReturnType<typeof templateSpaces>> | null>(null);
+  const [to, setTo] = useState(0);
+  useEffect(() => { let alive = true; void templateSpaces(root).then((x) => { if (alive) setTeam(x); }); return () => { alive = false; }; }, [root]);
+  const at = team?.spaces[to] ?? null;
   return (
-    <Dialog title="Enregistrer comme modèle">
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); close(); void saveAsTemplate(root, name.trim(), desc); }}>
+    <Dialog title={mark ? "Ce projet est un modèle" : "Enregistrer comme modèle"}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!team) return; close(); void makeTemplate(root, at, name.trim(), desc, mark); }}>
+        {!!team?.spaces.length && (
+          <Field label="Pour qui ?">
+            <select value={to} onChange={(e) => setTo(Number(e.target.value))} className="w-full px-2 py-1.5" data-testid="template-to">
+              {team.spaces.map((s, i) => <option key={i} value={i} data-no-i18n>{t(s.sub ? "Sous-équipe {name}" : "Toute l'équipe {name}", { name: s.label })}</option>)}
+              <option value={team.spaces.length}>Moi seulement (« Mes modèles »)</option>
+            </select>
+          </Field>
+        )}
+        {at && <p className="text-[12px] text-dim">Il sera envoyé sur GitHub : les membres verront tous ses fichiers et pourront créer leurs projets avec.</p>}
+        {team?.org && !team.spaces.length && <p className="text-[12px] text-warn">Seuls les administrateurs de l'équipe (et les responsables d'une sous-équipe) peuvent ajouter un modèle commun. Celui-ci ira dans « Mes modèles ».</p>}
         <p className="text-[12px] text-dim">Les fichiers du projet (sans l'historique Git) serviront de point de départ aux futurs projets. Dans les fichiers .typ, écrivez {"{{name}}"} là où le nom du projet doit apparaître.</p>
         <Field label="Nom du modèle"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="w-full px-2 py-1.5" /></Field>
         <Field label="Description (facultatif)"><input value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full px-2 py-1.5" /></Field>
-        <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim()}>Enregistrer</Btn></div>
+        <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim() || !team}>{at ? "Partager avec l'équipe" : "Enregistrer"}</Btn></div>
       </form>
     </Dialog>
   );

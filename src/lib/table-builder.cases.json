@@ -3,27 +3,205 @@
   "cases": [
     {
       "name": "simple avec en-tête",
-      "rows": [["Nom", "Valeur"], ["U", "230 V"], ["I", "2.2 A"]],
-      "options": { "header": true },
+      "rows": [
+        [
+          "Nom",
+          "Valeur"
+        ],
+        [
+          "U",
+          "230 V"
+        ],
+        [
+          "I",
+          "2.2 A"
+        ]
+      ],
+      "options": {
+        "header": true
+      },
       "typst": "#table(\n  columns: 2,\n  table.header([*Nom*], [*Valeur*]),\n  [U], [230 V],\n  [I], [2.2 A],\n)"
     },
     {
       "name": "figure avec légende et étiquette, centrée",
-      "rows": [["Appareil", "Nombre"], ["Moteur", "1"]],
-      "options": { "header": true, "caption": "Matériel utilisé", "label": "tab:materiel", "align": "center" },
+      "rows": [
+        [
+          "Appareil",
+          "Nombre"
+        ],
+        [
+          "Moteur",
+          "1"
+        ]
+      ],
+      "options": {
+        "header": true,
+        "caption": "Matériel utilisé",
+        "label": "tab:materiel",
+        "align": "center"
+      },
       "typst": "#figure(\n  table(\n    columns: 2,\n    align: center,\n    table.header([*Appareil*], [*Nombre*]),\n    [Moteur], [1],\n  ),\n  caption: [Matériel utilisé],\n) <tab:materiel>"
     },
     {
       "name": "caractères spéciaux de Typst protégés, cellules vides, lignes courtes",
-      "rows": [["#1", "a*b_c", "$5"], ["<x>", "@fig", "[ok]"], ["= titre"], ["- tiret", "", "50 %"]],
-      "options": { "header": false },
+      "rows": [
+        [
+          "#1",
+          "a*b_c",
+          "$5"
+        ],
+        [
+          "<x>",
+          "@fig",
+          "[ok]"
+        ],
+        [
+          "= titre"
+        ],
+        [
+          "- tiret",
+          "",
+          "50 %"
+        ]
+      ],
+      "options": {
+        "header": false
+      },
       "typst": "#table(\n  columns: 3,\n  [\\#1], [a\\*b\\_c], [\\$5],\n  [\\<x\\>], [\\@fig], [\\[ok\\]],\n  [\\= titre], [], [],\n  [\\- tiret], [], [50 %],\n)"
     },
     {
       "name": "retour à la ligne dans une cellule (Excel, Alt+Entrée)",
-      "rows": [["Ligne 1\nLigne 2", "x"]],
-      "options": { "header": false },
+      "rows": [
+        [
+          "Ligne 1\nLigne 2",
+          "x"
+        ]
+      ],
+      "options": {
+        "header": false
+      },
       "typst": "#table(\n  columns: 2,\n  [Ligne 1 \\\nLigne 2], [x],\n)"
+    },
+    {
+      "name": "cases colorées, texte blanc sur un fond foncé, une ligne sur deux grisée",
+      "rows": [
+        [
+          "Nom",
+          "Valeur"
+        ],
+        [
+          "U",
+          "230 V"
+        ],
+        [
+          "I",
+          "2.2 A"
+        ]
+      ],
+      "options": {
+        "header": true,
+        "zebra": true,
+        "fills": [
+          [
+            "#1F5F8B",
+            "#1f5f8b"
+          ],
+          [
+            null,
+            "#fef3c7"
+          ]
+        ]
+      },
+      "typst": "#table(\n  columns: 2,\n  fill: (_, y) => if y > 0 and calc.even(y) { luma(240) },\n  table.header(table.cell(fill: rgb(\"#1f5f8b\"))[#text(fill: white)[*Nom*]], table.cell(fill: rgb(\"#1f5f8b\"))[#text(fill: white)[*Valeur*]]),\n  [U], table.cell(fill: rgb(\"#fef3c7\"))[230 V],\n  [I], [2.2 A],\n)"
+    },
+    {
+      "name": "traits du titre et des bords, dans une figure",
+      "rows": [
+        [
+          "Nom",
+          "Valeur"
+        ],
+        [
+          "U",
+          "230 V"
+        ],
+        [
+          "I",
+          "2.2 A"
+        ]
+      ],
+      "options": {
+        "header": true,
+        "borders": "book",
+        "label": "tab:livre",
+        "caption": "Mesures"
+      },
+      "typst": "#figure(\n  table(\n    columns: 2,\n    stroke: none,\n    table.hline(stroke: 1pt),\n    table.header([*Nom*], [*Valeur*]),\n    table.hline(stroke: 0.5pt),\n    [U], [230 V],\n    [I], [2.2 A],\n    table.hline(stroke: 1pt),\n  ),\n  caption: [Mesures],\n) <tab:livre>"
+    },
+    {
+      "name": "lignes horizontales, sans titre, grisée une sur deux",
+      "rows": [
+        [
+          "Nom",
+          "Valeur"
+        ],
+        [
+          "U",
+          "230 V"
+        ],
+        [
+          "I",
+          "2.2 A"
+        ]
+      ],
+      "options": {
+        "header": false,
+        "borders": "rows",
+        "zebra": true
+      },
+      "typst": "#table(\n  columns: 2,\n  stroke: (x: none, y: 0.5pt),\n  fill: (_, y) => if calc.odd(y) { luma(240) },\n  [Nom], [Valeur],\n  [U], [230 V],\n  [I], [2.2 A],\n)"
+    },
+    {
+      "name": "contour seulement",
+      "rows": [
+        [
+          "Nom",
+          "Valeur"
+        ],
+        [
+          "U",
+          "230 V"
+        ],
+        [
+          "I",
+          "2.2 A"
+        ]
+      ],
+      "options": {
+        "header": true,
+        "borders": "outer"
+      },
+      "typst": "#table(\n  columns: 2,\n  stroke: (x, y) => (left: if x == 0 { 0.7pt }, right: if x == 1 { 0.7pt }, top: if y == 0 { 0.7pt }, bottom: if y == 2 { 0.7pt }),\n  table.header([*Nom*], [*Valeur*]),\n  [U], [230 V],\n  [I], [2.2 A],\n)"
+    },
+    {
+      "name": "aucune bordure ; couleur inconnue ignorée ; case vide colorée",
+      "rows": [
+        [
+          "",
+          "b"
+        ]
+      ],
+      "options": {
+        "header": false,
+        "borders": "none",
+        "fills": [
+          [
+            "#000000",
+            "rouge"
+          ]
+        ]
+      },
+      "typst": "#table(\n  columns: 2,\n  stroke: none,\n  table.cell(fill: rgb(\"#000000\"))[], [b],\n)"
     }
   ]
 }

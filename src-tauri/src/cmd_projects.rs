@@ -16,10 +16,10 @@ pub async fn open_in_system(app: AppHandle, root_path: String, rel: String) -> R
 }
 
 #[tauri::command]
-pub async fn create_project(state: S<'_>, parent: String, name: String) -> Result<String> {
+pub async fn create_project(state: S<'_>, parent: String, name: String, lang: Option<String>) -> Result<String> {
     let st = state.inner().clone();
     blocking(move || {
-        let path = project::create_project(Path::new(&parent), &name)?;
+        let path = project::create_project_in(Path::new(&parent), &name, lang.as_deref().unwrap_or("fr"))?;
         if Git::available().is_some() {
             let _ = Git::new(&path).init();
         }
@@ -72,7 +72,7 @@ pub async fn template_refresh(state: S<'_>) -> Result<Vec<String>> {
 }
 
 #[tauri::command]
-pub async fn template_create(state: S<'_>, id: String, parent: String, name: String) -> Result<String> {
+pub async fn template_create(state: S<'_>, id: String, parent: String, name: String, lang: Option<String>) -> Result<String> {
     let st = state.inner().clone();
     let from_catalog = id.starts_with("uni:");
     let path = if let Some(r) = id.strip_prefix("uni:") {
@@ -81,7 +81,7 @@ pub async fn template_create(state: S<'_>, id: String, parent: String, name: Str
     } else {
         let st2 = st.clone();
         let (id2, parent2, name2) = (id.clone(), parent.clone(), name.clone());
-        blocking(move || typhive_core::templates::instantiate(st2.store.dir(), &id2, Path::new(&parent2), &name2)).await?
+        blocking(move || typhive_core::templates::instantiate_in(st2.store.dir(), &id2, Path::new(&parent2), &name2, lang.as_deref().unwrap_or("fr"))).await?
     };
     blocking(move || {
         if Git::available().is_some() {

@@ -232,7 +232,7 @@ export const api = {
   getSnippets: () => c<Snippet[]>("get_snippets"),
   saveSnippets: (snippets: Snippet[]) => c<void>("save_snippets", { snippets }),
 
-  createProject: (parent: string, name: string) => c<string>("create_project", { parent, name }),
+  createProject: (parent: string, name: string, lang?: string) => c<string>("create_project", { parent, name, lang }),
   openProject: (rootPath: string, remember = true) => c<string>("open_project", { rootPath, remember }),
   listTree: (rootPath: string) => c<Entry[]>("list_tree", { rootPath }),
   readText: (rootPath: string, rel: string) => c<string>("read_text", { rootPath, rel }),
@@ -307,7 +307,7 @@ export const api = {
   universeList: () => c<UniCatalog>("universe_list"),
   universeRefresh: () => c<number>("universe_refresh"),
   universeThumb: (name: string, version: string, large = false) => c<string>("universe_thumb", { name, version, large }),
-  templateCreate: (id: string, parent: string, name: string) => c<string>("template_create", { id, parent, name }),
+  templateCreate: (id: string, parent: string, name: string, lang?: string) => c<string>("template_create", { id, parent, name, lang }),
   templateSave: (rootPath: string, name: string, description: string) => c<string>("template_save", { rootPath, name, description }),
   templateDelete: (id: string) => c<void>("template_delete", { id }),
   templateRename: (id: string, name: string, description: string) => c<string>("template_rename", { id, name, description }),

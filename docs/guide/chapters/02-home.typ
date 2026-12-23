@@ -55,7 +55,7 @@ or click 📌 next to a file inside a project. #bouton[Pin a folder…] pins a f
 
 #etapes(
   [Choose a *template*: Empty project, Report, Letter, Semester project, Lab report, CV, Meeting minutes, Presentation…
-   Templates marked *Built in* work without internet.],
+   Templates marked *Built in* work without internet; their sample text is written in the language of the app.],
   [Give the project a *name*. The cover preview updates.],
   [Choose a *colour*, and the *location* (the folder where the project will be created; the #bouton[…] button picks another one).],
   [#bouton[Create]. The project opens at once.],

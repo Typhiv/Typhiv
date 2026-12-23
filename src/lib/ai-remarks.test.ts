@@ -6,6 +6,7 @@ import { api, type AiRequest, type CompileOutput } from "../api";
 import { clearAiRemarks, continueAiReview, decideSuggestion, loadSuggestions, startAiReview, stopAiReview } from "../actions";
 import { SuggestionList } from "../components/Suggestions";
 import { emptyProject, getProject, useStore } from "../store";
+import { tellLive } from "./ai-live";
 import { clearReviews, hasReview } from "./ai-review";
 import { CUT_MARK } from "./ai-edits";
 import { cutParts, findExcerpt, isPlain, loadRemarks, parseRemarks, partMessage, PART_MAX, usableFix, type AiRemark } from "./ai-remarks";
@@ -241,6 +242,54 @@ describe("parcours de la relecture", () => {
     await go();
     expect(run()).toMatchObject({ state: "failed" });
     expect(run()!.error).toContain("forme demandée");
+  });
+
+  it("au fil de l'eau : chaque remarque apparaît dès qu'elle est finie, une seule fois, et la réponse complète n'ajoute que ce qui manque", async () => {
+    let answer!: (s: string) => void;
+    vi.mocked(api.aiChat).mockImplementation((r) => { asked.push(r); return new Promise((ok) => { answer = ok; }); });
+    const p = startAiReview(ROOT);
+    await answerModal(true);
+    await until(() => asked.length === 1, "demande envoyée");
+    const id = asked[0]!.requestId!, say = (text: string, x = id) => tellLive({ id: x, kind: "text", text });
+    const A = one({ type: "hors contexte", extrait: "Acheter du pain et du lait demain.", correction: "SUPPRIMER" }), B = one({ extrait: "Le pont mesure 15 m de long donc il est rouge." });
+    tellLive({ id, kind: "start", text: "" });
+    say("<think>REMARQUE\nTYPE : logique\nEXTRAIT : Le pont mesure 12 m de long et il est neuf.\nPROBLEME : non.\nREMARQUE\n");
+    say("</think>" + A.slice(0, 60));
+    await new Promise((ok) => setTimeout(ok, 30));
+    expect(remarks()).toEqual([]); // ni la réflexion, ni une remarque pas finie
+    say(A.slice(60) + "REMARQUE\nTYPE : logi");
+    await until(() => remarks().length === 1, "première remarque montrée pendant que l'IA écrit");
+    expect(remarks()[0]!.after).toBe("");
+    expect(run()).toMatchObject({ state: "running", found: 1 });
+    say(B, "autre-demande"); // une discussion en même temps : pas pour nous
+    const text = A + B + one({ extrait: "Cette phrase n'existe nulle part dans le texte." }) + "RESUME : pont.";
+    // Un nouvel essai recommence la réponse : rien n'est montré deux fois.
+    tellLive({ id, kind: "start", text: "" });
+    say(A + B + "REMARQUE\n");
+    await until(() => remarks().length === 2, "deuxième remarque");
+    answer(text);
+    await p;
+    expect(remarks().map((r) => r.file)).toEqual(["main.typ", "fin.typ"]);
+    expect(run()).toMatchObject({ state: "done", found: 2, dropped: 1 });
+    expect(loadRemarks(ROOT).list).toHaveLength(2);
+  });
+
+  it("au fil de l'eau puis Arrêter ou panne : ce qui est montré reste, et « Continuer » ne le redit pas", async () => {
+    let fail!: (e: Error) => void;
+    vi.mocked(api.aiChat).mockImplementationOnce((r) => { asked.push(r); return new Promise((_, no) => { fail = no; }); });
+    const A = one({ extrait: "Acheter du pain et du lait demain." }), B = one({ extrait: "Le pont mesure 15 m de long donc il est rouge." });
+    const p = startAiReview(ROOT);
+    await answerModal(true);
+    await until(() => asked.length === 1, "demande envoyée");
+    tellLive({ id: asked[0]!.requestId!, kind: "text", text: A + "REMARQUE\n" });
+    await until(() => remarks().length === 1, "remarque montrée");
+    fail(new Error("HTTP 401 : clé refusée"));
+    await p;
+    expect(run()).toMatchObject({ state: "failed", found: 1 });
+    replies = [A + B + "RESUME : fini."];
+    await continueAiReview(ROOT);
+    expect(remarks()).toHaveLength(2);
+    expect(run()).toMatchObject({ state: "done", found: 2 });
   });
 
   it("Arrêter : la réponse qui arrive ensuite est ignorée, et l'appel est coupé", async () => {

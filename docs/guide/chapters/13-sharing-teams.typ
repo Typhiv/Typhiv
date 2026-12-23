@@ -62,6 +62,9 @@ With several organisations, each one has its card at the top of the page: nothin
 Each team and sub-team has its templates. All members *use* them (they are offered first in "New project");
 *administrators* and the people in charge of a sub-team manage them. Offline, templates you have already seen remain usable.
 
+To add one, open a team project, then #bouton[Folder] → *This project is a template…*: it goes into the team's templates
+(or a sub-team's, or only yours: you choose). *Update the template*, in the same menu, sends the new version to everyone.
+
 === Administrator tools
 
 From the Teams page, an administrator can invite or remove members; create, rename, move or delete sub-teams;

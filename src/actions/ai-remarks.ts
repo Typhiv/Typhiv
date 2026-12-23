@@ -5,8 +5,9 @@ import { api, errMsg } from "../api";
 import { currentLang, t } from "../i18n";
 import { aiConfig, otherModel, pickedFiles, scopeOf, siblingModel } from "../lib/ai";
 import { makeTrial } from "../lib/ai-check";
+import { onAiLive } from "../lib/ai-live";
 import { race, RELAY } from "../lib/ai-relay";
-import { cutParts, findExcerpt, FORMAT_AGAIN, isAiRemark, loadRemarks, parseRemarks, partMessage, PART_MAX, PART_MAX_LOCAL, remarkId, sameAs, saveRemarks, usableFix, type AiRemark, type Piece } from "../lib/ai-remarks";
+import { cutParts, findExcerpt, FORMAT_AGAIN, isAiRemark, loadRemarks, parseRemarks, partMessage, PART_MAX, PART_MAX_LOCAL, remarkId, sameAs, saveRemarks, usableFix, type AiRemark, type Piece, type RawRemark } from "../lib/ai-remarks";
 import { passageAt, placeSuggestion } from "../lib/suggestions";
 import { askConfirm, getProject, toast, useStore, type ReviewRun } from "../store";
 import { refuseIfReadOnly } from "./access";
@@ -134,8 +135,7 @@ async function work(root: string) {
       if (!alive()) return;
       if (!getProject(root)) { running.delete(root); jobs.delete(root); return setRun(root, null); } // projet fermé entre-temps
       job.summaries[job.next] = out.summary;
-      if (out.remarks.length) showAiRemarks(root, out.remarks);
-      setRun(root, { ...run(), found: run().found + out.remarks.length, dropped: run().dropped + out.dropped });
+      setRun(root, { ...run(), dropped: run().dropped + out.dropped });
     }
     jobs.delete(root);
     const n = run().found;
@@ -153,7 +153,18 @@ async function work(root: string) {
 type Msg = { role: string; content: string };
 
 /** Une demande. Service surchargé ou en panne : l'autre modèle du même service, puis deux pauses. Jamais deux demandes en même temps. */
-async function askModel(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean, messages: Msg[]): Promise<string> {
+async function askModel(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean, messages: Msg[], onText: (soFar: string) => void): Promise<string> {
+  // Texte reçu jusqu'ici, par appel (un deuxième essai recommence le sien à zéro).
+  const written = new Map<string, string>();
+  const quiet = onAiLive((e) => {
+    if (!me.calls.has(e.id) || !alive()) return;
+    if (e.kind === "start") written.set(e.id, "");
+    else if (e.kind === "text") { const s = (written.get(e.id) ?? "") + e.text; written.set(e.id, s); onText(s); }
+  });
+  try { return await ask(root, job, me, alive, messages); } finally { quiet(); }
+}
+
+async function ask(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean, messages: Msg[]): Promise<string> {
   const cfg = aiConfig(useStore.getState().settings.prefs, root), { preset } = cfg;
   for (let n = 0; ; n++) {
     try {
@@ -181,25 +192,55 @@ async function askModel(root: string, job: Job, me: { id: string; calls: Set<str
   }
 }
 
-/** Relit une partie : remarques dont le passage est retrouvé, et corrections qui compilent. */
-async function readPart(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean): Promise<{ remarks: AiRemark[]; summary: string; dropped: number }> {
+/**
+ * Relit une partie : remarques dont le passage est retrouvé, et corrections qui compilent. Chaque remarque est montrée dès qu'elle est
+ * écrite en entier (réponse en direct) ; à la fin, la réponse complète est relue, et seules celles qui manquent sont ajoutées.
+ */
+async function readPart(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean): Promise<{ summary: string; dropped: number }> {
   const pieces = job.parts[job.next]!, last = job.parts[job.next - 1]?.at(-1);
   const question: Msg = { role: "user", content: partMessage({
     n: job.next + 1, total: job.parts.length, pieces, texts: job.texts, outline: job.outline, before: job.summaries,
     tail: last ? job.texts[last.file]!.slice(Math.max(last.from, last.to - 400), last.to).trim() : "",
   }) };
-  let reply = await askModel(root, job, me, alive, [question]);
+  const found: Found[] = [], seen = new Set<string>();
+  let dropped = 0, latest: string | null = null, busy: Promise<void> | null = null;
+  const take = async (raws: RawRemark[]) => {
+    const key = (r: RawRemark) => `${r.kind}|${r.excerpt}`;
+    const fresh = raws.filter((r) => !seen.has(key(r)) && !!seen.add(key(r)));
+    if (!fresh.length) return;
+    try { dropped += await place(root, job, pieces, fresh, found, alive); }
+    catch (e) { fresh.forEach((r) => seen.delete(key(r))); throw e; } // reprises avec la réponse complète
+  };
+  // Une remarque à la fois : pendant un essai de compilation, l'IA continue d'écrire, et seul le dernier état compte.
+  const onText = (soFar: string) => {
+    latest = soFar;
+    busy ??= (async () => {
+      try { while (latest !== null && alive()) { const s = latest; latest = null; await take(parseRemarks(s, true).remarks); } }
+      catch { /* la réponse complète sera relue à la fin */ } finally { busy = null; }
+    })();
+  };
+  let reply = await askModel(root, job, me, alive, [question], onText);
   let said = parseRemarks(reply);
   if (!said.ok && alive()) {
-    reply = await askModel(root, job, me, alive, [question, { role: "assistant", content: reply.slice(0, 6000) || "…" }, { role: "user", content: FORMAT_AGAIN }]);
+    reply = await askModel(root, job, me, alive, [question, { role: "assistant", content: reply.slice(0, 6000) || "…" }, { role: "user", content: FORMAT_AGAIN }], onText);
     said = parseRemarks(reply);
     if (!said.ok) throw new Error(t("Ce modèle n'a pas su répondre dans la forme demandée. Essayez un autre modèle (Réglages → Assistant IA), puis « Continuer »."));
   }
-  if (!alive()) return { remarks: [], summary: "", dropped: 0 };
-  const kept = loadRemarks(root), known = new Set([...kept.list.map(sameAs), ...kept.no]);
-  const found: { r: AiRemark; at: Zone; text: string }[] = [];
+  latest = null;
+  if (busy) await (busy as Promise<void>);
+  if (alive()) await take(said.remarks);
+  return { summary: said.summary, dropped };
+}
+
+/** `orig` : place dans le texte envoyé à l'IA (elle ne bouge pas) ; `at` : place dans le texte d'aujourd'hui. */
+interface Found { r: AiRemark; orig: { file: string } & Zone; at: Zone; text: string }
+
+/** Retrouve le passage de ces remarques, essaie leurs corrections, puis les montre. Renvoie le nombre de remarques écartées. */
+async function place(root: string, job: Job, pieces: Piece[], raws: RawRemark[], found: Found[], alive: () => boolean): Promise<number> {
+  const kept = loadRemarks(root), known = new Set([...kept.list.map(sameAs), ...kept.no, ...found.map((x) => sameAs(x.r))]);
+  const added: Found[] = [];
   let dropped = 0;
-  for (const raw of said.remarks) {
+  for (const raw of raws) {
     const at = findExcerpt(job.texts, pieces, raw.excerpt), file = at?.file;
     // Introuvable, à deux endroits, ou dans du code : l'IA a inventé ou mal recopié, on ne devine pas.
     const zones = file ? job.zones[file] : null;
@@ -213,16 +254,21 @@ async function readPart(root: string, job: Job, me: { id: string; calls: Set<str
     if (known.has(sameAs(r))) continue;
     known.add(sameAs(r));
     const fix = usableFix(before, raw.fix);
-    // Deux corrections ne se disputent jamais les mêmes mots.
-    if (fix !== null && !found.some((x) => x.r.file === file && x.r.after !== x.r.before && x.at.from < here.to && x.at.to > here.from)) r.after = fix;
-    found.push({ r, at: here, text: now! });
+    // Deux corrections ne se disputent jamais les mêmes mots (comparés dans le texte envoyé : celui d'aujourd'hui a pu bouger).
+    if (fix !== null && ![...found, ...added].some((x) => x.orig.file === file && x.r.after !== x.r.before && x.orig.from < at.to && x.orig.to > at.from)) r.after = fix;
+    added.push({ r, orig: at, at: here, text: now! });
   }
-  await keepCompiling(root, found);
-  return { remarks: found.map((x) => x.r), summary: said.summary, dropped };
+  await keepCompiling(root, added);
+  if (!added.length || !alive() || !getProject(root)) return dropped;
+  found.push(...added);
+  showAiRemarks(root, added.map((x) => x.r));
+  const run = useStore.getState().aiReview[root];
+  if (run) setRun(root, { ...run, found: run.found + added.length });
+  return dropped;
 }
 
 /** Une correction montrée doit compiler : sinon il ne reste que la remarque. Toutes ensemble d'abord (une compilation suffit presque toujours). */
-async function keepCompiling(root: string, found: { r: AiRemark; at: Zone; text: string }[]) {
+async function keepCompiling(root: string, found: Found[]) {
   const fixes = found.filter((x) => x.r.after !== x.r.before), p = getProject(root);
   if (!fixes.length || !p) return;
   const trial = makeTrial({ root, main: compileTarget(p) ?? p.main ?? fixes[0]!.r.file, unsaved: unsavedOf(root), compile: (req) => api.checkCompile(req) });

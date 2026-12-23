@@ -1,10 +1,14 @@
 // Formules visuelles : des boutons (fraction, racine, intégrale, matrice, lettres grecques…) qui écrivent le code Typst
 // à votre place. Chaque morceau est compilé par un test (math-pieces.json, tests/builders.rs).
+import { t } from "../i18n";
 import data from "./math-pieces.json";
 
 export interface MathPiece { label: string; show: string; code: string }
 export interface MathGroup { name: string; pieces: MathPiece[] }
 export const MATH_GROUPS: MathGroup[] = data.groups;
+
+/** Morceau avec ses mots d'exemple (« si », « sinon », « texte ») dans la langue de l'interface. */
+export const localPiece = (code: string) => code.replace(/"(\p{L}+)"/gu, (_, w: string) => `"${t(w)}"`);
 
 /** Matrice de `rows` × `cols` cases (a₁₁, a₁₂…), entre parenthèses ou crochets. */
 export function matrixTypst(rows: number, cols: number, delim: "(" | "[" | "|" = "("): string {
