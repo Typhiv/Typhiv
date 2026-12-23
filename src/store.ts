@@ -113,6 +113,7 @@ export type Modal =
   | { type: "ready"; root: string }
   | { type: "save-template"; root: string }
   | { type: "help" }
+  | { type: "guide" }
   | { type: "ai-reply"; text: string }
   | { type: "whats-new"; news: News[] }
   | { type: "my-templates" }

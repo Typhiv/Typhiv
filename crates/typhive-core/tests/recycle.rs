@@ -77,3 +77,57 @@ fn a_deleted_folder_comes_back_with_everything_inside() {
     assert_eq!(purge(&p, &[id]).unwrap(), 1);
     assert!(list(&p).unwrap().is_empty());
 }
+
+/// Le souci vu par l'utilisateur en décembre 2026 : un projet supprimé en entier n'apparaissait nulle part dans Typhiv.
+#[cfg(windows)]
+#[test]
+fn a_whole_deleted_project_is_seen_and_comes_back() {
+    let d = tempfile::tempdir().unwrap();
+    let base = std::fs::canonicalize(d.path()).unwrap();
+    let base = std::path::PathBuf::from(base.to_string_lossy().trim_start_matches(r"\\?\"));
+    let (p, photos, known) = (base.join("Thèse été"), base.join("Photos"), base.join("Connu"));
+    std::fs::create_dir_all(p.join("chapitres")).unwrap();
+    std::fs::write(p.join("rapport.typ"), "= Rapport").unwrap();
+    std::fs::write(p.join("chapitres/un.typ"), "= Un").unwrap();
+    // Avec un vrai historique Git : ses fichiers sont en lecture seule, ce qui pourrait bloquer la suppression.
+    std::fs::create_dir_all(p.join(".git/objects/ab")).unwrap();
+    let ro = p.join(".git/objects/ab/cd");
+    std::fs::write(&ro, "x").unwrap();
+    let mut perm = std::fs::metadata(&ro).unwrap().permissions();
+    perm.set_readonly(true);
+    std::fs::set_permissions(&ro, perm).unwrap();
+    std::fs::create_dir_all(&photos).unwrap();
+    std::fs::write(photos.join("a.jpg"), "x").unwrap();
+    std::fs::create_dir_all(known.join("ch")).unwrap();
+    std::fs::write(known.join("ch/x.typ"), "x").unwrap();
+
+    delete_project(&p).unwrap();
+    delete(&photos).unwrap();
+    delete(&known.join("ch")).unwrap();
+    assert!(!p.exists());
+
+    // Seulement ce qui vient d'ici : la vraie corbeille de l'ordinateur peut contenir autre chose.
+    let mine = |k: &[std::path::PathBuf]| projects(k).unwrap().into_iter().filter(|t| inside(&base, Path::new(&t.rel)).is_some()).collect::<Vec<_>>();
+    let l = mine(&[known.clone()]);
+    assert_eq!(l.iter().map(|t| t.rel.clone()).collect::<Vec<_>>(), [p.to_string_lossy()], "ni les photos, ni le dossier d'un projet connu");
+    assert!(l[0].deleted > 1_700_000_000);
+
+    // Un dossier du même nom existe : jamais écrasé.
+    std::fs::create_dir_all(&p).unwrap();
+    assert!(restore_project(&l[0].id).unwrap_err().to_string().contains("existe déjà"));
+    std::fs::remove_dir(&p).unwrap();
+    assert_eq!(restore_project(&l[0].id).unwrap(), p.to_string_lossy());
+    assert_eq!(std::fs::read_to_string(p.join("rapport.typ")).unwrap(), "= Rapport");
+    assert_eq!(std::fs::read_to_string(p.join("chapitres/un.typ")).unwrap(), "= Un");
+    assert!(ro.exists());
+    assert!(restore_project(&l[0].id).is_err(), "déjà remis");
+
+    // Un dossier de la corbeille qui n'est pas un projet ne peut pas être effacé par là.
+    let pid = list(&base).unwrap().into_iter().find(|t| t.rel == "Photos").unwrap().id;
+    assert!(purge_project(&pid).is_err());
+    assert_eq!(purge(&base, &[pid]).unwrap(), 1);
+
+    delete_project(&p).unwrap();
+    for t in mine(&[]) { purge_project(&t.id).unwrap(); }
+    assert!(mine(&[]).is_empty());
+}

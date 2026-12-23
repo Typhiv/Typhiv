@@ -1,7 +1,7 @@
-// Page « Corbeille » (barre de gauche). Sur l'accueil : fichiers supprimés des projets récents et épinglés ; projet ouvert :
+// Page « Corbeille » (barre de gauche). Sur l'accueil : projets supprimés en entier, puis fichiers supprimés des projets récents et épinglés ; projet ouvert :
 // seulement ceux de ce projet. Ils sont lus dans la corbeille de l'ordinateur. Les remettre à leur place, ou les effacer pour de bon.
 import { useCallback, useEffect, useState } from "react";
-import { closePages, purgeTrash, restoreTrash } from "../actions";
+import { closePages, purgeProject, purgeTrash, restoreProject, restoreTrash } from "../actions";
 import { api, errMsg, type Trashed } from "../api";
 import { t } from "../i18n";
 import { PINNED_PREF, pinnedFolders } from "../lib/pinned";
@@ -20,15 +20,17 @@ export function TrashPage() {
   const pinned = useStore((s) => s.settings.prefs[PINNED_PREF]);
   const open = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const [groups, setGroups] = useState<{ root: string; items: Trashed[] }[] | null>(null);
+  const [whole, setWhole] = useState<Trashed[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const roots = open ? [open] : trashRoots(recent, { [PINNED_PREF]: pinned });
     try {
-      const lists = await api.trashLists(roots);
+      const [lists, projects] = await Promise.all([api.trashLists(roots), open ? [] : api.trashProjects(roots)]);
+      setWhole(projects);
       setGroups(roots.map((root, i) => ({ root, items: lists[i] ?? [] })).filter((g) => g.items.length));
       setErr("");
-    } catch (e) { setGroups([]); setErr(errMsg(e)); }
+    } catch (e) { setGroups([]); setWhole([]); setErr(errMsg(e)); }
   }, [recent, pinned, open]);
   // Relue aussi au retour dans Typhiv : la corbeille a pu être vidée depuis Windows.
   useEffect(() => {
@@ -52,10 +54,25 @@ export function TrashPage() {
         <div className="mx-auto max-w-2xl space-y-4 text-[12px]">
           <p className="text-dim">{open
             ? "Les fichiers supprimés de ce projet, sur cet ordinateur. Un fichier supprimé par un collègue n'est pas ici : il se retrouve dans le panneau Versions."
-            : "Les fichiers supprimés de vos projets récents et épinglés, sur cet ordinateur. Un fichier supprimé par un collègue n'est pas ici : il se retrouve dans le panneau Versions de son projet."}</p>
+            : "Les projets supprimés en entier, et les fichiers supprimés de vos projets récents et épinglés, sur cet ordinateur. Un fichier supprimé par un collègue n'est pas ici : il se retrouve dans le panneau Versions de son projet."}</p>
           {err && <p className="rounded border border-warn/60 px-2 py-1 text-warn">{err}</p>}
           {groups === null && <p className="text-dim">Lecture de la corbeille…</p>}
-          {groups?.length === 0 && !err && <p className="text-dim">La corbeille est vide.</p>}
+          {groups?.length === 0 && !whole.length && !err && <p className="text-dim">La corbeille est vide.</p>}
+          {whole.length > 0 && (
+            <section className="rounded-lg border border-line bg-pane p-3" data-testid="trash-projects">
+              <h2 className="mb-2 text-[13px] font-semibold">Projets supprimés</h2>
+              <ul className="divide-y divide-line">
+                {whole.map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center gap-2 py-1.5" data-trashed={x.rel}>
+                    <span className="min-w-0 flex-1 break-words" title={x.rel} data-no-i18n><span className="font-medium">📁 {x.rel.split(/[\\/]/).filter(Boolean).pop()}</span> <span className="font-mono text-[11px] text-dim">{x.rel}</span></span>
+                    {x.deleted > 0 && <span className="text-[11px] text-dim">{timeAgo(new Date(x.deleted * 1000).toISOString())}</span>}
+                    <Btn disabled={busy} title="Remettre tout le dossier à sa place, et sur l'accueil" onClick={() => void run(() => restoreProject(x))}>↩ Remettre</Btn>
+                    <Armed danger disabled={busy} label="Effacer" armedLabel="Effacer tout le projet pour toujours ?" onRun={() => run(() => purgeProject(x))} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {groups?.map(({ root, items }) => (
             <section key={root} className="rounded-lg border border-line bg-pane p-3" data-trash-project={root}>
               <div className="mb-2 flex items-center gap-2">

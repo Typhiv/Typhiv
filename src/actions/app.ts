@@ -16,6 +16,8 @@ import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "
 import { leaveProjectDetailed, openProjectAt, watchTrees } from "./projects";
 import { importDropped, openFile } from "./files";
 import { basename } from "../lib/tree";
+import { save } from "../lib/dialog";
+import { GUIDES, type GuideLang } from "../lib/guide";
 import { autoSyncTick, simpleTick, simpleMode, syncNow, backupTick, autoVersionTick } from "./auto";
 import { verifyGithub } from "./github";
 import { sendOutbox } from "./team";
@@ -236,6 +238,14 @@ export async function installAppUpdate() {
     installing = false;
     stop?.();
   }
+}
+
+/** « Télécharger le PDF… » : le guide complet, à l'endroit choisi. */
+export async function saveGuide(lang: GuideLang) {
+  const path = await save({ title: t("Télécharger le guide"), defaultPath: GUIDES.find((g) => g.lang === lang)!.file, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+  if (!path) return;
+  const ok = await guard(async () => { await api.guideSave(lang, path); return true; });
+  if (ok) toast("success", t("Guide enregistré : {path}", { path }), { label: "Montrer", run: () => void guard(() => revealItemInDir(path)) });
 }
 
 export async function openLog() {

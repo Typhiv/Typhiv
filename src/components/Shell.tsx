@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { VIDEO_URL } from "../lib/guide";
 import { dirtyPaths } from "../store";
 import {
   changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
@@ -392,6 +393,8 @@ export function CommandPalette() {
       { label: "Basculer le thème", run: toggleTheme },
       { label: "Se connecter à GitHub", run: () => useStore.setState({ modal: { type: "login" } }) },
       { label: "Réglages", run: () => useStore.setState({ modal: { type: "settings" } }) },
+      { label: "Guide complet de Typhiv (PDF)", run: () => useStore.setState({ modal: { type: "guide" } }) },
+      { label: "Vidéo de présentation de Typhiv (sur GitHub, 5 min)", run: () => void openExternal(VIDEO_URL) },
       { label: "Quoi de neuf ? (nouveautés de Typhiv)", run: showNews },
     ];
     const pins = pinnedFolders({ [PINNED_PREF]: pinnedRaw });

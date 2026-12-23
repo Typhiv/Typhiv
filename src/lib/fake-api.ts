@@ -102,6 +102,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
       for (const d of [...disk.dirs]) if (inside(d, p)) disk.dirs.delete(d);
     },
     trashLists: async (roots: string[]) => roots.map(() => [...disk.trashed].map(([id, [rel]]) => ({ id, rel, deleted: 1_790_000_000 }))),
+    trashProjects: async () => [],
     trashRestore: async (_r: string, id: string) => {
       const x = disk.trashed.get(id);
       if (!x) throw new Error("Cet élément n'est plus dans la corbeille.");

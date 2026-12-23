@@ -11,7 +11,7 @@ import { deletesInstructions, renameLosesInstructions } from "../lib/instruction
 import { followSpellOffRename, loadProjectWords } from "../spell-actions";
 import { askConfirm, askNameIn, askText, dirtyPaths, focusedRoot, getProject, toast, updateProject, useStore, type Project } from "../store";
 import { refuseIfReadOnly } from "./access";
-import { guard } from "./base";
+import { guard, refreshRecent } from "./base";
 import { refreshTree } from "./projects";
 import { requestCompile } from "./compile";
 import { refreshGit } from "./git";
@@ -358,6 +358,17 @@ export async function purgeTrash(root: string, ids: string[]) {
   await guard(() => api.trashPurge(root, ids));
   void countTrash(root);
 }
+
+/** Page Corbeille : remet un dossier de projet entier à sa place ; il revient sur l'accueil. */
+export async function restoreProject(x: Trashed) {
+  const path = await guard(() => api.trashProjectRestore(x.id));
+  if (!path) return;
+  await refreshRecent();
+  toast("success", t("« {name} » est revenu à sa place et sur l'accueil.", { name: basename(path.replace(/\\/g, "/")) }));
+}
+
+/** Efface pour toujours un dossier de projet de la corbeille (la confirmation a eu lieu sur le bouton). */
+export const purgeProject = (x: Trashed) => guard(() => api.trashProjectPurge(x.id));
 
 /** Message du moteur quand la corbeille de l'ordinateur refuse (disque réseau, clé USB, Linux sans corbeille…). */
 const TRASH_REFUSED = "La corbeille de l'ordinateur n'a pas accepté";

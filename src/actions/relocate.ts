@@ -136,6 +136,6 @@ export async function deleteProject(root: string): Promise<boolean> {
     return false;
   }
   await forgetProject(root);
-  toast("success", t("« {name} » est dans la corbeille de l'ordinateur.", { name }));
+  toast("success", t("« {name} » est dans la corbeille. Pour le remettre : bouton « Corbeille », à gauche sur l'accueil.", { name }));
   return true;
 }

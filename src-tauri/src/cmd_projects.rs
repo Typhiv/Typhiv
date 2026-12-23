@@ -188,8 +188,8 @@ pub async fn read_text(root_path: String, rel: String) -> Result<String> {
 
 #[derive(Serialize)]
 pub(crate) struct Blob {
-    mime: &'static str,
-    data: String,
+    pub(crate) mime: &'static str,
+    pub(crate) data: String,
 }
 
 #[tauri::command]
@@ -253,6 +253,29 @@ pub async fn trash_project(folder: String) -> Result<()> {
 #[tauri::command]
 pub async fn trash_lists(roots: Vec<String>) -> Result<Vec<Vec<typhive_core::recycle::Trashed>>> {
     blocking(move || typhive_core::recycle::lists(&roots.iter().map(|r| root(r).to_path_buf()).collect::<Vec<_>>())).await
+}
+
+/// Dossiers de projet supprimés en entier et encore dans la corbeille de l'ordinateur (`known` : projets de l'accueil).
+#[tauri::command]
+pub async fn trash_projects(known: Vec<String>) -> Result<Vec<typhive_core::recycle::Trashed>> {
+    blocking(move || typhive_core::recycle::projects(&known.iter().map(|r| root(r).to_path_buf()).collect::<Vec<_>>())).await
+}
+
+/// Remet un dossier de projet entier à sa place, et sur l'accueil.
+#[tauri::command]
+pub async fn trash_project_restore(state: S<'_>, id: String) -> Result<String> {
+    let st = state.inner().clone();
+    blocking(move || {
+        let p = typhive_core::recycle::restore_project(&id)?;
+        st.store.add_recent(&p)?;
+        Ok(p)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn trash_project_purge(id: String) -> Result<()> {
+    blocking(move || typhive_core::recycle::purge_project(&id)).await
 }
 
 #[tauri::command]

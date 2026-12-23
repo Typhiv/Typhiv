@@ -236,6 +236,9 @@ export const api = {
   openProject: (rootPath: string, remember = true) => c<string>("open_project", { rootPath, remember }),
   listTree: (rootPath: string) => c<Entry[]>("list_tree", { rootPath }),
   readText: (rootPath: string, rel: string) => c<string>("read_text", { rootPath, rel }),
+  /** Guide complet de Typhiv (PDF inclus dans le programme). */
+  guidePdf: (lang: string) => c<Blob>("guide_pdf", { lang }),
+  guideSave: (lang: string, path: string) => c<void>("guide_save", { lang, path }),
   readBlob: (rootPath: string, rel: string) => c<Blob>("read_blob", { rootPath, rel }),
   writeText: (rootPath: string, rel: string, content: string) => c<void>("write_text", { rootPath, rel, content }),
   createFile: (rootPath: string, rel: string, content: string) => c<void>("create_file", { rootPath, rel, content }),
@@ -243,6 +246,10 @@ export const api = {
   /** Fichiers supprimés de ce projet, encore dans la corbeille de l'ordinateur. */
   /** Tout le dossier d’un projet (fermé) à la corbeille de l’ordinateur. */
   trashProject: (folder: string) => c<void>("trash_project", { folder }),
+  /** Dossiers de projet supprimés en entier (`rel` : chemin complet), encore dans la corbeille ; `known` : projets de l'accueil. */
+  trashProjects: (known: string[]) => c<Trashed[]>("trash_projects", { known }),
+  trashProjectRestore: (id: string) => c<string>("trash_project_restore", { id }),
+  trashProjectPurge: (id: string) => c<void>("trash_project_purge", { id }),
   trashLists: (roots: string[]) => c<Trashed[][]>("trash_lists", { roots }),
   trashRestore: (rootPath: string, id: string) => c<string>("trash_restore", { rootPath, id }),
   trashPurge: (rootPath: string, ids: string[]) => c<number>("trash_purge", { rootPath, ids }),

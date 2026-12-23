@@ -179,6 +179,13 @@ Bouton **Gérer Git et GitHub…** sur la page d'accueil (aussi dans le menu « 
 - *Sur cet ordinateur* : taille du dépôt, **nettoyer l'historique** (gc), lister puis supprimer les **fichiers non suivis**, **débrancher GitHub**, **supprimer l'historique Git** (les fichiers du projet sont toujours conservés), retirer de la liste des récents. Les actions destructrices demandent un second clic.
 - *Mes dépôts GitHub* : cloner, **supprimer un dépôt** (confirmation en tapant son nom ; GitHub exige un droit supplémentaire, bouton « Autoriser la suppression »).
 
+## Guide de l'utilisateur (docs/guide)
+Guide complet en Typst, en deux langues : `guide.typ` + `chapitres/` (français), `guide-en.typ` + `chapters/` (anglais). Mise en page commune : `gabarit.typ` et `outils.typ` ;
+`schemas.typ` = copie de `crates/typhive-core/src/schemas.typ`. Captures dans `images/` et `images-en/`, prises avec une copie de démonstration sur un projet d'essai, déjà recadrées :
+ni nom d'utilisateur Windows, ni adresse mail, ni compte GitHub. Un nom à cacher s'efface dans l'image elle-même (un cadre posé par Typst laisserait l'original dans le PDF).
+PDF : `guide-typhiv.pdf` et `typhiv-guide-en.pdf`, inclus dans le programme (`cmd_app::guide_bytes`). Quand l'application change : corriger les deux langues, puis ouvrir `docs/guide`
+dans Typhiv et exporter les deux PDF sous ces noms. `tests/guide.rs` vérifie que les deux compilent. Les pages Équipes et IA sont montrées en français dans le guide anglais.
+
 ## Organisation du code
 
 - **Interface** (`src/`) : les composants restent fins ; toute la logique est dans `src/actions/`, rangée par thème

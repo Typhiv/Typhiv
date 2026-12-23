@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SUPPORT_EMAIL, openExternal, openLog, reportProblem } from "../actions";
+import { VIDEO_URL } from "../lib/guide";
 import { ACTIONS, comboOf, pretty, readOverrides } from "../lib/keymap";
 import { useStore } from "../store";
 import { Btn, cx } from "./ui";
@@ -123,6 +124,11 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="flex h-[78vh] w-[820px] max-w-[95vw] flex-col rounded-lg border border-line bg-pane p-5 shadow-2xl" role="dialog" aria-label="Comment ça marche">
         <div className="mb-3 flex items-center"><h2 className="text-[15px] font-semibold">Comment ça marche</h2><Btn kind="ghost" className="ml-auto" onClick={onClose}>Fermer</Btn></div>
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-accent px-3 py-2 text-[13px]">
+          <span className="min-w-0 flex-1"><b>Le guide complet</b> <span className="text-dim">Tout ce que fait Typhiv, avec des images et des exemples, dans un PDF à lire ici ou à télécharger.</span></span>
+          <Btn kind="primary" onClick={() => useStore.setState({ modal: { type: "guide" } })}>📖 Ouvrir le guide</Btn>
+          <Btn title="Votre navigateur télécharge la vidéo depuis GitHub (106 Mo) : il faut internet" onClick={() => void openExternal(VIDEO_URL)}>🎬 Voir la vidéo (5 min)</Btn>
+        </div>
         <div className="flex min-h-0 flex-1 gap-4">
           <nav className="w-52 shrink-0 space-y-0.5 overflow-auto">
             {[...TOPICS.map((t) => [t.id, t.title] as const), ["keys", "Raccourcis"] as const].map(([id, title]) => <button key={id} onClick={() => setSel(id)} className={cx("w-full rounded px-2 py-1.5 text-left text-[13px]", sel === id ? "bg-raise text-fg" : "text-dim hover:bg-raise/60 hover:text-fg")}>{title}</button>)}

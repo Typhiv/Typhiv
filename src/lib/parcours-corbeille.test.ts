@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { closePages, deleteEntry, openContacts, openProjectAt, openTrash, purgeTrash, restoreTrash } from "../actions";
+import { closePages, deleteEntry, openContacts, openProjectAt, openTrash, purgeTrash, restoreProject, restoreTrash } from "../actions";
 import { api } from "../api";
 import { ActivityBar, homeButtons, movedOrder } from "../components/Shell";
 import { TrashPage, trashRoots } from "../components/Trash";
@@ -67,6 +67,22 @@ it("projet fermé : le fichier revient sans rouvrir le projet, ni message d'erre
   expect(useStore.getState().projects).toEqual({});
   expect(toasts()).toHaveLength(1);
   expect(toasts()[0]).toContain("success");
+});
+
+it("projet supprimé en entier : remis à sa place et de retour sur l'accueil ; refusé, rien n'est annoncé", async () => {
+  const x = { id: "C:/$Recycle.Bin/$R1", rel: "C:\\Cours\\Thèse", deleted: 1_790_000_000 };
+  const back = vi.spyOn(api, "trashProjectRestore").mockResolvedValue(x.rel);
+  vi.spyOn(api, "recentList").mockResolvedValue([x.rel]);
+  useStore.setState((s) => ({ toasts: [], settings: { ...s.settings, recent_projects: [] } }));
+  await restoreProject(x);
+  expect(back).toHaveBeenCalledWith(x.id);
+  expect(useStore.getState().settings.recent_projects).toEqual([x.rel]);
+  expect(toasts()).toEqual(["success: « Thèse » est revenu à sa place et sur l'accueil."]);
+  back.mockRejectedValue("« C:\\Cours\\Thèse » existe déjà : renommez ou déplacez ce dossier d'abord, puis recommencez.");
+  useStore.setState((s) => ({ toasts: [], settings: { ...s.settings, recent_projects: [] } }));
+  await restoreProject(x);
+  expect(toasts().join()).toMatch(/^error: .*existe déjà/);
+  expect(useStore.getState().settings.recent_projects).toEqual([]);
 });
 
 it("projets regardés : récents et épinglés, chacun une fois", () => {

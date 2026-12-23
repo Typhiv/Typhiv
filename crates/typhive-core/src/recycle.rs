@@ -51,14 +51,18 @@ pub fn project_folder(path: &Path, home: Option<&Path>) -> std::result::Result<P
             return Err(format!("« {shown} » est un de vos dossiers personnels : Typhiv ne le supprime pas."));
         }
     }
-    let looks = std::fs::read_dir(path).map_err(|e| e.to_string())?.flatten().any(|e| {
-        let n = e.file_name().to_string_lossy().to_lowercase();
-        n == ".git" || n == "typst.toml" || n.ends_with(".typ")
-    });
-    if !looks {
+    if !looks_like_project(path).map_err(|e| e.to_string())? {
         return Err(format!("« {shown} » ne ressemble pas à un projet Typst (aucun fichier .typ) : Typhiv ne le supprime pas. Vous pouvez le faire dans l'Explorateur."));
     }
     Ok(path.to_path_buf())
+}
+
+/// Un dossier « qui a l'air d'un projet » : un fichier .typ, typst.toml ou .git directement dedans.
+fn looks_like_project(path: &Path) -> std::io::Result<bool> {
+    Ok(std::fs::read_dir(path)?.flatten().any(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        n == ".git" || n == "typst.toml" || n.ends_with(".typ")
+    }))
 }
 
 /// Met tout le dossier d'un projet à la corbeille de l'ordinateur (récupérable), après les vérifications de `project_folder`.
@@ -127,6 +131,60 @@ mod os {
         Ok(out.into_iter().map(show).collect())
     }
 
+    /// Où se trouve vraiment l'élément pendant qu'il est dans la corbeille.
+    fn content(i: &TrashItem) -> Option<PathBuf> {
+        let id = Path::new(&i.id);
+        if cfg!(windows) {
+            return Some(id.to_path_buf()); // « C:\$Recycle.Bin\…\$Rxxxx »
+        }
+        // Linux : « Trash/info/nom.trashinfo » décrit « Trash/files/nom ».
+        Some(id.parent()?.parent()?.join("files").join(id.file_stem()?))
+    }
+
+    fn deleted_projects(known: &[PathBuf]) -> Result<Vec<(TrashItem, String)>> {
+        let known: Vec<&PathBuf> = known.iter().filter(|k| k.is_dir()).collect();
+        Ok(all()?
+            .into_iter()
+            .filter(|i| content(i).is_some_and(|c| c.is_dir() && looks_like_project(&c).unwrap_or(false)))
+            // Un dossier de chapitres d'un projet connu est déjà montré avec ce projet.
+            .filter(|i| !known.iter().any(|k| inside(k, &i.original_path()).is_some()))
+            .map(|i| { let p = i.original_path().to_string_lossy().into_owned(); (i, p) })
+            .collect())
+    }
+
+    /// Dossiers de projet supprimés en entier (« Supprimer le dossier… », ou depuis l'Explorateur) : `rel` est le chemin complet.
+    /// Le projet n'est plus dans les récents, il est donc reconnu à son contenu ; tout autre dossier de la corbeille est ignoré.
+    pub fn projects(known: &[PathBuf]) -> Result<Vec<Trashed>> {
+        Ok(show(deleted_projects(known)?))
+    }
+
+    fn deleted_project(id: &str) -> Result<(TrashItem, String)> {
+        deleted_projects(&[])?.into_iter().find(|(i, _)| i.id.to_string_lossy() == id).ok_or_else(|| Error::msg("Cet élément n'est plus dans la corbeille."))
+    }
+
+    /// Remet un dossier de projet entier à sa place et donne son chemin. Jamais par-dessus un dossier du même nom.
+    pub fn restore_project(id: &str) -> Result<String> {
+        let (item, path) = deleted_project(id)?;
+        let dest = PathBuf::from(&path);
+        if std::fs::symlink_metadata(&dest).is_ok() {
+            return Err(Error::msg(format!("« {path} » existe déjà : renommez ou déplacez ce dossier d'abord, puis recommencez.")));
+        }
+        if let Some(d) = dest.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        os_limited::restore_all([item]).map_err(|e| Error::msg(format!("« {path} » n'a pas pu être remis : {e}")))?;
+        if !dest.is_dir() {
+            return Err(Error::msg(format!("« {path} » n'a pas pu être remis à sa place : ouvrez la corbeille de l'ordinateur.")));
+        }
+        Ok(path)
+    }
+
+    /// Efface pour toujours un dossier de projet de la corbeille (et rien d'autre).
+    pub fn purge_project(id: &str) -> Result<()> {
+        let (item, _) = deleted_project(id)?;
+        os_limited::purge_all([item]).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur a refusé : {e}")))
+    }
+
     fn show(items: Vec<(TrashItem, String)>) -> Vec<Trashed> {
         let mut out: Vec<Trashed> = items.into_iter().map(|(i, rel)| Trashed { id: i.id.to_string_lossy().into_owned(), rel, deleted: i.time_deleted.max(0) }).collect();
         out.sort_by(|a, b| b.deleted.cmp(&a.deleted).then_with(|| a.rel.cmp(&b.rel)));
@@ -170,9 +228,12 @@ mod os {
     pub fn lists(_: &[PathBuf]) -> Result<Vec<Vec<Trashed>>> { Err(Error::msg(NO)) }
     pub fn restore(_: &Path, _: &str) -> Result<String> { Err(Error::msg(NO)) }
     pub fn purge(_: &Path, _: &[String]) -> Result<usize> { Err(Error::msg(NO)) }
+    pub fn projects(_: &[PathBuf]) -> Result<Vec<Trashed>> { Err(Error::msg(NO)) }
+    pub fn restore_project(_: &str) -> Result<String> { Err(Error::msg(NO)) }
+    pub fn purge_project(_: &str) -> Result<()> { Err(Error::msg(NO)) }
 }
 
-pub use os::{list, lists, purge, restore};
+pub use os::{list, lists, projects, purge, purge_project, restore, restore_project};
 
 #[cfg(test)]
 mod project_folder_tests {

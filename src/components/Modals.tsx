@@ -21,6 +21,7 @@ import { PasteImageModal } from "./PasteImageModal";
 import { TemplateMenu } from "./TemplateMenu";
 import { CleanCommentsModal } from "../panels/CommentsPanel";
 import { SettingsModal } from "./SettingsModal";
+import { GuideModal } from "./GuideModal";
 import { HelpModal } from "./HelpModal";
 import { WhatsNewModal } from "./WhatsNew";
 import { MyTemplates } from "./MyTemplates";
@@ -74,6 +75,7 @@ export function Modals() {
     case "team-template": return <TeamTemplateModal org={modal.org} sub={modal.sub} tpl={modal.tpl} />;
     case "subteam": return <SubteamModal org={modal.org} sub={modal.sub} parent={modal.parent} />;
     case "help": return <HelpModal onClose={close} />;
+    case "guide": return <GuideModal onClose={close} />;
     case "ai-reply": return <AiReplyModal text={modal.text} />;
     case "whats-new": return <WhatsNewModal news={modal.news} />;
     case "my-templates": return <MyTemplates />;

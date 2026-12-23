@@ -1,5 +1,7 @@
 //! Commandes de l'application : informations, mises à jour, réglages, snippets, journal, fichiers hors projet.
 use super::*;
+use crate::cmd_projects::Blob;
+
 use typhive_core::update;
 
 #[derive(serde::Deserialize)]
@@ -239,6 +241,26 @@ pub(crate) fn app_info_now(version: String) -> AppInfo {
         client_id_builtin: builtin_client_id().is_some(),
         updater: updater_on(),
     }
+}
+
+/// Guide complet (docs/guide), dans le programme : lisible sans internet, et dans toutes les versions (GitHub, Store).
+fn guide_bytes(lang: &str) -> Result<&'static [u8]> {
+    match lang {
+        "fr" => Ok(include_bytes!("../../docs/guide/guide-typhiv.pdf")),
+        "en" => Ok(include_bytes!("../../docs/guide/typhiv-guide-en.pdf")),
+        _ => Err(Error::msg("Ce guide n'existe pas dans cette langue.")),
+    }
+}
+
+#[tauri::command]
+pub async fn guide_pdf(lang: String) -> Result<Blob> {
+    blocking(move || Ok(Blob { mime: "application/pdf", data: base64::engine::general_purpose::STANDARD.encode(guide_bytes(&lang)?) })).await
+}
+
+/// « Télécharger le PDF… » : le guide à l'endroit choisi par l'utilisateur.
+#[tauri::command]
+pub async fn guide_save(lang: String, path: String) -> Result<()> {
+    blocking(move || Ok(typhive_core::fsx::write_atomic(Path::new(&path), guide_bytes(&lang)?)?)).await
 }
 
 /// Le frontend y envoie ses propres erreurs pour qu'elles se retrouvent dans le même journal.
