@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorState, type Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip, tooltips, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, closeHoverTooltips, hoverTooltip, tooltips, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { acceptCompletion, closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap, completionStatus, snippet } from "@codemirror/autocomplete";
@@ -569,7 +569,7 @@ async function showOrigin(root: string, file: string, v: EditorView, pos: number
   const p = useStore.getState().projects[root];
   const text = to.file === file ? v.state.doc.toString() : p?.buffers[to.file] ?? (await api.readText(root, to.file).then(toLf).catch(() => null));
   if (text === null || pos > v.state.doc.length || !v.dom.isConnected) return;
-  v.dispatch({ effects: setPeek.of({ at: pos, file: to.file, line: to.line, ...definitionLines(text, to.line), open: () => void followJump(root, to) }) });
+  v.dispatch({ effects: [setPeek.of({ at: pos, file: to.file, line: to.line, ...definitionLines(text, to.line), open: () => void followJump(root, to) }), closeHoverTooltips] });
 }
 
 /** Textes modifiés mais pas encore enregistrés (pour lire les fonctions du projet à jour). */

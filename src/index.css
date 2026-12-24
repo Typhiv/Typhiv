@@ -114,7 +114,7 @@ select, input, textarea { background: var(--bg); color: var(--fg); border: 1px s
 .cm-searchMatch-selected { background: color-mix(in srgb, #fb923c 70%, transparent); outline-color: #fb923c; }
 .cm-hl { background: color-mix(in srgb, #facc15 45%, transparent); outline: 1px solid color-mix(in srgb, #facc15 80%, transparent); border-radius: 2px; }
 .cm-selectionMatch { background: color-mix(in srgb, #facc15 35%, transparent); border-radius: 2px; }
-.cm-tooltip { background: var(--raise) !important; border: 1px solid var(--line) !important; color: var(--fg); border-radius: 6px; }
+.cm-tooltip { z-index: 45 !important; /* sous les fenêtres (z-50), au-dessus du reste */ background: var(--raise) !important; border: 1px solid var(--line) !important; color: var(--fg); border-radius: 6px; }
 .cm-tooltip .cm-diagnosticAction { background: var(--pane); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; margin: 4px 6px 2px 0; font: 11px var(--font-sans); cursor: pointer; }
 .cm-tooltip .cm-diagnosticAction:hover { border-color: var(--acc); color: var(--acc); }
 .cm-tooltip .cm-diagnosticAction u { text-decoration: none; }
@@ -260,3 +260,4 @@ button:hover > .cover, button:focus-visible > .cover { transform: translateY(-3p
 .cm-peek-head button:hover, .cm-typst-tip .cm-fn-see:hover { background: var(--line); }
 .cm-typst-tip .cm-fn-see { margin: 3px 0 0 -8px; }
 .cm-peek-body { max-height: 260px; overflow: auto; }
+.cm-peek .cm-editor .cm-content { padding-bottom: 6px; min-height: 0; } /* sinon le grand vide de fin de fichier de l’éditeur apparaît aussi dans l’encart */

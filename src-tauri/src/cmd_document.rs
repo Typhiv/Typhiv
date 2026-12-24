@@ -277,8 +277,9 @@ pub async fn spell_zones(text: String) -> Result<typhive_core::spell::SpellZones
 #[tauri::command]
 pub async fn preview_click(state: S<'_>, root_path: String, page: usize, x: f64, y: f64, direct: bool) -> Result<Option<JumpTarget>> {
     let st = state.inner().clone();
-    // `direct` (Alt + clic) : l'endroit qui dessine, même à l'intérieur d'une fonction.
-    blocking(move || Ok(if direct { st.engine.jump_from_click(&root_path, page, x, y) } else { st.engine.jump_to_written(&root_path, page, x, y) })).await
+    // `direct` (Alt + clic) : l'endroit qui dessine, même à l'intérieur d'une fonction (Typst ne le sait pas toujours, par exemple
+    // pour un titre donné entre guillemets : le texte écrit, alors, plutôt que rien).
+    blocking(move || Ok(if direct { st.engine.jump_from_click(&root_path, page, x, y).or_else(|| st.engine.jump_to_written(&root_path, page, x, y)) } else { st.engine.jump_to_written(&root_path, page, x, y) })).await
 }
 
 #[tauri::command]
