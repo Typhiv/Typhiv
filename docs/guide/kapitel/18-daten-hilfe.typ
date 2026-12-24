@@ -29,7 +29,7 @@
 Vorschau und Export, ohne Internet, Zotero) und die Liste Ihrer Tastenkürzel. Dort finden Sie auch:
 
 - #bouton[📖 Handbuch öffnen]: *dieses Handbuch*, in Typhiv ohne Internet zu lesen, auf Deutsch, Englisch oder Französisch. #bouton[⬇ PDF herunterladen…] speichert es, wo Sie möchten;
-- #bouton[🎬 Video ansehen (5 Min.)]: Ihr Browser lädt das Einführungsvideo von GitHub herunter (106 MB, Internet erforderlich);
+- #bouton[🎬 Video ansehen (8 Min.)]: Ihr Browser lädt das Einführungsvideo von GitHub herunter (150 MB, Internet erforderlich);
 - #bouton[Geführte Tour erneut ansehen];
 - #bouton[Fehlerprotokoll anzeigen]: die Datei, die Sie einer Meldung beilegen;
 - eine Schaltfläche, um *dem Entwickler zu schreiben*, mit einer E-Mail, die die nützlichen Angaben schon enthält;

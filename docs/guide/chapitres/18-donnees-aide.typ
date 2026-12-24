@@ -28,7 +28,7 @@
 aperçu et export, sans internet, Zotero) et la liste de vos raccourcis. Vous y trouvez aussi :
 
 - #bouton[📖 Ouvrir le guide] : *ce guide*, à lire dans Typhiv sans internet, en français, en anglais ou en allemand. #bouton[⬇ Télécharger le PDF…] l'enregistre où vous voulez ;
-- #bouton[🎬 Voir la vidéo (5 min)] : votre navigateur télécharge la vidéo de présentation depuis GitHub (106 Mo, il faut internet) ;
+- #bouton[🎬 Voir la vidéo (8 min)] : votre navigateur télécharge la vidéo de présentation depuis GitHub (150 Mo, il faut internet) ;
 - #bouton[Revoir la visite guidée] ;
 - #bouton[Afficher le journal d'erreurs] : le fichier à joindre à un signalement ;
 - un bouton pour *écrire au développeur*, avec un mail déjà rempli des informations utiles ;

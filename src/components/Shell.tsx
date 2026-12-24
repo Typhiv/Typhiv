@@ -396,7 +396,7 @@ export function CommandPalette() {
       { label: "Se connecter à GitHub", run: () => useStore.setState({ modal: { type: "login" } }) },
       { label: "Réglages", run: () => useStore.setState({ modal: { type: "settings" } }) },
       { label: "Guide complet de Typhiv (PDF)", run: () => useStore.setState({ modal: { type: "guide" } }) },
-      { label: "Vidéo de présentation de Typhiv (sur GitHub, 5 min)", run: () => void openExternal(VIDEO_URL) },
+      { label: "Vidéo de présentation de Typhiv (sur GitHub, 8 min)", run: () => void openExternal(VIDEO_URL) },
       { label: "Quoi de neuf ? (nouveautés de Typhiv)", run: showNews },
     ];
     const pins = pinnedFolders({ [PINNED_PREF]: pinnedRaw });

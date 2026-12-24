@@ -12,7 +12,7 @@ Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'hi
 
 ![Typhiv : les fichiers et le code à gauche, le PDF à droite](docs/captures/editeur.png)
 
-📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (5 min, 106 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.5.3/typhiv-demo-5min.mp4)
+📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (8 min, 150 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.0/typhiv-demo-8min.mp4)
 
 > **Version d'essai (bêta).** Typhiv est utilisé au quotidien sous Windows, mais il est encore jeune :
 > gardez une copie de vos documents importants et signalez ce qui ne va pas (voir plus bas).

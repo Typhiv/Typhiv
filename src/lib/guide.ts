@@ -8,4 +8,4 @@ export const GUIDES: { lang: GuideLang; label: string; file: string }[] = [
   { lang: "de", label: "Deutsch", file: "typhiv-handbuch-de.pdf" },
 ];
 /** Vidéo de présentation (5 min) : trop lourde pour être dans le programme, elle reste sur GitHub (page de la version 0.5.3). */
-export const VIDEO_URL = "https://github.com/Typhiv/Typhiv/releases/download/v0.5.3/typhiv-demo-5min.mp4";
+export const VIDEO_URL = "https://github.com/Typhiv/Typhiv/releases/download/v0.6.0/typhiv-demo-8min.mp4";
