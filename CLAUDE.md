@@ -44,6 +44,7 @@ Ne jamais les « corriger ». L'installateur remplace l'ancien Typhive : `src-ta
 2. Créer une **nouvelle** étiquette `vX.Y.Z` (jamais réutilisée) : `git tag vX.Y.Z` puis `git push origin vX.Y.Z`.
 3. GitHub Actions (`.github/workflows/release.yml`) construit Windows, macOS et Linux, signe les mises à jour
    et crée un **brouillon** de release. Il faut cliquer sur **Publish release** pour le publier.
+- Vidéo de présentation : `npm.cmd run video` (`scripts/envoyer-video.mjs`) la met sur la page de la version écrite dans `VIDEO_URL`, sans rien glisser à la main ; à refaire seulement si la vidéo change.
 - Le numéro de version de l'application est pris dans l'étiquette.
 - Variables / secrets du dépôt : `TYPHIVE_UPDATER_PUBKEY` (variable, contenu complet de `typhive.key.pub`),
   `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (secrets).
@@ -72,6 +73,8 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
   Les modèles sont gérés seulement par les administrateurs et, pour une sous-équipe, ses responsables (« maintainer » GitHub, `team_templates::manages`) ; tous les membres les utilisent.
   « Ce projet est un modèle » dans un projet d'équipe (demandé par l'utilisateur, 23.12.2026) : proposé d'abord pour l'équipe, `src/actions/mark-template.ts` ; retrouvé ensuite par son nom, jamais essayé sur le vrai GitHub.
   Vu sur le vrai GitHub (0.3.6, décembre 2026) : créer un dépôt avec `team_id` est refusé à un simple membre ; créer le dépôt, puis `grant_team` (voir `team::ensure_space`).
+- Modèles d'équipe (24.12.2026, vu lent et confus chez l'utilisateur) : envoi en arrière-plan (`templatesSending`), images et polices 5 à la fois, fichiers identiques pas renvoyés, copie locale retouchée au lieu d'être retéléchargée (`follow`).
+  « Modifier » = dossier de travail `templates/edit/` (`open_work`), partagé seulement avec « Enregistrer pour l'équipe » ; projet marqué mais absent des modèles : bandeau (`templateNotShared`). Vitesse jamais mesurée sur le vrai GitHub.
 - Toute nouvelle commande Tauri qui reçoit `rootPath` se range dans `src/lib/readonly.ts` (lecture ou écriture) : un test le vérifie.
 - Assistant IA : les modifications mal placées sont rattrapées avant affichage (`correctEdits` dans `src/lib/ai-edits.ts` :
   autre fichier si le passage n'est que là, passage « à peu près » à ≥ 80 % de ressemblance) ; le LaTeX est signalé (`src/lib/latex-check.ts`).
@@ -145,11 +148,15 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
 - Présentation (21.12.2026, demandé par l'utilisateur) : notes `#notes[…]` et apparition `#pas-a-pas` / `#apparait(k)` de `diapo.typ` (crates/typhive-core/src/diapo.typ, ajouté au projet par le menu « / »),
   lus par `slides::page_marks` (étiquettes `<typhiv-notes>`, `<typhiv-etape>` ; `<pdfpc>` de touying / polylux d'après leur documentation, jamais essayé) ; pages → diapositives : `src/lib/slides.ts`.
   Touches G (grille), B / W (écran noir / blanc), L (laser), D (stylo). Annotations (`AnnotationLayer.tsx`, `actions/annotations.ts`) : en mémoire tant que le projet est ouvert,
-  question « Garder ? » à sa fermeture → `annotations.json` + calque `annotations.typ` (encadres.typ + calque.typ, `page(foreground:)`) ; pendant la présentation, le calque gardé est
+  question « Garder ? » à sa fermeture → dossier `annotations/` (24.12.2026, demandé par l'utilisateur ; à la racine avant la 0.6.1, rangé par `tidy_annotations` au prochain « Garder ») : `annotations.json` + calque `annotations.typ` (encadres.typ + calque.typ, `page(foreground:)`) ; pendant la présentation, le calque gardé est
   retouchable et caché de l'aperçu par `previewOverlay` (compile.ts, jamais pour l'export). Écran du présentateur synchronisé par évènements (`EV.layer`, `layerOp`, `laser`, `screen`).
   Retouche (✥) : poignées `handles` / `resized` (annotations.ts), couleur changée si une annotation est choisie ; étiquette et encadré Typst écrits dans `AnnotationEditor` (aperçu en direct, « Poser » seulement si ça compile ;
   pendant l’écriture, les raccourcis de la présentation attendent : `writing()`). Bouton « ✏️ Calque » de l’aperçu : `setLayerHidden` (jamais l’export).
   Jamais essayé avec deux vrais écrans, un écran tactile ni un stylet.
+- Calque d'annotations abîmé (demandé par l'utilisateur) : jamais bloquant. `engine::build` recompile sans lui et rend un avertissement (`LAYER_IGNORED`, bandeau orange de l'aperçu), exports compris ; toute nouvelle compilation du document passe par `build`.
+  Un essai de l'IA qui change `annotations.typ` lui-même doit compiler tel quel (`check`). L'écran du présentateur se ferme en quittant la présentation (`closePresenter`) ; molette : préférence `wheelPages`.
+  Écran du présentateur ouvert (`usePresenter`) : le public ne voit que la diapositive (`bare`), les commandes et « ✕ Quitter » sont chez le présentateur. La vidéo y tourne aussi, toujours muette (`PresenterVideo.tsx`, recalée par `adrift`) ;
+  volume, vitesse et avancement (`PlayerOp`) agissent sur celle du public. YouTube : deuxième lecteur muet, recalé à 1,5 s près. Jamais essayé avec deux vrais écrans.
 - Présentation, suite (22.12.2026, demandé par l'utilisateur) : formes (étoile, coche, croix, cercle, cœur) et pointes de flèche (`arrowGeom`, `starPoints`… dans annotations.ts, mêmes calculs dans calque.typ) ;
   étiquettes centrées (largeur mesurée, `Label`) ; avec les outils étiquette / encadré : tirer = déplacer, double-clic = réécrire (`HANDS`). Encadré Typst : `taille` (14 pt par défaut, `STICKER_SIZE` / `TYPST_SIZE`) et largeur ;
   agrandi, son texte grandit avec lui sauf si `fixe` (🔒). Écran du présentateur : position en clair (`positionText`), zones redimensionnables (`presenter-layout.ts`), durée prévue (`timeState`),
@@ -158,6 +165,8 @@ Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Stor
   Gros boutons au doigt : `useTouch`. Encadré Typst : l'image a une marge (`sticker_pad`), sinon `$x_2$` était coupé.
 - Notes écrites depuis l'écran du présentateur (23.12.2026, demandé par l'utilisateur) : gardées en mémoire (`src/actions/notes.ts`, `useNoteDrafts`), question en quittant la présentation avec les annotations (`askKeepAnnotations`).
   Note nouvelle : endroits proposés par `note_spot.rs` (`note_spots`), chacun ESSAYÉ en mémoire (`note_fits` : bonne diapositive, aucune page changée, `drawn`) avant d'écrire. Texte qui ne compile pas (« 50 $ ») : écrit en simple texte (`plainNote`).
+- À plusieurs dans un projet (24.12.2026, demandé par l'utilisateur) : rappel confié (`assignee`), relecture demandée (`review`), avancement par chapitre (`progress.rs`, un fichier par personne : jamais de conflit),
+  fichiers communs (`commons.rs`) ; interface : `actions/team-work.ts`, `TeamWork.tsx`. Testés contre un faux serveur seulement. Un Typhiv d'avant la 0.6.1 qui change un rappel efface `assignee` / `review` de TOUS les rappels.
 - « Voir la définition ici » (Alt+F12, `src/lib/peek.ts`) et historique d'un fichier (`FileHistory.tsx`, `file-history.ts` : versions Git + sauvegardes, `backup::versions_of`), demandés par l'utilisateur le 23.12.2026.
 - Schémas façon SmartArt (22.12.2026, demandé par l'utilisateur, à la place des « diapositives toutes faites » jugées « nulles ») : menu « / » → `SchemaPicker.tsx`
   (catégories, vignettes et aperçu compilés par `schema_preview`, rien d'écrit), texte → code par `src/lib/schemas.ts` (une ligne par élément, lignes décalées = organigramme),

@@ -8,14 +8,14 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { api, errMsg } from "../api";
 import { t } from "../i18n";
 import {
-  ANNOTATIONS_JSON, checkAnn, diapoInsert, clearPage, count, emptyLayer, isEmpty, layerInsert, layerJson, parseLayer, replaceAnn, withAnn, withoutAnn,
+  ANNOTATIONS_JSON, ANNOTATIONS_TYP, OLD_ANNOTATIONS_JSON, OLD_ANNOTATIONS_TYP, checkAnn, diapoInsert, clearPage, count, emptyLayer, isEmpty, layerInsert, layerJson, parseLayer, replaceAnn, withAnn, withoutAnn,
   type Ann, type Layer,
 } from "../lib/annotations";
 import { EV, type LayerOp } from "../lib/second-window";
 import { schemasImport } from "../lib/schemas";
 import { askChoice, getProject, toast } from "../store";
 import { previewOverlay, requestCompile } from "./compile";
-import { saveFile, writeRange } from "./files";
+import { followRename, reloadAll, saveAll, saveFile, writeRange } from "./files";
 import { draftsOf, dropNotes, keepNotes } from "./notes";
 import { refreshTree } from "./projects";
 import { editors } from "../lib/bridge";
@@ -46,7 +46,7 @@ export const useLayerHidden = create<Record<string, boolean>>(() => ({}));
 function syncOverlay(root: string) {
   const want = (annotating.has(root) && held(root).disk !== null) || !!useLayerHidden.getState()[root];
   const had = previewOverlay.has(root);
-  if (want && !had) { previewOverlay.set(root, { [ANNOTATIONS_JSON]: layerJson(emptyLayer()) }); requestCompile(root, true); }
+  if (want && !had) { previewOverlay.set(root, { [ANNOTATIONS_JSON]: layerJson(emptyLayer()), [OLD_ANNOTATIONS_JSON]: layerJson(emptyLayer()) }); requestCompile(root, true); }
   else if (!want && had) { previewOverlay.delete(root); requestCompile(root, true); }
 }
 
@@ -103,13 +103,27 @@ export function stopAnnotating(root: string) {
   syncOverlay(root);
 }
 
-/** Garde les annotations : `annotations.json`, le calque `annotations.typ`, et les deux lignes qui l'ajoutent au fichier principal. */
+/** Calque d'un ancien projet, encore à la racine : rangé dans le dossier « annotations » (les `#import` suivent). */
+async function tidy(root: string) {
+  if (!getProject(root)?.tree.some((e) => e.path === OLD_ANNOTATIONS_TYP || e.path === OLD_ANNOTATIONS_JSON)) return;
+  // Le fichier principal est réécrit sur le disque puis relu : une frappe pas encore enregistrée serait perdue.
+  if (!(await saveAll(root))) return;
+  const moved = await api.annotationsTidy(root).catch(() => false); // impossible (fichier occupé…) : il reste où il était, et marche toujours
+  if (!moved) return;
+  await followRename(root, OLD_ANNOTATIONS_TYP, ANNOTATIONS_TYP);
+  await followRename(root, OLD_ANNOTATIONS_JSON, ANNOTATIONS_JSON);
+  await reloadAll(root);
+}
+
+/** Garde les annotations dans le dossier « annotations » : `annotations.json`, le calque `annotations.typ`, et les deux lignes qui l'ajoutent au fichier principal. */
 export async function keepAnnotations(root: string): Promise<boolean> {
-  const p = getProject(root);
-  if (!p) return false;
+  if (!getProject(root)) return false;
   const h = held(root);
   const json = layerJson(h.layer);
   try {
+    await tidy(root);
+    const p = getProject(root);
+    if (!p) return false;
     await api.annotationsWrite(root, json);
     const main = p.main;
     if (main) {
@@ -126,7 +140,7 @@ export async function keepAnnotations(root: string): Promise<boolean> {
   }
   set(root, { layer: h.layer, dirty: false, disk: json });
   if (!previewOverlay.has(root)) requestCompile(root, true);
-  toast("success", isEmpty(h.layer) ? "Calque vidé : plus aucune annotation." : t("{n} annotation(s) gardée(s) dans annotations.typ.", { n: count(h.layer) }));
+  toast("success", isEmpty(h.layer) ? "Calque vidé : plus aucune annotation." : t("{n} annotation(s) gardée(s) dans le dossier « annotations ».", { n: count(h.layer) }));
   return true;
 }
 
@@ -154,13 +168,13 @@ export async function askKeepAnnotations(root: string): Promise<boolean> {
   if (!drawn && !notes.length) return true;
   const said: string[] = [];
   if (notes.length) said.push(t("Vous avez écrit des notes pendant la présentation (diapositive(s) {list}). Les ajouter au document ? Elles ne se voient que dans l'écran du présentateur, jamais dans le PDF.", { list: notes.map((d) => d.slide).join(", ") }));
-  if (drawn) said.push(t("Vous avez annoté la présentation ({n} annotation(s)). Les garder dans un calque « annotations.typ » ? Votre texte n'est pas modifié : seules deux lignes sont ajoutées en haut du fichier principal pour afficher le calque.", { n: count(layerOf(root)) }));
+  if (drawn) said.push(t("Vous avez annoté la présentation ({n} annotation(s)). Les garder dans un calque (dossier « annotations » du projet) ? Votre texte n'est pas modifié : seules deux lignes sont ajoutées en haut du fichier principal pour afficher le calque.", { n: count(layerOf(root)) }));
   const r = await askChoice({
     title: !notes.length ? "Garder vos annotations ?" : drawn ? "Enregistrer vos notes et vos annotations ?" : "Enregistrer vos notes ?",
     message: said.join("\n\n"),
     options: [
       { id: "drop", label: notes.length ? "Ne pas enregistrer" : "Ne pas garder", kind: "ghost" },
-      { id: "keep", label: notes.length ? "Enregistrer" : "Garder dans annotations.typ", kind: "primary" },
+      { id: "keep", label: notes.length ? "Enregistrer" : "Garder les annotations", kind: "primary" },
     ],
   });
   if (r === null) return false;

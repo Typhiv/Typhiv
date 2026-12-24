@@ -1,6 +1,6 @@
 
 // ───── Calque : dessine les annotations de annotations.json par-dessus chaque page ─────
-// Dans le document : #import "annotations.typ": annotations
+// Dans le document : #import "annotations/annotations.typ": annotations
 //                    #set page(foreground: annotations)
 // Enlever ces deux lignes cache le calque ; le document lui-même n'a jamais été modifié.
 // Positions en points depuis le coin en haut à gauche de la page.

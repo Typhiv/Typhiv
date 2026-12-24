@@ -44,6 +44,15 @@ pub struct Reminder {
     pub done_by: Option<String>,
     #[serde(default)]
     pub done_at: Option<String>,
+    /// Personne à qui il est confié (identifiant GitHub) ; absent : pour tout le monde.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assignee: Option<String>,
+    /// Fichier du projet concerné, facultatif.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// Demande de relecture de ce projet (et de `file`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub review: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -65,6 +74,12 @@ pub enum ReminderOp {
         due: Option<String>,
         #[serde(default)]
         project: Option<String>,
+        #[serde(default)]
+        assignee: Option<String>,
+        #[serde(default)]
+        file: Option<String>,
+        #[serde(default)]
+        review: bool,
     },
     SetDone {
         id: String,
@@ -99,6 +114,15 @@ fn valid_project(p: &str) -> bool {
     !p.is_empty() && p.len() <= 100 && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+/// Identifiant GitHub possible (lettres, chiffres, tirets ; « _ » pour les comptes gérés par une entreprise).
+fn valid_login(l: &str) -> bool {
+    !l.is_empty() && l.len() <= 60 && l.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+fn valid_file(f: &str) -> bool {
+    f.chars().count() <= 400 && !f.starts_with('/') && !f.contains(['\\', ':']) && f.split('/').all(|p| !p.is_empty() && p != "." && p != "..") && !f.chars().any(char::is_control)
+}
+
 /// Ordre d'affichage : d'abord les rappels à faire (échéance la plus proche en premier, sans échéance à la fin),
 /// puis ceux qui sont faits (le plus récent en premier).
 pub fn sort_reminders(list: &mut [Reminder]) {
@@ -120,7 +144,7 @@ pub fn sort_reminders(list: &mut [Reminder]) {
 pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<Utc>, new_id: &str) -> Result<Vec<Reminder>> {
     let stamp = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     match op {
-        ReminderOp::Add { text, due, project } => {
+        ReminderOp::Add { text, due, project, assignee, file, review } => {
             let text = text.trim();
             if text.is_empty() {
                 return Err(Error::msg("Le rappel est vide."));
@@ -140,6 +164,21 @@ pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<
                     return Err(Error::msg(format!("Projet invalide : « {p} ».")));
                 }
             }
+            let assignee = assignee.as_deref().map(|a| a.trim().trim_start_matches('@')).filter(|a| !a.is_empty());
+            if let Some(a) = assignee {
+                if !valid_login(a) {
+                    return Err(Error::msg(format!("Identifiant GitHub invalide : « {a} ».")));
+                }
+            }
+            let file = file.as_deref().map(str::trim).filter(|f| !f.is_empty());
+            if let Some(f) = file {
+                if !valid_file(f) {
+                    return Err(Error::msg(format!("Fichier invalide : « {f} ».")));
+                }
+            }
+            if *review && (assignee.is_none() || project.is_none()) {
+                return Err(Error::msg("Une demande de relecture a besoin d'un projet et d'une personne."));
+            }
             if list.iter().filter(|r| r.done_by.is_none()).count() >= MAX_OPEN {
                 return Err(Error::msg(format!("Déjà {MAX_OPEN} rappels à faire dans cette équipe : cochez ou supprimez-en avant d'en ajouter.")));
             }
@@ -152,6 +191,9 @@ pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<
                 created: stamp,
                 done_by: None,
                 done_at: None,
+                assignee: assignee.map(String::from),
+                file: file.map(String::from),
+                review: *review,
             });
         }
         ReminderOp::SetDone { id, done } => {
@@ -182,8 +224,11 @@ pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<
 /// Message de la version enregistrée sur GitHub pour un changement.
 pub fn commit_message(op: &ReminderOp) -> String {
     match op {
-        ReminderOp::Add { text, .. } => {
+        ReminderOp::Add { text, review, .. } => {
             let short: String = text.trim().chars().take(60).collect();
+            if *review {
+                return format!("Relecture demandée : {short}");
+            }
             format!("Rappel ajouté : {short}")
         }
         ReminderOp::SetDone { done: true, .. } => "Rappel fait".into(),

@@ -50,7 +50,7 @@ Le menu « / » propose *Note du présentateur* et *Apparition pas à pas*. Il a
 
 == L'écran du présentateur
 
-Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public ne voit pas.
+Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public ne voit pas. Tant qu'il est ouvert, le public ne voit que la diapositive, sans aucun bouton. Il se ferme tout seul quand vous quittez la présentation (#bouton[✕ Quitter]).
 
 #ecran("images/presentateur.jpg", [L'écran du présentateur.])
 
@@ -58,6 +58,7 @@ Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public
 - *Diapositive actuelle* et *suivante*, la position en clair (« Diapositive 1 sur 3 · Encore 4 clics avant la fin »).
 - Vos *notes*, en grand : #bouton[A−] #bouton[A+] changent leur taille, #bouton[✎ Modifier] les corrige sur place (le code est mis à jour). Pas encore de note ? Cliquez sur #bouton[＋ Ajouter une note] : Typhiv la range au bon endroit du document, sans rien changer à la diapositive. Ce qui n'est pas enregistré vous est proposé *quand vous quittez la présentation*.
 - Boutons *Toutes les diapositives*, *Écran noir*, *Blanc*, #bouton[←] #bouton[→].
+- Une *vidéo* de la diapositive tourne aussi ici, sans le son. Lecture, volume, vitesse et avancement agissent sur celle que voit le public ; le son sort de l'ordinateur, par la sortie choisie dans Windows ou macOS.
 - Les zones se *redimensionnent* en tirant leurs bords ; Typhiv retient votre disposition.
 
 == Annoter pendant la présentation
@@ -76,7 +77,7 @@ Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public
   ([Garder (n)], [Les annotations sont proposées à la conservation en fermant le projet.]),
 )
 
-Gardées, les annotations deviennent un *calque* (`annotations.typ`) qui s'ajoute au PDF. Le bouton #bouton[✏️ Calque] de l'aperçu le montre ou le cache.
+Gardées, les annotations deviennent un *calque*, rangé dans le dossier `annotations` du projet, qui s'ajoute au PDF. S'il a un problème, un message orange vous prévient et le document se fait sans lui. Le bouton #bouton[✏️ Calque] de l'aperçu le montre ou le cache.
 
 == Mettre une vidéo dans une diapositive
 

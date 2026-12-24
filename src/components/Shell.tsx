@@ -3,7 +3,7 @@ import { VIDEO_URL } from "../lib/guide";
 import { shortcutOf, type ActionId } from "../lib/keymap";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, requestCompile, saveAll, toggleTheme, openExternal, setView, setCompileMode,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import type { GitStatus } from "../api";
@@ -220,7 +220,7 @@ export function NoticesPanel() {
         <div key={n.id} className="mb-1 rounded bg-raise p-2">
           <div className="text-[12px] font-medium" data-no-i18n>{n.title}</div>
           <div className="whitespace-pre-line text-[11px] text-dim" data-no-i18n>{n.detail}</div>
-          <div className="mt-1.5 flex gap-1">
+          <div className="mt-1.5 flex flex-wrap gap-1 [&>button]:whitespace-nowrap">
             {n.kind === "invitation" ? (
               <>
                 <Btn kind="primary" onClick={() => void answerInvitation(n, true)}>Accepter</Btn>
@@ -228,9 +228,12 @@ export function NoticesPanel() {
               </>
             ) : n.kind === "org-invitation" ? (
               <Btn kind="primary" onClick={() => { if (n.org) void openExternal(orgInvitationUrl(n.org)); }}>Répondre sur GitHub</Btn>
+            ) : n.kind === "task-done" ? (
+              <Btn kind="primary" onClick={() => { dismissNotice(n.id); useStore.setState({ noticesOpen: false }); if (n.org && n.review) void openReview(n.org, n.review.project, n.review.file); else openTeams(n.org, n.sub ?? null); }}>Voir</Btn>
             ) : n.kind === "reminder" ? (
               <>
-                <Btn kind="primary" onClick={() => { const { org, reminderId } = n; if (org && reminderId) void changeReminder(org, n.sub ?? null, { kind: "set_done", id: reminderId, done: true }).then((ok) => ok && dismissNotice(n.id)); }}>✓ C'est fait</Btn>
+                {n.review && <Btn kind="primary" onClick={() => { const { org, review } = n; useStore.setState({ noticesOpen: false }); if (org && review) void openReview(org, review.project, review.file); }}>Ouvrir le texte</Btn>}
+                <Btn kind={n.review ? undefined : "primary"} onClick={() => { const { org, reminderId } = n; if (org && reminderId) void changeReminder(org, n.sub ?? null, { kind: "set_done", id: reminderId, done: true }).then((ok) => ok && dismissNotice(n.id)); }}>✓ C'est fait</Btn>
                 <Btn onClick={() => { openTeams(n.org, n.sub ?? null); }}>Voir les rappels</Btn>
               </>
             ) : n.kind === "mention" ? (

@@ -37,6 +37,12 @@ pub async fn annotations_read(root_path: String) -> Result<Option<String>> {
     blocking(move || typhive_core::slides::read_annotations(&root(&root_path))).await
 }
 
+/// Range dans le dossier `annotations` un calque encore à la racine du projet (avant la 0.6.1). `true` : déplacé.
+#[tauri::command]
+pub async fn annotations_tidy(root_path: String) -> Result<bool> {
+    blocking(move || typhive_core::slides::tidy_annotations(&root(&root_path))).await
+}
+
 /// Garde les annotations : `annotations.json` et le calque `annotations.typ`.
 #[tauri::command]
 pub async fn annotations_write(root_path: String, json: String) -> Result<()> {
@@ -195,6 +201,18 @@ pub fn save_pasted_image(root_path: String, rel: String, base64: String) -> Resu
 #[tauri::command]
 pub async fn scan_comments(root_path: String, overrides: Option<std::collections::HashMap<String, String>>) -> Result<Vec<typhive_core::tools::CommentItem>> {
     blocking(move || typhive_core::tools::scan_comments_with(&root(&root_path), &overrides.unwrap_or_default())).await
+}
+
+/// Avancement : état et responsable de chaque chapitre suivi.
+#[tauri::command]
+pub async fn progress_list(root_path: String) -> Result<Vec<typhive_core::progress::Step>> {
+    blocking(move || Ok(typhive_core::progress::list(&root(&root_path)))).await
+}
+
+/// `state` vide : ne plus suivre ce chapitre. `by` : la personne qui fait ce choix.
+#[tauri::command]
+pub async fn progress_set(root_path: String, path: String, state: String, who: String, by: String) -> Result<Vec<typhive_core::progress::Step>> {
+    blocking(move || typhive_core::progress::set(&root(&root_path), &path, &state, &who, &by, chrono::Utc::now())).await
 }
 
 /// Relecture : corrections proposées, en attente d'une décision.

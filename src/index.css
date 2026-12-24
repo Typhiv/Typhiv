@@ -231,6 +231,9 @@ button:hover > .cover, button:focus-visible > .cover { transform: translateY(-3p
 /* Page entière, réduite pour tenir, centrée à droite de la tranche (8 px) : portrait, paysage ou carrée. */
 .cover-page { position: absolute; top: 50%; left: calc(50% + 4px); transform: translate(-50%, -50%); width: auto; height: auto; max-width: calc(100% - 28px); max-height: calc(100% - 24px); background: #fff; border-radius: 2px; box-shadow: 0 0 5px rgb(0 0 0 / .22); }
 .cover-name { position: absolute; inset: 16% 10% auto 20px; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+/* Avancement des chapitres : au bas de la couverture, à droite de la tranche. */
+.cover-progress { position: absolute; inset: auto 0 0 8px; height: 5px; background: color-mix(in srgb, #000 35%, transparent); }
+.cover-progress > span { display: block; height: 100%; background: #4ade80; }
 .cover-chip { width: 18px; flex: none; border-radius: 2px 4px 4px 2px; box-shadow: none; transform: none !important; }
 .cover-chip::before { width: 3px; }
 @media (prefers-reduced-motion: reduce) { .cover { transition: none; } }

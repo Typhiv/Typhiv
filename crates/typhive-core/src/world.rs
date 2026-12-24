@@ -279,6 +279,11 @@ impl ProjectWorld {
         })
     }
 
+    /// Contenus en mémoire donnés à la compilation (à la place de ceux du disque).
+    pub fn overlay(&self) -> &HashMap<String, String> {
+        &self.files.loader().overlay
+    }
+
     /// Texte analysé d'un fichier, en repartant de la dernière analyse connue.
     fn load_source(&self, id: FileId) -> FileResult<Source> {
         let bytes = self.files.file(id)?;

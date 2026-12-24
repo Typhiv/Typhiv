@@ -15,6 +15,7 @@
   ([Noms sous les icônes], [Affiche ou cache le nom des panneaux dans la barre de gauche.]),
   ([Aide au survol du code], [La documentation de Typst au survol d'une fonction.]),
   ([Menu « / »], [Active le menu d'insertion.]),
+  ([Molette en présentation], [Décochée : la molette ne change plus de page en plein écran. #touche[Ctrl] + molette zoome toujours.]),
   ([Versions automatiques], [Non, ou toutes les 5, 15, 30 minutes, toutes les heures (sur l'ordinateur seulement).]),
   ([Rester connecté à GitHub], [De 1 jour à sans limite ; 6 mois par défaut.]),
   ([Modèles GitHub], [Des dépôts de modèles à ajouter (« propriétaire/dépôt », un par ligne), et les modèles officiels de Typhiv.]),

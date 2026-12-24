@@ -1,10 +1,11 @@
-import { api, errMsg } from "./api";
+import { api, errMsg, type Reminder, type Team } from "./api";
 import { currentLang, t } from "./i18n";
-import { checkMentions, claimWho, gitPull, isMyClaim, loadClaims, loadTeams, refreshGit, requireOnline } from "./actions";
+import { checkMentions, claimWho, gitPull, isMyClaim, loadClaims, loadTeams, refreshGit, requireOnline, saveSeen, seenList } from "./actions";
+import { rememberSeen } from "./lib/mentions";
 import { getProject, toast, useStore, type Notice } from "./store";
 import { personName } from "./lib/people";
 import { freshNotices, newClaims } from "./lib/notices";
-import { dueReminders, reminderStillOpen, shortDate, todayIso } from "./lib/team";
+import { doneForMe, dueReminders, givenToMe, reminderStillOpen, shortDate, todayIso } from "./lib/team";
 import { allSpaces, topicKey, unreadTopics } from "./lib/discussions";
 
 const POLL_MS = 2 * 60_000;
@@ -72,13 +73,19 @@ async function doPoll(manual: boolean): Promise<number> {
     // Rappels des équipes : en retard, pour aujourd'hui ou pour demain (relus sur GitHub, sinon la dernière liste connue).
     await loadTeams(true);
     const teams = useStore.getState().teams?.teams ?? [];
-    for (const { org, sub, label, reminder: r, state } of dueReminders(teams, todayIso())) {
-      const when = state === "late" ? t("En retard : c'était pour le {date}.", { date: shortDate(r.due!, currentLang()) }) : state === "today" ? t("Pour aujourd'hui.") : t("Pour demain.");
+    const me = st.user.login;
+    fresh += tellTasks(teams, me, !manual);
+    for (const { org, sub, label, reminder: r, state } of dueReminders(teams, todayIso(), me)) {
+      // Déjà dans la cloche (« Emma vous a confié… ») : redit seulement une fois en retard, à la place de l'autre annonce.
+      const told = useStore.getState().notices.find((n) => n.id === `task:${org}:${r.id}`);
+      if (told && state !== "late") continue;
+      if (told) dismissNotice(told.id);
+      const when = state === "late" ? t("En retard : c'était pour le {date}.", { date: dateIn(r.due!) }) : state === "today" ? t("Pour aujourd'hui.") : t("Pour demain.");
       const where = label ? t("Équipe {org} › {sub}", { org, sub: label }) : t("Équipe {org}", { org });
       if (push({
         id: `rem:${org}:${sub ?? ""}:${r.id}:${r.due}`, kind: "reminder", org, sub, reminderId: r.id, time: r.created || new Date().toISOString(),
         title: t("📌 {where} : {text}", { where, text: r.text }),
-        detail: r.project ? `${when}\n${t("Projet « {name} »", { name: r.project })}` : when,
+        detail: r.project ? `${when}\n${t("Projet « {name} »", { name: r.project })}` : when, review: reviewOf(r),
       }, !manual)) fresh++;
     }
     // Discussions : nouveaux sujets et nouvelles réponses depuis la dernière lecture (les siennes ne comptent pas).
@@ -128,6 +135,44 @@ async function doPoll(manual: boolean): Promise<number> {
     else if (failed) toast("error", "Impossible de joindre GitHub pour le moment.");
     else toast("success", "Tout est à jour : rien de nouveau.");
   }
+  return fresh;
+}
+
+const reviewOf = (r: Reminder) => (r.review && r.project ? { project: r.project, file: r.file ?? null } : undefined);
+
+/** « 26 déc. » dans une phrase : le point de la phrase suffit. */
+const dateIn = (due: string) => shortDate(due, currentLang()).replace(/\.$/, "");
+/** Ce qu'on m'a confié, et ce que j'avais confié et qui vient d'être fait : annoncé une seule fois, même après un redémarrage. */
+function tellTasks(teams: Team[], me: string, announce: boolean): number {
+  const prefs = useStore.getState().settings.prefs;
+  const nick = (login: string) => personName(prefs, `@${login}`, null, login);
+  const told = new Set(seenList());
+  const now: string[] = [];
+  let fresh = 0;
+  const say = (n: Notice) => { now.push(n.id); if (push(n, announce)) fresh++; };
+  const about = (r: Reminder) => (r.project ? `\n${t("Projet « {name} »", { name: r.project })}` : "");
+  for (const { org, sub, reminder: r } of givenToMe(teams, me)) {
+    const id = `task:${org}:${r.id}`;
+    if (told.has(id)) continue;
+    const who = nick(r.author);
+    const due = r.due ? t("À faire pour le {date}.", { date: dateIn(r.due) }) : "";
+    say({
+      id, kind: "reminder", org, sub, reminderId: r.id, time: r.created || new Date().toISOString(), review: reviewOf(r),
+      title: r.review ? t("🔎 {who} vous demande une relecture", { who }) : t("📌 {who} vous confie : {text}", { who, text: r.text }),
+      detail: ([r.review ? r.text + (r.file ? `\n${r.file}` : "") : "", due].filter(Boolean).join("\n") + about(r)).trim(),
+    });
+  }
+  for (const { org, sub, reminder: r } of doneForMe(teams, me, Date.now())) {
+    const id = `task-done:${org}:${r.id}`;
+    if (told.has(id)) continue;
+    const who = nick(r.done_by!);
+    say({
+      id, kind: "task-done", org, sub, time: r.done_at!, review: reviewOf(r),
+      title: r.review ? t("✓ {who} a fini la relecture", { who }) : t("✓ {who} l'a fait : {text}", { who, text: r.text }),
+      detail: r.review ? `${r.text}${about(r)}\n${t("Ses corrections arrivent avec sa dernière version : elles seront dans le panneau Commentaires.")}` : about(r).trim(),
+    });
+  }
+  if (now.length) saveSeen(rememberSeen(seenList(), now));
   return fresh;
 }
 

@@ -16,6 +16,7 @@
   ([Names under the icons], [Shows or hides the panel names in the left bar.]),
   ([Code hover help], [Typst's documentation when hovering over a function.]),
   (["/" menu], [Turns on the insertion menu.]),
+  ([Wheel in presentations], [Unticked: the wheel no longer changes pages in full screen. #touche[Ctrl] + wheel still zooms.]),
   ([Automatic versions], [No, or every 5, 15, 30 minutes, every hour (on the computer only).]),
   ([Stay signed in to GitHub], [From 1 day to no limit; 6 months by default.]),
   ([GitHub templates], [Template repositories to add ("owner/repository", one per line), and Typhiv's official templates.]),

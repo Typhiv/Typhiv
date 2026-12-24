@@ -10,6 +10,7 @@ import { noteAtPage, notesAt, positionText, presentKey, slideAt, slidesOf, timeS
 import { clampSplit, readSplit, saveSplit, swipeDir, type Split } from "../lib/presenter-layout";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { Page, SlideGrid } from "./PageImage";
+import { VideoBar, VideoMirror } from "./PresenterVideo";
 
 /** Nom du projet (dernier dossier du chemin, avec / ou \\). */
 export const projectName = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
@@ -241,6 +242,7 @@ export function Presenter({ root }: { root: string }) {
         <button className={small} onClick={() => setGrid(true)} title="Toutes les diapositives (G)">▦ Toutes les diapositives</button>
         <button className={on(screen === "black")} onClick={() => setScreen("black")} title="Le public voit un écran noir (B) ; encore une fois pour revenir">⬛ Écran noir</button>
         <button className={on(screen === "white")} onClick={() => setScreen("white")} title="Le public voit un écran blanc (W)">⬜ Blanc</button>
+        <button className={small} onClick={() => void emit(EV.quit, { root }).catch(() => {})} title="Quitter la présentation : cet écran se ferme aussi" data-testid="presenter-quit">✕ Quitter</button>
         <span className="flex flex-col items-end leading-tight" data-testid="presenter-position">
           {pos && <span className="text-xl tabular-nums">{pos.slide}{pos.step && <span className="text-neutral-400"> · {pos.step}</span>}</span>}
           {pos && <span className="text-[12px] text-neutral-500">{pos.left}</span>}
@@ -261,6 +263,7 @@ export function Presenter({ root }: { root: string }) {
                 <div ref={cur} className="grid min-h-0 flex-1 place-items-center" onPointerDown={swipeStart} onPointerUp={swipeEnd} onPointerCancel={() => { swipe.current = null; }}>
                   {page && curSize.w > 0 && (
                     <Page key={page.hash} root={root} pg={page} width={fitWidth(page, curSize.w, curSize.h)} eager label={`Page ${i + 1}`}>
+                      {videos.map((v) => v.started && <VideoMirror key={v.key} root={root} v={v} page={page} />)}
                       <AnnotationLayer root={root} page={i + 1} width={page.width} height={page.height} anns={onPage(layer, i + 1)} tool={tool} pen={pen} onOp={op} laser={laser} onLaser={sendLaser} />
                     </Page>
                   )}
@@ -327,20 +330,6 @@ export function Presenter({ root }: { root: string }) {
           </>
         )}
       {grid && pages && <SlideGrid root={root} pages={pages} slides={slides} current={i} onPick={(k) => { go(k); setGrid(false); }} onClose={() => setGrid(false)} />}
-    </div>
-  );
-}
-
-/** Vidéo de la diapositive, commandée d'ici ; l'image et le son restent dans la présentation. */
-export function VideoBar({ v, run }: { v: PlayerState; run: (op: PlayerOp) => void }) {
-  const b = "min-h-10 rounded bg-neutral-700 px-3 py-1.5 text-[15px] hover:bg-neutral-600 disabled:opacity-40";
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-neutral-900 px-3 py-2" data-testid="presenter-video" data-paused={v.paused} data-muted={v.muted}>
-      <button className={b} disabled={!v.ready} onClick={() => run("toggle")} title={t("Lancer ou arrêter la vidéo (K)")} data-testid="presenter-video-toggle">{v.paused ? t("▶ Lancer la vidéo") : t("⏸ Arrêter la vidéo")}</button>
-      <button className={b} disabled={!v.ready} onClick={() => run("mute")} title={t("Couper ou remettre le son (M)")} data-testid="presenter-video-mute">{v.muted ? t("🔇 Remettre le son") : t("🔊 Couper le son")}</button>
-      <button className={b} disabled={!v.ready} onClick={() => run("restart")} title={t("Recommencer la vidéo depuis le début")} aria-label={t("Recommencer la vidéo depuis le début")}>↺</button>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-400" data-no-i18n>{v.name}</span>
-      {v.d > 0 && <span className="tabular-nums" data-testid="presenter-video-time">{clock(v.t * 1000)} / {clock(v.d * 1000)} · {t("reste {d}", { d: clock(Math.max(0, v.d - v.t) * 1000) })}</span>}
     </div>
   );
 }

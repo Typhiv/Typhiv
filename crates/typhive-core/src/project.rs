@@ -431,6 +431,8 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
         }
     }
     crate::suggestions::moved(root, old, new);
+    crate::progress::moved(root, old, new);
+    crate::commons::moved(root, old, new);
     let mut changed = vec![];
     for e in list_tree(root)? {
         if e.is_dir || e.kind != "typst" {

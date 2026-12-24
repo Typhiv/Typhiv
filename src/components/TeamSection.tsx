@@ -4,15 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import type { ProjectCard, SubTeam, Team, TeamRepo } from "../api";
 import { colorOf, VIEW_PREF, type CoverColor } from "../lib/covers";
 import { Cover, useCards } from "./Cover";
-import { cancelOutbox, changeReminder, giveProject, loadTeams, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
+import { cancelOutbox, changeReminder, giveProject, loadPeople, loadTeams, openReview, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
 import { currentLang, t } from "../i18n";
 import { allSpaces, isUnread, unreadCount, type Seen, type Space, type SpaceView } from "../lib/discussions";
 import { applyReminders, applyTopics, pendingTopics, type ShownReminder, type ShownTopic } from "../lib/outbox";
 import { personName } from "../lib/people";
-import { dueReminders, dueState, shortDate, todayIso, type DueState } from "../lib/team";
+import { dueReminders, dueState, sameLogin, shortDate, todayIso, type DueState } from "../lib/team";
 import { useStore } from "../store";
 import { GiveProject } from "./TeamAdmin";
 import { Section } from "./TemplateBrowser";
+import { progressText } from "./TeamWork";
 import { Avatar, Btn, cx, timeAgo } from "./ui";
 
 export const CREATE_TEAM_URL = "https://github.com/account/organizations/new?plan=free";
@@ -63,8 +64,9 @@ export function NoTeam({ error }: { error: string | null }) {
 
 function TeamSummary({ team }: { team: Team }) {
   const seen = useStore((s) => s.seenTopics);
+  const me = useStore((s) => s.user?.login ?? null);
   const unread = teamUnread(seen, team);
-  const due = dueReminders([team], todayIso()).length;
+  const due = dueReminders([team], todayIso(), me).length;
   return (
     <div className="rounded-lg border border-line bg-pane">
       <button onClick={() => openTeams(team.login)} title="Ouvrir cette équipe : projets, membres, rappels, discussions et modèles" className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-raise">
@@ -207,13 +209,14 @@ function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: {
     <div className="group relative">
       <button disabled={busy} onClick={go} className="block w-full rounded-lg text-left"
         title={repo.local_path ? t("Ouvrir (copie sur cet ordinateur : {path})", { path: repo.local_path }) : "Télécharger ce projet sur cet ordinateur, puis l'ouvrir"}>
-        <Cover color={color} name={repo.name} image={card?.cover} />
+        <Cover color={color} name={repo.name} image={card?.cover} progress={card?.progress} />
         <span className="mt-2 flex items-center gap-1">
           <span className="truncate text-[13px] font-medium" data-no-i18n>{repo.name}</span>
           {!repo.can_write && <span className="shrink-0 rounded bg-line px-1 text-[10px] text-dim" title="Vous pouvez l'ouvrir, le lire et produire le PDF, mais pas le modifier">lecture seule</span>}
         </span>
         <span className="block h-4 truncate text-[11px] leading-4 text-dim group-hover:invisible group-focus-within:invisible">
           {busy ? "Téléchargement…" : !repo.local_path ? "☁ à télécharger" : repo.pushed_at ? timeAgo(repo.pushed_at) : ""}
+          {card?.progress && <span className="ml-1" data-no-i18n>· {progressText(card.progress)}</span>}
           {given.length > 0 && <span className="ml-1 text-acc" data-no-i18n>👥 {given.map((s) => s.name).join(", ")}</span>}
           {!!team?.subteams.length && !given.length && <span className="ml-1"><span data-no-i18n>· </span><span>confié à aucune sous-équipe</span></span>}
         </span>
@@ -367,6 +370,12 @@ export function Reminders({ space }: { space: SpaceView }) {
   const [text, setText] = useState("");
   const [due, setDue] = useState("");
   const [project, setProject] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const prefs = useStore((s) => s.settings.prefs);
+  const people = useStore((s) => s.teamPeople[space.org.toLowerCase()]);
+  useEffect(() => { void loadPeople(space.org); }, [space.org]);
+  // Une sous-équipe : seulement ses membres (les autres ne voient pas ce rappel).
+  const members = (space.sub ? people?.subteams[space.sub] : people?.everyone) ?? [];
   const [busy, setBusy] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const today = todayIso();
@@ -377,9 +386,9 @@ export function Reminders({ space }: { space: SpaceView }) {
   const add = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
-    const ok = await changeReminder(space.org, space.sub, { kind: "add", text: text.trim(), due: due || null, project: project || null });
+    const ok = await changeReminder(space.org, space.sub, { kind: "add", text: text.trim(), due: due || null, project: project || null, assignee: assignee || null });
     setBusy(false);
-    if (ok) { setText(""); setDue(""); setProject(""); }
+    if (ok) { setText(""); setDue(""); setProject(""); setAssignee(""); }
   };
   return (
     <div>
@@ -404,6 +413,12 @@ export function Reminders({ space }: { space: SpaceView }) {
             {space.repos.map((r) => <option key={r.name} value={r.name} data-no-i18n>{r.name}</option>)}
           </select>
         )}
+        {members.length > 0 && (
+          <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="max-w-[150px] px-1 py-1 text-[12px]" aria-label="Confier à (facultatif)" title="Confier à quelqu'un : lui seul est prévenu, toute l'équipe voit quand c'est fait">
+            <option value="">Pour tout le monde</option>
+            {members.map((p) => <option key={p.login} value={p.login} data-no-i18n>{sameLogin(p.login, me) ? t("{name} (vous)", { name: personName(prefs, `@${p.login}`, null, p.login) }) : personName(prefs, `@${p.login}`, null, p.login)}</option>)}
+          </select>
+        )}
         <Btn type="submit" kind="primary" disabled={!text.trim() || busy}>{busy ? "Ajout…" : "Ajouter"}</Btn>
       </form>
       {!online && <div className="mt-1 text-[11px] text-dim">Hors ligne : vous pouvez quand même ajouter, cocher ou écrire. C'est gardé sur l'ordinateur et partira vers l'équipe au retour d'internet.</div>}
@@ -413,6 +428,7 @@ export function Reminders({ space }: { space: SpaceView }) {
 
 function ReminderRow({ space, r, today }: { space: SpaceView; r: ShownReminder; today: string }) {
   const prefs = useStore((s) => s.settings.prefs);
+  const me = useStore((s) => s.user?.login);
   const [busy, setBusy] = useState(false);
   const isDone = !!r.done_by;
   const state = dueState(r.due, today);
@@ -426,9 +442,12 @@ function ReminderRow({ space, r, today }: { space: SpaceView; r: ShownReminder; 
       <input type="checkbox" className="mt-0.5" checked={isDone} disabled={busy || frozen} aria-label={isDone ? "Marquer comme à faire" : "Marquer comme fait"}
         onChange={(e) => void run(() => changeReminder(space.org, space.sub, { kind: "set_done", id: r.id, done: e.target.checked }))} />
       <div className="min-w-0 flex-1 text-[12px]">
+        {r.review && <span title="Demande de relecture" className="mr-1">🔎</span>}
         <span className={cx("break-words [overflow-wrap:anywhere]", (isDone || p?.what === "delete") && "line-through")} data-no-i18n>{r.text}</span>
         {r.due && !isDone && <span className={cx("ml-2 whitespace-nowrap rounded px-1 text-[10px]", DUE_STYLE[state])}>{dueLabel(state, r.due)}</span>}
         {r.project && <span className="ml-2 rounded bg-line px-1 text-[10px] text-dim" data-no-i18n>{r.project}</span>}
+        {r.assignee && <span className={cx("ml-2 whitespace-nowrap rounded px-1 text-[10px]", sameLogin(r.assignee, me) ? "bg-acc/20 text-acc" : "bg-line text-dim")} data-testid="assignee" data-no-i18n>{sameLogin(r.assignee, me) ? t("→ vous") : `→ ${nick(r.assignee)}`}</span>}
+        {r.review && r.project && !isDone && !frozen && <button className="ml-2 text-[10px] text-acc hover:underline" onClick={() => void openReview(space.org, r.project!, r.file ?? null)}>Ouvrir le texte</button>}
         {p && <PendingBadge id={p.id} error={p.error} label={p.what === "delete" ? "⏳ suppression en attente" : undefined} />}
         <div className="text-[10px] text-dim" data-no-i18n>
           {isDone ? t("fait par {who}", { who: nick(r.done_by!) }) : t("ajouté par {who}", { who: nick(r.author) })}

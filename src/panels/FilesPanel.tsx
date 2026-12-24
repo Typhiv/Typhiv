@@ -8,6 +8,8 @@ import { t } from "../i18n";
 import { dirtyPaths, updateProject, useStore, type Project } from "../store";
 import { UnsavedDot, cx } from "../components/ui";
 import { FileIcon, FolderIcon, ImportGlyph, NewFileGlyph, NewFolderGlyph, ReloadGlyph } from "../components/FileIcons";
+import type { ProgressStep } from "../api";
+import { ProgressHead, StepDot } from "../components/TeamWork";
 import { PINNED_FILES_PREF, isFilePinned, pinnedFiles } from "../lib/pinned";
 
 function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
@@ -18,6 +20,7 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
 const ACTIONS = "flex w-0 shrink-0 items-center gap-1 overflow-hidden group-hover:w-auto group-focus-within:w-auto";
 const ACT = "text-[12px] text-dim hover:text-acc";
 
+const NO_STEPS: ProgressStep[] = [];
 const NO_CLAIMS: Record<string, { who: string; since: string }> = {};
 export function FilesPanel({ project }: { project: Project }) {
   const root = project.root;
@@ -63,6 +66,7 @@ export function FilesPanel({ project }: { project: Project }) {
   const claims = useStore((s) => s.claims[root]) ?? NO_CLAIMS;
   const pinsRaw = useStore((s) => s.settings.prefs[PINNED_FILES_PREF]);
   const pins = useMemo(() => pinnedFiles({ [PINNED_FILES_PREF]: pinsRaw }), [pinsRaw]);
+  const steps = useStore((s) => s.progress[root]) ?? NO_STEPS;
   const dirty = dirtyPaths(project);
   const offJoined = useStore((s) => spellOffList(s.settings.prefs, root).join("\n"));
   const spellOff = useMemo(() => offJoined.split("\n").filter(Boolean), [offJoined]);
@@ -93,6 +97,7 @@ export function FilesPanel({ project }: { project: Project }) {
       {drag && (
         <div className={cx("mx-2 mb-1 rounded border border-dashed px-2 py-1 text-[12px]", drag.over === "" ? "border-acc bg-acc/20 text-acc" : "border-line text-dim")}>↑ Racine du projet (lâcher ici pour sortir du dossier)</div>
       )}
+      <ProgressHead root={root} />
       <div role="tree">
         {rows.map(({ entry, name, depth }) => {
           const { path, is_dir: dir } = entry;
@@ -100,6 +105,8 @@ export function FilesPanel({ project }: { project: Project }) {
           const active = dir ? project.selectedDir === path : project.active === path;
           const closed = dir && !filtering && collapsed.has(path);
           const claim = dir ? undefined : claims[path];
+          const step = dir ? undefined : steps.find((s) => s.path === path);
+          const openSteps = () => useStore.setState({ modal: { type: "progress", root, file: path } });
           const spellKey = dir ? path + "/" : path;
           const ownOff = spellOff.includes(spellKey), off = (dir || entry.kind === "typst") && (ownOff || isSpellOff(spellOff, spellKey));
           const pinned = !dir && isFilePinned(pins, root, path);
@@ -124,6 +131,7 @@ export function FilesPanel({ project }: { project: Project }) {
               {dir ? <FolderIcon open={!closed} /> : <FileIcon kind={entry.kind} />}
               <span className="min-w-0 flex-1 truncate text-[13px]" title={path} data-no-i18n>{name}</span>
               {(dir ? closed && dirty.some((f) => f.startsWith(path + "/")) : dirty.includes(path)) && <UnsavedDot />}
+              {step && <StepDot step={step} onClick={openSteps} />}
               {claim && (
                 <span title={`${claimWho(claim)} travaille sur ce fichier`} className={cx("max-w-[70px] shrink-0 truncate rounded px-1 text-[10px]", isMyClaim(claim) ? "bg-acc/20 text-acc" : "bg-warn/25 text-warn")} data-no-i18n>✋ {isMyClaim(claim) ? t("moi") : claimWho(claim)}</span>
               )}
@@ -137,6 +145,7 @@ export function FilesPanel({ project }: { project: Project }) {
                     editors[root]?.insert(entry.kind === "typst" ? `#include "${rel}"\n` : entry.kind === "image" || entry.kind === "pdf" ? imageCode(root, path, path) + "\n" : `"${rel}"`);
                   })}>⤴</button>
                 )}
+                {!readOnly && !step && entry.kind === "typst" && !isMain && <button title="Avancement : à écrire, en cours, à relire, fini" aria-label="Avancement de ce chapitre" className={ACT} onClick={stop(openSteps)}>◔</button>}
                 {!off && spellBtn}
                 {!pinned && pinBtn}
                 {!readOnly && <>
@@ -156,7 +165,7 @@ export function FilesPanel({ project }: { project: Project }) {
         Glissez ici des images, PDF ou fichiers .typ depuis le bureau
         <div className="mt-1 text-[11px]">Ils seront copiés dans {project.selectedDir ? project.selectedDir + "/" : "assets/ (images, PDF) ou la racine (.typ)"}</div>
       </div>
-      <div className="px-3 pt-3 text-[11px] text-dim">Au survol d'une ligne : ★ en faire le fichier principal · ⤴ insérer dans le code · ✎ renommer · 📌 épingler · ✋ « je travaille dessus » · <span className="line-through">abc</span> sans orthographe</div></>}
+      <div className="px-3 pt-3 text-[11px] text-dim">Au survol d'une ligne : ★ en faire le fichier principal · ⤴ insérer dans le code · ✎ renommer · 📌 épingler · ◔ avancement · ✋ « je travaille dessus » · <span className="line-through">abc</span> sans orthographe</div></>}
     </div>
   );
 }

@@ -44,10 +44,10 @@ fn compiled(req: &CompileRequest, changed: HashMap<String, String>) -> Result<(P
         overlay.entry(DIAPO_FILE.into()).or_insert_with(|| DIAPO_TYP.into()); // il sera ajouté au projet avec la note
     }
     let world = ProjectWorld::new(root, &req.main, overlay)?;
-    let doc = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| typst::compile::<PagedDocument>(&world).output))
-        .map_err(|_| Error::msg("Le document ne compile pas."))?
+    let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::engine::build(world, req)))
         .map_err(|_| Error::msg("Le document ne compile pas."))?;
-    Ok((world, doc))
+    let doc = built.output.map_err(|_| Error::msg("Le document ne compile pas."))?;
+    Ok((built.world, doc))
 }
 
 /// Endroits où écrire la note des pages `first` à `last` (à partir de 0, une seule diapositive), du plus simple au moins simple.

@@ -32,8 +32,12 @@ pub const VIDEO_FILE: &str = "video.typ";
 /// Schémas tout faits (comme SmartArt), ajoutés au projet par la fenêtre « Schéma ».
 pub const SCHEMAS_TYP: &str = include_str!("schemas.typ");
 pub const SCHEMAS_FILE: &str = "schemas.typ";
-pub const ANNOTATIONS_FILE: &str = "annotations.typ";
-pub const ANNOTATIONS_DATA: &str = "annotations.json";
+/// Le calque et ses données sont rangés dans un dossier du projet (demandé par l'utilisateur, 24.12.2026).
+pub const ANNOTATIONS_FILE: &str = "annotations/annotations.typ";
+pub const ANNOTATIONS_DATA: &str = "annotations/annotations.json";
+/// Avant la 0.6.1 : à la racine. Toujours lus, et rangés dans le dossier la prochaine fois qu'on garde des annotations.
+pub const OLD_ANNOTATIONS_FILE: &str = "annotations.typ";
+pub const OLD_ANNOTATIONS_DATA: &str = "annotations.json";
 
 /// Ce que l'écran du présentateur sait d'une page.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -280,12 +284,53 @@ pub fn ensure_schemas(root: &Path) -> Result<bool> {
 
 /// Annotations gardées (contenu de `annotations.json`), ou `None` s'il n'y en a pas.
 pub fn read_annotations(root: &Path) -> Result<Option<String>> {
-    match std::fs::read_to_string(root.join(ANNOTATIONS_DATA)) {
+    match std::fs::read_to_string(root.join(places(root).1)) {
         Ok(s) => Ok(Some(s)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
     }
 }
+
+/// Où est le calque de ce projet : (code, données). À la racine seulement s'il y est encore et pas dans le dossier.
+fn places(root: &Path) -> (&'static str, &'static str) {
+    let there = |f: &str| root.join(f).exists();
+    if !there(ANNOTATIONS_FILE) && !there(ANNOTATIONS_DATA) && (there(OLD_ANNOTATIONS_FILE) || there(OLD_ANNOTATIONS_DATA)) {
+        (OLD_ANNOTATIONS_FILE, OLD_ANNOTATIONS_DATA)
+    } else {
+        (ANNOTATIONS_FILE, ANNOTATIONS_DATA)
+    }
+}
+
+/// Range dans le dossier `annotations` un calque encore à la racine, et met à jour les fichiers qui l'importent.
+/// Renvoie `false` s'il n'y avait rien à ranger. Calque changé à la main : laissé où il est.
+pub fn tidy_annotations(root: &Path) -> Result<bool> {
+    if places(root).0 != OLD_ANNOTATIONS_FILE {
+        return Ok(false);
+    }
+    let code = root.join(OLD_ANNOTATIONS_FILE);
+    if code.exists() && !std::fs::read_to_string(&code)?.starts_with(OURS) {
+        return Ok(false);
+    }
+    let data = root.join(OLD_ANNOTATIONS_DATA);
+    std::fs::create_dir_all(root.join(ANNOTATIONS_FILE).parent().unwrap_or(root))?;
+    if data.exists() {
+        std::fs::rename(&data, root.join(ANNOTATIONS_DATA))?;
+    }
+    if code.exists() {
+        // `rename` réécrit les `#import` du projet ; en cas d'échec, les données reviennent à côté du code.
+        if let Err(e) = crate::project::rename(root, OLD_ANNOTATIONS_FILE, ANNOTATIONS_FILE) {
+            if code.exists() && !data.exists() {
+                let _ = std::fs::rename(root.join(ANNOTATIONS_DATA), &data);
+            }
+            return Err(e);
+        }
+        std::fs::write(root.join(ANNOTATIONS_FILE), ANNOTATIONS_TYP)?; // le code cherche ses données à côté de lui
+    }
+    Ok(true)
+}
+
+/// Première ligne du calque écrit par Typhiv.
+const OURS: &str = "// Annotations posées dans Typhiv";
 
 /// Garde les annotations : `annotations.json` (les données) et `annotations.typ` (le calque, réécrit s'il manque
 /// ou s'il vient d'une ancienne version de Typhiv sans modification à la main).
@@ -295,13 +340,23 @@ pub fn write_annotations(root: &Path, json: &str) -> Result<()> {
         return Err(Error::msg("Annotations illisibles : « pages » manque."));
     }
     let pretty = serde_json::to_string_pretty(&v).map_err(|e| Error::msg(e.to_string()))?;
-    let typ = root.join(ANNOTATIONS_FILE);
+    let (code, data) = places(root);
+    let (typ, data) = (root.join(code), root.join(data));
+    if let Some(dir) = typ.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
     let old = std::fs::read_to_string(&typ).ok();
-    let ours = old.as_deref().map(|s| s.starts_with("// Annotations posées dans Typhiv")).unwrap_or(true);
+    let ours = old.as_deref().map(|s| s.starts_with(OURS)).unwrap_or(true);
     if ours && old.as_deref() != Some(ANNOTATIONS_TYP) {
         std::fs::write(&typ, ANNOTATIONS_TYP)?;
     }
-    std::fs::write(root.join(ANNOTATIONS_DATA), pretty + "\n")?;
+    // Données abîmées (conflit Git, retouche à la main) : gardées à côté avant d'être remplacées.
+    if let Ok(before) = std::fs::read_to_string(&data) {
+        if serde_json::from_str::<serde_json::Value>(&before).is_err() {
+            std::fs::write(data.with_file_name("annotations-abimees.json"), before)?;
+        }
+    }
+    std::fs::write(&data, pretty + "\n")?;
     Ok(())
 }
 

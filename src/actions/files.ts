@@ -21,6 +21,7 @@ import { loadClaims } from "./claims";
 import { followPinnedRename, forgetPinnedEntry } from "./pinned";
 import { checkMentions } from "./mentions";
 import { loadSuggestions, moveAiRemarks } from "./suggestions";
+import { loadCommons, loadProgress } from "./team-work";
 import { loadProjectSnippets } from "./snippets";
 
 // ───────────────────────── fichiers et onglets ─────────────────────────
@@ -158,6 +159,8 @@ export async function reloadAll(root: string) {
   void loadClaims(root);
   void checkMentions(root); // un collègue a pu vous viser dans un commentaire
   void loadSuggestions(root);
+  void loadProgress(root);
+  void loadCommons(root, false);
   // Dictionnaire et snippets du projet : partagés par Git, un collègue a pu en ajouter.
   void loadProjectWords(root);
   void loadProjectSnippets(root);
@@ -278,7 +281,7 @@ async function doRename(root: string, path: string, target: string, undo = true)
 }
 
 /** Onglets, fichiers épinglés… suivent un chemin qui vient de changer sur le disque. */
-async function followRename(root: string, path: string, target: string) {
+export async function followRename(root: string, path: string, target: string) {
   const map = (x: string) => (x === path ? target : x.startsWith(path + "/") ? target + x.slice(path.length) : x);
   updateProject(root, (p) => {
     const remap = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [map(k), v]));

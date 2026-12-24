@@ -487,7 +487,7 @@ export function AnnotationToolbar({ tool, setTool, pen, setPen, onClear, onKeep,
       </>}
       {tool === "deplacer" && <><span className="mx-1 h-5 w-px bg-neutral-700" /><span className="text-neutral-500">Tirez les poignées pour agrandir · double-clic : réécrire · une couleur : la change · Suppr : enlever</span></>}
       {onClear && <><span className="mx-1 h-5 w-px bg-neutral-700" /><button className="rounded px-2 py-1 hover:bg-neutral-700" title="Enlever les annotations de cette page" onClick={onClear}>Effacer la page</button></>}
-      {onKeep && <button className="rounded px-2 py-1 hover:bg-neutral-700 disabled:opacity-40" disabled={!unkept} title="Les garder dans le calque annotations.typ du projet" onClick={onKeep}>{t("Garder ({n})", { n: unkept ?? 0 })}</button>}
+      {onKeep && <button className="rounded px-2 py-1 hover:bg-neutral-700 disabled:opacity-40" disabled={!unkept} title="Les garder dans le projet (dossier « annotations »)" onClick={onKeep}>{t("Garder ({n})", { n: unkept ?? 0 })}</button>}
     </div>
   );
 }

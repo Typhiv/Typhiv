@@ -12,6 +12,7 @@ import { CREATE_TEAM_URL, countProjects, countTeams, Discussions, NoTeam, Outbox
 import { AccountSelect } from "./AccountSelect";
 import { AdminBar, Members } from "./TeamAdmin";
 import { TeamTemplates } from "./TeamTemplates";
+import { TeamCommons } from "./TeamWork";
 import { Avatar, Btn, Seg, cx } from "./ui";
 
 const NO_PEOPLE: People = { everyone: [], subteams: {}, admins: [], invited: [] };
@@ -274,6 +275,7 @@ function Detail({ team, sub }: { team: Team; sub: SubTeam | null }) {
           <>
             <Card><Projects team={team} space={space} /></Card>
             <Card><TeamTemplates key={sub?.slug ?? ""} org={team.login} sub={sub?.slug ?? null} owner={team.owner} /></Card>
+            <Card><TeamCommons key={sub?.slug ?? ""} org={team.login} sub={sub?.slug ?? null} owner={team.owner} /></Card>
             <Card><Reminders space={space} /></Card>
             <Card><Discussions space={space} /></Card>
             {sub && <Privacy team={team} label={sub.name} />}

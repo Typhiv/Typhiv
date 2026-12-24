@@ -5,13 +5,14 @@ import { COVER_COLORS, paint, PICKED, type CoverColor } from "../lib/covers";
 import { useStore } from "../store";
 import { cx } from "./ui";
 
-export function Cover({ color, name, image, className }: { color: CoverColor; name: string; image?: string | null; className?: string }) {
+export function Cover({ color, name, image, className, progress }: { color: CoverColor; name: string; image?: string | null; className?: string; /** chapitres finis : petite barre en bas */ progress?: ProjectCard["progress"] }) {
   const c = paint(color);
   return (
     <span className={cx("cover", className)} style={{ "--cover": c.bg, "--cover-fg": c.fg } as React.CSSProperties} data-cover={color}>
       {image
         ? <img src={image} alt="" draggable={false} loading="lazy" className="cover-page" />
         : <span className="cover-name" data-no-i18n>{name}</span>}
+      {progress && <span className="cover-progress" data-testid="cover-progress"><span style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%` }} /></span>}
     </span>
   );
 }

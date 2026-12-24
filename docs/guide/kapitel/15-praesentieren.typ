@@ -51,7 +51,7 @@ Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblen
 
 == Die Referentenansicht
 
-Auf einem zweiten Bildschirm (oder in einem eigenen Fenster) sehen Sie, was das Publikum nicht sieht.
+Auf einem zweiten Bildschirm (oder in einem eigenen Fenster) sehen Sie, was das Publikum nicht sieht. Solange sie offen ist, sieht das Publikum nur die Folie, ohne Schaltflächen. Sie schließt sich von selbst, wenn Sie die Präsentation verlassen (#bouton[✕ Beenden]).
 
 #ecran("images-de/presentateur.jpg", [Die Referentenansicht.])
 
@@ -59,6 +59,7 @@ Auf einem zweiten Bildschirm (oder in einem eigenen Fenster) sehen Sie, was das 
 - *Aktuelle* und *nächste Folie* und Ihre Position in klaren Worten (Folie 1 von 3 und wie viele Klicks noch bleiben).
 - Ihre *Notizen* in groß: #bouton[A−] #bouton[A+] ändern die Größe, #bouton[✎ Bearbeiten] korrigiert sie an Ort und Stelle (der Code wird angepasst). Noch keine Notiz? Klicken Sie auf #bouton[＋ Notiz hinzufügen]: Typhiv legt sie an der richtigen Stelle im Dokument ab, ohne die Folie zu verändern. Was nicht gespeichert ist, wird Ihnen angeboten, *wenn Sie die Präsentation beenden*.
 - Schaltflächen für *alle Folien*, *schwarzen* und *weißen Bildschirm*, #bouton[←] #bouton[→].
+- Ein *Video* der Folie läuft auch hier, ohne Ton. Wiedergabe, Lautstärke, Geschwindigkeit und Position wirken auf das Video, das das Publikum sieht; der Ton kommt aus dem Computer, über den in Windows oder macOS gewählten Ausgang.
 - Die Bereiche lassen sich durch Ziehen an ihren Rändern *vergrößern und verkleinern*; Typhiv merkt sich Ihre Anordnung.
 
 == Während der Präsentation Anmerkungen machen
@@ -77,7 +78,7 @@ Die Schaltfläche für Anmerkungen (oder #touche[D]) öffnet die Werkzeugleiste.
   ([Behalten (n)], [Beim Schließen des Projekts bietet Typhiv an, die Anmerkungen zu behalten.]),
 )
 
-Behaltene Anmerkungen werden zu einer *Ebene* (`annotations.typ`), die zum PDF hinzukommt. #bouton[✏️ Ebene] in der Vorschau zeigt oder verbirgt sie.
+Behaltene Anmerkungen werden zu einer *Ebene* im Ordner `annotations` des Projekts, die zum PDF hinzukommt. Bei einem Problem warnt eine orange Meldung, und das Dokument wird ohne sie erstellt. #bouton[✏️ Ebene] in der Vorschau zeigt oder verbirgt sie.
 
 == Ein Video in eine Folie einfügen
 

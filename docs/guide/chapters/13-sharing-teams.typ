@@ -65,10 +65,50 @@ Each team and sub-team has its templates. All members *use* them (they are offer
 To add one, open a team project, then #bouton[Folder] → *This project is a template…*: it goes into the team's templates
 (or a sub-team's, or only yours: you choose). *Update the template*, in the same menu, sends the new version to everyone.
 
+On the "Teams" page, #bouton[Edit] opens a template's files in the editor: the team keeps the old one until you click #bouton[Save for the team].
+#bouton[Rename] changes its name or description. If a project is marked as a template but not shared, Typhiv tells you.
+
+=== Reminders assigned to someone
+
+A reminder is *for everyone*, or *assigned* to one member: choose their name next to the date. That person is notified in their bell 🔔;
+the whole team sees the reminder and its state. When it is ticked, the person who assigned it is notified in turn.
+
+=== Shared files
+
+The team's logo, bibliography or colours are kept *in one place*. Administrators (and the maintainers of a sub-team)
+add them on the Teams page. In a project: #bouton[Folder] → *Shared team files…* → #bouton[Add to the project].
+
+- A *real copy* is put in the project's `communs` folder: it also compiles offline.
+- The original changes? Typhiv tells you when you open the project and offers *Update*. Nothing is replaced without your consent.
+- You had edited the copy? Your version is kept next to it, named “… (ma version)”.
+
 === Administrator tools
 
 From the Teams page, an administrator can invite or remove members; create, rename, move or delete sub-teams;
 assign projects to a sub-team. GitHub asks for permission only once, at the first change.
 
-#pasteste[Teams, sub-teams, discussions and administrator tools have been tried against an imitation of GitHub, not yet
+#pasteste[Teams, sub-teams, discussions, assigned reminders, review requests, shared files and administrator tools have been tried against an imitation of GitHub, not yet
   against the real GitHub. An organisation that restricts third-party applications hides its private repositories from Typhiv until an administrator has authorised it.]
+
+== How is the project going?
+
+#bouton[Folder] → *Chapter progress…*: give each chapter a *state* and, if you like, a *person in charge*.
+
+#tableau(titres: ([State], [What it means]),
+  ([To write], [Not started yet.]),
+  ([In progress], [Someone is working on it.]),
+  ([To review], [Written; waiting for a colleague's opinion.]),
+  ([Done], [Nothing left to do.]),
+)
+
+A coloured dot appears next to the file, and a small bar on the project *cover*: “5 of 8 done”.
+Your colleagues see it with the next version you send. It also works alone, without a team or internet.
+
+== Asking for a review
+
+#etapes(
+  [In a team project: #bouton[Folder] → *Ask for a review…* (or 🔎 in the progress window).],
+  [Choose the person, the chapter and, if you like, a date. Typhiv can first send your latest changes.],
+  [Your colleague sees the request in their bell. #bouton[Open the text] takes them to the right file, where they *suggest corrections*.],
+  [They tick the request: you are notified. You accept or refuse each correction in the Comments panel.],
+)

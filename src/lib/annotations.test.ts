@@ -82,14 +82,14 @@ describe("ajouter le calque au fichier principal", () => {
   it("juste après le dernier #set page(…) (sur plusieurs lignes, avec parenthèses et chaînes dedans)", () => {
     const src = '#let x = 1\n#set page(\n  paper: "presentation-16-9",\n  footer: context [a (b) ")"],\n)\n#set text(size: 22pt)\n= Titre\n';
     const out = apply(src);
-    expect(out).toBe('#let x = 1\n#set page(\n  paper: "presentation-16-9",\n  footer: context [a (b) ")"],\n)\n#import "annotations.typ": annotations\n#set page(foreground: annotations) // calque d\'annotations de Typhiv\n#set text(size: 22pt)\n= Titre\n');
+    expect(out).toBe('#let x = 1\n#set page(\n  paper: "presentation-16-9",\n  footer: context [a (b) ")"],\n)\n#import "annotations/annotations.typ": annotations\n#set page(foreground: annotations) // calque d\'annotations de Typhiv\n#set text(size: 22pt)\n= Titre\n');
     expect(usesLayer(out)).toBe(true);
     expect(apply(out)).toBe(out);
   });
   it("sans #set page : après les imports du début, sinon tout en haut", () => {
-    expect(apply('#import "@preview/x:1.0.0": *\n\nTexte')).toMatch(/^#import "@preview\/x:1.0.0": \*\n\n#import "annotations.typ"/);
-    expect(apply("Texte")).toMatch(/^#import "annotations.typ": annotations\n#set page\(foreground: annotations\)/);
-    expect(apply("#set page(margin: 1cm)")).toBe('#set page(margin: 1cm)\n#import "annotations.typ": annotations\n#set page(foreground: annotations) // calque d\'annotations de Typhiv\n');
+    expect(apply('#import "@preview/x:1.0.0": *\n\nTexte')).toMatch(/^#import "@preview\/x:1.0.0": \*\n\n#import "annotations\/annotations.typ"/);
+    expect(apply("Texte")).toMatch(/^#import "annotations\/annotations.typ": annotations\n#set page\(foreground: annotations\)/);
+    expect(apply("#set page(margin: 1cm)")).toBe('#set page(margin: 1cm)\n#import "annotations/annotations.typ": annotations\n#set page(foreground: annotations) // calque d\'annotations de Typhiv\n');
   });
   it("diapo.typ : importé une fois, depuis la racine pour un fichier rangé dans un dossier", () => {
     expect(diapoInsert("// titre\n#import \"a.typ\": *\nTexte")).toEqual({ at: 28, insert: '#import "diapo.typ": *\n' });
@@ -142,12 +142,14 @@ describe("retoucher une annotation (poignées)", () => {
 });
 
 describe("calque et fichier principal rangé dans un sous-dossier", () => {
-  it("l'import part de la racine du projet, là où est annotations.typ", () => {
+  it("l'import part de la racine du projet, là où est le dossier annotations", () => {
     const i = layerInsert("#set page(width: 10cm)\n= A\n", "chapitres/main.typ")!;
-    expect(i.insert).toContain('#import "/annotations.typ": annotations');
-    expect(layerInsert("#set page(width: 10cm)\n", "main.typ")!.insert).toContain('#import "annotations.typ": annotations');
+    expect(i.insert).toContain('#import "/annotations/annotations.typ": annotations');
+    expect(layerInsert("#set page(width: 10cm)\n", "main.typ")!.insert).toContain('#import "annotations/annotations.typ": annotations');
     expect(usesLayer('#import "/annotations.typ": annotations')).toBe(true);
     expect(layerInsert('#import "/annotations.typ": annotations\n', "a/b.typ")).toBeNull();
+    for (const p of ["annotations/annotations.typ", "/annotations/annotations.typ", "annotations.typ", "../annotations/annotations.typ", "./annotations.typ"]) expect(usesLayer(`#import "${p}": annotations`)).toBe(true);
+    expect(usesLayer('#import "mes-annotations.typ": annotations')).toBe(false);
   });
 });
 

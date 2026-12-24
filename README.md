@@ -12,7 +12,7 @@ Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'hi
 
 ![Typhiv : les fichiers et le code à gauche, le PDF à droite](docs/captures/editeur.png)
 
-📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (8 min, 150 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.0/typhiv-demo-8min.mp4)
+📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (8 min, 150 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.1/typhiv-demo-8min.mp4)
 
 > **Version d'essai (bêta).** Typhiv est utilisé au quotidien sous Windows, mais il est encore jeune :
 > gardez une copie de vos documents importants et signalez ce qui ne va pas (voir plus bas).
@@ -60,7 +60,8 @@ Typhiv est fait pour travailler **seul ou chacun sur sa partie**, sans dépendre
   le voient ; une notification signale une nouvelle version ou une réservation, et disparaît une fois synchronisé.
   Les étiquettes (« version rendue », « relu par le prof »…) sont partagées tout de suite.
 - **S'organiser en équipe** : la page « Équipes » montre les membres, les sous-équipes et leurs projets, avec des rappels,
-  des discussions et des modèles communs. Les invitations reçues s'affichent dans les notifications 🔔.
+  des discussions, des modèles et des fichiers communs (logo, bibliographie…). Un rappel ou une relecture se confie à
+  quelqu'un, et chaque chapitre a son état : la couverture montre où en est le projet. Les invitations reçues s'affichent dans les notifications 🔔.
 - **Pas de mauvaise surprise** : Typhiv demande confirmation avant d'enregistrer ou d'envoyer une version
   dont le document ne compile pas.
 

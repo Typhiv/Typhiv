@@ -12,6 +12,8 @@ export const EV = {
   /** Pointeur laser (page à partir de 1, position en points ; null : caché), et écran noir / blanc demandé par le présentateur. */
   laser: "typhiv-laser", screen: "typhiv-screen",
   /** Note retouchée dans l'écran du présentateur (→ principale), et la réponse (→ présentateur). */
+  /** « Quitter la présentation » depuis l'écran du présentateur (le public ne voit plus ce bouton). */
+  quit: "typhiv-present-quit",
   noteEdit: "typhiv-note-edit", noteDone: "typhiv-note-done",
   /** Note en cours de frappe (→ principale, qui la garde en mémoire), et toutes les notes en attente (→ présentateur). */
   noteDraft: "typhiv-note-draft", noteDrafts: "typhiv-note-drafts",
@@ -28,9 +30,19 @@ export interface NoteDraftsMsg { root: string; drafts: NoteDraft[] }
 export interface NoteSaveMsg { root: string; draft: NoteDraft }
 export interface NoteDoneMsg { root: string; first: number; text: string; ok: boolean; error?: string }
 /** Lecteur d'une vidéo, vu de l'écran du présentateur (temps en secondes). `ready` : elle peut être lancée. */
-export interface PlayerState { key: string; name: string; ready: boolean; paused: boolean; muted: boolean; t: number; d: number }
+export interface PlayerState {
+  key: string; name: string; ready: boolean; paused: boolean; muted: boolean; t: number; d: number;
+  /** De 0 à 1, et vitesse (1 : normale). */
+  volume: number; rate: number;
+  /** Pour la montrer aussi au présentateur, sans son : ce qui est écrit dans `#video("…")`, le début du passage, sa place sur la page (points). */
+  source: string; start: number; box: { x: number; y: number; width: number; height: number };
+  /** Déjà lancée : avant, l'image de la diapositive suffit. */
+  started: boolean;
+}
 export interface VideosMsg { root: string; videos: PlayerState[] }
-export type PlayerOp = "toggle" | "mute" | "restart";
+/** `seek` : en secondes depuis le début du passage montré. */
+export type PlayerOp = "toggle" | "mute" | "restart" | { volume: number } | { rate: number } | { seek: number };
+export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 /** `key` absent : la première vidéo de la diapositive. */
 export interface VideoOpMsg { root: string; key?: string; op: PlayerOp }
 import type { NotePlace } from "../api";

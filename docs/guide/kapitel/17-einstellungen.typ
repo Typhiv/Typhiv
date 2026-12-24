@@ -16,6 +16,7 @@
   ([Namen unter den Symbolen], [Zeigt oder verbirgt die Namen in der linken Leiste.]),
   ([Hilfe beim Überfahren des Codes], [Die Typst-Dokumentation, wenn Sie über eine Funktion fahren.]),
   ([Menü „/“], [Schaltet das Einfügemenü ein.]),
+  ([Mausrad beim Präsentieren], [Ohne Häkchen: Das Mausrad blättert im Vollbild nicht mehr. #touche[Strg] + Mausrad zoomt weiterhin.]),
   ([Automatische Versionen], [Keine, oder alle 5, 15, 30 Minuten, jede Stunde (nur auf dem Computer).]),
   ([Bei GitHub angemeldet bleiben], [Von 1 Tag bis unbegrenzt; standardmäßig 6 Monate.]),
   ([GitHub-Vorlagen], [Repositorys mit Vorlagen, die Sie hinzufügen („Besitzer/Repository“, eines pro Zeile), und die offiziellen Vorlagen von Typhiv.]),

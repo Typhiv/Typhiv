@@ -88,7 +88,14 @@ export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOu
 /** `loose` : fichier posé seul dans un grand dossier (Bureau, Téléchargements…). */
 export interface Opened { root: string; file: string | null; loose: string | null }
 /** `cover` : image de la première page ; `modified` : secondes depuis 1970, 0 = inconnu. */
-export interface ProjectCard { cover: string | null; modified: number }
+export interface ProjectCard { cover: string | null; modified: number; /** chapitres finis, si le projet suit son avancement */ progress?: { done: number; total: number } | null }
+export type ProgressState = "todo" | "doing" | "review" | "done";
+/** Avancement d'un chapitre (.typhive/avancement/). `who` : responsable (identifiant GitHub ou nom), vide : personne. */
+export interface ProgressStep { path: string; state: ProgressState; who: string; by: string; at: string }
+/** Fichier commun d'une équipe (logo, bibliographie…). */
+export interface CommonFile { name: string; size: number }
+/** Copie d'un fichier commun dans un projet. `outdated` : l'original a changé ; `clash` : la copie aussi ; `edited` : la copie seulement. */
+export interface LinkedCommon { org: string; sub: string | null; name: string; path: string; state: "same" | "outdated" | "clash" | "edited" | "gone" | "unknown" }
 export interface CachedPreview { main: string; words: number; pages: { width: number; height: number; kind: "svg" | "png" | null; data: string | null }[] }
 export interface CompileRequest { root: string; main: string; overlay: Record<string, string> }
 export interface JumpTarget {
@@ -161,7 +168,13 @@ export interface Collaborator { login: string; avatar_url: string; role: "read" 
 export interface RepoInfo { owner: string; name: string; private: boolean; html_url: string; personal?: boolean; can_write?: boolean; can_admin?: boolean }
 export interface Published { repo: Repo; pushed: boolean; note: string | null }
 /** Rappel interne à une équipe (fichier rappels.json du dépôt privé « typhive-equipe » de l'équipe). */
-export interface Reminder { id: string; text: string; due: string | null; project: string | null; author: string; created: string; done_by: string | null; done_at: string | null }
+export interface Reminder { id: string; text: string; due: string | null; project: string | null; author: string; created: string; done_by: string | null; done_at: string | null;
+  /** Confié à cette personne (identifiant GitHub) ; absent : pour tout le monde. */
+  assignee?: string | null;
+  /** Fichier du projet concerné. */
+  file?: string | null;
+  /** Demande de relecture. */
+  review?: boolean }
 /** Projet d'une équipe (dépôt d'une organisation GitHub). `local_path` : copie déjà présente sur cet ordinateur. */
 export interface TeamRepo { name: string; full_name: string; private: boolean; html_url: string; clone_url: string; description: string | null; pushed_at: string | null; can_write: boolean; can_admin: boolean; local_path: string | null }
 /** Sujet de discussion d'un espace (une « issue » du dépôt privé de l'équipe ou de la sous-équipe). */
@@ -212,7 +225,7 @@ export interface Relocated { path: string; left_behind: boolean; repo: string | 
 export type ExtraAccess = "delete_repo" | "admin:org";
 export interface TeamsOut { teams: Team[]; fetched_at: string | null; error: string | null }
 export type ReminderOp =
-  | { kind: "add"; text: string; due: string | null; project: string | null }
+  | { kind: "add"; text: string; due: string | null; project: string | null; assignee?: string | null; file?: string | null; review?: boolean }
   | { kind: "set_done"; id: string; done: boolean }
   | { kind: "delete"; id: string };
 export interface LoginEvent { status: "done" | "expired" | "cancelled" | "error"; user: GhUser | null; error: string | null }
@@ -306,6 +319,7 @@ export const api = {
   schemasHelper: (rootPath: string) => c<boolean>("schemas_helper", { rootPath }),
   schemaPreview: (rootPath: string, code: string) => c<{ svg: string; width: number; height: number }>("schema_preview", { rootPath, code }),
   annotationsRead: (rootPath: string) => c<string | null>("annotations_read", { rootPath }),
+  annotationsTidy: (rootPath: string) => c<boolean>("annotations_tidy", { rootPath }),
   annotationsWrite: (rootPath: string, json: string) => c<void>("annotations_write", { rootPath, json }),
   annotationPreview: (rootPath: string, code: string, width?: number, size?: number) => c<{ svg: string; width: number; height: number; pad?: number }>("annotation_preview", { rootPath, code, width: width ?? null, size: size ?? null }),
   renderPage: (rootPath: string, index: number, hash: string, widthPx: number) => c<RenderedPage | null>("render_page", { rootPath, index, hash, widthPx }),
@@ -313,6 +327,12 @@ export const api = {
   exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg" | "handout" | "handout-notes", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
   scanComments: (rootPath: string, overrides?: Record<string, string>) => c<CommentItem[]>("scan_comments", { rootPath, overrides: overrides ?? null }),
+  progressList: (rootPath: string) => c<ProgressStep[]>("progress_list", { rootPath }),
+  progressSet: (rootPath: string, path: string, state: ProgressState | "", who: string, by: string) => c<ProgressStep[]>("progress_set", { rootPath, path, state, who, by }),
+  commonsStatus: (rootPath: string, refresh: boolean) => c<LinkedCommon[]>("commons_status", { rootPath, refresh }),
+  commonsUse: (rootPath: string, org: string, sub: string | null, names: string[]) => c<string[]>("commons_use", { rootPath, org, sub, names }),
+  commonsUpdate: (rootPath: string, paths: string[]) => c<LinkedCommon[]>("commons_update", { rootPath, paths }),
+  commonsUnlink: (rootPath: string, path: string) => c<LinkedCommon[]>("commons_unlink", { rootPath, path }),
   suggestionsList: (rootPath: string) => c<Suggestion[]>("suggestions_list", { rootPath }),
   suggestionSave: (rootPath: string, suggestion: Suggestion) => c<void>("suggestion_save", { rootPath, suggestion }),
   suggestionDelete: (rootPath: string, id: string) => c<void>("suggestion_delete", { rootPath, id }),
@@ -466,6 +486,13 @@ export const api = {
   teamTemplateRemove: (org: string, sub: string | null, id: string) => c<TemplateInfo[]>("team_template_remove", { org, sub, id }),
   /** La personne connectée gère-t-elle ces modèles (administrateur, ou responsable de la sous-équipe) ? */
   teamTemplatesManager: (org: string, sub: string | null) => c<boolean>("team_templates_manager", { org, sub }),
+  teamCommons: (org: string, sub: string | null, refresh: boolean) => c<CommonFile[]>("team_commons", { org, sub, refresh }),
+  teamCommonsAdd: (org: string, sub: string | null, sources: string[]) => c<CommonFile[]>("team_commons_add", { org, sub, sources }),
+  teamCommonsRemove: (org: string, sub: string | null, name: string) => c<CommonFile[]>("team_commons_remove", { org, sub, name }),
+  /** Fichiers d'un modèle de l'équipe à changer dans l'éditeur : un travail commencé attend-il, l'ouvrir, l'oublier. */
+  teamTemplateStarted: (id: string) => c<boolean>("team_template_started", { id }),
+  teamTemplateOpen: (id: string, resume: boolean) => c<string>("team_template_open", { id, resume }),
+  teamTemplateForget: (id: string) => c<void>("team_template_forget", { id }),
   teamTemplateCopy: (id: string) => c<string>("team_template_copy", { id }),
   teamClone: (cloneUrl: string, name: string) => c<string>("team_clone", { cloneUrl, name }),
   /** `sub` : une sous-équipe (son identifiant GitHub) ; `null` = toute l'équipe. */

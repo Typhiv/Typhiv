@@ -45,6 +45,8 @@ pub struct Card {
     pub cover: Option<String>,
     /// Dernier changement d'un fichier du projet, en secondes depuis 1970 ; 0 : inconnu.
     pub modified: i64,
+    /// Chapitres finis, si le projet suit son avancement.
+    pub progress: Option<crate::progress::Count>,
 }
 
 fn base(data: &Path) -> PathBuf {
@@ -138,6 +140,7 @@ pub fn cards(data: &Path, roots: &[PathBuf]) -> Vec<Card> {
         .map(|r| Card {
             cover: std::fs::read(project_dir(data, r).join(COVER)).ok().map(|b| data_url(&b)),
             modified: crate::project::last_change(r),
+            progress: crate::progress::count(r),
         })
         .collect()
 }

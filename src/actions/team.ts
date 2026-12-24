@@ -74,7 +74,7 @@ function syncSeenAccount() {
   if (login === seenLogin) return;
   // Les équipes, membres et modèles affichés étaient ceux que voyait l'autre compte.
   if (seenLogin) useStore.setState({ teams: null });
-  useStore.setState({ teamPeople: {}, teamTemplates: {} });
+  useStore.setState({ teamPeople: {}, teamTemplates: {}, teamCommons: {} });
   seenLogin = login;
   let seen: Seen = {};
   let outbox: OutboxItem[] = [];

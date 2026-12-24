@@ -65,10 +65,50 @@ les *administrateurs* et les responsables d'une sous-équipe les gèrent. Hors l
 Pour en ajouter un, ouvrez un projet de l'équipe, puis #bouton[Dossier] → *Ce projet est un modèle…* : il va dans les modèles de l'équipe
 (ou d'une sous-équipe, ou seulement dans les vôtres : vous choisissez). *Mettre à jour le modèle*, dans le même menu, envoie la nouvelle version à tous.
 
+Sur la page « Équipes », #bouton[Modifier] ouvre les fichiers d'un modèle dans l'éditeur : l'équipe garde l'ancien jusqu'à ce que vous cliquiez sur #bouton[Enregistrer pour l'équipe].
+#bouton[Renommer] change son nom ou sa description. Si un projet est marqué comme modèle mais n'est pas partagé, Typhiv vous le dit.
+
+=== Rappels confiés à quelqu'un
+
+Un rappel est *pour tout le monde*, ou *confié* à un membre : choisissez son nom à côté de la date. Cette personne est prévenue dans sa cloche 🔔 ;
+toute l'équipe voit le rappel et son état. Quand il est coché, la personne qui l'avait confié est prévenue à son tour.
+
+=== Fichiers communs
+
+Le logo, la bibliographie ou les couleurs de l'équipe sont gardés *à un seul endroit*. Les administrateurs (et les responsables d'une sous-équipe)
+les ajoutent sur la page Équipes. Dans un projet : #bouton[Dossier] → *Fichiers communs de l'équipe…* → #bouton[Ajouter au projet].
+
+- Une *vraie copie* est mise dans le dossier `communs` du projet : il compile aussi hors ligne.
+- L'original change ? Typhiv vous le dit à l'ouverture du projet et propose *Mettre à jour*. Rien n'est remplacé sans votre accord.
+- Vous aviez retouché la copie ? Votre version est gardée à côté, sous le nom « … (ma version) ».
+
 === Outils d'administrateur
 
 Un administrateur peut, depuis la page Équipes : inviter ou retirer des membres ; créer, renommer, déplacer ou supprimer des sous-équipes ;
 confier des projets à une sous-équipe. GitHub demande son accord une seule fois, au premier changement.
 
-#pasteste[Les équipes, sous-équipes, discussions et outils d'administrateur ont été essayés contre une imitation de GitHub, pas encore
+#pasteste[Les équipes, sous-équipes, discussions, rappels confiés, demandes de relecture, fichiers communs et outils d'administrateur ont été essayés contre une imitation de GitHub, pas encore
   contre le vrai GitHub. Une organisation qui restreint les applications tierces cache ses dépôts privés à Typhiv tant qu'un administrateur ne l'a pas autorisé.]
+
+== Où en est le projet ?
+
+#bouton[Dossier] → *Avancement des chapitres…* : donnez à chaque chapitre un *état* et, si vous voulez, un *responsable*.
+
+#tableau(titres: ([État], [Ce qu'il veut dire]),
+  ([À écrire], [Pas encore commencé.]),
+  ([En cours], [Quelqu'un y travaille.]),
+  ([À relire], [Écrit ; attend l'avis d'un collègue.]),
+  ([Fini], [Plus rien à faire.]),
+)
+
+Une pastille de couleur apparaît à côté du fichier, et une petite barre sur la *couverture* du projet : « 5 sur 8 finis ».
+Vos collègues le voient avec la prochaine version que vous envoyez. Cela marche aussi seul, sans équipe et sans internet.
+
+== Demander une relecture
+
+#etapes(
+  [Dans un projet d'équipe : #bouton[Dossier] → *Demander une relecture…* (ou 🔎 dans la fenêtre d'avancement).],
+  [Choisissez la personne, le chapitre et, si vous voulez, une date. Typhiv peut envoyer d'abord vos dernières modifications.],
+  [Votre collègue voit la demande dans sa cloche. #bouton[Ouvrir le texte] l'amène au bon fichier, où il *propose ses corrections*.],
+  [Il coche la demande : vous êtes prévenu. Vous acceptez ou refusez chaque correction dans le panneau Commentaires.],
+)

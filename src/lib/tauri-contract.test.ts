@@ -294,7 +294,7 @@ describe("structures échangées : mêmes champs des deux côtés", () => {
   it("changements de rappels d'équipe : mêmes variantes et mêmes champs des deux côtés (ReminderOp)", () => {
     const tsUnion = /export type ReminderOp =([\s\S]*?);\r?\n/.exec(API_TS)![1]!;
     const ts = [...tsUnion.matchAll(/\{\s*kind:\s*"([a-z_]+)";([^}]*)\}/g)]
-      .map((m) => `${m[1]}(${[...m[2]!.matchAll(/([a-z_]+)\s*:/g)].map((f) => f[1]).sort().join(",")})`).sort();
+      .map((m) => `${m[1]}(${[...m[2]!.matchAll(/([a-z_]+)\??\s*:/g)].map((f) => f[1]).sort().join(",")})`).sort();
     const src = core("team.rs");
     const enumSrc = /pub enum ReminderOp \{([\s\S]*?)\r?\n\}/.exec(src)![1]!;
     expect(/tag\s*=\s*"kind"\s*,\s*rename_all\s*=\s*"snake_case"/.test(src.split("pub enum ReminderOp")[0]!.slice(-200))).toBe(true);

@@ -65,10 +65,50 @@ die *Administratoren* und die Verantwortlichen eines Unterteams verwalten sie. O
 Um eine hinzuzufügen, öffnen Sie ein Projekt des Teams, dann #bouton[Ordner] → *Dieses Projekt ist eine Vorlage…*: Es kommt in die Vorlagen des Teams
 (oder eines Unterteams, oder nur in Ihre eigenen: Sie wählen). *Vorlage aktualisieren* im selben Menü sendet die neue Fassung an alle.
 
+Auf der Seite „Teams“ öffnet #bouton[Bearbeiten] die Dateien einer Vorlage im Editor: Das Team behält die alte, bis Sie auf #bouton[Für das Team speichern] klicken.
+#bouton[Umbenennen] ändert Namen oder Beschreibung. Ist ein Projekt als Vorlage markiert, aber nicht geteilt, sagt Typhiv es Ihnen.
+
+=== Zugewiesene Erinnerungen
+
+Eine Erinnerung ist *für alle* oder einem Mitglied *zugewiesen*: Wählen Sie den Namen neben dem Datum. Diese Person wird in ihrer Glocke 🔔 benachrichtigt;
+das ganze Team sieht die Erinnerung und ihren Stand. Wird sie abgehakt, erfährt es auch die Person, die sie zugewiesen hat.
+
+=== Gemeinsame Dateien
+
+Logo, Literaturverzeichnis oder Farben des Teams liegen *an einem einzigen Ort*. Administratoren (und die Verantwortlichen eines Unterteams)
+fügen sie auf der Seite Teams hinzu. In einem Projekt: #bouton[Ordner] → *Gemeinsame Teamdateien…* → #bouton[Zum Projekt hinzufügen].
+
+- Eine *echte Kopie* kommt in den Ordner `communs` des Projekts: Es kompiliert auch offline.
+- Das Original ändert sich? Typhiv sagt es beim Öffnen des Projekts und bietet *Aktualisieren* an. Nichts wird ohne Ihre Zustimmung ersetzt.
+- Sie hatten die Kopie geändert? Ihre Version bleibt daneben unter dem Namen „… (ma version)“ erhalten.
+
 === Werkzeuge für Administratoren
 
 Ein Administrator kann auf der Seite „Teams“ Mitglieder einladen oder entfernen, Unterteams anlegen, umbenennen, verschieben oder löschen
 und einem Unterteam Projekte anvertrauen. GitHub fragt nur einmal nach der Zustimmung, bei der ersten Änderung.
 
-#pasteste[Teams, Unterteams, Diskussionen und Administrator-Werkzeuge wurden mit einer Nachbildung von GitHub ausprobiert, noch nicht
+#pasteste[Teams, Unterteams, Diskussionen, zugewiesene Erinnerungen, Prüfungsanfragen, gemeinsame Dateien und Administrator-Werkzeuge wurden mit einer Nachbildung von GitHub ausprobiert, noch nicht
   mit dem echten GitHub. Eine Organisation, die fremde Anwendungen einschränkt, verbirgt ihre privaten Repositorys vor Typhiv, bis ein Administrator es erlaubt hat.]
+
+== Wie weit ist das Projekt?
+
+#bouton[Ordner] → *Fortschritt der Kapitel…*: Geben Sie jedem Kapitel einen *Stand* und, wenn Sie möchten, eine *verantwortliche Person*.
+
+#tableau(titres: ([Stand], [Bedeutung]),
+  ([Zu schreiben], [Noch nicht begonnen.]),
+  ([In Arbeit], [Jemand arbeitet daran.]),
+  ([Zu prüfen], [Geschrieben; wartet auf die Meinung eines Kollegen.]),
+  ([Fertig], [Nichts mehr zu tun.]),
+)
+
+Neben der Datei erscheint ein farbiger Punkt und auf dem *Umschlag* des Projekts ein kleiner Balken: „5 von 8 fertig“.
+Ihre Kollegen sehen es mit der nächsten Version, die Sie senden. Es funktioniert auch allein, ohne Team und ohne Internet.
+
+== Um eine Prüfung bitten
+
+#etapes(
+  [In einem Teamprojekt: #bouton[Ordner] → *Um Prüfung bitten…* (oder 🔎 im Fortschrittsfenster).],
+  [Wählen Sie die Person, das Kapitel und, wenn Sie möchten, ein Datum. Typhiv kann zuerst Ihre letzten Änderungen senden.],
+  [Ihr Kollege sieht die Anfrage in seiner Glocke. #bouton[Text öffnen] führt zur richtigen Datei, wo er *Korrekturen vorschlägt*.],
+  [Er hakt die Anfrage ab: Sie werden benachrichtigt. Sie nehmen jede Korrektur im Bereich Kommentare an oder lehnen sie ab.],
+)

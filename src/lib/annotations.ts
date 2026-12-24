@@ -26,8 +26,13 @@ export interface Layer { version: 1; pages: Record<string, Ann[]> }
 
 export const emptyLayer = (): Layer => ({ version: 1, pages: {} });
 export const COLORS = ["#e11d48", "#2563eb", "#16a34a", "#facc15", "#111827", "#ffffff"] as const;
-export const ANNOTATIONS_TYP = "annotations.typ";
-export const ANNOTATIONS_JSON = "annotations.json";
+export const ANNOTATIONS_TYP = "annotations/annotations.typ";
+export const ANNOTATIONS_JSON = "annotations/annotations.json";
+/** Avant la 0.6.1, à la racine du projet : toujours compris, rangés dans le dossier quand on garde des annotations. */
+export const OLD_ANNOTATIONS_TYP = "annotations.typ";
+export const OLD_ANNOTATIONS_JSON = "annotations.json";
+/** Le projet a un calque gardé (dans son dossier, ou encore à la racine). */
+export const isLayerFile = (path: string) => path === ANNOTATIONS_TYP || path === OLD_ANNOTATIONS_TYP;
 
 let next = 0;
 export const newId = () => `a${Date.now().toString(36)}${(next++).toString(36)}`;
@@ -182,7 +187,7 @@ export function simplify(points: Pt[], tol = 0.6): Pt[] {
 const SET_LINE = "#set page(foreground: annotations) // calque d'annotations de Typhiv";
 
 /** Le fichier utilise déjà le calque. */
-export const usesLayer = (text: string) => /#import\s+"\/?annotations\.typ"/.test(text);
+export const usesLayer = (text: string) => /#import\s+"(?:\/|(?:\.\.?\/)+)?(?:annotations\/)?annotations\.typ"/.test(text);
 
 /** Fin (index après le « ) ») d'un appel qui commence à `open` (la parenthèse ouvrante), chaînes et commentaires compris. */
 function closing(text: string, open: number): number {
@@ -204,7 +209,7 @@ function closing(text: string, open: number): number {
  */
 export function layerInsert(text: string, file = "main.typ"): { at: number; insert: string } | null {
   if (usesLayer(text)) return null;
-  // Le calque est à la racine du projet : un fichier principal rangé dans un sous-dossier l’importe depuis la racine
+  // Le calque est dans le dossier « annotations » du projet : un fichier principal rangé dans un sous-dossier l’importe depuis la racine
   // (sinon Typst le cherchait à côté de lui, et le calque gardé n’apparaissait pas).
   const path = /[\\/]/.test(file) ? `/${ANNOTATIONS_TYP}` : ANNOTATIONS_TYP;
   const block = `#import "${path}": annotations\n${SET_LINE}\n`;

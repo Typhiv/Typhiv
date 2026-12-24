@@ -4,7 +4,7 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type TemplateInfo } from "../api";
-import { copyTeamTemplate, goHome, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
+import { copyTeamTemplate, dropTemplateEdit, editTeamTemplate, goHome, shareTemplateEdit, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
 import { RAIL } from "../components/Rail";
 import { ActivityBar, orderedPanels } from "../components/Shell";
 import { TeamTemplates } from "../components/TeamTemplates";
@@ -75,6 +75,56 @@ describe("modèles d'une équipe", () => {
     expect(shown()).toEqual(["lettre"]);
     run = removeTeamTemplate("labo", null, tpl("lettre")); await answerModal(true); await run;
     expect(shown()).toEqual([]);
+  });
+  it("l'envoi se suit dans la carte, un seul à la fois ; un nouveau nom suit dans les projets marqués", async () => {
+    let end!: () => void;
+    vi.mocked(api.teamTemplateSave).mockImplementationOnce(() => new Promise((r) => { end = () => r([tpl("lettre")]); }));
+    const one = saveTeamTemplate("labo", null, null, { name: "Lettre", description: "", source: "mine:a" });
+    vi.mocked(api.teamTemplateSave).mockResolvedValue([tpl("lettre"), tpl("affiche")]);
+    const two = saveTeamTemplate("labo", null, null, { name: "Affiche", description: "", source: "mine:b" });
+    await sleep(5);
+    expect(api.teamTemplateSave).toHaveBeenCalledTimes(1);
+    const card = html(TeamTemplates, { org: "labo", sub: null, owner: true });
+    expect(card).toContain("Envoi de « Lettre »"); expect(card).toContain("Envoi de « Affiche »");
+    end(); expect([await one, await two]).toEqual([true, true]);
+    expect(useStore.getState().templatesSending[templatesKey("labo", null)]).toEqual([]);
+
+    useStore.setState({ teams: { teams: [{ login: "Labo", owner: true, subteams: [], repos: [{ full_name: "labo/r", local_path: "C:\\P\\r" }, { full_name: "labo/s", local_path: "C:/P/s" }] }], fetched_at: null, error: null } as never, templateOf: { "C:/P/r": "lettre" } });
+    vi.mocked(api.projectTemplateGet).mockImplementation(async (p) => (p.endsWith("r") ? "lettre" : "autre"));
+    expect(await saveTeamTemplate("labo", null, tpl("lettre").id, { name: "Courrier", description: "", source: null })).toBe(true);
+    expect(vi.mocked(api.projectTemplateSet).mock.calls).toEqual([["C:\\P\\r", "Courrier"]]);
+    expect(useStore.getState().templateOf["C:/P/r"]).toBe("Courrier");
+    useStore.setState({ teams: null, templateOf: {} });
+  });
+  it("modifier : rien n'est partagé avant « Enregistrer pour l'équipe » ; refusé, il reste ouvert ; abandonner ne change rien", async () => {
+    const W = "C:/travail/lettre";
+    vi.mocked(api.teamTemplateStarted).mockResolvedValue(false);
+    vi.mocked(api.teamTemplateOpen).mockResolvedValue(W);
+    await editTeamTemplate("labo", "redaction", { ...tpl("lettre"), description: "d" });
+    expect(useStore.getState().panes).toEqual([W]);
+    expect(api.teamTemplateSave).not.toHaveBeenCalled();
+    vi.mocked(api.teamTemplateSave).mockRejectedValueOnce("panne");
+    expect(await shareTemplateEdit(W)).toBe(false);
+    expect(useStore.getState().panes).toEqual([W]);
+    expect(api.teamTemplateForget).not.toHaveBeenCalled();
+    vi.mocked(api.teamTemplateSave).mockResolvedValue([tpl("lettre")]);
+    expect(await shareTemplateEdit(W)).toBe(true);
+    expect(vi.mocked(api.teamTemplateSave).mock.calls.at(-1)).toEqual(["labo", "redaction", tpl("lettre").id, "lettre", "d", W]);
+    expect(useStore.getState().panes).toEqual([]);
+    expect(useStore.getState().templateEdit[W]).toBeUndefined();
+    expect(api.teamTemplateForget).toHaveBeenCalledTimes(1);
+    expect(api.templateTouch).not.toHaveBeenCalled();
+
+    vi.mocked(api.teamTemplateStarted).mockResolvedValue(true);
+    let run = editTeamTemplate("labo", null, tpl("lettre")); await sleep(5);
+    const m = useStore.getState().modal; if (m?.type !== "choice") throw new Error("pas de question");
+    useStore.setState({ modal: null }); m.resolve("resume"); await run;
+    expect(vi.mocked(api.teamTemplateOpen).mock.calls.at(-1)).toEqual([tpl("lettre").id, true]);
+    run = dropTemplateEdit(W); await answerModal(false); await run;
+    expect(useStore.getState().panes).toEqual([W]);
+    run = dropTemplateEdit(W); await answerModal(true); await run;
+    expect(useStore.getState().panes).toEqual([]);
+    expect(api.teamTemplateSave).toHaveBeenCalledTimes(2);
   });
   it("copier : le modèle de l'équipe n'est pas touché", async () => {
     vi.mocked(api.teamTemplateCopy).mockResolvedValue("mine:lettre");

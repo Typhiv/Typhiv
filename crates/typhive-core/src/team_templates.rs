@@ -79,18 +79,24 @@ pub fn copy_to_mine(data: &Path, id: &str) -> Result<String> {
 
 /// Relit les modèles d'un espace. Rien n'est téléchargé s'ils n'ont pas changé. `at` : version à lire (sinon la dernière).
 pub async fn refresh(gh: &GitHub, data: &Path, org: &str, sub: Option<&str>, at: Option<&str>) -> Result<()> {
+    let zip = zip_file(data, org, &space_repo(sub));
+    refresh_dir(gh, &zip, org, sub, at, DIR, |p| read_repo_zip(p, false, Some(DIR)).map(|_| ())).await
+}
+
+/// Garde dans `zip` le dossier `dir` du dépôt de l'espace (l'archive entière, relue seulement si ce dossier a changé).
+/// `check` : l'archive reçue est-elle lisible ? Sinon la copie d'avant reste.
+pub(crate) async fn refresh_dir(gh: &GitHub, zip: &Path, org: &str, sub: Option<&str>, at: Option<&str>, dir: &str, check: impl Fn(&Path) -> Result<()>) -> Result<()> {
     let repo = space_repo(sub);
-    let zip = zip_file(data, org, &repo);
     let stamp = zip.with_extension("version");
     let forget = || {
-        let _ = std::fs::remove_file(&zip);
+        let _ = std::fs::remove_file(zip);
         let _ = std::fs::remove_file(&stamp);
     };
     let Some((branch, root)) = gh.root_entries(org, &repo, at).await? else {
         forget(); // pas encore de dépôt, ou plus d'accès à cet espace
         return Ok(());
     };
-    let Some(version) = root.into_iter().find(|(name, _)| name == DIR).map(|(_, sha)| sha) else {
+    let Some(version) = root.into_iter().find(|(name, _)| name == dir).map(|(_, sha)| sha) else {
         forget();
         return Ok(());
     };
@@ -102,12 +108,98 @@ pub async fn refresh(gh: &GitHub, data: &Path, org: &str, sub: Option<&str>, at:
     let tmp = zip.with_extension("part");
     std::fs::write(&tmp, &bytes)?;
     // L'archive est vérifiée avant de remplacer la copie précédente.
-    if let Err(e) = read_repo_zip(&tmp, false, Some(DIR)) {
+    if let Err(e) = check(&tmp) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    std::fs::rename(&tmp, &zip)?;
+    std::fs::rename(&tmp, zip)?;
     std::fs::write(&stamp, version)?;
+    Ok(())
+}
+
+/// Après un envoi : pose les mêmes changements sur la copie locale, sans retélécharger tout le dépôt. Seulement si la copie
+/// était bien celle d'avant l'envoi (`parent`) ; sinon (un collègue a changé un modèle entre-temps), elle est relue.
+async fn follow(gh: &GitHub, data: &Path, at: &Place<'_>, (commit, parent): (String, String), changes: &[(String, Option<Vec<u8>>)]) -> Result<()> {
+    let repo = space_repo(at.sub);
+    let zip = zip_file(data, at.org, &repo);
+    let stamp = zip.with_extension("version");
+    let (before, after) = tokio::join!(gh.dir_version(at.org, &repo, &parent, DIR), gh.dir_version(at.org, &repo, &commit, DIR));
+    let mine = std::fs::read_to_string(&stamp).ok().filter(|_| zip.is_file());
+    if let (Ok(before), Ok(Some(after))) = (before, after) {
+        if before == mine && patch_zip(&zip, changes).is_ok() {
+            std::fs::write(&stamp, after)?;
+            return Ok(());
+        }
+    }
+    refresh(gh, data, at.org, at.sub, Some(&commit)).await
+}
+
+/// Réécrit la copie locale avec des fichiers ajoutés, remplacés ou enlevés. En cas d'échec, l'ancienne reste.
+fn patch_zip(zip: &Path, changes: &[(String, Option<Vec<u8>>)]) -> Result<()> {
+    use std::io::Write;
+    let bad = |e: zip::result::ZipError| Error::msg(e.to_string());
+    std::fs::create_dir_all(zip.parent().unwrap())?;
+    let tmp = zip.with_extension("part");
+    let mut out = zip::ZipWriter::new(std::fs::File::create(&tmp)?);
+    let mut top = "equipe".to_string();
+    if zip.is_file() {
+        let mut old = zip::ZipArchive::new(std::fs::File::open(zip)?).map_err(bad)?;
+        for i in 0..old.len() {
+            let f = old.by_index_raw(i).map_err(bad)?;
+            let Some((first, rel)) = f.name().split_once('/').map(|(a, b)| (a.to_string(), b.to_string())) else { continue };
+            top = first;
+            if !f.is_dir() && !changes.iter().any(|(p, _)| *p == rel) {
+                out.raw_copy_file(f).map_err(bad)?;
+            }
+        }
+    }
+    for (path, bytes) in changes {
+        if let Some(b) = bytes {
+            out.start_file(format!("{top}/{path}"), zip::write::SimpleFileOptions::default()).map_err(bad)?;
+            out.write_all(b)?;
+        }
+    }
+    out.finish().map_err(bad)?;
+    read_repo_zip(&tmp, false, Some(DIR))?;
+    std::fs::rename(&tmp, zip)?;
+    Ok(())
+}
+
+// ───────────────────────── modifier les fichiers d'un modèle ─────────────────────────
+
+/// Dossier de travail où l'on change les fichiers d'un modèle de l'équipe avant de les partager.
+fn work_dir(data: &Path, id: &str) -> Result<PathBuf> {
+    let (org, repo, folder) = split_id(id).ok_or_else(|| Error::msg("Modèle inconnu."))?;
+    Ok(data.join("templates").join("edit").join(format!("{}__{repo}", org.to_lowercase())).join(folder))
+}
+
+/// Des modifications commencées et pas encore partagées ?
+pub fn started(data: &Path, id: &str) -> bool {
+    work_dir(data, id).is_ok_and(|d| d.is_dir())
+}
+
+/// Prépare le dossier de travail et renvoie son chemin. `resume` : reprendre celui qui existe, sinon on repart du modèle partagé.
+pub fn open_work(data: &Path, id: &str, resume: bool) -> Result<PathBuf> {
+    let dir = work_dir(data, id)?;
+    if dir.is_dir() && resume {
+        return Ok(dir);
+    }
+    let files = files(data, id)?;
+    drop_work(data, id)?;
+    for (rel, bytes) in files.iter().filter(|(p, _)| safe_path(p)) {
+        let to = dir.join(rel);
+        std::fs::create_dir_all(to.parent().unwrap_or(&dir))?;
+        std::fs::write(to, bytes)?;
+    }
+    Ok(dir)
+}
+
+/// Oublie le dossier de travail (modifications partagées, ou abandonnées).
+pub fn drop_work(data: &Path, id: &str) -> Result<()> {
+    let dir = work_dir(data, id)?;
+    if dir.is_dir() {
+        std::fs::remove_dir_all(dir)?;
+    }
     Ok(())
 }
 
@@ -204,7 +296,7 @@ async fn existing(gh: &GitHub, data: &Path, at: &Place<'_>, id: &str) -> Result<
     Ok((folder.to_string(), meta))
 }
 
-async fn remote_files(gh: &GitHub, at: &Place<'_>) -> Result<(String, Vec<String>)> {
+pub(crate) async fn remote_files(gh: &GitHub, at: &Place<'_>) -> Result<(String, Vec<String>)> {
     let repo = space_repo(at.sub);
     if let Some(x) = gh.repo_files(at.org, &repo).await? {
         return Ok(x);
@@ -212,7 +304,7 @@ async fn remote_files(gh: &GitHub, at: &Place<'_>) -> Result<(String, Vec<String
     ensure_space(gh, at.org, at.sub).await?;
     gh.repo_files(at.org, &repo)
         .await?
-        .ok_or_else(|| Error::msg(format!("Impossible d'enregistrer le modèle : le dépôt « {}/{repo} » est introuvable ou vous n'y avez pas accès.", at.org)))
+        .ok_or_else(|| Error::msg(format!("Impossible d'enregistrer : le dépôt « {}/{repo} » est introuvable ou vous n'y avez pas accès.", at.org)))
 }
 
 /// Ajoute un modèle (`id` absent : `content` obligatoire), ou change celui qui existe : son nom, sa description et, si
@@ -225,11 +317,14 @@ pub async fn save(gh: &GitHub, data: &Path, at: &Place<'_>, id: Option<&str>, na
         return Err(Error::msg("Ce modèle ne contient aucun fichier."));
     }
     must_manage(gh, at).await?;
-    let old = match id {
-        Some(id) => Some(existing(gh, data, at, id).await?),
-        None => None,
+    let old = async {
+        match id {
+            Some(id) => existing(gh, data, at, id).await.map(Some),
+            None => Ok(None),
+        }
     };
-    let (branch, remote) = remote_files(gh, at).await?;
+    let (old, remote) = tokio::join!(old, remote_files(gh, at));
+    let (old, (branch, remote)) = (old?, remote?);
     let (folder, author, verb) = match &old {
         Some((folder, meta)) => (folder.clone(), meta.author.clone(), "modifié"),
         None => (free_folder(&remote, name), at.who.to_string(), "ajouté"),
@@ -237,19 +332,33 @@ pub async fn save(gh: &GitHub, data: &Path, at: &Place<'_>, id: Option<&str>, na
     let base = format!("{DIR}/{folder}");
     let mut changes: BTreeMap<String, Option<Vec<u8>>> = BTreeMap::new();
     if let Some(c) = content {
+        // Fichiers déjà identiques dans l'équipe (polices, images…) : pas renvoyés.
+        let (_, shot, same) = match (&old, id) {
+            (Some(_), Some(id)) => read(data, id)?,
+            _ => Default::default(),
+        };
         for r in remote.iter().filter(|r| r.starts_with(&format!("{base}/"))) {
             changes.insert(r.clone(), None);
         }
+        let mut put = |path: String, b: Vec<u8>, known: Option<&Vec<u8>>| {
+            if known == Some(&b) && remote.contains(&path) {
+                changes.remove(&path);
+            } else {
+                changes.insert(path, Some(b));
+            }
+        };
         for (p, b) in c.files {
-            changes.insert(format!("{base}/{p}"), Some(b));
+            let known = same.get(&p);
+            put(format!("{base}/{p}"), b, known);
         }
         if let Some(p) = c.preview.filter(|p| p.len() < 400_000) {
-            changes.insert(format!("{base}/preview.png"), Some(p));
+            put(format!("{base}/preview.png"), p, shot.as_ref());
         }
     }
     changes.insert(format!("{base}/template.json"), Some(meta_json(name, description, &author)?));
-    let commit = gh.commit_files(at.org, &space_repo(at.sub), &branch, &changes.into_iter().collect::<Vec<_>>(), &format!("Modèle {verb} : {name}")).await?;
-    refresh(gh, data, at.org, at.sub, Some(&commit)).await
+    let changes: Vec<_> = changes.into_iter().collect();
+    let done = gh.commit_files_on(at.org, &space_repo(at.sub), &branch, &changes, &format!("Modèle {verb} : {name}")).await?;
+    follow(gh, data, at, done, &changes).await
 }
 
 /// Retire un modèle de l'équipe. Les projets déjà créés avec lui ne changent pas.
@@ -261,6 +370,7 @@ pub async fn remove(gh: &GitHub, data: &Path, at: &Place<'_>, id: &str) -> Resul
     if changes.is_empty() {
         return refresh(gh, data, at.org, at.sub, None).await; // un collègue vient de le retirer
     }
-    let commit = gh.commit_files(at.org, &space_repo(at.sub), &branch, &changes, &format!("Modèle supprimé : {}", meta.name)).await?;
-    refresh(gh, data, at.org, at.sub, Some(&commit)).await
+    let done = gh.commit_files_on(at.org, &space_repo(at.sub), &branch, &changes, &format!("Modèle supprimé : {}", meta.name)).await?;
+    drop_work(data, id)?;
+    follow(gh, data, at, done, &changes).await
 }

@@ -66,7 +66,7 @@ fn now() -> chrono::DateTime<Utc> {
 }
 
 fn add(text: &str, due: Option<&str>, project: Option<&str>) -> ReminderOp {
-    ReminderOp::Add { text: text.into(), due: due.map(String::from), project: project.map(String::from) }
+    ReminderOp::Add { text: text.into(), due: due.map(String::from), project: project.map(String::from), assignee: None, file: None, review: false }
 }
 
 /// Réponse GitHub « contenu d'un fichier » (texte encodé en base64, découpé en lignes comme le fait GitHub).
@@ -154,12 +154,32 @@ fn old_done_reminders_disappear_but_old_open_ones_stay() {
     let old = Reminder {
         id: "old".into(), text: "fait il y a longtemps".into(), due: None, project: None, author: "a".into(),
         created: "2026-01-01T00:00:00Z".into(), done_by: Some("a".into()), done_at: Some("2026-08-01T00:00:00Z".into()),
+        assignee: None, file: None, review: false,
     };
     let recent = Reminder { id: "recent".into(), done_at: Some("2026-11-30T00:00:00Z".into()), ..old.clone() };
     let open = Reminder { id: "open".into(), done_by: None, done_at: None, ..old.clone() };
     let list = apply(vec![old, recent, open], &add("nouveau", None, None), "a", now(), "new").unwrap();
     let ids: Vec<&str> = list.iter().map(|r| r.id.as_str()).collect();
     assert!(!ids.contains(&"old") && ids.contains(&"recent") && ids.contains(&"open") && ids.contains(&"new"), "{ids:?}");
+}
+
+#[test]
+fn a_reminder_can_be_given_to_someone_and_old_files_stay_readable() {
+    let give = |assignee: &str, project: Option<&str>, file: Option<&str>, review| ReminderOp::Add {
+        text: "Relire".into(), due: None, project: project.map(String::from), assignee: Some(assignee.into()), file: file.map(String::from), review,
+    };
+    let list = apply(vec![], &give(" @Emma ", Some("these"), Some("chapitres/un.typ"), true), "paul", now(), "r1").unwrap();
+    assert_eq!((list[0].assignee.as_deref(), list[0].file.as_deref(), list[0].review), (Some("Emma"), Some("chapitres/un.typ"), true));
+    assert_eq!(parse_reminders(&render_reminders(&list)).unwrap(), list, "gardé dans le fichier de l'équipe");
+    assert_eq!(apply(vec![], &give("  ", None, None, false), "paul", now(), "r1").unwrap()[0].assignee, None, "vide : pour tout le monde");
+    for bad in [give("em ma", None, None, false), give("emma", None, Some("../x.typ"), false), give("emma", None, Some("C:/x.typ"), false), give("emma", None, None, true), give("", Some("these"), None, true)] {
+        assert!(apply(vec![], &bad, "paul", now(), "r").is_err(), "{bad:?}");
+    }
+    // Écrit par un Typhiv plus ancien ; et un rappel ordinaire reste écrit comme avant.
+    let old = parse_reminders(r#"{"version":1,"reminders":[{"id":"a","text":"b"}]}"#).unwrap();
+    assert_eq!((old[0].assignee.as_deref(), old[0].review), (None, false));
+    let text = render_reminders(&old);
+    assert!(!text.contains("assignee") && !text.contains("review") && !text.contains("file"), "{text}");
 }
 
 #[test]
@@ -177,7 +197,7 @@ fn reminders_are_sorted_by_due_date_then_done_ones_last() {
 fn too_many_open_reminders_are_refused() {
     let mut list = vec![];
     for i in 0..MAX_OPEN {
-        list.push(Reminder { id: format!("r{i}"), text: "x".into(), due: None, project: None, author: "a".into(), created: String::new(), done_by: None, done_at: None });
+        list.push(Reminder { id: format!("r{i}"), text: "x".into(), due: None, project: None, author: "a".into(), created: String::new(), done_by: None, done_at: None, assignee: None, file: None, review: false });
     }
     let e = apply(list.clone(), &add("encore", None, None), "a", now(), "n").unwrap_err().to_string();
     assert!(e.contains(&MAX_OPEN.to_string()), "{e}");

@@ -6,6 +6,18 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.6.1", items: [
+    "Équipes : confiez un rappel à quelqu'un (« relire l'introduction pour vendredi »). Lui seul est prévenu dans sa cloche, toute l'équipe voit quand c'est fait, et vous êtes averti.",
+    "Avancement : chaque chapitre a un état (à écrire, en cours, à relire, fini) et un responsable. Une petite barre sur la couverture montre où en est le projet. Menu « Dossier », « Avancement des chapitres… ».",
+    "« Demander une relecture… » (menu « Dossier » d'un projet d'équipe) : votre collègue reçoit la demande dans sa cloche, ouvre le texte en un clic et propose ses corrections.",
+    "Fichiers communs d'une équipe : logo, bibliographie, couleurs… gardés à un seul endroit et ajoutés à un projet en un clic. Si l'original change, Typhiv propose la nouvelle version dans chaque projet.",
+    "Présentation : un réglage empêche la molette de changer de page par accident (Réglages, « Général »).",
+    "Écran du présentateur : il se ferme tout seul quand vous quittez la présentation.",
+    "Annotations de la présentation : elles sont rangées dans un dossier « annotations » du projet. Si elles ont un problème, un message orange vous prévient et le document se fait quand même.",
+    "Écran du présentateur : la vidéo tourne aussi sur votre écran, sans le son, avec le volume, la vitesse et l'avancement. Ces réglages agissent sur la vidéo que voit le public.",
+    "Quand l'écran du présentateur est ouvert, le public ne voit que la diapositive : plus de boutons ni de raccourcis affichés.",
+    "Modèles d'équipe : l'envoi est plus rapide et ne bloque plus la fenêtre. « Modifier » ouvre les fichiers du modèle dans l'éditeur, « Renommer » change son nom, et Typhiv vous prévient si un projet marqué comme modèle n'est pas partagé.",
+  ] },
   { version: "0.6.0", items: [
     "Vidéos dans la présentation : tapez « / » puis « Vidéo », choisissez un fichier MP4 ou WebM (même hors du projet) ou collez un lien YouTube ou Vimeo. Elle se lance dans la diapositive (F5), avec K ou un clic.",
     "Écran du présentateur : lancez ou arrêtez la vidéo, coupez le son et voyez le temps qui reste.",

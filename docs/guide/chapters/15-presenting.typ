@@ -51,7 +51,7 @@ The "/" menu offers *Speaker note* and *Step-by-step reveal*. It adds the file `
 
 == The presenter view
 
-On a second screen (or in a separate window), you see what the audience does not.
+On a second screen (or in a separate window), you see what the audience does not. While it is open, the audience only sees the slide, without any button. It closes by itself when you leave the presentation (#bouton[✕ Leave]).
 
 #ecran("images-en/presentateur.jpg", [The presenter view.])
 
@@ -59,6 +59,7 @@ On a second screen (or in a separate window), you see what the audience does not
 - *Current* and *next slide*, and your position in plain words (slide 1 of 3, and how many clicks are left).
 - Your *notes*, in large: #bouton[A−] #bouton[A+] change their size, #bouton[✎ Edit] corrects them in place (the code is updated). No note yet? Click #bouton[＋ Add a note]: Typhiv puts it in the right place in the document, without changing anything on the slide. Whatever is not saved is offered to you *when you leave the presentation*.
 - Buttons for *all slides*, *black screen*, *white*, #bouton[←] #bouton[→].
+- A *video* on the slide also plays here, without sound. Playback, volume, speed and position act on the one the audience sees; the sound comes from the computer, through the output chosen in Windows or macOS.
 - The areas can be *resized* by dragging their edges; Typhiv remembers your layout.
 
 == Annotating during the presentation
@@ -77,7 +78,7 @@ The annotate button (or #touche[D]) opens the toolbar.
   ([Keep (n)], [Typhiv offers to keep the annotations when you close the project.]),
 )
 
-Once kept, the annotations become a *layer* (`annotations.typ`) added to the PDF. The preview's #bouton[✏️ Layer] button shows or hides it.
+Once kept, the annotations become a *layer*, stored in the project's `annotations` folder and added to the PDF. If it has a problem, an orange message warns you and the document is made without it. The preview's #bouton[✏️ Layer] button shows or hides it.
 
 == Putting a video in a slide
 

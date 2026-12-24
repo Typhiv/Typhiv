@@ -125,7 +125,7 @@ export function applyReminders(list: Reminder[], items: OutboxItem[], org: strin
     const r = it.op.op;
     const pending = (what: "add" | "done" | "delete") => ({ id: it.id, error: it.error ?? null, what });
     if (r.kind === "add") {
-      out.push({ id: it.id, text: r.text, due: r.due, project: r.project, author: me, created: it.created, done_by: null, done_at: null, pending: pending("add") });
+      out.push({ id: it.id, text: r.text, due: r.due, project: r.project, author: me, created: it.created, done_by: null, done_at: null, assignee: r.assignee ?? null, file: r.file ?? null, review: !!r.review, pending: pending("add") });
     } else if (r.kind === "set_done") {
       out = out.map((x) => (x.id === r.id ? { ...x, done_by: r.done ? me : null, done_at: r.done ? it.created : null, pending: pending("done") } : x));
     } else {

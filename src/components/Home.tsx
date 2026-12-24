@@ -11,6 +11,7 @@ import { onTemplatesChanged } from "../lib/template-watch";
 import { useStore } from "../store";
 import { AccountSelect } from "./AccountSelect";
 import { ColorPicker, Cover, useCards } from "./Cover";
+import { progressText } from "./TeamWork";
 import { PinnedSection } from "./PinnedMenu";
 import { TeamSections } from "./TeamSection";
 import { MineTemplates, OfficialTemplates, Section } from "./TemplateBrowser";
@@ -141,6 +142,7 @@ function Projects({ q }: { q: string }) {
   const more = (p: HomeProject, className: string) => (
     <button aria-label="Plus d'actions" aria-haspopup="menu" title="Renommer, déplacer, épingler, couleur…" className={cx("rounded px-1.5 text-[15px] leading-6 text-dim hover:bg-line hover:text-fg", className)} onClick={(e) => open(e, p)}>⋯</button>
   );
+  const stepsOf = (root: string) => { const c = cards[root]?.progress; return c ? progressText(c) : ""; };
   const pin = <span title="Épinglé" aria-label="Épinglé" className="text-[11px]">📌</span>;
   return (
     <>
@@ -153,7 +155,7 @@ function Projects({ q }: { q: string }) {
                 <span className="truncate font-medium" data-no-i18n>{p.label}</span>
                 {p.pinned && pin}
                 <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-dim" data-no-i18n>{p.root}</span>
-                <span className="shrink-0 text-[12px] text-dim" data-no-i18n>{whenLabel(cards[p.root]?.modified ?? 0)}</span>
+                <span className="shrink-0 text-[12px] text-dim" data-no-i18n>{[stepsOf(p.root), whenLabel(cards[p.root]?.modified ?? 0)].filter(Boolean).join(" · ")}</span>
               </button>
               {more(p, "")}
             </div>
@@ -164,11 +166,11 @@ function Projects({ q }: { q: string }) {
           {shown.map((p) => (
             <div key={p.root} className="group relative" onContextMenu={(e) => open(e, p)}>
               <button onClick={() => void openProjectAt(p.root)} className="block w-full rounded-lg text-left" title={p.root}>
-                <Cover color={colorOf(prefs, p.root)} name={nameOf(p.root)} image={cards[p.root]?.cover} />
+                <Cover color={colorOf(prefs, p.root)} name={nameOf(p.root)} image={cards[p.root]?.cover} progress={cards[p.root]?.progress} />
                 <span className="mt-2 flex items-center gap-1 pr-7">
                   <span className="truncate text-[13px] font-medium" data-no-i18n>{p.label}</span>{p.pinned && pin}
                 </span>
-                <span className="block h-4 text-[11px] leading-4 text-dim group-hover:invisible group-focus-within:invisible" data-no-i18n>{whenLabel(cards[p.root]?.modified ?? 0)}</span>
+                <span className="block h-4 truncate text-[11px] leading-4 text-dim group-hover:invisible group-focus-within:invisible" data-no-i18n>{[whenLabel(cards[p.root]?.modified ?? 0), stepsOf(p.root)].filter(Boolean).join(" · ")}</span>
               </button>
               <QuickActions p={p} />
               {more(p, "absolute bottom-3.5 right-0")}

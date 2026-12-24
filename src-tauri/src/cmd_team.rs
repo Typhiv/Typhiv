@@ -2,6 +2,7 @@
 //! rappels et discussions internes. (La logique est dans typhive_core::team ; ici, seulement la plomberie.)
 //! `sub` = une sous-équipe (son identifiant GitHub, ex. « redaction ») ; absent = toute l'équipe.
 use super::*;
+use typhive_core::commons::{self, CommonFile, Linked};
 use typhive_core::github::{Message, Topic};
 use typhive_core::org_admin::{OrgDone, OrgOp};
 use typhive_core::team::{self, People, Reminder, ReminderOp, SubTeam, Team};
@@ -303,23 +304,24 @@ pub async fn team_templates(state: S<'_>, org: String, sub: Option<String>, refr
 /// modèles) ou le dossier d'un projet ; absent : les fichiers ne changent pas.
 #[tauri::command]
 pub async fn team_template_save(state: S<'_>, org: String, sub: Option<String>, id: Option<String>, name: String, description: String, source: Option<String>) -> Result<Vec<TemplateInfo>> {
-    let content = match source {
-        None => None,
-        Some(from) => {
-            let st = state.inner().clone();
-            Some(
+    let st = state.inner().clone();
+    let content = async {
+        let Some(from) = source else { return Ok(None) };
                 blocking(move || {
                     let files = if from.starts_with("mine:") { templates::mine_files(st.store.dir(), &from)? } else { templates::project_files(&root(&from))? };
+                    if files.is_empty() {
+                        return Err(Error::msg("Ce projet est vide sur cet ordinateur : ouvrez-le et récupérez ses fichiers avant d'en faire un modèle."));
+                    }
                     // Sans aperçu (le modèle ne compile pas seul…), il est partagé quand même.
                     let preview = templates::first_page(&files, &st.engine).ok();
-                    Ok(Content { files, preview })
+                    Ok(Some(Content { files, preview }))
                 })
-                .await?,
-            )
-        }
+                .await
     };
     let gh = GitHub::new(require_token(&state).await?);
-    let who = gh.user().await?.login;
+    // L'image du modèle se fabrique pendant que GitHub répond.
+    let (content, me) = tokio::join!(content, gh.user());
+    let (content, who) = (content?, me?.login);
     let at = Place { org: &org, sub: sub.as_deref(), who: &who };
     team_templates::save(&gh, state.store.dir(), &at, id.as_deref(), &name, &description, content).await?;
     templates_of(&state, org, sub).await
@@ -342,7 +344,96 @@ pub async fn team_template_remove(state: S<'_>, org: String, sub: Option<String>
     templates_of(&state, org, sub).await
 }
 
+/// Fichiers communs d'un espace (logo, bibliographie…). `refresh` : les relire sur GitHub (sinon la copie de l'ordinateur).
+#[tauri::command]
+pub async fn team_commons(state: S<'_>, org: String, sub: Option<String>, refresh: bool) -> Result<Vec<CommonFile>> {
+    if refresh {
+        let gh = GitHub::new(require_token(&state).await?);
+        commons::refresh(&gh, state.store.dir(), &org, sub.as_deref(), None).await?;
+    }
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || Ok(commons::list(&dir, &org, sub.as_deref()))).await
+}
+
+/// Ajoute ces fichiers de l'ordinateur aux fichiers communs (même nom : remplacé).
+#[tauri::command]
+pub async fn team_commons_add(state: S<'_>, org: String, sub: Option<String>, sources: Vec<String>) -> Result<Vec<CommonFile>> {
+    let gh = GitHub::new(require_token(&state).await?);
+    let who = gh.user().await?.login;
+    commons::add(&gh, state.store.dir(), &Place { org: &org, sub: sub.as_deref(), who: &who }, &sources.iter().map(PathBuf::from).collect::<Vec<_>>()).await?;
+    Ok(commons::list(state.store.dir(), &org, sub.as_deref()))
+}
+
+#[tauri::command]
+pub async fn team_commons_remove(state: S<'_>, org: String, sub: Option<String>, name: String) -> Result<Vec<CommonFile>> {
+    let gh = GitHub::new(require_token(&state).await?);
+    let who = gh.user().await?.login;
+    commons::remove(&gh, state.store.dir(), &Place { org: &org, sub: sub.as_deref(), who: &who }, &name).await?;
+    Ok(commons::list(state.store.dir(), &org, sub.as_deref()))
+}
+
+/// Où en sont les fichiers communs copiés dans ce projet. `refresh` : relire d'abord les originaux sur GitHub ; un espace
+/// illisible (hors ligne, plus membre) n'empêche rien, sa dernière copie sert.
+#[tauri::command]
+pub async fn commons_status(state: S<'_>, root_path: String, refresh: bool) -> Result<Vec<Linked>> {
+    let dir = state.store.dir().to_path_buf();
+    if refresh {
+        let r = root(&root_path);
+        let spaces = blocking(move || Ok(commons::spaces(&r))).await?;
+        if !spaces.is_empty() {
+            // Pas connecté : la dernière copie sert aussi.
+            if let Ok(token) = require_token(&state).await {
+                let gh = GitHub::new(token);
+                for (org, sub) in &spaces {
+                    let _ = commons::refresh(&gh, &dir, org, sub.as_deref(), None).await;
+                }
+            }
+        }
+    }
+    blocking(move || Ok(commons::status(&dir, &root(&root_path)))).await
+}
+
+/// Copie des fichiers communs dans le projet. Renvoie leurs chemins.
+#[tauri::command]
+pub async fn commons_use(state: S<'_>, root_path: String, org: String, sub: Option<String>, names: Vec<String>) -> Result<Vec<String>> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || commons::use_in(&dir, &root(&root_path), &org, sub.as_deref(), &names)).await
+}
+
+/// Met à jour ces copies ; une copie retouchée est gardée à côté.
+#[tauri::command]
+pub async fn commons_update(state: S<'_>, root_path: String, paths: Vec<String>) -> Result<Vec<Linked>> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || commons::update(&dir, &root(&root_path), &paths)).await
+}
+
+/// Ne plus suivre l'original : la copie devient un fichier ordinaire.
+#[tauri::command]
+pub async fn commons_unlink(state: S<'_>, root_path: String, path: String) -> Result<Vec<Linked>> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || commons::unlink(&dir, &root(&root_path), &path)).await
+}
+
 /// Copie un modèle de l'équipe dans « Mes modèles » (pour en changer le contenu). Renvoie son identifiant.
+#[tauri::command]
+pub async fn team_template_started(state: S<'_>, id: String) -> Result<bool> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || Ok(team_templates::started(&dir, &id))).await
+}
+
+/// Dossier de travail pour changer les fichiers d'un modèle de l'équipe (rien n'est partagé avant « Enregistrer pour l'équipe »).
+#[tauri::command]
+pub async fn team_template_open(state: S<'_>, id: String, resume: bool) -> Result<String> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || Ok(team_templates::open_work(&dir, &id, resume)?.to_string_lossy().into_owned())).await
+}
+
+#[tauri::command]
+pub async fn team_template_forget(state: S<'_>, id: String) -> Result<()> {
+    let dir = state.store.dir().to_path_buf();
+    blocking(move || team_templates::drop_work(&dir, &id)).await
+}
+
 #[tauri::command]
 pub async fn team_template_copy(state: S<'_>, id: String) -> Result<String> {
     let dir = state.store.dir().to_path_buf();

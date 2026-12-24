@@ -3,12 +3,12 @@ import { api } from "./api";
 import type { OutboxItem } from "./lib/outbox";
 import type { News } from "./lib/whats-new";
 import type { Fault, SpellLang } from "./lib/spell";
-import type { Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, JumpChoice, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
+import type { CommonFile, LinkedCommon, ProgressStep, Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, JumpChoice, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
 
 export type View = "both" | "code" | "preview";
 export interface Notice {
   id: string;
-  kind: "invitation" | "org-invitation" | "commits" | "claim" | "reminder" | "topic" | "mention";
+  kind: "invitation" | "org-invitation" | "commits" | "claim" | "reminder" | "task-done" | "topic" | "mention";
   title: string;
   detail: string;
   time: string;
@@ -24,6 +24,8 @@ export interface Notice {
   org?: string;
   sub?: string | null;
   reminderId?: string;
+  /** demande de relecture : projet de l'équipe et fichier (absent = tout le document) */
+  review?: { project: string; file: string | null };
   /** discussion : numéro du sujet et date d'activité annoncée */
   topic?: { number: number; updated: string };
 }
@@ -123,6 +125,10 @@ export type Modal =
   | { type: "whats-new"; news: News[] }
   | { type: "my-templates" }
   | { type: "clean-comments"; root: string }
+  /** Avancement des chapitres ; `file` : celui à montrer. */
+  | { type: "progress"; root: string; file?: string }
+  | { type: "ask-review"; root: string; file: string | null }
+  | { type: "commons"; root: string }
   | { type: "suggest"; root: string; file: string; before: string; pre: string; post: string; line: number }
   | { type: "paste-image"; root: string; file: string; mime: string; base64: string; url: string; dims: { w: number; h: number } | null }
   | { type: "tag"; root: string; commit: string }
@@ -144,6 +150,11 @@ interface State {
   /** Notifications (invitations reçues, nouvelles versions de collaborateurs). */
   /** Corrections proposées à la relecture, par projet. */
   suggestions: Record<string, Suggestion[]>;
+  /** Avancement des chapitres suivis, et copies de fichiers communs de l'équipe, par projet. */
+  progress: Record<string, ProgressStep[]>;
+  commons: Record<string, LinkedCommon[]>;
+  /** Fichiers communs, par équipe ou sous-équipe (clé : templatesKey). */
+  teamCommons: Record<string, CommonFile[]>;
   /** Relecture du document par l'IA, en cours ou qui vient de finir. */
   aiReview: Record<string, ReviewRun>;
   notices: Notice[];
@@ -198,7 +209,10 @@ interface State {
   quickOpen: boolean;
   presenting: boolean;
   /** Dossier ouvert → modèle personnel qu'il représente (édition d'un modèle « sur place »). */
-  templateEdit: Record<string, { id: string; name: string }>;
+  /** `team` : modèle d'une équipe, partagé seulement avec « Enregistrer pour l'équipe ». */
+  templateEdit: Record<string, { id: string; name: string; team?: { org: string; sub: string | null; description: string } }>;
+  /** Modèles d'équipe en cours d'envoi (clé : templatesKey) : leur nom. */
+  templatesSending: Record<string, string[]>;
   theme: "dark" | "light";
   toasts: Toast[];
   modal: Modal | null;
@@ -234,6 +248,9 @@ export const useStore = create<State>(() => ({
   spellMenu: null,
   aiMenu: null,
   suggestions: {},
+  progress: {},
+  commons: {},
+  teamCommons: {},
   aiReview: {},
   grammarFaults: {},
   projectWords: {},
@@ -252,6 +269,7 @@ export const useStore = create<State>(() => ({
   quickOpen: false,
   presenting: false,
   templateEdit: {},
+  templatesSending: {},
   theme: (typeof localStorage !== "undefined" && localStorage.getItem("typhive-theme") === "light") ? "light" : "dark",
   toasts: [],
   modal: null,

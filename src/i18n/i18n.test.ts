@@ -99,3 +99,26 @@ describe("textes d'aide des zones de texte", () => {
     expect(translate("Code Typst", "de")).not.toBe("Code Typst");
   });
 });
+
+// Vu dans la vidéo de présentation : « Ne pas enregistrer » resté en français dans une fenêtre anglaise.
+describe("boutons, titres et questions", () => {
+  it("chaque phrase écrite dans un label, un titre ou un message est traduite", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "i18n" ? [] : walk(join(d, e.name))) : /\.tsx?$/.test(e.name) && !/test|fake-api|ai-tools/.test(e.name) ? [join(d, e.name)] : []));
+    const names = new Set(["PDF, images", "Enter", "Deutsch", "English", "Français", "Label", "Cerebras", "Claude (Anthropic)", "DeepSeek", "Google Gemini", "Grok (xAI)", "Groq", "LM Studio", "Mistral", "NVIDIA (Nemotron)", "Ollama", "OpenAI (ChatGPT)"]);
+    const missing = new Set<string>();
+    let seen = 0;
+    for (const f of walk("src")) {
+      const code = readFileSync(f, "utf8").replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, "");
+      for (const m of code.matchAll(/(?:label|title|message|confirm|placeholder)\s*[:=]\s*\{?([^\n]*)/g)) for (const q of m[1]!.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+        const v = q[1]!;
+        if (!/^[A-ZÀ-Ý«+✕✎▶][\p{L}' ’«»….,:()!?-]{3,}$/u.test(v) || !/[a-zà-ÿ]/.test(v) || names.has(v)) continue;
+        seen++;
+        if (!(v in EN)) missing.add(v);
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
+    expect([...missing]).toEqual([]);
+  });
+});

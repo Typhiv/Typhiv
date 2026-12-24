@@ -166,6 +166,13 @@ export interface Translated { text: string; original: string | null }
 
 /** Message d'erreur dans la langue de l'application. `original` n'est renseigné que si une traduction a été trouvée. */
 export function translateDiag(msg: string, lang: UiLang): Translated {
+  // Calque d'annotations laissé de côté par le moteur (LAYER_IGNORED, engine.rs) : l'erreur de Typst suit, traduite aussi.
+  const layer = /^annotations ignored: ([\s\S]*)$/.exec(msg);
+  if (layer) {
+    const why = translateDiag(layer[1]!, lang);
+    const intro = lang === "fr" ? "Annotations laissées de côté, le document est fait sans elles" : lang === "de" ? "Anmerkungen ausgelassen, das Dokument wird ohne sie erstellt" : "Annotations left out, the document is made without them";
+    return { text: `${intro}${lang === "fr" ? " :" : ":"} ${why.text}`, original: why.original };
+  }
   const t = apply(RULES, msg, lang);
   return t ? { text: t.charAt(0).toUpperCase() + t.slice(1), original: msg } : { text: msg, original: null };
 }

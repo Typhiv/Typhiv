@@ -32,6 +32,21 @@ export async function templateSpaces(root: string): Promise<{ org: string | null
   return { org: null, spaces: [] };
 }
 
+/**
+ * Ce projet d'équipe est marqué comme modèle, mais l'équipe n'a pas de modèle de ce nom (marqué avec un ancien Typhiv, supprimé
+ * ou renommé depuis) : à dire clairement. `false` aussi quand on ne sait pas (hors ligne, projet personnel).
+ */
+export async function templateNotShared(root: string, name: string): Promise<boolean> {
+  if (!useStore.getState().online || !useStore.getState().user) return false;
+  const key = pathKey(root);
+  const tm = useStore.getState().teams?.teams.find((x) => x.repos.some((r) => r.local_path && pathKey(r.local_path) === key));
+  if (!tm) return false;
+  try {
+    const lists = await Promise.all([null, ...tm.subteams.map((s) => s.slug)].map((s) => api.teamTemplates(tm.login, s, true)));
+    return !lists.flat().some((x) => sameName(x.name, name));
+  } catch { return false; }
+}
+
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Modèle de même nom déjà partagé ici, relu sur GitHub. `undefined` : la relecture a échoué (message déjà montré). */

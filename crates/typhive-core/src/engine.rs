@@ -215,14 +215,26 @@ impl Engine {
                 return CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics: vec![d], ms: 0, words: 0, files: vec![] };
             }
         };
-        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+        // Un essai qui change le calque lui-même doit compiler tel quel : ses erreurs restent des erreurs.
+        let touches_layer = LAYER_CODE.iter().any(|f| req.overlay.contains_key(*f));
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let Built { world, output, warnings, ignored, files } = if touches_layer {
+                let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+                Built { world, output, warnings, ignored: vec![], files: vec![] }
+            } else {
+                build(world, req)
+            };
             let mut diagnostics: Vec<Diag> = match &output {
                 Ok(_) => vec![],
                 Err(errors) => errors.iter().map(|d| convert(&world, d)).collect(),
             };
+            diagnostics.extend(ignored);
             diagnostics.extend(warnings.iter().map(|d| convert(&world, d)));
-            CompileOutput { ok: output.is_ok(), superseded: false, pages: vec![], diagnostics, ms: t0.elapsed().as_millis() as u64, words: 0, files: world.read_files() }
+            let mut read = world.read_files();
+            read.extend(files);
+            read.sort();
+            read.dedup();
+            CompileOutput { ok: output.is_ok(), superseded: false, pages: vec![], diagnostics, ms: t0.elapsed().as_millis() as u64, words: 0, files: read }
         }));
         out.unwrap_or_else(|p| internal_failure(&p, t0))
     }
@@ -233,7 +245,8 @@ impl Engine {
         let failed = || Error::msg("Image de la page impossible à fabriquer.");
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+            let Built { world, output, .. } = build(world, req);
+            let doc = output.map_err(|errors| {
                 let d = errors.first().map(|d| convert(&world, d)).map(|d| format!("{}:{} : {}", d.file.unwrap_or_default(), d.line, d.message));
                 Error::msg(format!("Le document ne compile pas : {}", d.unwrap_or_default()))
             })?;
@@ -312,10 +325,11 @@ impl Engine {
             Ok(w) => w,
             Err(e) => return fail(e.to_string()),
         };
-        let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+        let Built { world, output, warnings, mut ignored, .. } = build(world, req);
         match output {
             Ok(doc) => {
-                let diagnostics = warnings.iter().map(|d| convert(&world, d)).collect();
+                ignored.extend(warnings.iter().map(|d| convert(&world, d)));
+                let diagnostics = ignored;
                 let pages = page_infos(&doc, &world);
                 let words = count_words(&doc);
                 self.sessions
@@ -327,6 +341,7 @@ impl Engine {
             Err(errors) => {
                 // On garde la dernière session valide : l'aperçu reste cliquable.
                 let mut diagnostics: Vec<Diag> = errors.iter().map(|d| convert(&world, d)).collect();
+                diagnostics.extend(ignored);
                 diagnostics.extend(warnings.iter().map(|d| convert(&world, d)));
                 CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics, ms: t0.elapsed().as_millis() as u64, words: 0, files: vec![] }
             }
@@ -350,8 +365,7 @@ impl Engine {
 
     fn export_pdf_now(&self, req: &CompileRequest, dest: &Path, archival: bool) -> Result<u64> {
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
-        let Warned { output, .. } = typst::compile::<PagedDocument>(&world);
-        let doc = output.map_err(|errs| {
+        let doc = build(world, req).output.map_err(|errs| {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
         })?;
@@ -398,7 +412,7 @@ impl Engine {
     /// le PDF, lui, est déjà là).
     fn write_pdfpc(&self, req: &CompileRequest, dest: &Path) -> Option<String> {
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone()).ok()?;
-        let doc = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| typst::compile::<PagedDocument>(&world).output.ok())).ok()??;
+        let doc = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build(world, req).output.ok())).ok()??;
         let marks = crate::slides::page_marks(&doc);
         if !crate::slides::has_slide_marks(&marks) {
             return None;
@@ -420,7 +434,7 @@ impl Engine {
 
     fn export_handout_now(&self, req: &CompileRequest, dest: &Path, with_notes: bool) -> Result<u64> {
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
-        let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errs| {
+        let doc = build(world, req).output.map_err(|errs| {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
         })?;
@@ -456,7 +470,7 @@ impl Engine {
         let _turn = _turn.lock().unwrap_or_else(|e| e.into_inner());
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
-            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errs| {
+            let doc = build(world, req).output.map_err(|errs| {
                 let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
                 Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
             })?;
@@ -472,8 +486,7 @@ impl Engine {
 
     fn export_pages_now(&self, req: &CompileRequest, dest: &Path, format: &str, ppi: u32) -> Result<Vec<String>> {
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
-        let Warned { output, .. } = typst::compile::<PagedDocument>(&world);
-        let doc = output.map_err(|errs| {
+        let doc = build(world, req).output.map_err(|errs| {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
         })?;
@@ -779,6 +792,50 @@ fn page_infos(doc: &PagedDocument, world: &ProjectWorld) -> Vec<PageOut> {
             p
         })
         .collect()
+}
+
+/// Fichiers du calque d'annotations (dossier `annotations`, ou racine du projet avant la 0.6.1).
+const LAYER_CODE: [&str; 2] = [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE];
+const LAYER_FILES: [&str; 4] =
+    [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE, crate::slides::ANNOTATIONS_DATA, crate::slides::OLD_ANNOTATIONS_DATA];
+/// Début de l'avertissement montré quand le calque est laissé de côté (traduit par `typst-errors.ts`).
+pub const LAYER_IGNORED: &str = "annotations ignored: ";
+
+/// Document compilé. `ignored` : avertissement si le calque d'annotations, abîmé, a été laissé de côté.
+pub(crate) struct Built {
+    pub world: ProjectWorld,
+    pub output: typst::diag::SourceResult<PagedDocument>,
+    pub warnings: typst::ecow::EcoVec<SourceDiagnostic>,
+    pub ignored: Vec<Diag>,
+    /// Fichiers lus avant de laisser le calque de côté.
+    pub files: Vec<String>,
+}
+
+/// Compile. Un calque d'annotations abîmé (fichier manquant, illisible, code faux) n'empêche jamais le document de
+/// se compiler : il est remplacé en mémoire par un calque vide, et son erreur devient un avertissement.
+/// Deuxième compilation dans ce cas seulement.
+pub(crate) fn build(world: ProjectWorld, req: &CompileRequest) -> Built {
+    let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+    let culprit = output.as_ref().err().and_then(|errors| {
+        errors.iter().map(|d| convert(&world, d)).find(|d| {
+            d.file.as_deref().is_some_and(|f| LAYER_FILES.contains(&f)) || (d.message.contains("not found") && d.message.contains("annotations.typ"))
+        })
+    });
+    let plain = |world, output, warnings| Built { world, output, warnings, ignored: vec![], files: vec![] };
+    let Some(mut d) = culprit else { return plain(world, output, warnings) };
+    let mut overlay = world.overlay().clone();
+    for f in LAYER_CODE {
+        overlay.insert(f.to_string(), "#let annotations = none\n".to_string());
+    }
+    let Ok(bare) = ProjectWorld::new(Path::new(&req.root), &req.main, overlay) else { return plain(world, output, warnings) };
+    let again = typst::compile::<PagedDocument>(&bare);
+    // Calque réécrit à la main, qui fournit autre chose que `annotations` : on ne sait pas le remplacer.
+    if again.output.as_ref().is_err_and(|e| e.iter().any(|d| d.message.starts_with("unresolved import"))) {
+        return plain(world, output, warnings);
+    }
+    d.severity = "warning";
+    d.message = format!("{LAYER_IGNORED}{}", d.message);
+    Built { files: world.read_files(), world: bare, output: again.output, warnings: again.warnings, ignored: vec![d] }
 }
 
 fn convert(world: &ProjectWorld, d: &SourceDiagnostic) -> Diag {

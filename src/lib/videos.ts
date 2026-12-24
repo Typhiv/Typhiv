@@ -64,7 +64,7 @@ export function embedUrl(e: Embed, v: Pick<VideoMark, "start" | "end" | "looped"
 export const EMBED_ORIGIN: Record<Site, string> = { youtube: "https://www.youtube-nocookie.com", vimeo: "https://player.vimeo.com" };
 
 /** Ce que le lecteur du site annonce, dans un même format (`error` : lecture refusée). */
-export interface SiteNews { t?: number; d?: number; paused?: boolean; muted?: boolean; error?: string }
+export interface SiteNews { t?: number; d?: number; paused?: boolean; muted?: boolean; volume?: number; rate?: number; error?: string }
 export function siteNews(site: Site, data: unknown): SiteNews | null {
   let m: Record<string, unknown>;
   try { m = typeof data === "string" ? JSON.parse(data) : (data as Record<string, unknown>); } catch { return null; }
@@ -81,13 +81,17 @@ export function siteNews(site: Site, data: unknown): SiteNews | null {
     const st = num(info["playerState"]);
     if (st === 1) out.paused = false; else if (st === 0 || st === 2) out.paused = true;
     if (typeof info["muted"] === "boolean") out.muted = info["muted"];
+    const vol = num(info["volume"]);
+    if (vol !== undefined) out.volume = vol / 100;
+    out.rate = num(info["playbackRate"]);
   } else {
     const ev = m["event"], d = (m["data"] ?? {}) as Record<string, unknown>;
     if (ev === "error") return { error: String(d["name"] ?? "?") };
     if (ev === "timeupdate") { out.t = num(d["seconds"]); out.d = num(d["duration"]); }
     else if (ev === "play" || ev === "playing") out.paused = false;
     else if (ev === "pause" || ev === "ended" || ev === "finish") out.paused = true;
-    else if (ev === "volumechange") out.muted = num(d["volume"]) === 0 || d["muted"] === true;
+    else if (ev === "volumechange") { out.volume = num(d["volume"]); out.muted = out.volume === 0 || d["muted"] === true; }
+    else if (ev === "playbackratechange") out.rate = num(d["playbackRate"]);
     else if (!ev && !m["method"]) return null;
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
@@ -101,9 +105,21 @@ export function siteOrder(site: Site, order: "hello" | "play" | "pause" | "mute"
     return [order === "play" ? f("playVideo") : order === "pause" ? f("pauseVideo") : order === "mute" ? f("mute") : order === "unmute" ? f("unMute") : f("seekTo", start, true)];
   }
   const f = (method: string, value?: unknown) => JSON.stringify(value === undefined ? { method } : { method, value });
-  if (order === "hello") return ["play", "pause", "ended", "timeupdate", "volumechange", "error"].map((e) => f("addEventListener", e));
+  if (order === "hello") return ["play", "pause", "ended", "timeupdate", "volumechange", "playbackratechange", "error"].map((e) => f("addEventListener", e));
   return [order === "play" ? f("play") : order === "pause" ? f("pause") : order === "mute" ? f("setMuted", true) : order === "unmute" ? f("setMuted", false) : f("setCurrentTime", start)];
 }
+
+/** Volume (0 à 1), vitesse ou instant (secondes) demandés au lecteur du site. Vimeo n'accepte la vitesse que si l'auteur l'a permise. */
+export function siteSet(site: Site, what: "volume" | "rate" | "seek", value: number): string {
+  if (site === "youtube") {
+    const [func, args] = what === "volume" ? ["setVolume", [Math.round(value * 100)]] : what === "rate" ? ["setPlaybackRate", [value]] : ["seekTo", [value, true]];
+    return JSON.stringify({ event: "command", func, args });
+  }
+  return JSON.stringify({ method: what === "volume" ? "setVolume" : what === "rate" ? "setPlaybackRate" : "setCurrentTime", value });
+}
+
+/** Image du présentateur : faut-il la recaler sur celle du public ? (`loose` : lecteur d'un site, moins précis) */
+export const adrift = (mine: number, theirs: number, paused: boolean, loose = false) => Math.abs(mine - theirs) > (paused ? 0.05 : loose ? 1.5 : 0.4);
 
 // ───────────────────────── vidéos écrites dans le texte ─────────────────────────
 

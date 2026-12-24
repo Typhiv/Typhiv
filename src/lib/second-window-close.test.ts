@@ -1,7 +1,7 @@
 // La deuxième fenêtre (aperçu seul, présentateur) se ferme avec son projet, et avec Typhiv.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const w = vi.hoisted(() => ({ open: new Map<string, string>(), log: [] as string[], created: [] as (() => void)[], slow: false, stuck: false }));
+const w = vi.hoisted(() => ({ open: new Map<string, string>(), log: [] as string[], created: [] as (() => void)[], gone: [] as (() => void)[], slow: false, stuck: false }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: () => Promise.resolve(null) }));
 vi.mock("@tauri-apps/api/event", () => ({ emit: async () => undefined, listen: async () => () => undefined }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ destroy: async () => { w.log.push("main"); }, close: async () => undefined, onCloseRequested: async () => () => undefined }) }));
@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => {
       const ready = () => { w.open.set(label, o.url); };
       if (w.slow) w.created.push(ready); else ready();
     }
-    once(ev: string, f: () => void) { if (ev === "tauri://created" && w.slow) w.created.push(f); return Promise.resolve(() => undefined); }
+    once(ev: string, f: () => void) { if (ev === "tauri://created" && w.slow) w.created.push(f); if (ev === "tauri://destroyed") w.gone.push(f); return Promise.resolve(() => undefined); }
     destroy() { if (w.stuck) return new Promise(() => undefined); w.open.delete(this.label); w.log.push(this.label); return Promise.resolve(); }
     static async getByLabel(label: string) { return w.open.has(label) ? { destroy: () => WebviewWindow.prototype.destroy.call({ label }) } : null; }
   }
@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => {
 });
 
 import { closePane } from "../actions";
-import { openSecondWindow, watchSecondWindows } from "../actions/windows";
+import { announcePresent, openSecondWindow, usePresenter, watchSecondWindows } from "../actions/windows";
 import { emptyProject, useStore } from "../store";
 import { installFakeApi } from "./fake-api";
 
@@ -62,6 +62,47 @@ describe("fermer la deuxième fenêtre", () => {
     await new Promise((r) => setTimeout(r, 10));
     for (const f of w.created) f();
     await vi.waitFor(() => expect(w.log).toContain("apercu"));
+    expect(w.open.size).toBe(0);
+  });
+
+  it("quitter la présentation ferme l'écran du présentateur, pas l'aperçu seul, et on peut le rouvrir", async () => {
+    const msg = (root: string, on: boolean) => ({ root, i: 0, n: 3, on });
+    announcePresent(msg(A, true));
+    await openSecondWindow("preview", A);
+    await openSecondWindow("presenter", A);
+    expect(usePresenter.getState().root).toBe(A); // le public ne voit plus les boutons
+    announcePresent({ ...msg(A, true), i: 1 });
+    announcePresent(msg(B, false)); // un autre projet
+    await new Promise((r) => setTimeout(r, 10));
+    expect([...w.open.keys()]).toEqual(["apercu", "presentateur"]);
+    announcePresent(msg(A, false));
+    await vi.waitFor(() => expect([...w.open.keys()]).toEqual(["apercu"]));
+    expect(usePresenter.getState().root).toBeNull();
+    announcePresent(msg(A, true));
+    await openSecondWindow("presenter", A);
+    expect(w.open.has("presentateur")).toBe(true);
+  });
+
+  it("écran du présentateur fermé à la main : les boutons reviennent dans la présentation", async () => {
+    w.gone.length = 0;
+    announcePresent({ root: A, i: 0, n: 3, on: true });
+    await openSecondWindow("presenter", A);
+    for (const f of w.gone) f(); // annonce en retard d'une fenêtre d'avant : celle-ci est toujours là
+    await new Promise((r) => setTimeout(r, 350));
+    expect(usePresenter.getState().root).toBe(A);
+    w.open.delete("presentateur");
+    for (const f of w.gone) f();
+    await vi.waitFor(() => expect(usePresenter.getState().root).toBeNull());
+  });
+
+  it("présentation quittée pendant que l'écran du présentateur s'ouvre : il se ferme dès qu'il existe", async () => {
+    w.slow = true;
+    announcePresent({ root: A, i: 0, n: 3, on: true });
+    await openSecondWindow("presenter", A);
+    announcePresent({ root: A, i: 0, n: 3, on: false });
+    await new Promise((r) => setTimeout(r, 10));
+    for (const f of w.created) f();
+    await vi.waitFor(() => expect(w.log).toContain("presentateur"));
     expect(w.open.size).toBe(0);
   });
 

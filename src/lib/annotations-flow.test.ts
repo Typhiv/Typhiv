@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: [string, Record<string, unknown>][] = [];
 const disk: Record<string, string> = {};
+const J = "annotations/annotations.json";
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => false,
   invoke: (cmd: string, args: Record<string, unknown> = {}) => {
     calls.push([cmd, args]);
-    if (cmd === "annotations_read") return Promise.resolve(disk["annotations.json"] ?? null);
-    if (cmd === "annotations_write") { disk["annotations.json"] = String(args.json); return Promise.resolve(null); }
+    if (cmd === "annotations_read") return Promise.resolve(disk[J] ?? disk["annotations.json"] ?? null);
+    if (cmd === "annotations_write") { disk["annotations.json" in disk ? "annotations.json" : J] = String(args.json); return Promise.resolve(null); }
     if (cmd === "read_text") return Promise.resolve(disk[String(args.rel ?? args.path)] ?? "");
     if (cmd === "write_text") { disk[String(args.rel)] = String(args.content); return Promise.resolve(null); }
     if (cmd === "slides_helper") return Promise.resolve(!("diapo.typ" in disk));
@@ -72,23 +73,23 @@ describe("annotations pendant la présentation", () => {
     const done = askKeepAnnotations(R);
     (await choice()).resolve("keep");
     expect(await done).toBe(true);
-    expect(onPage(parseLayer(disk["annotations.json"]), 2)).toHaveLength(1);
-    expect(disk["main.typ"]).toContain('#set page(paper: "presentation-16-9")\n#import "annotations.typ": annotations\n#set page(foreground: annotations)');
+    expect(onPage(parseLayer(disk[J]), 2)).toHaveLength(1);
+    expect(disk["main.typ"]).toContain('#set page(paper: "presentation-16-9")\n#import "annotations/annotations.typ": annotations\n#set page(foreground: annotations)');
     expect(disk["main.typ"]).toContain("= Bonjour");
     expect(hasUnkept(R)).toBe(false);
     // Une deuxième fois : les lignes ne sont pas recopiées.
     addAnn(R, 2, arrow("b"));
     await keepAnnotations(R);
     expect(disk["main.typ"]!.match(/annotations\.typ/g)).toHaveLength(1);
-    expect(onPage(parseLayer(disk["annotations.json"]), 2)).toHaveLength(2);
+    expect(onPage(parseLayer(disk[J]), 2)).toHaveLength(2);
   });
 
   it("présentation suivante : le calque gardé est chargé pour être retouché, et caché de l'aperçu pendant ce temps", async () => {
-    disk["annotations.json"] = JSON.stringify({ version: 1, pages: { "1": [{ type: "cadre", x: 1, y: 2, l: 30, h: 20, couleur: "#16a34a", epaisseur: 2 }] } });
+    disk[J] = JSON.stringify({ version: 1, pages: { "1": [{ type: "cadre", x: 1, y: 2, l: 30, h: 20, couleur: "#16a34a", epaisseur: 2 }] } });
     addAnn(R, 1, arrow("nouvelle"));
     await startAnnotating(R);
     expect(onPage(layerOf(R), 1).map((a) => a.type)).toEqual(["cadre", "fleche"]);
-    expect(parseLayer(previewOverlay.get(R)?.["annotations.json"]).pages).toEqual({});
+    expect(parseLayer(previewOverlay.get(R)?.[J]).pages).toEqual({});
     stopAnnotating(R);
     expect(previewOverlay.has(R)).toBe(false);
     // Oublier les changements : on revient au calque gardé, pas à rien.
@@ -107,16 +108,16 @@ describe("annotations pendant la présentation", () => {
 describe("bouton « Calque » de l'aperçu", () => {
   it("cacher : l'aperçu reçoit un calque vide (rien n'est écrit) ; montrer : le vrai calque revient", async () => {
     const { setLayerHidden } = await import("../actions");
-    disk["annotations.json"] = JSON.stringify({ version: 1, pages: { "1": [arrow("x")] } });
+    disk[J] = JSON.stringify({ version: 1, pages: { "1": [arrow("x")] } });
     setLayerHidden(R, true);
-    expect(parseLayer(previewOverlay.get(R)?.["annotations.json"]).pages).toEqual({});
+    expect(parseLayer(previewOverlay.get(R)?.[J]).pages).toEqual({});
     expect(calls.some(([c]) => c === "annotations_write" || c === "write_text")).toBe(false);
     setLayerHidden(R, false);
     expect(previewOverlay.has(R)).toBe(false);
   });
   it("caché, puis présentation : à la fin de la présentation, le calque reste caché ; montré, il revient", async () => {
     const { setLayerHidden } = await import("../actions");
-    disk["annotations.json"] = JSON.stringify({ version: 1, pages: { "1": [arrow("x")] } });
+    disk[J] = JSON.stringify({ version: 1, pages: { "1": [arrow("x")] } });
     setLayerHidden(R, true);
     await startAnnotating(R);
     expect(previewOverlay.has(R)).toBe(true);
@@ -127,7 +128,7 @@ describe("bouton « Calque » de l'aperçu", () => {
   });
   it("montré pendant la présentation : le calque reste caché de l'aperçu tant qu'on présente (il est retouché par-dessus)", async () => {
     const { setLayerHidden } = await import("../actions");
-    disk["annotations.json"] = JSON.stringify({ version: 1, pages: { "1": [arrow("x")] } });
+    disk[J] = JSON.stringify({ version: 1, pages: { "1": [arrow("x")] } });
     await startAnnotating(R);
     setLayerHidden(R, false);
     expect(previewOverlay.has(R)).toBe(true);
@@ -152,6 +153,6 @@ describe("ouvrir un autre projet à la place de celui-ci", () => {
     const going = openProjectAt("C:\\Cours\\Autre");
     (await choice()).resolve("keep");
     await going.catch(() => {});
-    expect(count(parseLayer(disk["annotations.json"]))).toBe(1);
+    expect(count(parseLayer(disk[J]))).toBe(1);
   });
 });

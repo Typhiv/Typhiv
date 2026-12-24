@@ -699,6 +699,11 @@ impl GitHub {
         Ok(Some((branch, list.into_iter().map(|(path, _, sha)| (path, sha)).collect())))
     }
 
+    /// Empreinte du dossier `dir` (à la racine) dans une version précise ; `None` : il n'y est pas.
+    pub(crate) async fn dir_version(&self, owner: &str, repo: &str, at: &str, dir: &str) -> Result<Option<String>> {
+        Ok(self.tree(owner, repo, at, false).await?.into_iter().find(|(path, _, _)| path == dir).map(|(_, _, sha)| sha))
+    }
+
     /// Branche principale et liste de tous les fichiers d'un dépôt. `None` : le dépôt n'existe pas (ou pas d'accès).
     pub async fn repo_files(&self, owner: &str, repo: &str) -> Result<Option<(String, Vec<String>)>> {
         let Some(branch) = self.main_branch(owner, repo).await? else { return Ok(None) };
@@ -723,12 +728,21 @@ impl GitHub {
     /// branche `branch`. Si quelqu'un a envoyé une version entre-temps, on repart de la sienne (3 essais) : rien n'est
     /// écrasé. Renvoie l'identifiant de la nouvelle version. En cas d'échec, rien n'a changé dans le dépôt.
     pub async fn commit_files(&self, owner: &str, repo: &str, branch: &str, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Result<String> {
+        Ok(self.commit_files_on(owner, repo, branch, changes, message).await?.0)
+    }
+
+    /// Comme `commit_files` ; renvoie aussi la version sur laquelle les changements ont été posés.
+    pub async fn commit_files_on(&self, owner: &str, repo: &str, branch: &str, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Result<(String, String)> {
         use base64::Engine;
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
         safe_name(branch, "Branche")?;
         let sha_of = |v: &serde_json::Value| v.as_str().map(String::from).ok_or_else(|| Error::GitHub("Réponse GitHub inattendue.".into()));
         let mut entries = vec![];
+        // Images et polices : envoyées plusieurs à la fois (une par une, un modèle avec ses polices prenait très longtemps).
+        const AT_ONCE: usize = 5;
+        let mut sending: tokio::task::JoinSet<(usize, Result<serde_json::Value>)> = tokio::task::JoinSet::new();
+        let mut sent: Vec<(usize, serde_json::Value)> = vec![];
         for (path, content) in changes {
             let mut e = serde_json::json!({ "path": path, "mode": "100644", "type": "blob" });
             match content {
@@ -737,11 +751,28 @@ impl GitHub {
                 Some(b) if b.len() <= 500_000 && std::str::from_utf8(b).is_ok() => e["content"] = serde_json::json!(String::from_utf8_lossy(b)),
                 Some(b) => {
                     let blob = serde_json::json!({ "content": base64::engine::general_purpose::STANDARD.encode(b), "encoding": "base64" });
-                    let r = self.req(reqwest::Method::POST, &format!("/repos/{owner}/{repo}/git/blobs")).json(&blob).send().await?;
-                    e["sha"] = serde_json::json!(sha_of(&check(r).await?.json::<serde_json::Value>().await?["sha"])?);
+                    let request = self.req(reqwest::Method::POST, &format!("/repos/{owner}/{repo}/git/blobs")).json(&blob);
+                    if sending.len() >= AT_ONCE {
+                        if let Some(done) = sending.join_next().await {
+                            let (k, r) = done.map_err(|e| Error::msg(e.to_string()))?;
+                            sent.push((k, r?));
+                        }
+                    }
+                    let at = entries.len();
+                    sending.spawn(async move {
+                        let answer = async { Ok(check(request.send().await?).await?.json::<serde_json::Value>().await?) };
+                        (at, answer.await)
+                    });
                 }
             }
             entries.push(e);
+        }
+        while let Some(done) = sending.join_next().await {
+            let (k, r) = done.map_err(|e| Error::msg(e.to_string()))?;
+            sent.push((k, r?));
+        }
+        for (k, answer) in sent {
+            entries[k]["sha"] = serde_json::json!(sha_of(&answer["sha"])?);
         }
         for _ in 0..3 {
             let r = self.req(reqwest::Method::GET, &format!("/repos/{owner}/{repo}/git/ref/heads/{branch}")).send().await?;
@@ -761,7 +792,7 @@ impl GitHub {
                 continue;
             }
             check(r).await?;
-            return Ok(commit);
+            return Ok((commit, parent));
         }
         Err(Error::GitHub("L'équipe envoie beaucoup de changements en ce moment : réessayez dans un instant.".into()))
     }

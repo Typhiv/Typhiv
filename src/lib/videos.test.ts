@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VideoMark, VideoStatus, WebExport } from "../api";
 import { dropPlayer, playerOp, setPlayer, usePlayers } from "./players";
 import { slidesOf } from "./slides";
-import { allSources, embedUrl, linkSeconds, needsAttention, parseEmbed, placedVideos, projectSource, readyText, resumeAt, siteNews, siteOrder, stateOf, stateText, videoCalls, videoCode, videoImport } from "./videos";
+import { allSources, embedUrl, linkSeconds, needsAttention, parseEmbed, placedVideos, projectSource, readyText, resumeAt, siteNews, siteOrder, siteSet, adrift, stateOf, stateText, videoCalls, videoCode, videoImport } from "./videos";
 import { webPlanText } from "./web-plan";
 
 const ID = "dQw4w9WgXcQ";
 const mark = (source: string, o: Partial<VideoMark> = {}): VideoMark => ({ source, x: 0, y: 0, width: 160, height: 90, autoplay: false, looped: false, muted: false, start: 0, end: null, ...o });
 const status = (o: Partial<VideoStatus>): VideoStatus => ({ source: "a.mp4", state: "ready", path: "C:/p/a.mp4", name: "a.mp4", size: 1000, inside: true, online: false, share: false, choices: [], message: null, ...o });
+
+const REST = { volume: 1, rate: 1, source: "a.mp4", start: 0, box: { x: 0, y: 0, width: 100, height: 50 }, started: false };
 
 describe("liens internet", () => {
   it("YouTube sous toutes ses formes, avec l'instant de départ", () => {
@@ -82,9 +84,17 @@ describe("pendant la présentation", () => {
   it("relancer : reprend où on en est, repart du début du passage une fois finie", () => {
     expect([resumeAt(5, 60, 0, null), resumeAt(60, 60, 0, null), resumeAt(0, 60, 10, 20), resumeAt(20, 60, 10, 20), resumeAt(12, 60, 10, 20)]).toEqual([5, 0, 10, 10, 12]);
   });
+  it("volume, vitesse, avancement : ordres et nouvelles des sites ; image du présentateur recalée seulement si elle s'écarte", () => {
+    expect(JSON.parse(siteSet("youtube", "volume", 0.35))).toEqual({ event: "command", func: "setVolume", args: [35] });
+    expect(JSON.parse(siteSet("youtube", "seek", 12))).toEqual({ event: "command", func: "seekTo", args: [12, true] });
+    expect(JSON.parse(siteSet("vimeo", "rate", 1.5))).toEqual({ method: "setPlaybackRate", value: 1.5 });
+    expect(siteNews("youtube", JSON.stringify({ event: "infoDelivery", info: { volume: 40, playbackRate: 2 } }))).toEqual({ volume: 0.4, rate: 2 });
+    expect(siteNews("vimeo", { event: "volumechange", data: { volume: 0.5 } })).toEqual({ volume: 0.5, muted: false });
+    expect([adrift(10, 10.3, false), adrift(10, 10.6, false), adrift(10, 10.3, true), adrift(10, 11, false, true), adrift(10, 12, false, true)]).toEqual([false, true, true, false, true]);
+  });
   it("K et M : la vidéo qui joue, sinon la première ; une vidéo pas prête n'est pas commandée", () => {
     const got: string[] = [];
-    const add = (key: string, paused: boolean, ready = true) => setPlayer({ key, name: key, ready, paused, muted: false, t: 0, d: 10 }, (op) => got.push(`${key}:${op}`));
+    const add = (key: string, paused: boolean, ready = true) => setPlayer({ key, name: key, ready, paused, muted: false, t: 0, d: 10, ...REST }, (op) => got.push(`${key}:${op}`));
     expect(playerOp("toggle")).toBe(false);
     add("z", true, false); add("a", true); add("b", true);
     playerOp("toggle"); add("b", false); playerOp("mute"); playerOp("restart", "a");
@@ -128,12 +138,13 @@ describe("affichage du lecteur", { timeout: 30_000 }, () => {
     vi.doMock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: () => Promise.resolve(null), convertFileSrc: (x: string) => x }));
     vi.doMock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}), emit: () => Promise.resolve() }));
     (globalThis as { window?: unknown }).window ??= new EventTarget();
+    (globalThis as { location?: unknown }).location ??= { origin: "http://tauri.localhost" };
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { VideoLayer } = await import("../components/VideoLayer");
-    const { VideoBar } = await import("../components/SecondWindow");
+    const { VideoBar, VideoMirror } = await import("../components/PresenterVideo");
     const y = `https://youtu.be/${ID}`;
-    const show = (s: VideoStatus, sites = {}) => renderToStaticMarkup(createElement(VideoLayer, { root: "C:/p", placed: [{ key: "k", mark: mark(s.source, { x: 10, y: 20 }) }], k: 2, area: { w: 800, h: 450 }, page: { w: 800, h: 450 }, status: { [s.source]: s }, sites, reload: async () => {}, hidden: false }));
+    const show = (s: VideoStatus, sites = {}, bare = false) => renderToStaticMarkup(createElement(VideoLayer, { root: "C:/p", placed: [{ key: "k", mark: mark(s.source, { x: 10, y: 20 }) }], k: 2, area: { w: 800, h: 450 }, page: { w: 800, h: 450 }, status: { [s.source]: s }, sites, reload: async () => {}, hidden: false, bare }));
     const site = show(status({ source: y, state: "web" }), { youtube: true });
     expect(site).toContain('data-testid="video-start"');
     expect(site).not.toContain("<iframe");
@@ -143,7 +154,18 @@ describe("affichage du lecteur", { timeout: 30_000 }, () => {
     expect(file).not.toMatch(/autoplay/i);
     expect(show(status({ state: "missing" }))).toContain("Retrouver la vidéo…");
     expect(show(status({ state: "online", online: true }))).toContain("Rendre disponible hors connexion");
-    const bar = renderToStaticMarkup(createElement(VideoBar, { v: { key: "k", name: "a.mp4", ready: true, paused: false, muted: true, t: 65, d: 125 }, run: () => {} }));
-    for (const x of ["⏸ Arrêter la vidéo", "🔇 Remettre le son", "1:05 / 2:05", "reste 1:00"]) expect(bar).toContain(x);
+    const bar = renderToStaticMarkup(createElement(VideoBar, { v: { key: "k", name: "a.mp4", ready: true, paused: false, muted: true, t: 65, d: 125, ...REST, started: true }, run: () => {} }));
+    for (const x of ["⏸ Arrêter la vidéo", "🔇 Remettre le son", "1:05 / 2:05", "reste 1:00", 'data-testid="presenter-video-volume"', 'data-testid="presenter-video-seek"', "× 1.5"]) expect(bar).toContain(x);
+    // Écran du présentateur ouvert : le public ne voit plus de bouton sur la vidéo.
+    expect(file).toContain('data-testid="video-big"');
+    expect(show(status({}), {}, true)).not.toContain('data-testid="video-big"');
+    // La même image chez le présentateur, à sa place, toujours muette.
+    const v = { key: "k", name: "a.mp4", ready: true, paused: false, muted: false, t: 3, d: 60, ...REST, box: { x: 100, y: 50, width: 200, height: 100 }, started: true };
+    const mirror = renderToStaticMarkup(createElement(VideoMirror, { root: "C:/p", v, page: { width: 800, height: 400 } }));
+    expect(mirror).toContain("left:12.5%;top:12.5%;width:25%;height:25%");
+    expect(mirror).toMatch(/<video[^>]* muted/);
+    const yt = renderToStaticMarkup(createElement(VideoMirror, { root: "C:/p", v: { ...v, source: y }, page: { width: 800, height: 400 } }));
+    expect(yt).toMatch(/<iframe[^>]*mute=1/);
+    expect(yt).toContain("start=3");
   });
 });

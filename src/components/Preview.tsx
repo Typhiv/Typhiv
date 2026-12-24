@@ -1,8 +1,9 @@
 import { t } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { isLayerFile } from "../lib/annotations";
 import { directClick } from "../lib/click-pref";
-import { ensurePage, followJump, setLayerHidden, setNear, useLayerHidden } from "../actions";
+import { ensurePage, followJump, openFile, setLayerHidden, setNear, useLayerHidden } from "../actions";
 import { previews } from "../lib/bridge";
 import { useStore, type Project } from "../store";
 import { Loupe, useLoupe } from "./Loupe";
@@ -119,7 +120,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const { pages, diagnostics, ok, done, busy } = project.compile;
   const calm = useCalmBusy(busy);
   // Bouton « Calque » : seulement si le projet a un calque d’annotations gardé.
-  const hasLayer = project.tree.some((e) => e.path === "annotations.typ");
+  const hasLayer = project.tree.some((e) => isLayerFile(e.path));
   const layerHidden = useLayerHidden((s) => !!s[project.root]);
 
   useLayoutEffect(() => {
@@ -174,6 +175,8 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   }, [hits, root]);
 
   const errors = diagnostics.filter((d) => d.severity === "error");
+  // Calque d'annotations abîmé : le moteur l'a laissé de côté (LAYER_IGNORED, engine.rs) ; prévenir sans bloquer.
+  const layerBroken = diagnostics.find((d) => d.severity === "warning" && d.message.startsWith("annotations ignored: "));
 
   const onClick = async (e: React.MouseEvent<HTMLImageElement>, index: number, pw: number, ph: number) => {
     if (loupe.swallow()) return;
@@ -201,6 +204,12 @@ export function Preview({ root, project }: { root: string; project: Project }) {
           </span>
         </span>
       </div>
+      {ok && layerBroken && (
+        <button className="mx-3 mt-2 shrink-0 rounded border border-warn/50 bg-warn/10 px-3 py-1.5 text-left text-[12px] text-warn" data-testid="layer-ignored"
+          title="Ouvrir le fichier en cause" onClick={() => { if (layerBroken.file) void openFile(root, layerBroken.file); }}>
+          ⚠ Vos annotations ont un problème : le document est montré et exporté sans elles.
+        </button>
+      )}
       {!ok && pages.length > 0 && (
         <div className="bg-bad/15 px-3 py-1.5 text-[11px] text-bad">Compilation échouée : dernier rendu valide affiché. Voir les erreurs soulignées dans le code.</div>
       )}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, toggleTemplateFlag, updateTemplate, exportDoc, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
+  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, shareTemplateEdit, dropTemplateEdit, templateNotShared, toggleTemplateFlag, updateTemplate, exportDoc, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
   setCompileMode, setPref, setView,
 } from "../actions";
 import { currentLang, t } from "../i18n";
@@ -27,8 +27,19 @@ export function Pane({ index, root }: { index: number; root: string }) {
   const shownPages = useStore((s) => s.projects[root]?.compile.pages);
   const slides = looksLikeSlides(shownPages ?? []);
   const [dirMenu, setDirMenu] = useState(false);
+  const signedIn = useStore((s) => !!s.user);
   const tplName = useStore((s) => s.templateOf[root]);
   const templateEdit = useStore((s) => s.templateEdit[root]);
+  const teams = useStore((s) => s.teams), teamTemplates = useStore((s) => s.teamTemplates);
+  const [notShared, setNotShared] = useState(false);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    setNotShared(false);
+    if (!tplName) return;
+    let alive = true;
+    void templateNotShared(root, tplName).then((x) => { if (alive) setNotShared(x); });
+    return () => { alive = false; };
+  }, [root, tplName, teams, teamTemplates]);
   const claims = useStore((s) => s.claims[root]);
   const readOnly = useStore((s) => s.readOnly[root]);
   const bannerHiddenFor = useStore((s) => s.settings.prefs["templateBannerHidden"]);
@@ -144,6 +155,9 @@ export function Pane({ index, root }: { index: number; root: string }) {
                 {readOnly
                   ? <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void copyToEdit(root); }}>Faire ma copie modifiable…</button>
                   : <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void duplicateProject(root); }}>Dupliquer ce projet…</button>}
+                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="À écrire, en cours, à relire, fini : avec un responsable par chapitre" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "progress", root } }); }}>Avancement des chapitres…</button>
+                {!readOnly && signedIn && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "ask-review", root, file: null } }); }}>Demander une relecture…</button>}
+                {!readOnly && signedIn && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Logo, bibliographie, couleurs… gardés à un seul endroit pour toute l'équipe" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "commons", root } }); }}>Fichiers communs de l'équipe…</button>}
                 {tplName && !readOnly && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void updateTemplate(root); }}>Mettre à jour le modèle</button>}
                 {tplName && bannerHidden && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); setBanner(false); }}>Afficher le bandeau du modèle</button>}
                 {!readOnly && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void toggleTemplateFlag(root); }}>{tplName ? "Ce projet n'est plus un modèle" : "Ce projet est un modèle…"}</button>}
@@ -161,13 +175,27 @@ export function Pane({ index, root }: { index: number; root: string }) {
           <Btn className="ml-auto" title="Crée une copie à vous, sans lien avec le projet d'origine, que vous pouvez modifier" onClick={() => void copyToEdit(root)}>Faire ma copie modifiable…</Btn>
         </div>
       )}
-      {templateEdit && (
+      {templateEdit?.team && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-warn/15 px-3 py-1.5 text-[12px]" role="status" data-testid="team-template-edit">
+          <span>✏️ Vous modifiez le modèle d'équipe « <b data-no-i18n>{templateEdit.name}</b> ». L'équipe garde l'ancien tant que vous n'avez pas cliqué sur « Enregistrer pour l'équipe ».</span>
+          <Btn kind="primary" disabled={sending} onClick={() => { setSending(true); void shareTemplateEdit(root).finally(() => setSending(false)); }}>{sending ? "Envoi…" : "Enregistrer pour l'équipe"}</Btn>
+          <Btn kind="ghost" disabled={sending} onClick={() => void dropTemplateEdit(root)}>Abandonner</Btn>
+        </div>
+      )}
+      {templateEdit && !templateEdit.team && (
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-warn/15 px-3 py-1.5 text-[12px]" role="status">
           <span>✏️ Vous modifiez le modèle « <b data-no-i18n>{templateEdit.name}</b> ». Ce que vous enregistrez ici change le modèle (les projets déjà créés avec lui ne bougent pas).</span>
           <Btn kind="primary" title="Enregistre les fichiers puis referme le modèle" onClick={() => void finishTemplateEdit(root)}>Enregistrer</Btn>
         </div>
       )}
-      {tplName && !bannerHidden && !readOnly && (
+      {tplName && notShared && !readOnly && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-warn/15 px-3 py-1.5 text-[12px]" role="status" data-testid="template-not-shared">
+          <span>📐 Ce dossier est marqué comme modèle « <b data-no-i18n>{tplName}</b> », mais il n'est pas dans les modèles de l'équipe : vos collègues ne le voient pas.</span>
+          <Btn kind="primary" onClick={() => useStore.setState({ modal: { type: "save-template", root, mark: true } })}>Partager avec l'équipe</Btn>
+          <Btn kind="ghost" onClick={() => void toggleTemplateFlag(root)}>Ne plus le marquer</Btn>
+        </div>
+      )}
+      {tplName && !notShared && !bannerHidden && !readOnly && (
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-acc/10 px-3 py-1.5 text-[12px]">
           <span>📐 Ce dossier est le modèle « <b data-no-i18n>{tplName}</b> ».</span>
           <Btn title="Remplace le modèle enregistré par l'état actuel de ce dossier" onClick={() => void updateTemplate(root)}>Mettre à jour le modèle</Btn>

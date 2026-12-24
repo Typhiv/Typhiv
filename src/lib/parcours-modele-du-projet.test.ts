@@ -2,7 +2,7 @@
 // l'envoi vers GitHub est testé dans crates/typhive-core/tests/team_templates.rs.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type SubTeam, type Team, type TemplateInfo } from "../api";
-import { makeTemplate, templateSpaces, toggleTemplateFlag, updateTemplate } from "../actions";
+import { makeTemplate, templateNotShared, templateSpaces, toggleTemplateFlag, updateTemplate } from "../actions";
 import { useStore } from "../store";
 import { answerModal, installFakeApi, sleep } from "./fake-api";
 
@@ -74,6 +74,17 @@ describe("« Ce projet est un modèle » dans une équipe", () => {
     await updateTemplate(ROOT);
     expect(saved()).toHaveLength(1);
     expect(useStore.getState().modal).toMatchObject({ type: "save-template", mark: true });
+  });
+  it("marqué mais absent des modèles de l'équipe : signalé ; présent, hors ligne ou personnel : rien", async () => {
+    setup(false, "Rapport");
+    expect(await templateNotShared(ROOT, "Rapport")).toBe(true);
+    expect(await templateNotShared("C:/Projets/perso", "Rapport")).toBe(false);
+    vi.mocked(api.teamTemplates).mockImplementation(async (_o, s) => (s === "autre" ? [tpl("rapport ")] : []));
+    expect(await templateNotShared(ROOT, "Rapport")).toBe(false);
+    vi.mocked(api.teamTemplates).mockRejectedValue("panne");
+    expect(await templateNotShared(ROOT, "Rapport")).toBe(false);
+    useStore.setState({ online: false });
+    expect(await templateNotShared(ROOT, "Rapport")).toBe(false);
   });
   it("projet personnel : comme avant, dans « Mes modèles »", async () => {
     useStore.setState({ teams: { teams: [], fetched_at: null, error: null }, templateOf: { [ROOT]: "Rapport" } });

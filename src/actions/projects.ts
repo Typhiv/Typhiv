@@ -23,6 +23,7 @@ import { chooseAccount, switchAccount } from "./github";
 import { loadClaims } from "./claims";
 import { checkMentions } from "./mentions";
 import { loadSuggestions } from "./suggestions";
+import { checkCommons, loadProgress } from "./team-work";
 import { checkAccess, restoreAccess } from "./access";
 import { isReadOnly } from "../lib/readonly";
 import { loadProjectSnippets } from "./snippets";
@@ -86,8 +87,9 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   void loadClaims(root);
   void checkMentions(root); // commentaires « // @vous : … » arrivés depuis la dernière fois
   void loadSuggestions(root);
+  void loadProgress(root);
   void loadTemplateFlag(root);
-  void chooseAccount(root).then(() => checkAccess(root)); // d'abord le bon compte, ensuite ses droits
+  void chooseAccount(root).then(() => checkAccess(root)).then(() => checkCommons(root)); // d'abord le bon compte, ensuite ses droits
   api.getSettings().then((settings) => useStore.setState({ settings })).catch(() => {});
 }
 
@@ -157,7 +159,7 @@ export function closePane(index: number) {
   if (root && editing && !s.panes.some((p, i) => i !== index && p === root)) {
     // Le modèle a été modifié sur place : son aperçu enregistré n'est plus à jour.
     useStore.setState((st) => { const t = { ...st.templateEdit }; delete t[root]; return { templateEdit: t }; });
-    void api.templateTouch(editing.id).catch(() => {});
+    if (!editing.team) void api.templateTouch(editing.id).catch(() => {});
   }
   const panes = s.panes.filter((_, i) => i !== index);
   useStore.setState({ panes, focus: Math.max(0, Math.min(s.focus, panes.length - 1)) });

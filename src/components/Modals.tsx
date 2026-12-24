@@ -41,6 +41,7 @@ import { DiscussionModal } from "./Discussion";
 import { SubteamModal } from "./TeamAdmin";
 import { TeamTemplateModal } from "./TeamTemplates";
 import { canEnter } from "../lib/team-tree";
+import { AskReviewModal, CommonsModal, ProgressModal } from "./TeamWork";
 import { splitTeamTemplates } from "../lib/team-templates";
 import { subLabel } from "../lib/discussions";
 
@@ -79,6 +80,9 @@ export function Modals() {
     case "paste-image": return <PasteImageModal m={modal} onClose={close} />;
     case "clean-comments": return <CleanCommentsModal root={modal.root} onClose={close} />;
     case "suggest": return <SuggestModal {...modal} />;
+    case "progress": return <ProgressModal root={modal.root} file={modal.file} />;
+    case "ask-review": return <AskReviewModal key={modal.file ?? ""} root={modal.root} file={modal.file} />;
+    case "commons": return <CommonsModal root={modal.root} />;
     case "team-template": return <TeamTemplateModal org={modal.org} sub={modal.sub} tpl={modal.tpl} />;
     case "subteam": return <SubteamModal org={modal.org} sub={modal.sub} parent={modal.parent} />;
     case "help": return <HelpModal onClose={close} />;

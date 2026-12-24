@@ -146,13 +146,13 @@ fn le_calque_marche_avec_des_annotations_vides_et_avec_le_modele_de_diapositives
 fn ecrire_les_annotations() {
     let d = tempfile::tempdir().unwrap();
     slides::write_annotations(d.path(), CALQUE).unwrap();
-    assert_eq!(std::fs::read_to_string(d.path().join("annotations.typ")).unwrap(), slides::ANNOTATIONS_TYP);
+    assert_eq!(std::fs::read_to_string(d.path().join(slides::ANNOTATIONS_FILE)).unwrap(), slides::ANNOTATIONS_TYP);
     let back: serde_json::Value = serde_json::from_str(&slides::read_annotations(d.path()).unwrap().unwrap()).unwrap();
     assert_eq!(back["pages"]["1"].as_array().unwrap().len(), 15);
     // annotations.typ modifié à la main : jamais écrasé.
-    std::fs::write(d.path().join("annotations.typ"), "// à moi\n").unwrap();
+    std::fs::write(d.path().join(slides::ANNOTATIONS_FILE), "// à moi\n").unwrap();
     slides::write_annotations(d.path(), "{\"version\":1,\"pages\":{}}").unwrap();
-    assert_eq!(std::fs::read_to_string(d.path().join("annotations.typ")).unwrap(), "// à moi\n");
+    assert_eq!(std::fs::read_to_string(d.path().join(slides::ANNOTATIONS_FILE)).unwrap(), "// à moi\n");
     assert!(slides::write_annotations(d.path(), "pas du json").is_err());
     assert!(slides::write_annotations(d.path(), "{\"version\":1}").is_err());
     assert!(slides::read_annotations(&d.path().join("absent")).unwrap().is_none());
@@ -355,4 +355,105 @@ fn schemas_typ_ajoute_une_fois_et_apercu_sans_rien_ecrire() {
     // L'aperçu suit alors le fichier du projet.
     let (_, _, h2) = e.schema_svg(&root, "#schema-cycle(([Un],))").unwrap();
     assert!(h2 < h, "le schemas.typ du projet sert pour l'aperçu");
+}
+
+fn go(d: &std::path::Path) -> CompileOutput {
+    Engine::new().compile(&CompileRequest { root: d.to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() })
+}
+
+fn drawn(d: &std::path::Path) -> String {
+    let req = CompileRequest { root: d.to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() };
+    Engine::new().pages_svg(&req).unwrap().remove(0).svg
+}
+
+const MAIN: &str = "#import \"annotations/annotations.typ\": annotations\n#set page(width: 400pt, height: 300pt, foreground: annotations)\nTexte\n";
+
+#[test]
+fn ancien_calque_a_la_racine_range_dans_le_dossier() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    std::fs::create_dir_all(p.join("cours")).unwrap();
+    std::fs::write(p.join("main.typ"), MAIN.replace("annotations/annotations.typ", "annotations.typ")).unwrap();
+    std::fs::write(p.join("cours/autre.typ"), "#import \"/annotations.typ\": annotations\nSuite").unwrap();
+    std::fs::write(p.join("annotations.typ"), slides::ANNOTATIONS_TYP).unwrap();
+    std::fs::write(p.join("annotations.json"), CALQUE).unwrap();
+    // Pas encore rangé : lu et compilé là où il est.
+    assert_eq!(slides::read_annotations(p).unwrap().unwrap(), CALQUE);
+    let before = go(p);
+    assert!(before.ok && before.diagnostics.is_empty(), "{:?}", before.diagnostics);
+    let drawing = drawn(p);
+    assert!(slides::tidy_annotations(p).unwrap());
+    assert!(!p.join("annotations.typ").exists() && !p.join("annotations.json").exists());
+    assert_eq!(std::fs::read_to_string(p.join(slides::ANNOTATIONS_FILE)).unwrap(), slides::ANNOTATIONS_TYP);
+    assert_eq!(slides::read_annotations(p).unwrap().unwrap(), CALQUE);
+    assert_eq!(std::fs::read_to_string(p.join("main.typ")).unwrap(), MAIN);
+    assert!(std::fs::read_to_string(p.join("cours/autre.typ")).unwrap().contains("annotations/annotations.typ\""));
+    let after = go(p);
+    assert!(after.ok && after.diagnostics.is_empty(), "{:?}", after.diagnostics);
+    assert_eq!(drawn(p), drawing, "même dessin");
+    assert!(!slides::tidy_annotations(p).unwrap(), "déjà rangé");
+}
+
+#[test]
+fn calque_change_a_la_main_reste_a_sa_place() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("annotations.typ"), "// à moi\n#let annotations = [x]\n").unwrap();
+    std::fs::write(d.path().join("annotations.json"), CALQUE).unwrap();
+    assert!(!slides::tidy_annotations(d.path()).unwrap());
+    slides::write_annotations(d.path(), "{\"version\":1,\"pages\":{}}").unwrap();
+    assert!(d.path().join("annotations.typ").exists() && !d.path().join("annotations").join("annotations.json").exists());
+    assert!(std::fs::read_to_string(d.path().join("annotations.json")).unwrap().contains("pages"));
+}
+
+#[test]
+fn calque_abime_le_document_se_compile_quand_meme() {
+    let bad_code = CALQUE.replace("Texte *simple*", "#fonction-inconnue() Texte");
+    assert_ne!(bad_code, CALQUE);
+    let cases: [(&str, Option<&str>, Option<&str>); 6] = [
+        ("données illisibles", Some(slides::ANNOTATIONS_TYP), Some("<<<<<<< HEAD {")),
+        ("données manquantes", Some(slides::ANNOTATIONS_TYP), None),
+        ("code manquant", None, Some(CALQUE)),
+        ("code faux", Some("#let annotations = (\n"), Some(CALQUE)),
+        ("encadré Typst faux", Some(slides::ANNOTATIONS_TYP), Some(&bad_code)),
+        ("annotation bancale", Some(slides::ANNOTATIONS_TYP), Some("{\"version\":1,\"pages\":{\"1\":[{\"type\":\"fleche\"}]}}")),
+    ];
+    for (name, code, data) in cases {
+        for (folder, main) in [("annotations/", MAIN.to_string()), ("", MAIN.replace("annotations/annotations.typ", "annotations.typ"))] {
+            let d = tempfile::tempdir().unwrap();
+            let p = d.path();
+            std::fs::create_dir_all(p.join("annotations")).unwrap();
+            std::fs::write(p.join("main.typ"), &main).unwrap();
+            if let Some(c) = code { std::fs::write(p.join(format!("{folder}annotations.typ")), c).unwrap(); }
+            if let Some(c) = data { std::fs::write(p.join(format!("{folder}annotations.json")), c).unwrap(); }
+            let out = go(p);
+            assert!(out.ok && out.pages.len() == 1, "{name} : {:?}", out.diagnostics);
+            assert!(out.diagnostics.iter().all(|x| x.severity == "warning"), "{name} : {:?}", out.diagnostics);
+            assert!(out.diagnostics[0].message.starts_with(typhive_core::engine::LAYER_IGNORED), "{name} : {:?}", out.diagnostics);
+            let req = CompileRequest { root: p.to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() };
+            assert!(Engine::new().export_pdf(&req, &p.join("x.pdf")).unwrap() > 500, "{name} : export");
+            assert!(Engine::new().check(&req).ok, "{name} : essai");
+        }
+    }
+}
+
+#[test]
+fn une_erreur_du_document_reste_une_erreur() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path();
+    slides::write_annotations(p, CALQUE).unwrap();
+    std::fs::write(p.join("main.typ"), format!("{MAIN}#inconnue()\n")).unwrap();
+    let out = go(p);
+    assert!(!out.ok && out.diagnostics.iter().any(|x| x.severity == "error" && x.message.contains("inconnue")));
+    // Les deux à la fois : l'erreur du document en rouge, celle du calque en orange.
+    std::fs::write(p.join(slides::ANNOTATIONS_DATA), "{").unwrap();
+    let out = go(p);
+    assert!(!out.ok);
+    assert!(out.diagnostics.iter().any(|x| x.severity == "error" && x.message.contains("inconnue")), "{:?}", out.diagnostics);
+    assert!(out.diagnostics.iter().any(|x| x.severity == "warning" && x.message.starts_with(typhive_core::engine::LAYER_IGNORED)));
+    // Un essai de l'IA qui abîme le calque est refusé.
+    std::fs::write(p.join("main.typ"), MAIN).unwrap();
+    slides::write_annotations(p, CALQUE).unwrap();
+    assert_eq!(std::fs::read_to_string(p.join("annotations/annotations-abimees.json")).unwrap(), "{", "données abîmées gardées");
+    let overlay = HashMap::from([(slides::ANNOTATIONS_FILE.to_string(), "#let annotations = (".to_string())]);
+    assert!(!Engine::new().check(&CompileRequest { root: p.to_string_lossy().to_string(), main: "main.typ".into(), overlay }).ok);
 }
