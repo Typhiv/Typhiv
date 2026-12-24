@@ -77,6 +77,8 @@ export const TOPICS: Topic[] = [
     { steps: [
       "Fichier principal / Fichier ouvert : choisit ce qui est compilé.",
       "Code / Aperçu / Les deux : choisit ce qui est affiché.",
+      "Clic dans l'aperçu : va au texte que vous avez écrit ; Alt + clic : dans la fonction qui le met en page (une case des Réglages inverse les deux). Alt + F12 dans le code : montre une fonction sous la ligne, sans la quitter.",
+      "Historique d'un fichier : panneau Versions, « 🕘 Fichier ouvert ». Choisissez un jour, puis « ↩ Reprendre ce passage » pour en remettre un seul morceau. Marche aussi sans Git, avec les sauvegardes automatiques.",
       "Présenter (F5) : le document en plein écran, page par page. Ctrl+molette ou pincement du pad pour zoomer, double-clic pour zoomer ou revenir à la page entière, flèches pour tourner les pages.",
       "Vidéos : tapez « / » puis « Vidéo » pour ajouter un fichier MP4 ou WebM, ou un lien YouTube ou Vimeo. En présentation : K lance ou arrête, M coupe le son, ⛶ agrandit. Exporter → « Présentation web » crée un dossier qui marche sans Typhiv.",
       "Exporter : PDF (où vous voulez, ou dans build/), images PNG ou SVG, une par page.",

@@ -183,8 +183,8 @@ Bouton **Gérer Git et GitHub…** sur la page d'accueil (aussi dans le menu « 
 Guide complet en Typst, en trois langues : `guide.typ` + `chapitres/` (français), `guide-en.typ` + `chapters/` (anglais), `guide-de.typ` + `kapitel/` (allemand). Mise en page commune : `gabarit.typ` et `outils.typ` ;
 `schemas.typ` = copie de `crates/typhive-core/src/schemas.typ`. Captures dans `images/`, `images-en/` et `images-de/`, prises avec une copie de démonstration sur un projet d'essai, déjà recadrées :
 ni nom d'utilisateur Windows, ni adresse mail, ni compte GitHub. Un nom à cacher s'efface dans l'image elle-même (un cadre posé par Typst laisserait l'original dans le PDF).
-PDF : `guide-typhiv.pdf`, `typhiv-guide-en.pdf` et `typhiv-handbuch-de.pdf`, inclus dans le programme (`cmd_app::guide_bytes`). Quand l'application change : corriger les trois langues, puis ouvrir `docs/guide`
-dans Typhiv et exporter les trois PDF sous ces noms. `tests/guide.rs` vérifie que les trois compilent. Les pages Équipes et IA sont montrées en français dans les guides anglais et allemand.
+PDF : `guide-typhiv.pdf`, `typhiv-guide-en.pdf` et `typhiv-handbuch-de.pdf`, inclus dans le programme (`cmd_app::guide_bytes`). Quand l'application change : corriger les trois langues, puis refaire les trois PDF :
+`cargo run --release -p typhive-core --example guide_pdf`. `tests/guide.rs` vérifie que les trois compilent. Les pages Équipes et IA sont montrées en français dans les guides anglais et allemand.
 
 ## Organisation du code
 
