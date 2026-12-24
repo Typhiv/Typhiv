@@ -1,6 +1,6 @@
 # Typhiv — notes de développement
 
-> Page pour qui compile ou modifie Typhiv. La présentation pour les utilisateurs est dans [README.md](README.md).
+> Page pour qui compile ou modifie Typhiv. La présentation pour les utilisateurs est dans [README.md](README.md) (anglais), [README.fr.md](README.fr.md) et [README.de.md](README.de.md).
 
 Éditeur Typst **local** avec Git et GitHub intégrés (Tauri 2 + Rust + React/TypeScript/Tailwind).
 Typst 0.15 est embarqué dans l'application : rien d'autre à installer que Git.
