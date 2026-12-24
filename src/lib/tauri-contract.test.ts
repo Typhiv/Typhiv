@@ -157,7 +157,7 @@ describe("contrat interface ⇄ Rust", () => {
   it("chaque évènement envoyé par Rust (connexion GitHub, avancement de la mise à jour) est écouté sous le même nom", () => {
     const emitted = [...SHELL_RS.matchAll(/\.emit\("([^"]+)"/g)].map((m) => m[1]).sort();
     const listened = ["../components/Modals.tsx", "../actions/app.ts", "../lib/ai-live.ts"].flatMap((f) => [...read(f).matchAll(/listen<[^>]*>\("([^"]+)"/g)].map((m) => m[1]));
-    expect(emitted).toEqual(["ai-live", "github-login", "open-path", "open-path", "update-progress"]);
+    expect(emitted).toEqual(["ai-live", "github-login", "open-path", "open-path", "save-now", "update-progress"]);
     for (const e of emitted) expect(listened).toContain(e);
   });
 
@@ -209,7 +209,7 @@ function tsFields(name: string): string[] {
  * un vrai bug (valeur toujours `undefined`) : il n'y a aucune exception possible dans ce sens.
  */
 const UNUSED_BY_UI: Record<string, string[]> = {
-  Repo: ["archived", "default_branch", "owner", "permissions", "pushed_at"],
+  Repo: ["archived", "default_branch", "owner", "permissions", "pushed_at", "topics"],
 };
 
 function expectSameFields(ts: string, rustList: string[]) {

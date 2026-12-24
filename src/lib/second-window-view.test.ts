@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: () => Promise.resolve(null) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}), emit: () => Promise.resolve() }));
 (globalThis as { window?: unknown }).window ??= new EventTarget();
-const { PreviewOnly, Presenter } = await import("../components/SecondWindow");
+const { PreviewOnly } = await import("../components/SecondWindow");
+const { Presenter } = await import("../components/Presenter");
+const { Audience } = await import("../components/Audience");
 const { sizeWatcher } = await import("./second-window");
 
 describe("deuxième fenêtre (affichage)", { timeout: 30_000 }, () => {
@@ -14,11 +16,17 @@ describe("deuxième fenêtre (affichage)", { timeout: 30_000 }, () => {
     const html = renderToStaticMarkup(createElement(PreviewOnly, { root: "C:/Cours/Rapport final" }));
     for (const s of ["Rapport final", "100 %", "En attente de la fenêtre principale…", "Suit la fenêtre principale à chaque compilation"]) expect(html, s).toContain(s);
   });
-  it("présentateur : chronomètre parti de zéro, invitation à lancer la présentation", () => {
+  it("présentateur : chronomètre parti de zéro ; fenêtre des diapositives fermée : c'est dit, avec un bouton", () => {
     const html = renderToStaticMarkup(createElement(Presenter, { root: "C:/p" }));
     expect(/data-testid="presenter-timer"[^>]*>([^<]*)</.exec(html)?.[1]).toBe("0:00");
-    expect(html).toContain("Lancez la présentation (F5) dans la fenêtre principale.");
     expect(html).toContain("⏸ Pause");
+    expect(html).not.toContain("La rouvrir");
+    expect(renderToStaticMarkup(createElement(Presenter, { root: "C:/p", closed: true }))).toContain("La rouvrir (P)");
+  });
+  it("fenêtre du public : aucun bouton, ni note, ni chronomètre", () => {
+    const html = renderToStaticMarkup(createElement(Audience, { root: "C:/p" }));
+    expect(html).toContain("Glissez cette fenêtre vers l&#x27;écran du public");
+    expect(html).not.toMatch(/<button|presenter-|textarea/);
   });
   it("cadre apparu après l'ouverture de la fenêtre : il est mesuré quand même (sinon les pages du présentateur restent vides)", () => {
     const seen: { el: unknown; on: boolean; fire: (w: number, h: number) => void }[] = [];

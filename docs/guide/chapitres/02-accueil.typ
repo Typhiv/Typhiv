@@ -77,7 +77,7 @@ ou cliquez sur 📌 à côté d'un fichier dans un projet. #bouton[Épingler un 
 #tableau(titres: ([Icône], [Rôle]),
   ([Accueil], [La page d'accueil.]),
   ([Contacts], [Votre carnet d'adresses : un surnom pour chaque identifiant GitHub. Les surnoms s'affichent partout (membres, historique, discussions) et servent à citer quelqu'un avec « @ ».]),
-  ([Corbeille], [Les projets supprimés en entier, et les fichiers et dossiers supprimés de vos projets récents et épinglés. Un clic les remet à leur place.]),
+  ([Corbeille], [Les projets supprimés en entier, et les fichiers et dossiers supprimés de vos projets récents et épinglés. Un clic les remet à leur place. Les administrateurs d'une équipe y trouvent aussi ses projets et sous-équipes supprimés.]),
   ([Snippets], [Vos morceaux de code tout prêts (voir le chapitre « Écrire »).]),
   ([🔔 Notifications], [Nouvelle version d'un collègue, réservation, invitation à une équipe, commentaire qui vous vise…]),
   ([☾ Thème], [Passe du thème sombre au thème clair (#touche[Ctrl] + #touche[Alt] + #touche[T]).]),

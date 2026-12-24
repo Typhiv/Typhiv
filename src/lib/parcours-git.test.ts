@@ -4,7 +4,7 @@
 // pour les fichiers, une petite machine à états ici pour Git) : on vérifie ce que l'interface demande, dans quel ordre.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import { abortMerge, finishMerge, gitCommit, setIdentity, gitCreateTag, gitDeleteTag, gitRestoreVersion, gitSync, openProjectAt, resolveConflictFile, setBuffer, setConflictChoice } from "../actions";
+import { abortMerge, finishMerge, gitCommit, setIdentity, gitCreateTag, gitDeleteTag, gitRestoreVersion, gitSync, openProjectAt, resolveConflictFile, saveBeforeClosing, saveFile, setBuffer, setConflictChoice, syncNow } from "../actions";
 import { getProject, useStore } from "../store";
 import { answerModal, installFakeApi, installFakeGit, seg, sleep, text, until, type FakeDisk, type FakeGit } from "./fake-api";
 
@@ -106,21 +106,69 @@ describe("synchroniser avec des conflits", () => {
     expect(toasts().some((t) => t.includes("la récupération est reportée"))).toBe(true);
   });
 
-  it("frappe pendant la récupération dans un fichier qu'elle modifie : la version reçue s'affiche, « Remettre ma frappe » la rend", async () => {
+  /** Le collègue a envoyé `theirs` ; `typed` est tapé pendant que Git réunit les versions. */
+  const pullWhileTyping = async (typed: string, theirs: string, conflicts: string[] = []) => {
     await (await import("../actions")).openFile(ROOT, "chap.typ");
     vi.mocked(api.gitPull).mockImplementation((async () => {
-      setBuffer(ROOT, "chap.typ", "Chapitre + tapé pendant la récupération"); // l'utilisateur tape pendant ce temps
-      disk.files.set("chap.typ", "Chapitre revu par la collègue");
-      return { up_to_date: false, conflicts: [], message: "Changements récupérés" };
+      setBuffer(ROOT, "chap.typ", typed);
+      const save = saveFile(ROOT, "chap.typ"); // enregistrement automatique au pire moment
+      await sleep(30);
+      expect(disk.files.get("chap.typ")).toBe("Chapitre"); // rien n'est écrit pendant que Git travaille
+      disk.files.set("chap.typ", theirs);
+      void save;
+      return { up_to_date: false, conflicts, message: "Changements récupérés" };
     }) as never);
     await gitSync(ROOT);
-    expect(p().buffers["chap.typ"]).toBe("Chapitre revu par la collègue");
-    const back = useStore.getState().toasts.find((t) => t.action?.label === "Remettre ma frappe");
-    expect(back?.text).toContain("chap.typ");
-    back!.action!.run();
-    expect(p().buffers["chap.typ"]).toBe("Chapitre + tapé pendant la récupération");
-    // Fichier non touché par la récupération : rien à dire
-    expect(useStore.getState().toasts.filter((t) => t.action?.label === "Remettre ma frappe").length).toBe(1);
+  };
+
+  it("frappe pendant la récupération, dans le même fichier : les deux textes sont réunis, à l'écran et sur le disque, sans question", async () => {
+    await pullWhileTyping("Chapitre + tapé pendant ce temps", "Titre du collègue\nChapitre");
+    const both = "Titre du collègue\nChapitre + tapé pendant ce temps";
+    expect(p().buffers["chap.typ"]).toBe(both);
+    await until(() => disk.files.get("chap.typ") === both, "les deux textes enregistrés");
+    expect(useStore.getState().modal).toBeNull();
+    expect(useStore.getState().toasts.some((t) => t.action?.label === "Remettre ma frappe")).toBe(false);
+  });
+
+  it("… le même mot changé des deux côtés : la version reçue s'affiche, « Remettre ma frappe » rend la sienne", async () => {
+    await pullWhileTyping("Partie", "Section");
+    expect(p().buffers["chap.typ"]).toBe("Section");
+    const back = useStore.getState().toasts.filter((t) => t.action?.label === "Remettre ma frappe");
+    expect(back).toHaveLength(1);
+    expect(back[0]!.text).toContain("chap.typ");
+    back[0]!.action!.run();
+    expect(p().buffers["chap.typ"]).toBe("Partie");
+  });
+
+  it("… et un conflit à résoudre : la frappe est gardée à part, les deux textes du conflit restent", async () => {
+    await pullWhileTyping("Partie", "<<<<<<< HEAD\nA\n=======\nB\n>>>>>>> origin/main", ["chap.typ"]);
+    expect(disk.files.get("chap.typ")).toContain("=======");
+    expect(disk.files.get("chap-ma-version.typ")).toBe("Partie");
+  });
+
+  it("enregistré pendant le téléchargement : rangé dans une version avant de réunir (Git refuserait sinon)", async () => {
+    vi.mocked(api.gitFetch).mockImplementationOnce(async () => { setBuffer(ROOT, "main.typ", "= Rapport\nsuite"); await saveFile(ROOT, "main.typ"); });
+    git.log.length = 0;
+    useStore.setState({ user: { login: "moi" } as never });
+    expect(await syncNow(ROOT, { silent: true })).toBe(true);
+    const at = git.log.indexOf("gitCommit");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThan(git.log.indexOf("gitPull"));
+  });
+
+  it("projet fermé pendant que Git réunit les versions : rien n'est perdu", async () => {
+    await (await import("../actions")).openFile(ROOT, "chap.typ");
+    let bye: Promise<boolean> | undefined;
+    vi.mocked(api.gitPull).mockImplementation((async () => {
+      setBuffer(ROOT, "chap.typ", "Chapitre fini");
+      bye = saveBeforeClosing(ROOT);
+      await sleep(20);
+      disk.files.set("chap.typ", "Titre\nChapitre");
+      return { up_to_date: false, conflicts: [], message: "" };
+    }) as never);
+    await gitSync(ROOT);
+    expect(await bye).toBe(true);
+    expect(disk.files.get("chap.typ")).toBe("Titre\nChapitre fini");
   });
 
   it("hors ligne : la synchronisation ne fait rien (pas d'erreur Git bizarre)", async () => {

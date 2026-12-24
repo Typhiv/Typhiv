@@ -1,5 +1,5 @@
 import {
-  closeTab, closePages, exportAgain, formatCurrent, locateInPreview, newFile, pickAndOpenProject, refuseIfReadOnly, requestCompile, saveAll, toggleTheme,
+  closeTab, closePages, exportAgain, formatCurrent, locateInPreview, newFile, pickAndOpenProject, refuseIfReadOnly, compileAgain, requestCompile, saveAll, toggleTheme,
 } from "../actions";
 import { useStore, type Panel } from "../store";
 import type { ActionId } from "./keymap";
@@ -26,7 +26,7 @@ export function runAction(id: ActionId) {
     case "formatCode": return void formatCurrent();
     case "palette": return useStore.setState({ paletteOpen: !st.paletteOpen });
     case "save": if (root) void saveAll(root).then(() => requestCompile(root, true)); return;
-    case "compile": if (root) requestCompile(root, true); return;
+    case "compile": if (root) void compileAgain(root); return;
     case "locate": if (root) void locateInPreview(root); return;
     case "bold": case "italic": if (root) editors[root]?.mark(id); return;
     case "definition": if (root) editors[root]?.definition(); return;

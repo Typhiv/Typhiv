@@ -90,6 +90,16 @@ describe("fichier modifié en dehors de Typhiv", () => {
     expect((await answerModal("disk")).title).toBe("Fichier modifié des deux côtés");
     await sleep(30);
   });
+  it("fichier protégé : message clair avec son nom, et le texte reste à l'écran", async () => {
+    vi.spyOn(api, "writeText").mockRejectedValue("Erreur de fichier : Accès refusé. (os error 5)");
+    setBuffer(ROOT, "a.typ", "moi\n");
+    expect(await saveFile(ROOT, "a.typ")).toBe(false);
+    const said = useStore.getState().toasts.at(-1)!;
+    expect(said.text).toMatch(/^« a\.typ » est protégé/);
+    expect(said.text).not.toContain("os error");
+    expect(said.details).toContain("os error 5");
+    expect(p().buffers["a.typ"]).toBe("moi\n");
+  });
   it("projet qu'on ferme : les deux versions sont gardées, sans question", async () => {
     disk.files.set("a.typ", "IA\n");
     setBuffer(ROOT, "a.typ", "moi\n");

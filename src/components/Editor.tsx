@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EditorState, type Extension } from "@codemirror/state";
+import { EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, closeHoverTooltips, hoverTooltip, tooltips, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
@@ -8,7 +8,8 @@ import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/sea
 import { lintGutter, lintKeymap, setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { typstHighlight, typstLanguage } from "../lib/typst-lang";
 import { highlightExtension, setHighlight, type Highlight } from "../lib/editor-ext";
-import { sameText, smallestChange, toLf } from "../lib/eol";
+import { sameText, toLf } from "../lib/eol";
+import { changesBetween } from "../lib/merge3";
 import { aiReviewExtension, proposalsOf, resolveProposal, setProposals } from "../lib/cm-ai-review";
 import { decide, mayAccept, onReviews, planProposals, reviewsFor } from "../lib/ai-review";
 import { hasFields, toCmTemplate } from "../lib/snippet-syntax";
@@ -18,7 +19,7 @@ import { currentLang, t, type UiLang } from "../i18n";
 import { translateDiag, translateHint } from "../lib/typst-errors";
 import { insideMath } from "../lib/symbols";
 import { peopleCompletions, refCompletions, typstCompletions } from "../lib/completions";
-import { editors, refsCache } from "../lib/bridge";
+import { editors, received, refsCache } from "../lib/bridge";
 import { applyQuickFix, explainError, fixesFor, fixLabel } from "../actions/fixes";
 import { ensureDiapo, findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, renameAt, setBuffer, setPref } from "../actions";
 import { CODE_SIZE, codeSizeOf, scaleCodeSize, zoomKey } from "../lib/zoom";
@@ -462,8 +463,11 @@ export function Editor({ root, path }: { root: string; path: string }) {
     const v = view.current;
     if (!v || text === undefined || sameText(v.state.doc.toString(), text)) return;
     silent.current = true;
-    // Seul le morceau différent est remplacé (le curseur reste où il était) ; les modifications de l'IA affichées sont replacées.
-    v.dispatch({ changes: smallestChange(v.state.doc.toString(), toLf(text)), effects: setProposals.of([]) });
+    // Seuls les morceaux différents sont remplacés (le curseur reste où il était) ; les modifications de l'IA affichées sont replacées.
+    // Travail reçu d'un collègue : Ctrl+Z ne doit pas l'enlever.
+    const mail = received.get(root + "\0" + path) === text;
+    received.delete(root + "\0" + path);
+    v.dispatch({ changes: changesBetween(v.state.doc.toString(), toLf(text)), effects: setProposals.of([]), annotations: mail ? Transaction.addToHistory.of(false) : [] });
     silent.current = false;
     syncAi();
     // eslint-disable-next-line react-hooks/exhaustive-deps

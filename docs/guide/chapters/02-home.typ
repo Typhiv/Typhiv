@@ -77,7 +77,7 @@ or click 📌 next to a file inside a project. #bouton[Pin a folder…] pins a f
 #tableau(titres: ([Icon], [Role]),
   ([Home], [The home page.]),
   ([Contacts], [Your address book: a nickname for each GitHub username. Nicknames are shown everywhere (members, history, discussions) and are used to mention someone with "@".]),
-  ([Trash], [Projects deleted as a whole, and the files and folders deleted from your recent and pinned projects. One click puts them back.]),
+  ([Trash], [Projects deleted as a whole, and the files and folders deleted from your recent and pinned projects. One click puts them back. A team's administrators also find its deleted projects and sub-teams there.]),
   ([Snippets], [Your ready-made pieces of code (see the "Writing" chapter).]),
   ([🔔 Notifications], [A colleague's new version, a reservation, a team invitation, a comment aimed at you…]),
   ([☾ Theme], [Switches between the dark and light themes (#touche[Ctrl] + #touche[Alt] + #touche[T]).]),

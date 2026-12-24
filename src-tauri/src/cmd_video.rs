@@ -99,7 +99,7 @@ pub fn serve(label: &str, req: &tauri::http::Request<Vec<u8>>) -> tauri::http::R
     let fail = |code: u16| Response::builder().status(code).body(vec![]).unwrap_or_default();
     // L'écran du présentateur ne lit pas de vidéo : le son ne sort que de la présentation.
     // La présentation, et l'écran du présentateur qui montre la même vidéo sans son.
-    if label != "main" && label != "presentateur" {
+    if label != "main" && label != "diapositives" {
         return fail(403);
     }
     let Some(stream) = STREAMS.get(req.uri().path().trim_start_matches('/')) else { return fail(404) };

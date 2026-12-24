@@ -21,6 +21,7 @@
 //   annotations annotations de la présentation, calque annotations.typ
 //   videos     vidéos d'une présentation : accords, copie dans le projet, vidéo retrouvée, ajout au document
 //   team-admin administrateur d'une équipe : membres, sous-équipes, projets confiés
+//   team-trash corbeille de l'équipe : projets et sous-équipes supprimés
 //   team-work  à plusieurs dans un projet : avancement par chapitre, relecture demandée, fichiers communs
 //   pinned     dossiers épinglés (en tête de la page d’accueil)
 //   team       espace « Équipe » (organisations GitHub) : projets communs et rappels internes
@@ -42,6 +43,7 @@ export * from "./actions/github";
 export * from "./actions/claims";
 export * from "./actions/team";
 export * from "./actions/team-admin";
+export * from "./actions/team-trash";
 export * from "./actions/team-templates";
 export * from "./actions/team-work";
 export * from "./actions/relocate";

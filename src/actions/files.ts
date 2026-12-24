@@ -2,11 +2,12 @@
 // (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
 import { open as openDialog } from "../lib/dialog";
 import { api, errMsg, type Trashed } from "../api";
-import { editors } from "../lib/bridge";
+import { editors, received } from "../lib/bridge";
 import { basename, isTypst, keepExtension } from "../lib/tree";
 import { pathFrom } from "../lib/relpath";
 import { makeSerial } from "../lib/serial";
 import { sameText } from "../lib/eol";
+import { merge3 } from "../lib/merge3";
 import { t } from "../i18n";
 import { deletesInstructions, renameLosesInstructions } from "../lib/instructions";
 import { followSpellOffRename, loadProjectWords } from "../spell-actions";
@@ -75,12 +76,15 @@ const gitTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export function setBuffer(root: string, path: string, text: string) {
   if (refuseIfReadOnly(root)) return;
   updateProject(root, (p) => ({ buffers: { ...p.buffers, [path]: text } }));
-  if (useStore.getState().settings.autosave) {
-    const key = root + "\0" + path;
-    clearTimeout(saveTimers.get(key));
-    saveTimers.set(key, setTimeout(() => void saveFile(root, path), 800));
-  }
+  scheduleSave(root, path);
   if (isTypst(path)) requestCompile(root);
+}
+
+function scheduleSave(root: string, path: string) {
+  if (!useStore.getState().settings.autosave) return;
+  const key = root + "\0" + path;
+  clearTimeout(saveTimers.get(key));
+  saveTimers.set(key, setTimeout(() => void saveFile(root, path), 800));
 }
 
 /** Remplace un passage : dans l'éditeur si le fichier y est affiché (Ctrl+Z l'annule), sinon dans son onglet. */
@@ -97,8 +101,34 @@ export async function writeRange(root: string, file: string, text: string, at: {
 /** Les écritures d'un même fichier passent l'une après l'autre (jamais une ancienne version écrite en dernier). */
 export const fileQueue = makeSerial();
 
+/** Projets dont Git change les fichiers en ce moment : les enregistrements attendent que ce soit fini. */
+const held = new Map<string, Promise<void>>();
+export const heldUntil = (root: string) => held.get(root);
+/** Derniers enregistrements d'un projet qu'on ferme. */
+const closing = new Map<string, Promise<unknown>>();
+
+/**
+ * Pendant `work`, rien n'est écrit dans le dossier par l'éditeur : un enregistrement automatique tombé au mauvais moment
+ * remplaçait la version reçue d'un collègue. Ce qui est tapé reste à l'écran et s'enregistre juste après.
+ */
+export async function whileHeld<T>(root: string, work: () => Promise<T>): Promise<T> {
+  while (held.get(root)) await held.get(root);
+  let free = () => {};
+  held.set(root, new Promise<void>((r) => { free = r; }));
+  try {
+    // Les écritures déjà commencées se terminent d'abord.
+    await Promise.all([closing.get(root), ...Object.keys(getProject(root)?.buffers ?? {}).map((f) => fileQueue(root + "\0" + f, async () => {}))]);
+    return await work();
+  } finally {
+    held.delete(root);
+    free();
+  }
+}
+
 /** Écrit le fichier sur le disque. Renvoie `false` si l'écriture a échoué (l'erreur est affichée). */
 export function saveFile(root: string, path: string): Promise<boolean> {
+  const wait = held.get(root);
+  if (wait) return wait.then(() => saveFile(root, path));
   return fileQueue(root + "\0" + path, async () => {
     const before = getProject(root);
     const typed = before?.buffers[path];
@@ -107,7 +137,13 @@ export function saveFile(root: string, path: string): Promise<boolean> {
     if ((await outsideText(root, path, before?.saved[path], typed)) !== null) { void settleClash(root, path); return false; }
     // Le texte est lu au moment d'écrire : c'est toujours la version la plus récente qui part sur le disque.
     const text = getProject(root)?.buffers[path] ?? typed;
-    const ok = await guard(async () => { await api.writeText(root, path, text); return true; });
+    const ok = await guard(async () => {
+      await api.writeText(root, path, text).catch((e) => {
+        // Fichier en lecture seule ou dossier protégé : « os error 5 » (Windows), 13 ou 30 (Mac, Linux) ne dit rien à personne.
+        throw /os error (?:5|13|30)\)/.test(errMsg(e)) ? new Error(`${t("« {f} » est protégé : l'ordinateur refuse de l'enregistrer. Votre texte reste à l'écran : copiez-le dans un autre fichier, ou enlevez la protection du fichier.", { f: path })}\n--\n${errMsg(e)}`) : e;
+      });
+      return true;
+    });
     if (ok) {
       updateProject(root, (q) => ({ saved: { ...q.saved, [path]: text } }));
       scheduleGitRefresh(root);
@@ -132,20 +168,31 @@ export async function saveAll(root: string): Promise<boolean> {
 export function saveBeforeClosing(root: string): Promise<boolean> {
   const p = getProject(root);
   if (!p) return Promise.resolve(true);
+  const wait = held.get(root);
   const jobs = dirtyPaths(p).map((path) => {
     const key = root + "\0" + path;
     clearTimeout(saveTimers.get(key));
     saveTimers.delete(key);
     const text = p.buffers[path]!;
     const saved = p.saved[path];
-    return fileQueue(key, async () => !!(await guard(async () => {
+    const write = () => fileQueue(key, async () => !!(await guard(async () => {
+      const disk = await outsideText(root, path, saved, text);
+      // Travail d'un collègue arrivé juste à ce moment : les deux sont réunis si possible.
+      const both = wait && disk !== null ? merge3(saved!, text, disk) : null;
+      if (both !== null) await api.writeText(root, path, both);
       // Changé ailleurs, et plus personne pour répondre : les deux versions sont gardées.
-      if ((await outsideText(root, path, saved, text)) !== null) toast("info", t("« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».", { f: path, g: await keepCopy(root, path, text) }));
+      else if (disk !== null) toast("info", t("« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».", { f: path, g: await keepCopy(root, path, text) }));
       else await api.writeText(root, path, text);
       return true;
     })));
+    return wait ? wait.then(write) : write();
   });
-  return Promise.all(jobs).then((r) => r.every(Boolean));
+  const all = Promise.all(jobs).then((r) => r.every(Boolean));
+  if (!wait) { // une récupération qui commence maintenant attendra ces écritures
+    closing.set(root, all);
+    void all.finally(() => { if (closing.get(root) === all) closing.delete(root); });
+  }
+  return all;
 }
 
 export function scheduleGitRefresh(root: string) {
@@ -153,8 +200,11 @@ export function scheduleGitRefresh(root: string) {
   gitTimers.set(root, setTimeout(() => void refreshGit(root), 600));
 }
 
-/** Relit le disque : arbre, onglets ouverts, état Git, puis recompile. */
-export async function reloadAll(root: string) {
+/**
+ * Relit le disque : arbre, onglets ouverts, état Git, puis recompile.
+ * `from` : le travail d'un collègue vient d'arriver ; `conflicts` : fichiers où il faut encore choisir entre deux textes.
+ */
+export async function reloadAll(root: string, from?: { conflicts: string[] }) {
   await refreshTree(root, false, false); // les fichiers ouverts sont relus ci-dessous
   void loadClaims(root);
   void checkMentions(root); // un collègue a pu vous viser dans un commentaire
@@ -173,6 +223,7 @@ export async function reloadAll(root: string) {
   );
   /** Fichiers changés sur le disque (récupération, retour en arrière…) alors qu'une frappe n'y était pas encore enregistrée. */
   const overwritten: [string, string][] = [];
+  const merged: string[] = [];
   updateProject(root, (q) => {
     const buffers = { ...q.buffers };
     const saved = { ...q.saved };
@@ -184,21 +235,32 @@ export async function reloadAll(root: string) {
       // autre fichier juste après avoir tapé effaçait les derniers mots.
       if (q.saved[t] !== undefined && sameText(q.saved[t], text)) continue;
       const typed = buffers[t];
-      if (typed !== undefined && typed !== q.saved[t] && typed !== text) overwritten.push([t, typed]);
-      if (typed !== text) rev[t] = (rev[t] ?? 0) + 1;
-      buffers[t] = text;
+      let shown = text;
+      if (typed !== undefined && typed !== q.saved[t] && !sameText(typed, text)) {
+        // On tapait pendant que le fichier changeait : la frappe et la nouvelle version sont réunies.
+        const both = q.saved[t] === undefined ? null : merge3(q.saved[t]!, typed, text);
+        if (both === null) overwritten.push([t, typed]);
+        else if (!sameText(both, text)) { shown = both; merged.push(t); }
+      }
+      if (typed !== shown) rev[t] = (rev[t] ?? 0) + 1;
+      if (from) received.set(root + "\0" + t, shown);
+      buffers[t] = shown;
       saved[t] = text;
     }
     for (const t of Object.keys(buffers)) if (!exists.has(t)) { delete buffers[t]; delete saved[t]; }
     return { buffers, saved, rev, tabs: open, active: q.active && exists.has(q.active) ? q.active : open[0] ?? null };
   });
-  // La version du disque l'emporte (sinon l'enregistrement automatique effacerait celle d'un collègue), mais la frappe
+  for (const f of merged) scheduleSave(root, f);
+  // Le même passage a changé des deux côtés. La version du disque l'emporte (sinon l'enregistrement automatique effacerait celle d'un collègue), mais la frappe
   // n'est pas perdue sans prévenir : un bouton la remet.
   for (const [f, typed] of overwritten) {
+    // Conflit Git en attente : remettre la frappe effacerait les deux textes entre lesquels il faut choisir.
+    const copy = from?.conflicts.includes(f) ? await keepCopy(root, f, typed).catch(() => null) : null;
+    if (copy) { toast("info", t("Votre version est gardée dans « {f} ».", { f: copy }), undefined, { sticky: true }); continue; }
     toast("info", t("« {f} » a changé sur le disque pendant que vous tapiez : la nouvelle version est affichée.", { f }), {
       label: "Remettre ma frappe",
       run: () => { if (getProject(root)?.buffers[f] !== undefined) setBuffer(root, f, typed); },
-    });
+    }, { sticky: true });
   }
   await refreshGit(root);
   requestCompile(root, true);

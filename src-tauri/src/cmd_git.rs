@@ -115,9 +115,16 @@ pub async fn git_set_identity(root_path: String, name: String, email: String) ->
 }
 
 #[tauri::command]
-pub async fn git_pull(state: S<'_>, root_path: String) -> Result<PullOutcome> {
+pub async fn git_fetch(state: S<'_>, root_path: String) -> Result<()> {
     let g = git_net(&state, &root_path).await;
-    blocking(move || g.pull()).await
+    blocking(move || g.fetch()).await
+}
+
+/// `fetched` : `git_fetch` vient d'être fait, il ne reste qu'à réunir les versions.
+#[tauri::command]
+pub async fn git_pull(state: S<'_>, root_path: String, fetched: bool) -> Result<PullOutcome> {
+    let g = git_net(&state, &root_path).await;
+    blocking(move || if fetched { g.merge_fetched() } else { g.pull() }).await
 }
 
 #[tauri::command]

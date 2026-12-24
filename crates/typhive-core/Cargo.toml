@@ -8,6 +8,7 @@ description = "Moteur de Typhiv : compilation Typst, Git, GitHub, fichiers (sans
 [dependencies]
 typst = "0.15.1"
 typst-kit = { version = "0.15.1", features = ["embedded-fonts", "scan-fonts", "system-files", "universe-packages", "system-downloader", "datetime"] }
+typst-eval = "=0.15.1"
 typst-pdf = "0.15.1"
 typst-layout = "0.15.1"
 typst-svg = "0.15.1"

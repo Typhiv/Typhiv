@@ -37,10 +37,10 @@ describe("fermer la deuxième fenêtre", () => {
 
   it("fermer un autre projet la laisse ouverte, fermer le sien la ferme", async () => {
     await openSecondWindow("preview", A);
-    await openSecondWindow("presenter", A);
+    await openSecondWindow("slides", A);
     closePane(1);
     await new Promise((r) => setTimeout(r, 10));
-    expect([...w.open.keys()]).toEqual(["apercu", "presentateur"]);
+    expect([...w.open.keys()]).toEqual(["apercu", "diapositives"]);
     closePane(0);
     await vi.waitFor(() => expect(w.open.size).toBe(0));
   });
@@ -65,44 +65,46 @@ describe("fermer la deuxième fenêtre", () => {
     expect(w.open.size).toBe(0);
   });
 
-  it("quitter la présentation ferme l'écran du présentateur, pas l'aperçu seul, et on peut le rouvrir", async () => {
+  it("quitter la présentation ferme la fenêtre des diapositives, pas l'aperçu seul, et on peut la rouvrir", async () => {
     const msg = (root: string, on: boolean) => ({ root, i: 0, n: 3, on });
     announcePresent(msg(A, true));
     await openSecondWindow("preview", A);
-    await openSecondWindow("presenter", A);
-    expect(usePresenter.getState().root).toBe(A); // le public ne voit plus les boutons
+    await openSecondWindow("slides", A);
+    expect(usePresenter.getState()).toEqual({ root: A, open: true }); // Typhiv devient l'écran du présentateur
     announcePresent({ ...msg(A, true), i: 1 });
     announcePresent(msg(B, false)); // un autre projet
     await new Promise((r) => setTimeout(r, 10));
-    expect([...w.open.keys()]).toEqual(["apercu", "presentateur"]);
+    expect([...w.open.keys()]).toEqual(["apercu", "diapositives"]);
     announcePresent(msg(A, false));
     await vi.waitFor(() => expect([...w.open.keys()]).toEqual(["apercu"]));
     expect(usePresenter.getState().root).toBeNull();
     announcePresent(msg(A, true));
-    await openSecondWindow("presenter", A);
-    expect(w.open.has("presentateur")).toBe(true);
+    await openSecondWindow("slides", A);
+    expect(w.open.has("diapositives")).toBe(true);
   });
 
-  it("écran du présentateur fermé à la main : les boutons reviennent dans la présentation", async () => {
+  it("fenêtre des diapositives fermée à la main : la présentation continue chez le présentateur, et quitter remet Typhiv comme avant", async () => {
     w.gone.length = 0;
     announcePresent({ root: A, i: 0, n: 3, on: true });
-    await openSecondWindow("presenter", A);
+    await openSecondWindow("slides", A);
     for (const f of w.gone) f(); // annonce en retard d'une fenêtre d'avant : celle-ci est toujours là
     await new Promise((r) => setTimeout(r, 350));
-    expect(usePresenter.getState().root).toBe(A);
-    w.open.delete("presentateur");
+    expect(usePresenter.getState()).toEqual({ root: A, open: true });
+    w.open.delete("diapositives");
     for (const f of w.gone) f();
-    await vi.waitFor(() => expect(usePresenter.getState().root).toBeNull());
+    await vi.waitFor(() => expect(usePresenter.getState()).toEqual({ root: A, open: false }));
+    announcePresent({ root: A, i: 0, n: 3, on: false });
+    expect(usePresenter.getState().root).toBeNull();
   });
 
-  it("présentation quittée pendant que l'écran du présentateur s'ouvre : il se ferme dès qu'il existe", async () => {
+  it("présentation quittée pendant que la fenêtre des diapositives s'ouvre : elle se ferme dès qu'elle existe", async () => {
     w.slow = true;
     announcePresent({ root: A, i: 0, n: 3, on: true });
-    await openSecondWindow("presenter", A);
+    await openSecondWindow("slides", A);
     announcePresent({ root: A, i: 0, n: 3, on: false });
     await new Promise((r) => setTimeout(r, 10));
     for (const f of w.created) f();
-    await vi.waitFor(() => expect(w.log).toContain("presentateur"));
+    await vi.waitFor(() => expect(w.log).toContain("diapositives"));
     expect(w.open.size).toBe(0);
   });
 

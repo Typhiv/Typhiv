@@ -98,7 +98,7 @@ export type Modal =
   /** Choisir un fichier du projet ; `resolve("")` : « Importer… », `null` : rien. */
   | { type: "pick-file"; title: string; files: string[]; resolve: (v: string | null) => void }
   /** thenDelete : dépôt à supprimer juste après la connexion (« owner/nom ») */
-  | { type: "login"; extra?: ExtraAccess; thenDelete?: string }
+  | { type: "login"; extra?: ExtraAccess; thenDelete?: string; /** revenir à la page d'où l'on vient (corbeille), sans ouvrir « Gérer Git » */ back?: boolean }
   /** Créer une sous-équipe (`sub` absent) ou la modifier ; `parent` : contenante proposée. */
   | { type: "subteam"; org: string; sub?: string; parent?: string }
   /** Ajouter un modèle à l'équipe (`tpl` absent) ou changer celui-ci. */

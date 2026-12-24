@@ -51,7 +51,7 @@ Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblen
 
 == Die Referentenansicht
 
-Auf einem zweiten Bildschirm (oder in einem eigenen Fenster) sehen Sie, was das Publikum nicht sieht. Solange sie offen ist, sieht das Publikum nur die Folie, ohne Schaltflächen. Sie schließt sich von selbst, wenn Sie die Präsentation verlassen (#bouton[✕ Beenden]).
+Typhiv wird zu *Ihrem* Bildschirm: Sie sehen, was das Publikum nicht sieht. Die Folien öffnen sich in einem *eigenen Fenster*, ohne Schaltflächen: Ziehen Sie es auf den Bildschirm des Publikums und doppelklicken Sie darauf für das Vollbild (oder #bouton[⛶ Vollbild]). Wenn Sie beenden (#bouton[✕ Beenden]), schließt sich dieses Fenster: Das Publikum sieht den Desktop, nie Ihren Code. Versehentlich geschlossen? Die Präsentation läuft weiter, und #bouton[Wieder öffnen] holt es zurück.
 
 #ecran("images-de/presentateur.jpg", [Die Referentenansicht.])
 

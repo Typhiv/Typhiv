@@ -87,6 +87,16 @@ add them on the Teams page. In a project: #bouton[Folder] → *Shared team files
 From the Teams page, an administrator can invite or remove members; create, rename, move or delete sub-teams;
 assign projects to a sub-team. GitHub asks for permission only once, at the first change.
 
+=== Deleting a project or a sub-team
+
+Only the team's *administrators* can delete. Move the mouse over a project (Teams page), then #bouton[🗑]; for a sub-team, open it, then #bouton[Delete…].
+Typhiv asks you to type the name.
+
+- Nothing is lost straight away: the *Trash* page on the home screen keeps it for *30 days*, with #bouton[↩ Put back]. Meanwhile, the others no longer see the project.
+- A sub-team comes back with its members, assigned projects, reminders and discussions. Its projects are never deleted with it.
+- After 30 days, it is erased when an administrator opens that page in Typhiv. GitHub asks for permission only once.
+- Copies already on people's computers are not touched.
+
 #pasteste[Teams, sub-teams, discussions, assigned reminders, review requests, shared files and administrator tools have been tried against an imitation of GitHub, not yet
   against the real GitHub. An organisation that restricts third-party applications hides its private repositories from Typhiv until an administrator has authorised it.]
 

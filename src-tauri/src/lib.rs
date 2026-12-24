@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use typhive_core::engine::{CompileOutput, CompileRequest, Engine, JumpTarget, PreviewHit, RenderedPage};
 use typhive_core::accounts::Account;
+use typhive_core::guard::Stage;
 use typhive_core::git::{Choice, Commit, Git, PullOutcome, Segment, Status};
 use typhive_core::github::{self, Collaborator, DeviceCode, GhUser, GitHub, PollResult, Repo, TypstUpdate};
 use typhive_core::project::{self, Entry, Hit, SearchOptions};
@@ -31,6 +32,19 @@ mod cmd_team;
 mod cmd_video;
 use tokens::*;
 use cmd_app::{updater_on, UPDATER_PUBKEY};
+
+/// Met en attente une demande de mémoire démesurée au lieu de laisser Typhiv disparaître (voir `guard`).
+#[global_allocator]
+static MEMORY: typhive_core::guard::Careful = typhive_core::guard::Careful;
+
+/// Document qui dévore la mémoire : l'interface enregistre les textes, puis Typhiv se relance si l'arrêt n'a pas suffi.
+fn on_greedy(app: &AppHandle, stage: Stage) {
+    let _ = app.emit("save-now", ());
+    if stage == Stage::Restart {
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        app.request_restart();
+    }
+}
 
 pub struct AppState {
     engine: Engine,
@@ -108,6 +122,10 @@ pub fn run() {
             typhive_core::journal::init(&dir);
             use_bundled_git(app.handle());
             let state = AppState { engine: Engine::new(), store: Store::new(dir), login_cancel: Mutex::new(None), opened: Mutex::new(None), renewer: Renewer::new(github::WEB) };
+            let handle = app.handle().clone();
+            if let Some(root) = typhive_core::guard::init(state.store.dir(), move |stage| on_greedy(&handle, stage)) {
+                cmd_app::note_opened(&state, [root], Path::new(""));
+            }
             cmd_app::note_opened(&state, std::env::args().skip(1), &std::env::current_dir().unwrap_or_default());
             app.manage(Arc::new(state));
             Git::warm_up();
@@ -141,7 +159,7 @@ pub fn run() {
             cmd_projects::template_duplicate, cmd_projects::template_preview, cmd_projects::template_path, cmd_projects::template_touch,
             cmd_projects::universe_list, cmd_projects::universe_refresh, cmd_projects::universe_thumb,
             // compilation, aperçu, export
-            cmd_document::compile, cmd_document::slides_helper, cmd_document::schemas_helper, cmd_document::schema_preview, cmd_document::annotations_read, cmd_document::annotations_write, cmd_document::annotations_tidy, cmd_document::annotation_preview, cmd_document::check_compile, cmd_document::note_spots, cmd_document::note_fits, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
+            cmd_document::compile, cmd_document::compile_retry, cmd_document::slides_helper, cmd_document::schemas_helper, cmd_document::schema_preview, cmd_document::annotations_read, cmd_document::annotations_write, cmd_document::annotations_tidy, cmd_document::annotation_preview, cmd_document::check_compile, cmd_document::note_spots, cmd_document::note_fits, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
             cmd_document::hover_info, cmd_document::rename_symbol, cmd_document::signature_help, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
             // vidéos des présentations
             cmd_video::video_helper, cmd_video::video_status, cmd_video::video_decide, cmd_video::video_link, cmd_video::video_describe, cmd_video::video_copy, cmd_video::video_keep_offline, cmd_video::video_open, cmd_video::video_close, cmd_video::export_web,
@@ -152,7 +170,7 @@ pub fn run() {
             // Git
             cmd_git::git_status, cmd_git::git_init, cmd_git::git_stage, cmd_git::git_stage_all, cmd_git::git_repair_push, cmd_git::git_unstage, cmd_git::git_discard, cmd_git::git_commit, cmd_git::git_log, cmd_git::git_diff,
             cmd_git::git_create_tag, cmd_git::git_delete_tag, cmd_git::git_share_tag, cmd_git::git_restore_version, cmd_git::git_file_at, cmd_git::git_changed_between,
-            cmd_git::git_set_identity, cmd_git::git_pull, cmd_git::git_push, cmd_git::git_incoming,
+            cmd_git::git_set_identity, cmd_git::git_fetch, cmd_git::git_pull, cmd_git::git_push, cmd_git::git_incoming,
             cmd_git::git_conflict_segments, cmd_git::git_resolve_conflicts, cmd_git::git_resolve_side, cmd_git::git_finish_merge, cmd_git::git_abort_merge,
             cmd_git::git_maintenance, cmd_git::git_repo_size, cmd_git::git_clean_preview, cmd_git::git_clean_untracked, cmd_git::git_remove_remote, cmd_git::git_remove_repo,
             cmd_git::claims_load, cmd_git::claims_set,

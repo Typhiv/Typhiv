@@ -1,7 +1,8 @@
 // Avant d'enregistrer ou d'envoyer une version : si le document ne compile pas, Typhiv demande « êtes-vous sûr ? ».
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Diag } from "../api";
-import { autoSyncTick, compileErrorCount, gitPush, gitSync, okDespiteErrors } from "../actions";
+import { autoSyncTick, compileAgain, compileErrorCount, gitPush, gitSync, okDespiteErrors, requestCompile } from "../actions";
+import { isGreedy } from "./typst-errors";
 import { useStore, type Project } from "../store";
 
 const ROOT = "C:/projets/rapport";
@@ -59,6 +60,7 @@ describe("version d'un document qui ne compile pas", () => {
 
   it("synchronisation automatique : aucune question ne surgit, l'envoi se fait comme avant", async () => {
     setup([diag("error")]);
+    vi.spyOn(api, "gitFetch").mockResolvedValue(undefined);
     vi.spyOn(api, "gitPull").mockResolvedValue({ up_to_date: true, conflicts: [], message: "" } as never);
     vi.spyOn(api, "gitStatus").mockResolvedValue({ is_repo: true, has_remote: true, ahead: 1, files: [] } as never);
     vi.spyOn(api, "gitLog").mockResolvedValue([] as never);
@@ -72,6 +74,7 @@ describe("version d'un document qui ne compile pas", () => {
     setup([diag("error")]);
     useStore.setState((s) => ({ panes: [ROOT], settings: { ...s.settings, auto_sync_minutes: 5, prefs: { ...s.settings.prefs, gitSimple: false } } }));
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + 24 * 3600_000); // délai largement écoulé
+    vi.spyOn(api, "gitFetch").mockResolvedValue(undefined);
     vi.spyOn(api, "gitPull").mockResolvedValue({ up_to_date: true, conflicts: [], message: "" } as never);
     vi.spyOn(api, "gitStatus").mockResolvedValue({ is_repo: true, has_remote: true, ahead: 1, files: [] } as never);
     vi.spyOn(api, "gitLog").mockResolvedValue([] as never);
@@ -83,6 +86,7 @@ describe("version d'un document qui ne compile pas", () => {
   });
   it("bouton « Synchroniser » cliqué : la question est posée avant l'envoi", async () => {
     setup([diag("error")]);
+    vi.spyOn(api, "gitFetch").mockResolvedValue(undefined);
     vi.spyOn(api, "gitPull").mockResolvedValue({ up_to_date: true, conflicts: [], message: "" } as never);
     vi.spyOn(api, "gitStatus").mockResolvedValue({ is_repo: true, has_remote: true, ahead: 1, files: [] } as never);
     vi.spyOn(api, "gitLog").mockResolvedValue([] as never);
@@ -92,5 +96,24 @@ describe("version d'un document qui ne compile pas", () => {
     await answer(false);
     await done;
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("document arrêté parce qu'il remplissait la mémoire", () => {
+  it("« Réessayer » prévient le moteur avant de recompiler ; une compilation ordinaire ne le réveille jamais", async () => {
+    const calls: string[] = [];
+    vi.spyOn(api, "compileRetry").mockImplementation(async () => void calls.push("réveil"));
+    vi.spyOn(api, "compile").mockImplementation(async () => { calls.push("compile"); return { ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0, files: [] }; });
+    setup([]);
+    useStore.setState((s) => ({ projects: { [ROOT]: { ...s.projects[ROOT]!, main: "main.typ", tree: [], tabs: ["main.typ"], active: "main.typ" } as unknown as Project } }));
+    requestCompile(ROOT, true);
+    await vi.waitFor(() => expect(calls).toEqual(["compile"]));
+    await compileAgain(ROOT);
+    await vi.waitFor(() => expect(calls).toEqual(["compile", "réveil", "compile"]));
+  });
+  it("le bandeau reconnaît les deux messages du moteur, et eux seulement", () => {
+    expect(isGreedy("document stopped: it was using too much memory (a table…)")).toBe(true);
+    expect(isGreedy("document not compiled: last time, it filled the memory and…")).toBe(true);
+    expect(isGreedy("unknown variable: document")).toBe(false);
   });
 });

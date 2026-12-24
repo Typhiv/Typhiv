@@ -59,3 +59,7 @@ einen falsch geschriebenen Funktionsnamen. Typhiv kann unter anderem reparieren:
 Typhiv geht immer in dieser Reihenfolge vor: zuerst die eigenen Korrekturen (sofort, offline), dann die KI, falls Sie sie eingeschaltet haben.
 
 #attention[Typhiv fragt nach, bevor eine Version gespeichert oder gesendet wird, deren Dokument nicht kompiliert.]
+
+== Ein Dokument, das zu viel Speicher verlangt
+
+Eine endlos wachsende Berechnung (zum Beispiel eine Tabelle, die sich bei jedem Durchlauf verdoppelt) könnte den Speicher füllen und den Computer blockieren. Typhiv passt auf: Es *hält* das Dokument *an* und zeigt die betreffende Zeile. Das kann eine Minute dauern. Reicht das nicht, speichert Typhiv Ihre Texte, startet neu und öffnet das Projekt wieder; das Dokument wird erst nach einer Änderung neu kompiliert oder mit der Schaltfläche #bouton[Erneut versuchen] über der Vorschau.

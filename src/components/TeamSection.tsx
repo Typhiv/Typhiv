@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ProjectCard, SubTeam, Team, TeamRepo } from "../api";
 import { colorOf, VIEW_PREF, type CoverColor } from "../lib/covers";
 import { Cover, useCards } from "./Cover";
-import { cancelOutbox, changeReminder, giveProject, loadPeople, loadTeams, openReview, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
+import { trashTeamProject, cancelOutbox, changeReminder, giveProject, loadPeople, loadTeams, openReview, moveProject, openExternal, openTeamProject, openTeams, renameTeamProject, retryOutbox, takeProject, sendOutbox, startTopic } from "../actions";
 import { currentLang, t } from "../i18n";
 import { allSpaces, isUnread, unreadCount, type Seen, type Space, type SpaceView } from "../lib/discussions";
 import { applyReminders, applyTopics, pendingTopics, type ShownReminder, type ShownTopic } from "../lib/outbox";
@@ -161,8 +161,8 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
         </div>
       ) : (
         asList
-          ? space.repos.map((r) => <RepoRow key={r.full_name} repo={r} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />)
-          : <RepoCovers repos={space.repos} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />
+          ? space.repos.map((r) => <RepoRow key={r.full_name} repo={r} owner={team.owner} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />)
+          : <RepoCovers repos={space.repos} owner={team.owner} from={space.sub && team.owner ? { org: team.login, sub: space.sub } : undefined} team={space.sub ? undefined : team} />
       )}
       <div className="mt-2 flex flex-wrap gap-2">
         <Btn onClick={() => useStore.setState({ modal: { type: "welcome-new", team: team.login, ...(space.sub ? { sub: space.sub } : {}) } })}>
@@ -184,18 +184,18 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
 }
 
 /** Projets d'une équipe en couvertures, comme à l'accueil : la première page dès que le projet a été ouvert sur cet ordinateur. */
-function RepoCovers({ repos, from, team }: { repos: TeamRepo[]; from?: { org: string; sub: string }; team?: Team }) {
+function RepoCovers({ repos, from, team, owner }: { repos: TeamRepo[]; owner?: boolean; from?: { org: string; sub: string }; team?: Team }) {
   const prefs = useStore((s) => s.settings.prefs);
   const cards = useCards(repos.map((r) => r.local_path).filter((p): p is string => !!p));
   return (
     <div className="cover-grid" data-testid="team-covers">
-      {repos.map((r) => <RepoCover key={r.full_name} repo={r} from={from} team={team} card={r.local_path ? cards[r.local_path] : undefined}
+      {repos.map((r) => <RepoCover key={r.full_name} repo={r} owner={owner} from={from} team={team} card={r.local_path ? cards[r.local_path] : undefined}
         color={colorOf(prefs, r.local_path ?? r.full_name)} />)}
     </div>
   );
 }
 
-function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: { org: string; sub: string }; team?: Team; card?: ProjectCard; color: CoverColor }) {
+function RepoCover({ repo, from, team, card, color, owner }: { repo: TeamRepo; owner?: boolean; from?: { org: string; sub: string }; team?: Team; card?: ProjectCard; color: CoverColor }) {
   const [busy, setBusy] = useState(false);
   const online = useStore((s) => s.online);
   const has = (s: SubTeam) => s.repos.some((x) => x.toLowerCase() === repo.full_name.toLowerCase());
@@ -224,6 +224,7 @@ function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: {
       <div className="absolute bottom-0 left-0 hidden h-4 items-center gap-0.5 group-hover:flex group-focus-within:flex" data-testid="team-quick-actions">
         {repo.can_admin && b("Renommer", "✎", () => renameTeamProject(repo))}
         {repo.local_path && b("Déplacer", "⇥", () => moveProject(repo.local_path!))}
+        {owner && b("Supprimer… (30 jours dans la corbeille)", "🗑", () => trashTeamProject(repo))}
         {from && b("Retirer", "✕", () => takeProject(from.org, from.sub, repo.full_name))}
         {team && free.length > 0 && (
           <select value="" disabled={busy} aria-label={t("Confier « {name} » à une sous-équipe", { name: repo.name })} className="max-w-[110px] py-0 text-[11px]"
@@ -238,7 +239,7 @@ function RepoCover({ repo, from, team, card, color }: { repo: TeamRepo; from?: {
 }
 
 /** `from` : la sous-équipe dont un administrateur peut retirer le projet. */
-function RepoRow({ repo, from, team }: { repo: TeamRepo; from?: { org: string; sub: string }; /** page de l'équipe entière : dire à quelles sous-équipes le projet est confié */ team?: Team }) {
+function RepoRow({ repo, from, team, owner }: { repo: TeamRepo; from?: { org: string; sub: string }; /** page de l'équipe entière : dire à quelles sous-équipes le projet est confié */ team?: Team; owner?: boolean }) {
   const [busy, setBusy] = useState(false);
   const online = useStore((s) => s.online);
   const has = (s: SubTeam) => s.repos.some((x) => x.toLowerCase() === repo.full_name.toLowerCase());
@@ -265,6 +266,7 @@ function RepoRow({ repo, from, team }: { repo: TeamRepo; from?: { org: string; s
       )}
       {repo.can_admin && <button className={small} title="Changer le nom du projet sur GitHub, et celui de votre copie" onClick={() => void renameTeamProject(repo)}>Renommer</button>}
       {repo.local_path && <button className={small} title="Le range ailleurs sur l'ordinateur ; rien ne change sur GitHub" onClick={() => void moveProject(repo.local_path!)}>Déplacer</button>}
+      {owner && <button className={small} title="Le projet va 30 jours dans la corbeille de Typhiv ; un administrateur peut le remettre" onClick={() => void trashTeamProject(repo)}>Supprimer…</button>}
       {from && <button className={small} title="Le projet reste dans l'équipe" onClick={() => void takeProject(from.org, from.sub, repo.full_name)}>Retirer</button>}
       <Btn kind={repo.local_path ? "plain" : "primary"} disabled={busy} onClick={go}>{busy ? "Téléchargement…" : repo.local_path ? "Ouvrir" : "Télécharger"}</Btn>
     </div>

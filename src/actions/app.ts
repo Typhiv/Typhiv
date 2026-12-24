@@ -16,7 +16,7 @@ import { startersIn } from "../lib/starter-snippets";
 import { watchAccess } from "./access";
 import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "./base";
 import { leaveProjectDetailed, openProjectAt, watchTrees } from "./projects";
-import { importDropped, openFile } from "./files";
+import { importDropped, openFile, saveAll } from "./files";
 import { basename } from "../lib/tree";
 import { save } from "../lib/dialog";
 import { GUIDES, type GuideLang } from "../lib/guide";
@@ -156,6 +156,8 @@ export async function init() {
   setInterval(() => { const st = useStore.getState(); if (st.user && st.online) void verifyGithub(true); }, 3_600_000);
   api.checkTypstUpdate().then((u) => u.update_available && useStore.setState({ typstUpdate: u })).catch(() => {});
   // Écouté avant la première lecture : un double-clic fait pendant le démarrage n'est pas perdu.
+  // Document qui dévore la mémoire (guard.rs) : tout est enregistré tout de suite, Typhiv va peut-être se relancer.
+  await listen<null>("save-now", () => { for (const root of Object.keys(useStore.getState().projects)) void saveAll(root).catch(() => {}); }).catch(() => {});
   await listen<null>("open-path", () => void openRequested()).catch(() => {});
   await openRequested();
   getCurrentWebview()

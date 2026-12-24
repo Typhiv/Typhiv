@@ -59,3 +59,7 @@ a misspelled function name. Among other things, Typhiv can repair:
 Typhiv always tries in this order: first its own fixes (immediate, offline), then the AI if you have turned it on.
 
 #attention[Typhiv asks for confirmation before saving or sending a version whose document does not compile.]
+
+== A document that asks for too much memory
+
+A calculation that keeps growing (a table doubled at every turn, for example) could fill the memory and freeze the computer. Typhiv keeps watch: it *stops* the document and shows the line at fault. This can take a minute. If stopping is not enough, Typhiv saves your texts, restarts and reopens the project; the document is only compiled again after a change, or with the #bouton[Try again] button above the preview.

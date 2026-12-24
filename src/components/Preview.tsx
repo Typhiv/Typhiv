@@ -1,9 +1,10 @@
-import { t } from "../i18n";
+import { currentLang, t } from "../i18n";
+import { isGreedy, translateDiag } from "../lib/typst-errors";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { isLayerFile } from "../lib/annotations";
 import { directClick } from "../lib/click-pref";
-import { ensurePage, followJump, openFile, setLayerHidden, setNear, useLayerHidden } from "../actions";
+import { compileAgain, ensurePage, followJump, openFile, setLayerHidden, setNear, useLayerHidden } from "../actions";
 import { previews } from "../lib/bridge";
 import { useStore, type Project } from "../store";
 import { Loupe, useLoupe } from "./Loupe";
@@ -175,6 +176,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   }, [hits, root]);
 
   const errors = diagnostics.filter((d) => d.severity === "error");
+  const greedy = errors.find((d) => isGreedy(d.message));
   // Calque d'annotations abîmé : le moteur l'a laissé de côté (LAYER_IGNORED, engine.rs) ; prévenir sans bloquer.
   const layerBroken = diagnostics.find((d) => d.severity === "warning" && d.message.startsWith("annotations ignored: "));
 
@@ -210,7 +212,13 @@ export function Preview({ root, project }: { root: string; project: Project }) {
           ⚠ Vos annotations ont un problème : le document est montré et exporté sans elles.
         </button>
       )}
-      {!ok && pages.length > 0 && (
+      {!ok && greedy && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-bad/40 bg-bad/10 px-3 py-2 text-[12px] text-bad" role="alert" data-testid="greedy">
+          <span className="min-w-0 flex-1">{translateDiag(greedy.message, currentLang()).text}.</span>
+          <button className="shrink-0 rounded border border-bad/50 px-2 py-1 hover:bg-bad/15" data-testid="greedy-retry" title="Recompiler sans rien changer au texte (par exemple si vous avez corrigé un fichier de données)" onClick={() => void compileAgain(root)}>Réessayer</button>
+        </div>
+      )}
+      {!ok && !greedy && pages.length > 0 && (
         <div className="bg-bad/15 px-3 py-1.5 text-[11px] text-bad">Compilation échouée : dernier rendu valide affiché. Voir les erreurs soulignées dans le code.</div>
       )}
       <div ref={box} className="min-h-0 flex-1 overflow-auto p-5" style={{ scrollbarGutter: "stable", touchAction: "pan-x pan-y" }}>
@@ -218,7 +226,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
           <div className="mx-auto mt-16 max-w-sm text-center text-dim">
             {errors.length ? (
               <>
-                <div className="text-bad">{errors[0].message}</div>
+                <div className="text-bad">{translateDiag(errors[0].message, currentLang()).text}</div>
                 <div className="mt-1 text-[11px]">{errors[0].file ?? ""}{errors[0].file ? `:${errors[0].line}` : ""}</div>
               </>
             ) : done ? "Le document est vide." : "Choisissez un fichier principal (★ dans la liste des fichiers) ou ouvrez un fichier .typ."}

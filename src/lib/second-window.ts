@@ -1,23 +1,26 @@
-// Deuxième fenêtre : l'aperçu seul (à poser sur un deuxième écran) ou l'écran du présentateur (page actuelle, suivante, chronomètre).
+// Deuxième fenêtre : l'aperçu seul (à poser sur un deuxième écran) ou les diapositives vues par le public (l'écran du présentateur reste dans Typhiv).
 // La fenêtre principale reste la seule à compiler : elle annonce les pages, l'autre les dessine. Règles sans effet de bord, testées seules.
 
-export type WindowKind = "preview" | "presenter";
-export const WINDOW_LABEL: Record<WindowKind, string> = { preview: "apercu", presenter: "presentateur" };
+export type WindowKind = "preview" | "slides";
+/** Noms repris dans capabilities/default.json et cmd_video.rs. */
+export const WINDOW_LABEL: Record<WindowKind, string> = { preview: "apercu", slides: "diapositives" };
 
 /** Messages échangés entre les fenêtres (évènements Tauri). */
 export const EV = {
   pages: "typhiv-pages", hello: "typhiv-hello", present: "typhiv-present", go: "typhiv-present-go",
-  /** Calque d'annotations en mémoire (fenêtre principale → présentateur) et changements (présentateur → principale). */
+  /** Fenêtre des diapositives : plein écran ou retour. */
+  full: "typhiv-present-full",
+  /** Calque d'annotations en mémoire (→ présentateur et public) et changements (présentateur → principale). */
   layer: "typhiv-layer", layerOp: "typhiv-layer-op",
   /** Pointeur laser (page à partir de 1, position en points ; null : caché), et écran noir / blanc demandé par le présentateur. */
   laser: "typhiv-laser", screen: "typhiv-screen",
   /** Note retouchée dans l'écran du présentateur (→ principale), et la réponse (→ présentateur). */
-  /** « Quitter la présentation » depuis l'écran du présentateur (le public ne voit plus ce bouton). */
+  /** « Quitter la présentation » depuis l'écran du présentateur. */
   quit: "typhiv-present-quit",
   noteEdit: "typhiv-note-edit", noteDone: "typhiv-note-done",
   /** Note en cours de frappe (→ principale, qui la garde en mémoire), et toutes les notes en attente (→ présentateur). */
   noteDraft: "typhiv-note-draft", noteDrafts: "typhiv-note-drafts",
-  /** Vidéos de la diapositive montrée (principale → présentateur) et commandes (présentateur → principale). */
+  /** Vidéos de la diapositive montrée (fenêtre où elles jouent → présentateur) et commandes (présentateur → cette fenêtre). */
   videos: "typhiv-videos", videoOp: "typhiv-video-op",
 } as const;
 /**
@@ -45,12 +48,12 @@ export type PlayerOp = "toggle" | "mute" | "restart" | { volume: number } | { ra
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 /** `key` absent : la première vidéo de la diapositive. */
 export interface VideoOpMsg { root: string; key?: string; op: PlayerOp }
-import type { NotePlace } from "../api";
-export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace }
+import type { NotePlace, VideoMark } from "../api";
+export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[] }
 export interface PagesMsg { root: string; pages: PageInfo[] }
 /** `screen` : ce que voit le public (noir ou blanc : la page est cachée). */
 export type Screen = "page" | "black" | "white";
-export interface PresentMsg { root: string; i: number; n: number; on: boolean; screen?: Screen }
+export interface PresentMsg { root: string; i: number; n: number; on: boolean; screen?: Screen; /** vidéos vérifiées : elles peuvent être montrées */ videos?: boolean }
 export interface LaserMsg { root: string; at: { page: number; x: number; y: number } | null }
 export type LayerOp =
   | { kind: "add" | "replace"; page: number; ann: unknown }
@@ -66,12 +69,12 @@ export function windowUrl(kind: WindowKind, root: string): string {
 export function windowParams(search: string): { kind: WindowKind; root: string } | null {
   const p = new URLSearchParams(search);
   const kind = p.get("w"), root = p.get("root");
-  return (kind === "preview" || kind === "presenter") && root ? { kind, root } : null;
+  return (kind === "preview" || kind === "slides") && root ? { kind, root } : null;
 }
 
 /** Ce qu'il faut annoncer d'une page (sans son image : l'autre fenêtre la redemande au moteur). */
 export const pageInfos = (pages: PageInfo[]): PageInfo[] =>
-  pages.map(({ index, hash, width, height, notes, group, noteAt }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}), ...(noteAt ? { noteAt } : {}) }));
+  pages.map(({ index, hash, width, height, notes, group, noteAt, videos }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}), ...(noteAt ? { noteAt } : {}), ...(videos?.length ? { videos } : {}) }));
 
 /** Chronomètre « 4:05 », « 1:02:09 » (heures seulement au-delà d'une heure). */
 export function clock(ms: number): string {

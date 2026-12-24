@@ -7,8 +7,8 @@ import { withoutTeamNotices } from "../lib/notices";
 import { isReadOnly } from "../lib/readonly";
 import { getProject, toast, useStore } from "../store";
 import { guard, isLocalMode, setPref, autoBackupOn, requireOnline } from "./base";
-import { saveAll, reloadAll } from "./files";
-import { okDespiteErrors, loadConflicts, pushAfterOthers, refreshGit, gitPull, gitSync, stageAll, toastGitError } from "./git";
+import { saveAll } from "./files";
+import { okDespiteErrors, loadConflicts, pushAfterOthers, refreshGit, gitPull, gitSync, receive, stageAll, toastGitError } from "./git";
 
 // ───────────────────────── Git en mode simple ─────────────────────────
 
@@ -65,6 +65,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
   const say = (kind: "info" | "success" | "error", text: string) => { if (!opts.silent || kind === "error") toast(kind, text); };
   try {
     if (!(await saveAll(root))) return false;
+    let kept = getProject(root)?.saved;
     let g = await api.gitStatus(root);
     if (!g.is_repo) {
       await api.gitInit(root);
@@ -91,17 +92,23 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
       return true;
     }
     if (g.has_remote && opts.push !== false && online) {
-      const pulled = await api.gitPull(root);
+      // Enregistré depuis (on continue de taper) : rangé dans une version, sinon Git refuserait de réunir les deux textes.
+      const keep = async () => {
+        if (getProject(root)?.saved === kept) return;
+        kept = getProject(root)?.saved;
+        const files = (await api.gitStatus(root)).files.map((f) => f.path);
+        if (files.length && await stageAll(root, false, files)) await api.gitCommit(root, opts.subject ?? SIMPLE_SUBJECT, "Version enregistrée automatiquement par Typhiv.");
+      };
+      const pulled = await receive(root, keep);
       if (pulled.conflicts.length) {
         toast("error", pulled.message);
         await loadConflicts(root, pulled.conflicts);
         return false;
       }
-      if (!pulled.up_to_date) await reloadAll(root);
       const after = await api.gitStatus(root);
       if (after.ahead > 0 || !after.upstream) {
         // Un collègue a pu envoyer à l'instant : on récupère et on recommence, au lieu d'afficher une erreur.
-        const conflicts = await pushAfterOthers(root);
+        const conflicts = await pushAfterOthers(root, keep);
         if (conflicts.length) {
           toast("error", t("{n} fichier(s) en conflit à résoudre", { n: conflicts.length }));
           await loadConflicts(root, conflicts);

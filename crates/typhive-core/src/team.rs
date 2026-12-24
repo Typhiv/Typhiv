@@ -264,6 +264,9 @@ pub struct TeamRepo {
     /// Copie déjà présente sur cet ordinateur (calculée à chaque affichage, jamais lue dans le cache).
     #[serde(default)]
     pub local_path: Option<String>,
+    /// Dans la corbeille de l'équipe depuis ce jour (AAAA-MM-JJ).
+    #[serde(default)]
+    pub trashed: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -273,6 +276,12 @@ pub struct Team {
     pub avatar_url: String,
     #[serde(default)]
     pub repos: Vec<TeamRepo>,
+    /// Projets mis à la corbeille par un administrateur (`team_trash`) : jamais dans `repos`.
+    #[serde(default)]
+    pub trash: Vec<TeamRepo>,
+    /// Sous-équipes supprimées, qu'un administrateur peut encore remettre.
+    #[serde(default)]
+    pub trash_teams: Vec<crate::team_trash::TrashedTeam>,
     #[serde(default)]
     pub reminders: Vec<Reminder>,
     /// Les rappels n'ont pas pu être lus (le reste de l'équipe s'affiche quand même).
@@ -386,6 +395,7 @@ fn team_repo(r: &Repo) -> TeamRepo {
         can_write: r.can_write().unwrap_or(false),
         can_admin: r.permissions.as_ref().is_some_and(|p| p.admin),
         local_path: None,
+        trashed: crate::team_trash::trashed(r),
     }
 }
 
@@ -394,6 +404,8 @@ fn empty_team(login: &str, avatar: &str) -> Team {
         login: login.to_string(),
         avatar_url: avatar.to_string(),
         repos: vec![],
+        trash: vec![],
+        trash_teams: vec![],
         reminders: vec![],
         reminders_error: None,
         topics: vec![],
@@ -423,10 +435,13 @@ pub fn group_teams(orgs: &[Org], repos: &[Repo]) -> Vec<Team> {
         let Some(owner) = r.owner.as_ref().filter(|o| o.kind == "Organization") else { continue };
         let i = find(&mut teams, &owner.login, "");
         if is_space_repo(&r.name) {
+            teams[i].trash_teams.extend(crate::team_trash::trashed_team(r));
             continue;
         }
-        if !teams[i].repos.iter().any(|x| x.full_name == r.full_name) {
-            teams[i].repos.push(team_repo(r));
+        let one = team_repo(r);
+        let list = if one.trashed.is_some() { &mut teams[i].trash } else { &mut teams[i].repos };
+        if !list.iter().any(|x| x.full_name == r.full_name) {
+            list.push(one);
         }
     }
     for t in &mut teams {
@@ -537,7 +552,7 @@ async fn fill_subteam(gh: &GitHub, org: &str, s: &mut SubTeam) {
     s.repos = gh
         .team_repos(org, &s.slug)
         .await
-        .map(|v| v.into_iter().filter(|r| !is_space_repo(&r.name)).map(|r| r.full_name).collect())
+        .map(|v| v.into_iter().filter(|r| !is_space_repo(&r.name) && crate::team_trash::trashed(r).is_none()).map(|r| r.full_name).collect())
         .unwrap_or_default();
     (s.reminders, s.reminders_error) = read_reminders(gh, org, Some(&s.slug)).await;
     (s.topics, s.topics_error) = read_topics(gh, org, Some(&s.slug)).await;

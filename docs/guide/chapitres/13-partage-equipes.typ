@@ -87,6 +87,16 @@ les ajoutent sur la page Équipes. Dans un projet : #bouton[Dossier] → *Fichie
 Un administrateur peut, depuis la page Équipes : inviter ou retirer des membres ; créer, renommer, déplacer ou supprimer des sous-équipes ;
 confier des projets à une sous-équipe. GitHub demande son accord une seule fois, au premier changement.
 
+=== Supprimer un projet ou une sous-équipe
+
+Seuls les *administrateurs* de l'équipe peuvent supprimer. Passez la souris sur un projet (page Équipes), puis #bouton[🗑] ; pour une sous-équipe, ouvrez-la, puis #bouton[Supprimer…].
+Typhiv demande de recopier le nom.
+
+- Rien n'est perdu tout de suite : la page *Corbeille* de l'accueil le garde *30 jours*, avec #bouton[↩ Remettre]. Le projet, lui, n'est plus visible par les autres.
+- Une sous-équipe revient avec ses membres, ses projets confiés, ses rappels et ses discussions. Ses projets, eux, ne sont jamais supprimés avec elle.
+- Après 30 jours, l'effacement se fait quand un administrateur ouvre Typhiv sur cette page. GitHub demande son accord une seule fois.
+- Les copies déjà présentes sur les ordinateurs ne sont pas touchées.
+
 #pasteste[Les équipes, sous-équipes, discussions, rappels confiés, demandes de relecture, fichiers communs et outils d'administrateur ont été essayés contre une imitation de GitHub, pas encore
   contre le vrai GitHub. Une organisation qui restreint les applications tierces cache ses dépôts privés à Typhiv tant qu'un administrateur ne l'a pas autorisé.]
 

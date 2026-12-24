@@ -3,7 +3,7 @@
 // portent un cadenas. Avec plusieurs organisations, chacune a sa carte en haut et son propre organigramme.
 import { useEffect, useMemo, useState } from "react";
 import type { People, Person, SubTeam, Team } from "../api";
-import { closePages, loadPeople, loadTeams, openExternal, openTeams, readSubteam } from "../actions";
+import { closePages, loadPeople, loadTeams, openExternal, openTeams, readSubteam, sweepTeamTrash } from "../actions";
 import { t } from "../i18n";
 import { teamSpaces, unreadCount } from "../lib/discussions";
 import { buildTeamTree, canEnter, childrenOf, filterTree, isInvolved, pathTo, resolveSelection, teamColor, teamInitials, type TreeNode } from "../lib/team-tree";
@@ -30,6 +30,7 @@ export function TeamsPage() {
   const org = sel?.team.login ?? null;
   useEffect(() => { if (user) void loadTeams(true); }, [user, online]);
   useEffect(() => { if (org) void loadPeople(org); }, [org, online]);
+  useEffect(() => { if (data?.teams) void sweepTeamTrash(data.teams); }, [data]);
   const refresh = () => { setBusy(true); void loadTeams(true).then(() => (org ? loadPeople(org, true) : undefined)).finally(() => setBusy(false)); };
 
   return (

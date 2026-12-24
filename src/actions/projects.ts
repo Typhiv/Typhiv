@@ -183,6 +183,7 @@ export async function closeFolder(index: number): Promise<boolean> {
   }
   const i = useStore.getState().panes.indexOf(root);
   if (i >= 0) closePane(i);
+  if (!useStore.getState().panes.length) backToTeam([root]);
   return true;
 }
 
@@ -276,8 +277,20 @@ export async function goHome() {
   for (let i = useStore.getState().panes.length - 1; i >= 0; i--) closePane(i);
   useStore.setState((s) => ({ home: false, noticesOpen: false, panel: s.panel === "snippets" ? "files" : s.panel }));
   // Projet d'une équipe : on revient à la page de cette équipe plutôt qu'à l'accueil.
-  const org = teamOfRoot(panes);
-  if (org) useStore.setState((s) => ({ teamsPage: { open: true, org, sub: s.teamsPage.org === org ? s.teamsPage.sub : null } }));
+  backToTeam(panes);
+}
+
+/** Projet d'une équipe : ouvre la page de cette équipe, sur la sous-équipe qu'on regardait si le projet lui est confié. */
+function backToTeam(roots: string[]) {
+  const org = teamOfRoot(roots);
+  if (!org) return;
+  const keys = new Set(roots.map(pathKey));
+  const tm = useStore.getState().teams?.teams.find((x) => x.login === org);
+  const names = new Set(tm?.repos.filter((r) => r.local_path && keys.has(pathKey(r.local_path))).map((r) => r.full_name.toLowerCase()));
+  useStore.setState((s) => {
+    const last = s.teamsPage.org === org ? tm?.subteams.find((x) => x.slug === s.teamsPage.sub) : undefined;
+    return { teamsPage: { open: true, org, sub: last?.repos.some((r) => names.has(r.toLowerCase())) ? last.slug : null } };
+  });
 }
 
 /** Équipe (organisation GitHub) dont l'un de ces dossiers est un projet téléchargé, s'il y en a une. */

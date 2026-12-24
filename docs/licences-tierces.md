@@ -36,3 +36,8 @@ Le réemploi du texte déjà analysé entre deux compilations (`crates/typhive-c
 
 Git Logo, par Jason Long (https://git-scm.com/downloads/logos), licence
 Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Utilisé sans modification dans `src/components/GitLogo.tsx`.
+
+## typst-eval
+
+https://github.com/typst/typst, The Typst Project Developers, licence Apache 2.0 (`vendor/typst-eval/LICENSE`).
+Copie avec deux petits ajouts, décrits dans `vendor/typst-eval/TYPHIV.md`.

@@ -50,7 +50,7 @@ Le menu « / » propose *Note du présentateur* et *Apparition pas à pas*. Il a
 
 == L'écran du présentateur
 
-Sur un second écran (ou dans une fenêtre à part), vous voyez ce que le public ne voit pas. Tant qu'il est ouvert, le public ne voit que la diapositive, sans aucun bouton. Il se ferme tout seul quand vous quittez la présentation (#bouton[✕ Quitter]).
+Typhiv devient *votre* écran : vous y voyez ce que le public ne voit pas. Les diapositives s'ouvrent dans une *fenêtre à part*, sans aucun bouton : glissez-la vers l'écran du public, puis double-cliquez dessus pour le plein écran (ou #bouton[⛶ Plein écran]). Quand vous quittez (#bouton[✕ Quitter]), cette fenêtre se ferme : le public voit le fond d'écran, jamais votre code. Fermée par erreur ? La présentation continue, et #bouton[La rouvrir] la ramène.
 
 #ecran("images/presentateur.jpg", [L'écran du présentateur.])
 

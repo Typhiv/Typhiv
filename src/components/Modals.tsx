@@ -68,7 +68,7 @@ export function Modals() {
     case "choice": return <ChoiceModal m={modal} />;
     case "places": return <PlacesModal places={modal.places} resolve={modal.resolve} />;
     case "pick-file": return <PickFileModal m={modal} />;
-    case "login": return <LoginModal extra={modal.extra} thenDelete={modal.thenDelete} />;
+    case "login": return <LoginModal extra={modal.extra} thenDelete={modal.thenDelete} back={modal.back} />;
     case "git-manage": return <GitManageModal pendingDelete={modal.pendingDelete} />;
     case "welcome-new": return <NewProjectModal initialTpl={modal.tpl} team={modal.team} sub={modal.sub} />;
     case "clone": return <CloneModal initial={modal.url} />;
@@ -175,7 +175,7 @@ function PickFileModal({ m }: { m: Extract<NonNullable<ReturnType<typeof useStor
   );
 }
 
-function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: string }) {
+function LoginModal({ extra, thenDelete, back }: { extra?: ExtraAccess; thenDelete?: string; back?: boolean }) {
   const settings = useStore((s) => s.settings);
   const [code, setCode] = useState<DeviceCode | null>(null);
   const [copied, setCopied] = useState(false);
@@ -188,7 +188,7 @@ function LoginModal({ extra, thenDelete }: { extra?: ExtraAccess; thenDelete?: s
   useEffect(() => {
     const un = listen<LoginEvent>("github-login", (e) => {
       const p = e.payload;
-      if (p.status === "done" && p.user) { useStore.setState({ user: p.user, modal: extra === "delete_repo" ? { type: "git-manage", pendingDelete: thenDelete } : null }); toast("success", extra === "admin:org" ? "C'est autorisé : vous pouvez maintenant gérer l'équipe." : `Connecté en tant que ${p.user.login}`); void afterLogin(); }
+      if (p.status === "done" && p.user) { useStore.setState({ user: p.user, modal: extra === "delete_repo" && !back ? { type: "git-manage", pendingDelete: thenDelete } : null }); toast("success", extra === "admin:org" ? "C'est autorisé : vous pouvez maintenant gérer l'équipe." : `Connecté en tant que ${p.user.login}`); void afterLogin(); }
       else if (p.status !== "cancelled") { setCode(null); setErr(p.status === "expired" ? "Le code a expiré, recommencez." : p.error ?? "Échec de la connexion"); }
     });
     return () => { void un.then((f) => f()); void api.githubLoginCancel().catch(() => {}); };

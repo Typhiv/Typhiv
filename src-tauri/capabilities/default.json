@@ -5,7 +5,7 @@
   "windows": [
     "main",
     "apercu",
-    "presentateur"
+    "diapositives"
   ],
   "permissions": [
     "core:default",

@@ -8,7 +8,7 @@ import { askConfirm, getProject, toast, updateProject, useStore, type ChoiceDraf
 import { explainPullConflict } from "./access";
 import { guard, requireOnline } from "./base";
 import { checkTabs } from "./disk";
-import { saveAll, reloadAll } from "./files";
+import { saveAll, reloadAll, whileHeld } from "./files";
 
 // ───────────────────────── Git ─────────────────────────
 
@@ -147,12 +147,27 @@ export async function setIdentity(root: string, name: string, email: string) {
   return guard(async () => { await api.gitSetIdentity(root, name, email); await refreshGit(root); return true; });
 }
 
+/**
+ * Récupère le travail des autres sans rien perdre de ce qu'on tape pendant ce temps : le téléchargement (parfois long)
+ * d'abord, puis, enregistrements en attente, la fusion et la relecture des fichiers ouverts.
+ * `before` : à faire juste avant la fusion (ranger dans une version ce qui vient d'être enregistré, sinon Git la refuse).
+ */
+export async function receive(root: string, before?: () => Promise<void>) {
+  await api.gitFetch(root);
+  return whileHeld(root, async () => {
+    await before?.();
+    const out = await api.gitPull(root, true);
+    if (!out.up_to_date || out.conflicts.length) await reloadAll(root, { conflicts: out.conflicts });
+    return out;
+  });
+}
+
 /** Renvoie `true` si les changements ont été récupérés sans conflit. */
 export async function gitPull(root: string, silent = false): Promise<boolean> {
   if (!requireOnline(silent)) return false;
   // Un fichier que le disque refuse d'enregistrer : la récupération pourrait le changer et la frappe serait perdue.
   if (!(await saveAll(root))) { toast("error", "Certains fichiers n'ont pas pu être enregistrés : la récupération est reportée pour ne rien perdre."); return false; }
-  const out = await guard(() => api.gitPull(root));
+  const out = await guard(() => receive(root));
   if (!out) return false;
   if (out.conflicts.length && isReadOnly(root)) {
     // Impossible de choisir entre deux textes dans un projet qu'on ne peut pas modifier : on revient comme avant.
@@ -169,8 +184,7 @@ export async function gitPull(root: string, silent = false): Promise<boolean> {
   if (!silent || !out.up_to_date) toast("success", out.message);
   // Récupéré : les annonces « nouvelle version » et « nouvelle réservation » de ce projet ne servent plus.
   useStore.setState((s) => ({ notices: withoutTeamNotices(s.notices, root) }));
-  if (!out.up_to_date) await reloadAll(root);
-  else await refreshGit(root);
+  if (out.up_to_date) await refreshGit(root);
   return true;
 }
 
@@ -181,14 +195,13 @@ export const isBehindError = (e: unknown) => /non-fast-forward|fetch first|Updat
  * Envoie ; si un collègue a envoyé juste avant, récupère ses changements et recommence (3 essais au plus).
  * Renvoie les fichiers en conflit (aucun : c'est envoyé). À n'appeler que fichiers enregistrés.
  */
-export async function pushAfterOthers(root: string): Promise<string[]> {
+export async function pushAfterOthers(root: string, before?: () => Promise<void>): Promise<string[]> {
   for (let left = 2; ; left--) {
     try { await api.gitPush(root); return []; }
     catch (e) {
       if (left === 0 || !isBehindError(e)) throw e;
-      const pulled = await api.gitPull(root);
+      const pulled = await receive(root, before);
       if (pulled.conflicts.length) return pulled.conflicts;
-      if (!pulled.up_to_date) await reloadAll(root);
     }
   }
 }

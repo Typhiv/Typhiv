@@ -188,6 +188,10 @@ impl Engine {
         if self.latest.lock().unwrap_or_else(|e| e.into_inner()).get(&req.root).copied() != Some(generation) {
             return CompileOutput { ok: true, superseded: true, pages: vec![], diagnostics: vec![], ms: 0, words: 0, files: vec![] };
         }
+        if crate::guard::asleep(&req.root, &req.overlay) {
+            let d = Diag { severity: "error", file: Some(req.main.clone()), line: 1, column: 1, end_line: 1, end_column: 1, message: crate::guard::PAUSED.into(), hints: vec![] };
+            return CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics: vec![d], ms: 0, words: 0, files: vec![] };
+        }
         // Un plantage interne de Typst (rare) devient une erreur affichée, au lieu d'arrêter la compilation pour de bon.
         let out = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.compile_now(req))) {
             Ok(out) => out,
@@ -219,7 +223,7 @@ impl Engine {
         let touches_layer = LAYER_CODE.iter().any(|f| req.overlay.contains_key(*f));
         let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
             let Built { world, output, warnings, ignored, files } = if touches_layer {
-                let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+                let Warned { output, warnings } = compile_doc(Path::new(&req.root), &world);
                 Built { world, output, warnings, ignored: vec![], files: vec![] }
             } else {
                 build(world, req)
@@ -273,7 +277,7 @@ impl Engine {
         overlay.insert(MAIN.to_string(), format!("#import \"/{}\": *\n#set page(width: 25.4cm, height: auto, margin: 0.6cm, fill: white)\n#set text(size: 18pt)\n{code}\n", crate::slides::SCHEMAS_FILE));
         let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+            let doc = compile_doc(Path::new(root), &world).output.map_err(|errors| {
                 Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()))
             })?;
             let p = doc.pages().first().ok_or_else(|| Error::msg("Schéma vide."))?;
@@ -291,7 +295,7 @@ impl Engine {
         overlay.insert(MAIN.to_string(), crate::slides::sticker_source(code, width_pt, size_pt));
         let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let doc = typst::compile::<PagedDocument>(&world).output.map_err(|errors| {
+            let doc = compile_doc(Path::new(root), &world).output.map_err(|errors| {
                 Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()))
             })?;
             let p = doc.pages().first().ok_or_else(|| Error::msg("Annotation vide."))?;
@@ -451,7 +455,7 @@ impl Engine {
         let main = format!("{DIR}/polycopie.typ");
         overlay.insert(main.clone(), src);
         let hw = ProjectWorld::new(Path::new(&req.root), &main, overlay)?;
-        let hdoc = typst::compile::<PagedDocument>(&hw).output.map_err(|errs| {
+        let hdoc = compile_doc(Path::new(&req.root), &hw).output.map_err(|errs| {
             Error::msg(format!("Polycopié impossible : {}", errs.first().map(|d| d.message.to_string()).unwrap_or_default()))
         })?;
         let bytes = typst_pdf::pdf(&hdoc, &pdf_options(false)?).map_err(|errs| {
@@ -794,6 +798,22 @@ fn page_infos(doc: &PagedDocument, world: &ProjectWorld) -> Vec<PageOut> {
         .collect()
 }
 
+/// Toute compilation du document passe par ici : elle est surveillée, et arrêtée si elle dévore la mémoire (voir `guard`).
+fn compile_doc(root: &Path, world: &ProjectWorld) -> Warned<typst::diag::SourceResult<PagedDocument>> {
+    let watch = crate::guard::watch(root);
+    let mut out = typst::compile::<PagedDocument>(world);
+    if watch.stopped() {
+        if let Err(errors) = &out.output {
+            if let Some(d) = errors.iter().find(|d| d.message == typst_eval::STOPPED) {
+                out.output = Err(typst::ecow::eco_vec![SourceDiagnostic::error(d.span, crate::guard::TOO_MUCH)]);
+            }
+        }
+        // Rien de ce calcul interrompu ne doit rester : ni sa mémoire, ni son erreur.
+        comemo::evict(0);
+    }
+    out
+}
+
 /// Fichiers du calque d'annotations (dossier `annotations`, ou racine du projet avant la 0.6.1).
 const LAYER_CODE: [&str; 2] = [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE];
 const LAYER_FILES: [&str; 4] =
@@ -815,7 +835,7 @@ pub(crate) struct Built {
 /// se compiler : il est remplacé en mémoire par un calque vide, et son erreur devient un avertissement.
 /// Deuxième compilation dans ce cas seulement.
 pub(crate) fn build(world: ProjectWorld, req: &CompileRequest) -> Built {
-    let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
+    let Warned { output, warnings } = compile_doc(Path::new(&req.root), &world);
     let culprit = output.as_ref().err().and_then(|errors| {
         errors.iter().map(|d| convert(&world, d)).find(|d| {
             d.file.as_deref().is_some_and(|f| LAYER_FILES.contains(&f)) || (d.message.contains("not found") && d.message.contains("annotations.typ"))
@@ -828,7 +848,7 @@ pub(crate) fn build(world: ProjectWorld, req: &CompileRequest) -> Built {
         overlay.insert(f.to_string(), "#let annotations = none\n".to_string());
     }
     let Ok(bare) = ProjectWorld::new(Path::new(&req.root), &req.main, overlay) else { return plain(world, output, warnings) };
-    let again = typst::compile::<PagedDocument>(&bare);
+    let again = compile_doc(Path::new(&req.root), &bare);
     // Calque réécrit à la main, qui fournit autre chose que `annotations` : on ne sait pas le remplacer.
     if again.output.as_ref().is_err_and(|e| e.iter().any(|d| d.message.starts_with("unresolved import"))) {
         return plain(world, output, warnings);

@@ -125,7 +125,7 @@ pub async fn team_can_manage(state: S<'_>) -> Result<bool> {
 pub async fn team_admin(state: S<'_>, org: String, op: OrgOp) -> Result<OrgDone> {
     let gh = GitHub::new(require_token(&state).await?);
     let inside = match &op {
-        OrgOp::DeleteTeam { sub } | OrgOp::MoveTeam { sub, .. } => {
+        OrgOp::MoveTeam { sub, .. } => {
             let cache = team::load_cache(state.store.dir(), &cache_key(&state.store));
             cache.teams.iter().find(|t| t.login.eq_ignore_ascii_case(&org)).map(|t| team::inside(&t.subteams, sub)).unwrap_or_default()
         }

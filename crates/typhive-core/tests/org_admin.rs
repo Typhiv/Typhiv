@@ -178,21 +178,6 @@ async fn a_new_subteam_never_shows_the_reminders_of_an_older_one() {
 }
 
 #[tokio::test]
-async fn deleting_a_subteam_sets_its_reminders_aside() {
-    let (gh, log) = github(vec![("DELETE /orgs/labo/teams/a", 204, ""), ("PATCH /repos/labo/typhive-equipe-a", 200, REPO_B)]);
-    gh.org_admin("labo", &op(r#"{"kind":"delete_team","sub":"a"}"#), &["a1".into()], now()).await.unwrap();
-    assert_eq!(log_of(&log), vec![
-        "DELETE /orgs/labo/teams/a",
-        r#"PATCH /repos/labo/typhive-equipe-a {"name":"typhive-equipe-ancien-202612111030-a"}"#,
-        r#"PATCH /repos/labo/typhive-equipe-a1 {"name":"typhive-equipe-ancien-202612111030-a1"}"#,
-    ]);
-    // Refusée : aucun dépôt n'est touché.
-    let (gh, log) = github(vec![("DELETE /orgs/labo/teams/a", 403, "{}")]);
-    assert!(gh.org_admin("labo", &op(r#"{"kind":"delete_team","sub":"a"}"#), &[], now()).await.is_err());
-    assert_eq!(log_of(&log).len(), 1);
-}
-
-#[tokio::test]
 async fn projects_and_people_of_a_subteam() {
     let (gh, log) = github(vec![
         ("PUT /orgs/labo/teams/a/memberships/lea", 200, r#"{"state":"active"}"#),

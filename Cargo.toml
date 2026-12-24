@@ -3,6 +3,7 @@ resolver = "2"
 members = ["crates/typhive-core", "src-tauri"]
 # `cargo test` sans option ne teste que le cœur : pas besoin des bibliothèques système de Tauri.
 default-members = ["crates/typhive-core"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +13,10 @@ license = "MIT"
 # Version finale (cargo tauri build) : plus rapide et plus petite.
 # Build « rapide » par défaut (quelques minutes au lieu de 10 à 20) : même vitesse d'exécution à quelques % près.
 # Les versions publiées par GitHub Actions repassent en optimisation maximale (voir .github/workflows/release.yml).
+# Notre copie de typst-eval, avec un interrupteur pour arrêter un document trop gourmand : voir vendor/typst-eval/TYPHIV.md
+[patch.crates-io]
+typst-eval = { path = "vendor/typst-eval" }
+
 [profile.release]
 opt-level = 3
 lto = false

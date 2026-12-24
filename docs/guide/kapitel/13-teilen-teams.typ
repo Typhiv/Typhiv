@@ -87,6 +87,16 @@ fügen sie auf der Seite Teams hinzu. In einem Projekt: #bouton[Ordner] → *Gem
 Ein Administrator kann auf der Seite „Teams“ Mitglieder einladen oder entfernen, Unterteams anlegen, umbenennen, verschieben oder löschen
 und einem Unterteam Projekte anvertrauen. GitHub fragt nur einmal nach der Zustimmung, bei der ersten Änderung.
 
+=== Ein Projekt oder ein Unterteam löschen
+
+Nur die *Administratoren* des Teams können löschen. Fahren Sie mit der Maus über ein Projekt (Seite „Teams“), dann #bouton[🗑]; ein Unterteam öffnen Sie zuerst, dann #bouton[Löschen…].
+Typhiv lässt Sie den Namen abtippen.
+
+- Nichts geht sofort verloren: Die Seite *Papierkorb* der Startseite bewahrt es *30 Tage* auf, mit #bouton[↩ Zurücklegen]. Die anderen sehen das Projekt in dieser Zeit nicht mehr.
+- Ein Unterteam kommt mit seinen Mitgliedern, zugeteilten Projekten, Erinnerungen und Diskussionen zurück. Seine Projekte werden nie mit ihm gelöscht.
+- Nach 30 Tagen wird es gelöscht, sobald ein Administrator diese Seite in Typhiv öffnet. GitHub fragt nur einmal nach der Zustimmung.
+- Kopien, die schon auf Computern liegen, bleiben unberührt.
+
 #pasteste[Teams, Unterteams, Diskussionen, zugewiesene Erinnerungen, Prüfungsanfragen, gemeinsame Dateien und Administrator-Werkzeuge wurden mit einer Nachbildung von GitHub ausprobiert, noch nicht
   mit dem echten GitHub. Eine Organisation, die fremde Anwendungen einschränkt, verbirgt ihre privaten Repositorys vor Typhiv, bis ein Administrator es erlaubt hat.]
 

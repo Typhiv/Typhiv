@@ -134,6 +134,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
       return [];
     },
     compile: async () => ({ ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0 }),
+    compileRetry: async () => undefined,
     checkCompile: async () => ({ ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0 }),
     gitStatus: async () => ({ is_repo: false, branch: "", upstream: null, ahead: 0, behind: 0, files: [], has_remote: false, in_merge: false, identity_missing: false }),
     gitLog: async () => [],
@@ -208,6 +209,7 @@ export function installFakeGit(disk: FakeDisk): FakeGit {
       ...changed().map((path) => ({ path, index: " ", worktree: disk.files.has(path) ? (git.committed.has(path) ? "M" : "?") : "D", conflicted: false })),
     ],
   }));
+  vi.spyOn(api, "gitFetch").mockResolvedValue(undefined);
   on("gitPull", async () => {
     if (git.pullError) throw new Error(git.pullError);
     const next = git.nextPull;

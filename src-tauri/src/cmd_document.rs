@@ -71,6 +71,13 @@ pub async fn compile(state: S<'_>, request: CompileRequest) -> Result<CompileOut
     blocking(move || Ok(st.engine.compile(&request))).await
 }
 
+/// « Réessayer » : le document avait fait relancer Typhiv (voir `guard`), l'utilisateur le redemande.
+#[tauri::command]
+pub async fn compile_retry(root_path: String) -> Result<()> {
+    typhive_core::guard::retry(&root_path);
+    Ok(())
+}
+
 /// Compilation d'essai des modifications proposées par l'IA, avant de les accepter (l'aperçu n'est pas touché).
 #[tauri::command]
 pub async fn check_compile(state: S<'_>, request: CompileRequest) -> Result<CompileOutput> {

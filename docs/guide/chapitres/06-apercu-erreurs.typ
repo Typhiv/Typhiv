@@ -59,3 +59,7 @@ un nom de fonction mal écrit. Typhiv sait réparer, entre autres :
 Typhiv essaie toujours dans cet ordre : d'abord ses propres corrections (immédiates, hors ligne), puis l'IA si vous l'avez activée.
 
 #attention[Typhiv vous demande confirmation avant d'enregistrer ou d'envoyer une version dont le document ne compile pas.]
+
+== Un document qui demande trop de mémoire
+
+Un calcul qui grandit sans fin (un tableau doublé à chaque tour, par exemple) pourrait remplir la mémoire et bloquer l'ordinateur. Typhiv surveille : il *arrête* ce document et montre la ligne en cause. Cela peut prendre une minute. Si l'arrêt ne suffit pas, Typhiv enregistre vos textes, se relance et rouvre le projet ; le document n'est refait qu'après une modification, ou avec le bouton #bouton[Réessayer] au-dessus de l'aperçu.

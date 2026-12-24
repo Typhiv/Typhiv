@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import { sameText } from "../lib/eol";
 import { askChoice, getProject, toast, updateProject, useStore } from "../store";
 import { requestCompile } from "./compile";
-import { fileQueue, saveFile, scheduleGitRefresh, setBuffer } from "./files";
+import { fileQueue, heldUntil, saveFile, scheduleGitRefresh, setBuffer } from "./files";
 
 /** Texte du dossier s'il a été changé ailleurs : ni celui que Typhiv a lu ou écrit en dernier, ni celui qu'on va écrire. */
 export async function outsideText(root: string, path: string, saved: string | undefined, text: string): Promise<string | null> {
@@ -114,6 +114,7 @@ export function checkTabs(root: string, paths: string[]): Promise<void> {
 /** Relit les fichiers ouverts parmi ceux qui ont changé dans le dossier, puis refait l'aperçu si besoin. */
 export async function followDisk(root: string, paths: string[], git = true): Promise<void> {
   let redo = false;
+  await heldUntil(root); // Git change les fichiers : ils seront relus tous ensemble à la fin
   await Promise.all(paths.map((path) => fileQueue(root + "\0" + path, async () => {
     // Dans la file d'écriture du fichier : une lecture ne peut pas croiser un enregistrement et ramener l'ancien texte.
     const open = getProject(root)?.buffers[path] !== undefined;

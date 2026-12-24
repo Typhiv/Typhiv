@@ -68,6 +68,9 @@ interface Rule { re: RegExp; fr: string; de: string }
 const R = (re: RegExp, fr: string, de: string): Rule => ({ re, fr, de });
 
 const RULES: Rule[] = [
+  // Messages de Typhiv (guard.rs) : document qui dévore la mémoire.
+  R(/^document stopped: it was using too much memory.*$/, "document arrêté : il utilisait trop de mémoire (un tableau, un texte ou une fonction qui grandit sans fin)", "Dokument angehalten: Es verbrauchte zu viel Speicher (eine Tabelle, ein Text oder eine Funktion, die endlos wächst)"),
+  R(/^document not compiled: last time, it filled the memory.*$/, "document pas compilé : la dernière fois, il a rempli la mémoire et Typhiv a dû se relancer. Modifiez le passage en cause pour réessayer", "Dokument nicht kompiliert: Beim letzten Mal füllte es den Speicher, und Typhiv musste neu starten. Ändern Sie die betreffende Stelle, um es erneut zu versuchen"),
   R(/^unknown variable: (.+)$/, "variable inconnue : $1", "unbekannte Variable: $1"),
   R(/^unexpected argument: (.+)$/, "argument inattendu : $1", "unerwartetes Argument: $1"),
   R(/^missing argument: (.+)$/, "argument manquant : $1", "fehlendes Argument: $1"),
@@ -165,6 +168,9 @@ function apply(rules: Rule[], msg: string, lang: UiLang): string | null {
 export interface Translated { text: string; original: string | null }
 
 /** Message d'erreur dans la langue de l'application. `original` n'est renseigné que si une traduction a été trouvée. */
+/** Document arrêté ou mis en pause parce qu'il remplissait la mémoire (guard.rs). */
+export const isGreedy = (msg: string) => /^document (stopped: it was using too much memory|not compiled: last time, it filled)/.test(msg);
+
 export function translateDiag(msg: string, lang: UiLang): Translated {
   // Calque d'annotations laissé de côté par le moteur (LAYER_IGNORED, engine.rs) : l'erreur de Typst suit, traduite aussi.
   const layer = /^annotations ignored: ([\s\S]*)$/.exec(msg);

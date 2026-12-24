@@ -58,6 +58,9 @@ pub struct Repo {
     /// Dépôt archivé sur GitHub : plus personne ne peut y envoyer de version.
     #[serde(default)]
     pub archived: bool,
+    /// Étiquettes du dépôt (« topics ») : celle de la corbeille d'équipe y est rangée (`team_trash`).
+    #[serde(default)]
+    pub topics: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]

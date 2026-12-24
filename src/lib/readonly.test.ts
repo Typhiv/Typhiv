@@ -73,7 +73,7 @@ describe("la porte vers le moteur (vraie api)", () => {
     await api.compile({ root: ROOT, main: "main.typ", overlay: {} } as never);
     await api.exportPages({ root: ROOT, main: "main.typ", overlay: {} } as never, "D:/x.pdf", "pdf", 150);
     await api.projectDuplicate(ROOT, "D:/", "copie", false);
-    await api.gitPull(ROOT);
+    await api.gitPull(ROOT, false);
     expect(invoke).toHaveBeenCalledTimes(6);
   });
   it("un autre projet ouvert à côté reste modifiable", async () => {

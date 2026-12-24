@@ -1,6 +1,12 @@
 // Petits ponts entre composants : l'éditeur et l'aperçu s'enregistrent ici pour que les panneaux
 // (snippets, recherche, plan…) puissent les piloter sans passer par l'état React.
 
+/**
+ * Texte qui vient d'arriver d'un collègue, par fichier (« dossier\0fichier »). L'éditeur l'affiche sans le mettre dans
+ * « annuler » : Ctrl+Z ne doit défaire que sa propre frappe, jamais le travail reçu.
+ */
+export const received = new Map<string, string>();
+
 export interface EditorHandle {
   insert(text: string): void;
   /** Insère un snippet au format VS Code ; Tab passe d'un champ à l'autre. */

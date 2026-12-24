@@ -6,6 +6,15 @@ export interface News { version: string; items: string[] }
 
 /** Du plus récent au plus ancien. */
 export const NEWS: News[] = [
+  { version: "0.6.2", items: [
+    "Écran du présentateur : il reste dans Typhiv, avec vos notes et le temps. Les diapositives sont dans une fenêtre à glisser vers l'écran du public (double-clic : plein écran). Quand vous quittez, le public voit le fond d'écran, jamais votre code.",
+    "Travail à plusieurs : si vous continuez à taper pendant que Typhiv récupère le travail d'un collègue, vos mots et les siens sont réunis. Avant, les derniers mots tapés pouvaient disparaître de l'écran.",
+    "Ctrl+Z défait seulement ce que vous avez tapé, plus jamais le travail reçu d'un collègue.",
+    "Corbeille d'équipe : un administrateur peut supprimer un projet ou une sous-équipe et les remettre pendant 30 jours.",
+    "Fermer un projet d'équipe vous ramène à la page de l'équipe.",
+    "Un document qui demande trop de mémoire (un tableau qui grandit sans fin, par exemple) ne bloque plus l'ordinateur : Typhiv l'arrête et vous montre le passage en cause.",
+    "Fichier protégé : un message clair dit lequel n'a pas pu être enregistré, et votre texte reste à l'écran.",
+  ] },
   { version: "0.6.1", items: [
     "Équipes : confiez un rappel à quelqu'un (« relire l'introduction pour vendredi »). Lui seul est prévenu dans sa cloche, toute l'équipe voit quand c'est fait, et vous êtes averti.",
     "Avancement : chaque chapitre a un état (à écrire, en cours, à relire, fini) et un responsable. Une petite barre sur la couverture montre où en est le projet. Menu « Dossier », « Avancement des chapitres… ».",

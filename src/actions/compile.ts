@@ -40,6 +40,12 @@ export function requestCompile(root: string, immediate = false) {
   compileTimers.set(root, setTimeout(() => void runCompile(root), immediate ? 0 : compileDelay(getProject(root)?.compile.ms)));
 }
 
+/** Compilation demandée à la main : même un document mis en pause après avoir rempli la mémoire est réessayé. */
+export async function compileAgain(root: string) {
+  await api.compileRetry(root).catch(() => {});
+  requestCompile(root, true);
+}
+
 /**
  * Fichiers remplacés en mémoire pour l'aperçu seulement (jamais pour l'export) : pendant la présentation, le calque
  * d'annotations gardé est vidé ici, car ses annotations sont alors dessinées (et modifiables) par-dessus les pages.

@@ -3,10 +3,11 @@
 // chaque demande ; l'autorisation « gérer l'équipe » est demandée une seule fois, au premier changement.
 import { api, errMsg, type OrgDone, type OrgOp, type SubTeam } from "../api";
 import { t } from "../i18n";
+import { TRASH_DAYS } from "../lib/team-trash";
 import { buildTeamTree, childrenOf } from "../lib/team-tree";
 import { askConfirm, toast, useStore } from "../store";
 import { requireOnline } from "./base";
-import { loadPeople, loadTeams, openTeams, sendOutbox } from "./team";
+import { loadPeople, loadTeams, openTeams, openTrash, sendOutbox } from "./team";
 
 export const SHOW_UP_MS = [1000, 2000, 4000]; // nouvelles lectures, si la sous-équipe n'apparaît pas encore
 const allowed = new Set<string>(); // comptes dont l'autorisation est déjà vérifiée
@@ -35,14 +36,17 @@ async function reread(org: string) {
   await loadPeople(org, true);
 }
 
-/** Demande un changement à GitHub, puis relit l'équipe. `null` : rien n'a été fait (le message est déjà affiché). */
-export async function changeTeam(org: string, op: OrgOp): Promise<OrgDone | null> {
-  if (!(await mayManage())) return null;
+/**
+ * Demande un changement à GitHub, puis relit l'équipe. `null` : rien n'a été fait (le message est déjà affiché).
+ * `manage` faux : le changement ne touche qu'un projet, l'autorisation de gérer l'équipe n'est pas nécessaire.
+ */
+export async function changeTeam(org: string, op: OrgOp, manage = true): Promise<OrgDone | null> {
+  if (!(manage ? await mayManage() : requireOnline())) return null;
   const done = await api.teamAdmin(org, op).catch((e) => { toast("error", errMsg(e)); return null; });
   if (!done) return null;
   await reread(org);
   // GitHub met parfois quelques secondes à montrer une sous-équipe neuve ou renommée : sans cela, la page la croyait disparue.
-  if (op.kind === "create_team" || op.kind === "edit_team") {
+  if (op.kind === "create_team" || op.kind === "edit_team" || op.kind === "restore_team") {
     for (const wait of SHOW_UP_MS) {
       if (!done.sub || findSub(org, done.sub)) break;
       await new Promise((r) => setTimeout(r, wait));
@@ -122,12 +126,12 @@ export async function deleteSubteam(org: string, sub: string) {
   walk(sub);
   const message = [
     inside.length ? t("Les sous-équipes qu'elle contient seront supprimées avec elle : {names}.", { names: inside.join(", ") }) : "",
-    t("Les projets et les membres restent dans l'équipe. Les rappels et les discussions de la sous-équipe ne seront plus visibles dans Typhiv."),
+    t("Les projets et les membres restent dans l'équipe. La sous-équipe reste {n} jours dans la corbeille de Typhiv, où un administrateur peut la remettre avec ses membres, ses projets confiés, ses rappels et ses discussions.", { n: TRASH_DAYS }),
   ].filter(Boolean).join(" ");
-  if (!(await askConfirm({ title: t("Supprimer la sous-équipe « {name} » ?", { name: s.name }), message, confirm: "Supprimer", danger: true }))) return;
+  if (!(await askConfirm({ title: t("Supprimer la sous-équipe « {name} » ?", { name: s.name }), message, confirm: "Mettre à la corbeille", danger: true, typed: s.name }))) return;
   if (!(await changeTeam(org, { kind: "delete_team", sub }))) return;
   openTeams(org, s.parent_slug);
-  toast("success", t("Sous-équipe « {name} » supprimée", { name: s.name }));
+  toast("success", t("La sous-équipe « {name} » est dans la corbeille", { name: s.name }), { label: "Voir la corbeille", run: () => openTrash() });
 }
 
 /** Confie un projet à une sous-équipe, ou change ce qu'elle peut y faire. */

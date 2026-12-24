@@ -51,7 +51,7 @@ The "/" menu offers *Speaker note* and *Step-by-step reveal*. It adds the file `
 
 == The presenter view
 
-On a second screen (or in a separate window), you see what the audience does not. While it is open, the audience only sees the slide, without any button. It closes by itself when you leave the presentation (#bouton[✕ Leave]).
+Typhiv becomes *your* screen: you see what the audience does not. The slides open in a *separate window*, without any button: drag it to the audience's screen, then double-click it for full screen (or #bouton[⛶ Full screen]). When you leave (#bouton[✕ Leave]), that window closes: the audience sees the desktop, never your code. Closed by mistake? The presentation goes on, and #bouton[Reopen it] brings it back.
 
 #ecran("images-en/presentateur.jpg", [The presenter view.])
 

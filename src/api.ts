@@ -176,7 +176,7 @@ export interface Reminder { id: string; text: string; due: string | null; projec
   /** Demande de relecture. */
   review?: boolean }
 /** Projet d'une équipe (dépôt d'une organisation GitHub). `local_path` : copie déjà présente sur cet ordinateur. */
-export interface TeamRepo { name: string; full_name: string; private: boolean; html_url: string; clone_url: string; description: string | null; pushed_at: string | null; can_write: boolean; can_admin: boolean; local_path: string | null }
+export interface TeamRepo { name: string; full_name: string; private: boolean; html_url: string; clone_url: string; description: string | null; pushed_at: string | null; can_write: boolean; can_admin: boolean; local_path: string | null; /** dans la corbeille de l'équipe depuis ce jour (AAAA-MM-JJ) */ trashed?: string | null }
 /** Sujet de discussion d'un espace (une « issue » du dépôt privé de l'équipe ou de la sous-équipe). */
 export interface Topic { number: number; title: string; body: string; author: string; created: string; updated: string; replies: number; open: boolean }
 export interface Message { id: number; author: string; body: string; created: string }
@@ -185,7 +185,11 @@ export interface ReplyOut { message: Message; topic: Topic }
 export type TeamAccess = "member" | "inherited" | "owner" | "none";
 /** Équipe d'une organisation (« team » GitHub) : `repos` = projets auxquels elle a accès (« organisation/projet »). */
 export interface SubTeam { slug: string; name: string; description: string | null; parent: string | null; parent_slug: string | null; access: TeamAccess; secret: boolean; html_url: string | null; repos: string[]; reminders: Reminder[]; reminders_error: string | null; topics: Topic[]; topics_error: string | null }
+/** Sous-équipe supprimée, encore dans la corbeille : `repo` = dépôt où elle est rangée. */
+export interface TrashedTeam { repo: string; name: string; trashed: string }
 export interface Team {
+  /** Projets et sous-équipes supprimés par un administrateur, gardés 30 jours. */
+  trash?: TeamRepo[]; trash_teams?: TrashedTeam[];
   login: string; avatar_url: string; repos: TeamRepo[]; reminders: Reminder[]; reminders_error: string | null;
   topics: Topic[]; topics_error: string | null; subteams: SubTeam[];
   /** GitHub a-t-il donné la liste complète des équipes (sinon : seulement les siennes) ? */
@@ -218,8 +222,12 @@ export type OrgOp =
   | { kind: "set_team_role"; sub: string; login: string; manager: boolean }
   | { kind: "remove_from_team"; sub: string; login: string }
   | { kind: "give_project"; sub: string; repo: string; write: boolean }
-  | { kind: "take_project"; sub: string; repo: string };
-export interface OrgDone { pending: boolean; sub: string | null }
+  | { kind: "take_project"; sub: string; repo: string }
+  | { kind: "trash_project"; repo: string }
+  | { kind: "restore_project"; repo: string }
+  | { kind: "restore_team"; repo: string }
+  | { kind: "purge_trash"; repo: string; expired: boolean };
+export interface OrgDone { pending: boolean; sub: string | null; /** sous-équipe remise : ce qui n'a pas pu l'être */ problems?: string[] }
 export interface Relocated { path: string; left_behind: boolean; repo: string | null }
 /** Autorisation GitHub demandée seulement quand on en a besoin. */
 export type ExtraAccess = "delete_repo" | "admin:org";
@@ -299,6 +307,8 @@ export const api = {
     c<[string, number][]>("replace_project", { rootPath, options, with: withText }),
 
   compile: (request: CompileRequest) => c<CompileOutput>("compile", { request }),
+  /** À appeler avant une compilation demandée à la main : un document mis en pause (mémoire remplie) repart. */
+  compileRetry: (rootPath: string) => c<void>("compile_retry", { rootPath }),
   /** Compilation d'essai (modifications de l'IA pas encore acceptées) : ne touche pas l'aperçu. */
   checkCompile: (request: CompileRequest) => c<CompileOutput>("check_compile", { request }),
   noteSpots: (request: CompileRequest, first: number, last: number) => c<NoteSpots>("note_spots", { request, first, last }),
@@ -418,7 +428,9 @@ export const api = {
   gitChangedBetween: (rootPath: string, a: string, b: string) => c<{ status: string; path: string }[]>("git_changed_between", { rootPath, a, b }),
   gitFileAt: (rootPath: string, commit: string, path: string) => c<string>("git_file_at", { rootPath, commit, path }),
   gitSetIdentity: (rootPath: string, name: string, email: string) => c<void>("git_set_identity", { rootPath, name, email }),
-  gitPull: (rootPath: string) => c<PullOutcome>("git_pull", { rootPath }),
+  gitFetch: (rootPath: string) => c<void>("git_fetch", { rootPath }),
+  /** `fetched` : `gitFetch` vient d'être fait, il ne reste qu'à réunir les versions. */
+  gitPull: (rootPath: string, fetched: boolean) => c<PullOutcome>("git_pull", { rootPath, fetched }),
   gitPush: (rootPath: string) => c<string>("git_push", { rootPath }),
   gitConflictSegments: (rootPath: string, path: string) => c<Segment[]>("git_conflict_segments", { rootPath, path }),
   gitResolveConflicts: (rootPath: string, path: string, choices: Choice[]) => c<void>("git_resolve_conflicts", { rootPath, path, choices }),

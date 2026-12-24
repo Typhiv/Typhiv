@@ -73,6 +73,7 @@ describe("administrateur", () => {
     const run = deleteSubteam("labo", "a");
     const q = (await answerModal(true)) as { message?: string };
     expect(q.message).toContain("B, C");
+    expect(q.message).toContain("30 jours");
     await run;
     expect(ops()).toEqual([{ kind: "delete_team", sub: "a" }]);
   });

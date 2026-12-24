@@ -1,10 +1,10 @@
 import { wheelTurns } from "../lib/click-pref";
 import { enterFullscreen, leaveFullscreen, windowFullscreen } from "../lib/fullscreen";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api } from "../api";
 import { around, fit, PageLoader } from "../lib/page-loader";
 import { clampPan, zoomAt, type Pan } from "../lib/zoom";
-import { useStore, type Project } from "../store";
+import { prepare, release, type Ready } from "../lib/page-prepare";
+import { useStore } from "../store";
 import { emit, listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { announcePresent, openSecondWindow, usePresenter } from "../actions/windows";
@@ -16,46 +16,24 @@ import { swipeDir } from "../lib/presenter-layout";
 import { t } from "../i18n";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { SlideGrid } from "./PageImage";
+import { Presenter } from "./Presenter";
 import { VideoLayer } from "./VideoLayer";
 import { useVideoStatus, VideoCheck } from "./VideoState";
 import { playerOp, shrinkVideo, usePlayers } from "../lib/players";
 import { allSources, needsAttention, placedVideos, stateOf } from "../lib/videos";
 
-/** Page prête : déjà dessinée à la taille de l'écran (l'afficher est immédiat), et son image nette pour le zoom. */
-interface Ready { canvas: HTMLCanvasElement; url: string; own: boolean }
-
-async function prepare(root: string, pg: Project["compile"]["pages"][number]): Promise<Ready | null> {
-  const ratio = window.devicePixelRatio || 1;
-  // Déjà dessinée par l'aperçu, et nette à toute taille : rien à redemander au moteur.
-  let url = pg.kind === "svg" ? pg.url : undefined;
-  const own = !url;
-  if (!url) {
-    const r = await api.renderPage(root, pg.index, pg.hash, Math.min(4096, Math.round(window.screen.width * ratio * 2)));
-    if (!r) return null;
-    url = r.kind === "svg" ? URL.createObjectURL(new Blob([r.data], { type: "image/svg+xml" })) : r.data;
-  }
-  try {
-    const im = new Image();
-    im.src = url;
-    await im.decode();
-    const css = fit(pg.width, pg.height, window.screen.width, window.screen.height);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(css.w * ratio);
-    canvas.height = Math.round(css.h * ratio);
-    canvas.className = "absolute inset-0 h-full w-full object-contain";
-    const g = canvas.getContext("2d")!;
-    g.imageSmoothingQuality = "high";
-    g.drawImage(im, 0, 0, canvas.width, canvas.height);
-    return { canvas, url, own };
-  } catch (e) {
-    if (own) URL.revokeObjectURL(url);
-    throw e;
-  }
-}
-
-function release(r: Ready) {
-  r.canvas.width = r.canvas.height = 0; // rend la mémoire tout de suite
-  if (r.own && r.url.startsWith("blob:")) URL.revokeObjectURL(r.url);
+/** Annonce au présentateur les vidéos de la diapositive (temps, pause, son) et exécute ses ordres : là où la vidéo joue vraiment. */
+export function useTellVideos(root: string | undefined, on: boolean) {
+  useEffect(() => {
+    if (!on || !root || !isTauri()) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tell = () => { timer = undefined; void emit(EV.videos, { root, videos: usePlayers.getState().list.map((x) => x.state) } satisfies VideosMsg).catch(() => {}); };
+    const soon = () => { timer ??= setTimeout(tell, 150); };
+    const off = usePlayers.subscribe(soon);
+    const ops = listen<VideoOpMsg>(EV.videoOp, (e) => { if (e.payload.root === root) playerOp(e.payload.op, e.payload.key); });
+    const hello = listen<{ root: string }>(EV.hello, (e) => { if (e.payload.root === root) soon(); });
+    return () => { off(); clearTimeout(timer); void emit(EV.videos, { root, videos: [] } satisfies VideosMsg).catch(() => {}); for (const o of [ops, hello]) void o.then((f) => f()).catch(() => {}); };
+  }, [on, root]);
 }
 
 /** Mode présentation : l'aperçu en plein écran, une page à la fois (flèches, espace, Échap pour quitter). */
@@ -63,8 +41,9 @@ export function Presentation() {
   const on = useStore((s) => s.presenting);
   const root = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const pages = useStore((s) => (root ? s.projects[root]?.compile.pages : undefined));
-  /** L'écran du présentateur est ouvert : toutes les commandes y sont, le public ne voit que la diapositive. */
+  /** Écran du présentateur : il prend la place de la diapositive ici, le public la voit dans la fenêtre à part. */
   const bare = usePresenter((s) => !!root && s.root === root);
+  const slidesOpen = usePresenter((s) => s.open);
   const bareRef = useRef(bare);
   bareRef.current = bare;
   const [i, setI] = useState(0);
@@ -100,7 +79,8 @@ export function Presentation() {
     const r = zoomAt(zoom, pan, next, cx ?? w / 2, cy ?? h / 2, w, h);
     setZoom(r.zoom); setPan(r.pan);
   };
-  useEffect(() => { if (bare) { setTools(false); setTool(null); setGrid(false); } }, [bare]);
+  // Typhiv redevient une fenêtre normale : on peut attraper celle des diapositives et la glisser vers l'autre écran.
+  useEffect(() => { if (bare) { setTools(false); setTool(null); setGrid(false); void leaveFullscreen(); } }, [bare]);
   // Vidéos : leur état est lu en entrant ; ce qui reste à régler est montré avant la première diapositive.
   const video = useVideoStatus(root, allSources(pages ?? []), on);
   const [checked, setChecked] = useState<"wait" | "ask" | "done">("wait");
@@ -121,8 +101,8 @@ export function Presentation() {
   const op = (o: LayerOp) => { if (root) applyLayerOp(root, o); };
   // Écran du présentateur (autre fenêtre) : il voit la page montrée et peut en changer.
   useEffect(() => {
-      if (root) announcePresent({ root, i, n, on, screen });
-  }, [root, i, n, on, screen]);
+      if (root) announcePresent({ root, i, n, on, screen, videos: checked === "done" });
+  }, [root, i, n, on, screen, checked]);
   // Annotations : le calque gardé est chargé pour être retouché pendant la présentation.
   useEffect(() => {
     if (!on || !root) return;
@@ -134,17 +114,7 @@ export function Presentation() {
       if (!s.presenting && s.panes.includes(root)) void askKeepAnnotations(root);
     };
   }, [on, root]);
-  // L'écran du présentateur voit les vidéos de la diapositive (temps, pause, son) et les commande.
-  useEffect(() => {
-    if (!on || !root || !isTauri()) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tell = () => { timer = undefined; void emit(EV.videos, { root, videos: usePlayers.getState().list.map((x) => x.state) } satisfies VideosMsg).catch(() => {}); };
-    const soon = () => { timer ??= setTimeout(tell, 150); };
-    const off = usePlayers.subscribe(soon);
-    const ops = listen<VideoOpMsg>(EV.videoOp, (e) => { if (e.payload.root === root) playerOp(e.payload.op, e.payload.key); });
-    const hello = listen<{ root: string }>(EV.hello, (e) => { if (e.payload.root === root) soon(); });
-    return () => { off(); clearTimeout(timer); void emit(EV.videos, { root, videos: [] } satisfies VideosMsg).catch(() => {}); for (const o of [ops, hello]) void o.then((f) => f()).catch(() => {}); };
-  }, [on, root]);
+  useTellVideos(root, on && !bare); // présentateur ouvert : la vidéo joue dans l'autre fenêtre
   useEffect(() => {
     if (!on || !root || !isTauri()) return;
     const off = listen<{ root: string; i: number }>(EV.go, (e) => {
@@ -164,6 +134,7 @@ export function Presentation() {
     setI(0); setZoom(1); setPan({ x: 0, y: 0 }); setScreen("page"); setGrid(false); setTool(null); setTools(false);
     void enterFullscreen(box.current);
     const key = (e: KeyboardEvent) => {
+      if (bareRef.current) return; // l'écran du présentateur a ses propres touches
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
       if (gridRef.current || checkRef.current === "ask") return; // la grille et la liste des vidéos ont leurs propres touches
       if (writing()) return; // fenêtre d’écriture d’une annotation ouverte : pas de raccourcis
@@ -178,16 +149,16 @@ export function Presentation() {
       else if (a === "last") setI(last());
       else if (a === "black") setScreen((x) => (x === "black" ? "page" : "black"));
       else if (a === "white") setScreen((x) => (x === "white" ? "page" : "white"));
-      else if (a === "grid") { if (bareRef.current) return; setGrid(true); }
+      else if (a === "grid") { setGrid(true); }
       else if (a === "laser") setTool((x) => (x === "laser" ? null : "laser"));
-      else if (a === "pen") { if (!bareRef.current) setTools(true); setTool((x) => (x === "stylo" ? null : "stylo")); }
+      else if (a === "pen") { setTools(true); setTool((x) => (x === "stylo" ? null : "stylo")); }
       else if (a === "play" || a === "mute") { if (e.repeat || e.ctrlKey || e.metaKey || !playerOp(a === "play" ? "toggle" : "mute")) return; }
-      else if ((e.key === "p" || e.key === "P") && root) void openSecondWindow("presenter", root);
+      else if ((e.key === "p" || e.key === "P") && root) void openSecondWindow("slides", root);
       else return;
       e.preventDefault(); e.stopPropagation();
     };
     // Sortie du plein écran de la page (Échap du navigateur) : fin de la présentation. Sous Linux, Échap est géré plus haut.
-    const fs = () => { if (!windowFullscreen() && !document.fullscreenElement) useStore.setState({ presenting: false }); };
+    const fs = () => { if (!bareRef.current && !windowFullscreen() && !document.fullscreenElement) useStore.setState({ presenting: false }); };
     window.addEventListener("keydown", key, true);
     document.addEventListener("fullscreenchange", fs);
     return () => { window.removeEventListener("keydown", key, true); document.removeEventListener("fullscreenchange", fs); if (windowFullscreen()) void leaveFullscreen(); };
@@ -206,8 +177,8 @@ export function Presentation() {
   // Seules les empreintes comptent : l'aperçu qui dessine une page derrière ne relance rien.
   const hashes = (pages ?? []).map((p) => p.hash).join();
   useEffect(() => {
-    loader.current?.want(around(i, n).map((k) => pagesRef.current![k]!.hash));
-  }, [on, root, i, n, hashes]);
+    if (!bare) loader.current?.want(around(i, n).map((k) => pagesRef.current![k]!.hash));
+  }, [on, root, i, n, hashes, bare]);
 
   const pg = pages?.[i];
   const ready = pg && loader.current?.get(pg.hash);
@@ -249,6 +220,12 @@ export function Presentation() {
   }, [on]);
 
   if (!on) return null;
+  if (bare && root) return (
+    <div className="fixed inset-0 z-[100] bg-black" data-testid="presenter-here">
+      <Presenter root={root} closed={!slidesOpen} onReopen={() => void openSecondWindow("slides", root)} />
+      {checked === "ask" && video.list && <VideoCheck root={root} list={Object.values(video.list)} sites={video.sites} reload={video.reload} onStart={() => setChecked("done")} onQuit={quit} />}
+    </div>
+  );
   return (
     <div ref={(el) => { box.current = el; areaRef(el); }} className={"fixed inset-0 z-[100] select-none overflow-hidden bg-black " + (zoom > 1 ? "cursor-grab active:cursor-grabbing" : "")} style={{ touchAction: "none" }}
       onDoubleClick={() => (zoom > 1 ? reset() : setZ(2.5))}
@@ -274,7 +251,7 @@ export function Presentation() {
             return (
               <div className="pointer-events-none absolute inset-0" style={move}>
                 <div className="absolute" style={{ left: (area.w - f.w) / 2, top: (area.h - f.h) / 2, width: f.w, height: f.h }}>
-                  <VideoLayer root={root} placed={placedVideos(pages ?? [], slides, i)} k={f.w / pg.width} area={area} page={f} status={video.list} sites={video.sites} reload={video.reload} hidden={screen !== "page"} bare={bare} />
+                  <VideoLayer root={root} placed={placedVideos(pages ?? [], slides, i)} k={f.w / pg.width} area={area} page={f} status={video.list} sites={video.sites} reload={video.reload} hidden={screen !== "page"} bare={false} />
                 </div>
               </div>
             );
@@ -292,8 +269,8 @@ export function Presentation() {
           })()}
         </>}
       {screen !== "page" && <div className={"absolute inset-0 z-10 " + (screen === "black" ? "bg-black" : "bg-white")} data-testid="present-screen" onClick={(e) => { e.stopPropagation(); setScreen("page"); }} />}
-      {!bare && <div className="pointer-events-none absolute bottom-3 right-4 z-20 text-[12px] text-neutral-500" data-no-i18n>{n ? `${positionLabel(slides, i)}${zoom > 1 ? ` · ${Math.round(zoom * 100)} %` : ""}` : ""}</div>}
-      {!tools && !bare && <div className="pointer-events-none absolute bottom-3 left-4 z-20 text-[12px] text-neutral-600">{pg?.videos?.length ? t("K : lancer ou arrêter la vidéo · M : son · B : écran noir") : t("G : toutes les diapositives · B : écran noir · L : laser · D : dessiner · Ctrl+molette : zoom")}</div>}
+      <div className="pointer-events-none absolute bottom-3 right-4 z-20 text-[12px] text-neutral-500" data-no-i18n>{n ? `${positionLabel(slides, i)}${zoom > 1 ? ` · ${Math.round(zoom * 100)} %` : ""}` : ""}</div>
+      {!tools && <div className="pointer-events-none absolute bottom-3 left-4 z-20 text-[12px] text-neutral-600">{pg?.videos?.length ? t("K : lancer ou arrêter la vidéo · M : son · B : écran noir") : t("G : toutes les diapositives · B : écran noir · L : laser · D : dessiner · Ctrl+molette : zoom")}</div>}
       {tools && (
         <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
           <AnnotationToolbar tool={tool} setTool={setTool} pen={pen} setPen={setPen} onClear={() => op({ kind: "clear", page: i + 1 })}
@@ -302,14 +279,14 @@ export function Presentation() {
       )}
       {checked === "ask" && root && video.list && <VideoCheck root={root} list={Object.values(video.list)} sites={video.sites} reload={video.reload} onStart={() => setChecked("done")} onQuit={quit} />}
       {grid && root && pages && <SlideGrid root={root} pages={pageInfos(pages)} slides={slides} current={i} onPick={(k) => { setI(k); setGrid(false); zoomKey(0); }} onClose={() => setGrid(false)} />}
-      {!bare && <div className="absolute right-4 top-3 z-20 flex gap-2" data-testid="present-buttons">
+      <div className="absolute right-4 top-3 z-20 flex gap-2" data-testid="present-buttons">
         <button className={"rounded px-2 py-1 text-[12px] " + (tools ? "bg-white text-black" : "bg-neutral-800/70 text-neutral-300 hover:bg-neutral-700")} title="Stylo, flèches, cadres, étiquettes, laser (D)"
           onClick={(e) => { e.stopPropagation(); setTools((x) => !x); if (tools) setTool(null); }}>✏️ Annoter</button>
         <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" title="Toutes les diapositives (G)" onClick={(e) => { e.stopPropagation(); setGrid(true); }}>▦</button>
-        {isTauri() && <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" title="Page suivante, chronomètre et heure, dans une autre fenêtre à poser sur votre écran"
-          onClick={(e) => { e.stopPropagation(); if (root) void openSecondWindow("presenter", root); }}>Écran du présentateur (P)</button>}
+        {isTauri() && <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" title="Vos notes, la page suivante et le temps restent ici ; les diapositives vont dans une fenêtre à glisser vers l'écran du public"
+          onClick={(e) => { e.stopPropagation(); if (root) void openSecondWindow("slides", root); }}>Écran du présentateur (P)</button>}
         <button className="rounded bg-neutral-800/70 px-2 py-1 text-[12px] text-neutral-300 hover:bg-neutral-700" onClick={(e) => { e.stopPropagation(); quit(); }}>Quitter (Échap)</button>
-      </div>}
+      </div>
     </div>
   );
 }

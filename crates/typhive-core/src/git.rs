@@ -88,6 +88,17 @@ pub enum Segment {
     },
 }
 
+/// Refait `work` après chaque attente (en secondes) tant que GitHub a un problème passager. Toute autre erreur est rendue aussitôt.
+fn patient<T>(waits: &[u64], mut work: impl FnMut() -> Result<T>) -> Result<T> {
+    for s in waits {
+        match work() {
+            Err(e) if e.to_string().contains("problème temporaire") => std::thread::sleep(std::time::Duration::from_secs(*s)),
+            done => return done,
+        }
+    }
+    work()
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(tag = "choice", rename_all = "snake_case")]
 pub enum Choice {
@@ -321,8 +332,9 @@ impl Git {
         std::fs::create_dir_all(parent)?;
         let g = Git::new(parent).with_token(token);
         let d = dest.to_string_lossy().into_owned();
-        g.run_net(&["clone", "--", url, &d], true)?;
-        Ok(())
+        // Juste après une invitation acceptée, GitHub répond « 404 » au milieu du téléchargement pendant quelques secondes
+        // (vu sur le vrai GitHub, 24.12.2026) : redemandé tout seul au lieu d'afficher une erreur.
+        patient(&[2, 5], || g.run_net(&["clone", "--", url, &d], true).map(|_| ()))
     }
 
     pub fn identity(&self) -> Option<(String, String)> {
@@ -685,8 +697,13 @@ impl Git {
     }
 
     pub fn pull(&self) -> Result<PullOutcome> {
-        let branch = self.run(&["rev-parse", "--abbrev-ref", "HEAD"])?.trim().to_string();
         self.fetch()?;
+        self.merge_fetched()
+    }
+
+    /// Réunit ce que `fetch` vient de télécharger avec les versions de cet ordinateur (sans internet).
+    pub fn merge_fetched(&self) -> Result<PullOutcome> {
+        let branch = self.run(&["rev-parse", "--abbrev-ref", "HEAD"])?.trim().to_string();
         let has_upstream = self.exec(&["rev-parse", "--abbrev-ref", "@{upstream}"], false)?.0;
         if !has_upstream {
             let remote_ref = format!("origin/{branch}");
@@ -1087,6 +1104,22 @@ mod tests {
         assert!(denied.starts_with("GitHub a refusé votre connexion"), "{denied}");
         assert!(clean_error("remote: Permission to a/b.git denied to cam.\nfatal: unable to access 'https://github.com/a/b.git/': The requested URL returned error: 403")
             .starts_with("GitHub a refusé votre connexion"));
+    }
+
+    #[test]
+    fn a_passing_github_problem_is_tried_again_but_nothing_else() {
+        use super::{clean_error, patient};
+        use crate::Error;
+        // Texte exact reçu du vrai GitHub juste après une invitation acceptée.
+        let soon = || Error::Git(clean_error("Cloning into 'x'...\nerror: RPC failed; HTTP 404 curl 22 The requested URL returned error: 404\nfatal: expected flush after ref listing"));
+        let mut n = 0;
+        assert_eq!(patient(&[0, 0], || { n += 1; if n < 3 { Err(soon()) } else { Ok(n) } }).unwrap(), 3);
+        let mut n = 0;
+        assert!(patient(&[0, 0], || { n += 1; Err::<(), _>(soon()) }).is_err());
+        assert_eq!(n, 3, "on n'insiste pas sans fin");
+        let mut n = 0;
+        assert!(patient(&[0, 0], || { n += 1; Err::<(), _>(Error::Git(clean_error("remote: Repository not found."))) }).is_err());
+        assert_eq!(n, 1, "accès refusé : dit tout de suite");
     }
 
     #[test]

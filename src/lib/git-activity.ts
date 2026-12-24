@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 export const GIT_LABELS: Record<string, string> = {
   github_clone: "Téléchargement du projet depuis GitHub…",
   team_clone: "Téléchargement du projet depuis GitHub…",
+  git_fetch: "Récupération des changements depuis GitHub…",
   git_pull: "Récupération des changements depuis GitHub…",
   git_push: "Envoi de vos changements sur GitHub…",
   github_publish: "Publication du projet sur GitHub…",

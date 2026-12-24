@@ -77,7 +77,7 @@ oder klicken Sie in einem Projekt auf 📌 neben einer Datei. #bouton[Ordner anh
 #tableau(titres: ([Symbol], [Aufgabe]),
   ([Startseite], [Die Startseite.]),
   ([Kontakte], [Ihr Adressbuch: ein Spitzname für jeden GitHub-Benutzernamen. Die Spitznamen erscheinen überall (Mitglieder, Verlauf, Diskussionen) und dienen dazu, jemanden mit „@“ zu erwähnen.]),
-  ([Papierkorb], [Vollständig gelöschte Projekte sowie gelöschte Dateien und Ordner Ihrer letzten und angehefteten Projekte. Ein Klick legt sie zurück.]),
+  ([Papierkorb], [Vollständig gelöschte Projekte sowie gelöschte Dateien und Ordner Ihrer letzten und angehefteten Projekte. Ein Klick legt sie zurück. Die Administratoren eines Teams finden dort auch dessen gelöschte Projekte und Unterteams.]),
   ([Snippets], [Ihre fertigen Code-Stücke (siehe Kapitel „Schreiben“).]),
   ([🔔 Benachrichtigungen], [Neue Version eines Kollegen, Reservierung, Einladung in ein Team, ein Kommentar an Sie…]),
   ([☾ Design], [Wechselt zwischen dunklem und hellem Design (#touche[Strg] + #touche[Alt] + #touche[T]).]),

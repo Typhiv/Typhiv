@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::github::{check, safe_name, GhTeam, GitHub, Repo};
 use crate::team::{ensure_space, space_repo};
+use crate::team_trash;
 
 /// Un changement demandé par l'administrateur. `sub` = identifiant GitHub d'une sous-équipe.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -29,6 +30,12 @@ pub enum OrgOp {
     /// Confier un projet (« proprietaire/depot ») à une sous-équipe ; `write` faux : lecture seule.
     GiveProject { sub: String, repo: String, write: bool },
     TakeProject { sub: String, repo: String },
+    /// Corbeille de l'équipe (`team_trash`) : `repo` = nom du dépôt, sans l'équipe devant.
+    TrashProject { repo: String },
+    RestoreProject { repo: String },
+    RestoreTeam { repo: String },
+    /// Effacer pour toujours ; `expired` : seulement si les 30 jours sont passés (ménage automatique).
+    PurgeTrash { repo: String, expired: bool },
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -37,6 +44,8 @@ pub struct OrgDone {
     pub pending: bool,
     /// Sous-équipe créée ou renommée : son (nouvel) identifiant.
     pub sub: Option<String>,
+    /// Sous-équipe remise : ce qui n'a pas pu l'être, en clair.
+    pub problems: Vec<String>,
 }
 
 /// Invitation envoyée et pas encore acceptée.
@@ -83,7 +92,7 @@ impl GitHub {
         Ok(scopes_allow_org_admin(self.scopes().await?.as_deref()))
     }
 
-    async fn send(&self, m: Method, path: &str, body: Option<serde_json::Value>) -> Result<reqwest::Response> {
+    pub(crate) async fn send(&self, m: Method, path: &str, body: Option<serde_json::Value>) -> Result<reqwest::Response> {
         let mut r = self.req(m, path);
         if let Some(b) = body {
             r = r.json(&b);
@@ -140,7 +149,7 @@ impl GitHub {
         Ok(self.send(Method::PATCH, &format!("/orgs/{org}/teams/{sub}"), Some(body)).await?.json().await?)
     }
 
-    /// Applique un changement. `inside` = sous-équipes contenues dans celle qu'on supprime (GitHub les supprime aussi).
+    /// Applique un changement. `inside` = sous-équipes contenues dans celle qu'on déplace.
     pub async fn org_admin(&self, org: &str, op: &OrgOp, inside: &[String], now: chrono::DateTime<chrono::Utc>) -> Result<OrgDone> {
         org_name(org)?;
         let mut done = OrgDone::default();
@@ -204,16 +213,15 @@ impl GitHub {
                 };
                 done.sub = Some(self.patch_team(org, sub, body).await?.slug);
             }
-            OrgOp::DeleteTeam { sub } => {
-                sub_name(sub)?;
-                self.send(Method::DELETE, &format!("/orgs/{org}/teams/{sub}"), None).await?;
-                // Rien n'est effacé : les rappels et discussions sont mis de côté, et une future sous-équipe du même nom
-                // repart de zéro au lieu de les retrouver. Sans importance si cela échoue.
-                let day = now.format("%Y%m%d%H%M");
-                for s in std::iter::once(sub).chain(inside) {
-                    let _ = self.rename_repo(org, &space_repo(Some(s)), &space_repo(Some(&format!("ancien-{day}-{s}")))).await;
-                }
+            // Corbeille : membres, projets confiés et rappels sont gardés 30 jours.
+            OrgOp::DeleteTeam { sub } => team_trash::put_team(self, org, sub, now).await?,
+            OrgOp::RestoreTeam { repo } => {
+                let (sub, problems) = team_trash::restore_team(self, org, repo).await?;
+                (done.sub, done.problems) = (Some(sub), problems);
             }
+            OrgOp::TrashProject { repo } => team_trash::put(self, org, repo, now.date_naive()).await?,
+            OrgOp::RestoreProject { repo } => team_trash::restore(self, org, repo).await?,
+            OrgOp::PurgeTrash { repo, expired } => team_trash::purge(self, org, repo, expired.then(|| now.date_naive())).await?,
             OrgOp::AddToTeam { sub, login } => {
                 sub_name(sub)?;
                 let path = format!("/orgs/{org}/teams/{sub}/memberships/{}", person(login)?);

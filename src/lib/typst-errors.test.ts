@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { things, translateDiag, translateHint, WORDS } from "./typst-errors";
 
 describe("erreurs Typst", () => {
   it("traduit les messages connus en français", () => {
+    const stopped = readFileSync("crates/typhive-core/src/guard.rs", "utf8").match(/pub const (?:TOO_MUCH|PAUSED): &str = "(.+)";/g)!.map((l) => l.slice(l.indexOf('"') + 1, -2));
+    expect(stopped.map((m) => translateDiag(m, "fr").text.slice(0, 16))).toEqual(["Document arrêté ", "Document pas com"]);
+    expect(stopped.map((m) => translateDiag(m, "de").text.slice(0, 16))).toEqual(["Dokument angehal", "Dokument nicht k"]);
     expect(translateDiag("unknown variable: titre", "fr").text).toBe("Variable inconnue : titre");
     expect(translateDiag("file not found (searched at img/a.png)", "fr").text).toContain("img/a.png");
     expect(translateDiag("expected length, found string", "fr").text).toBe('Attendu : longueur (2cm, 10pt…) ; trouvé : texte entre guillemets ("…")');

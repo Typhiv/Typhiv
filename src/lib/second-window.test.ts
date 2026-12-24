@@ -4,9 +4,9 @@ import { clock, elapsed, keyStep, pageInfos, pause, windowParams, windowUrl, typ
 describe("deuxième fenêtre", () => {
   it("l'adresse garde le dossier du projet tel quel (espaces, accents, barres)", () => {
     const root = "C:\\Users\\Zoé\\Mes projets\\Rapport & annexes";
-    const url = windowUrl("presenter", root);
+    const url = windowUrl("slides", root);
     expect(url.startsWith("index.html?")).toBe(true);
-    expect(windowParams(url.slice("index.html".length))).toEqual({ kind: "presenter", root });
+    expect(windowParams(url.slice("index.html".length))).toEqual({ kind: "slides", root });
     expect(windowParams("?w=preview&root=%2Fhome%2Fa")).toEqual({ kind: "preview", root: "/home/a" });
   });
   it("la fenêtre principale n'a pas de paramètres ; un paramètre inconnu est ignoré", () => {
