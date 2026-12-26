@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Microsoft Store package. "@VERSION@" is filled in by scripts/store-msix.mjs.
+<!-- Microsoft Store package. The version number is filled in by scripts/store-msix.mjs.
      Name, Publisher and PublisherDisplayName come from Partner Center (product identity): never change them. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"

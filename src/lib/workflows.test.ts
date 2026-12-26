@@ -55,6 +55,16 @@ describe("paquet du Microsoft Store", () => {
     expect(() => storeVersion("v0.4")).toThrow();
   });
 
+  it("the number goes into the real field of the manifest, not into a comment (0.6.3 package refused by makeappx)", async () => {
+    const { storeManifest } = (await import(/* @vite-ignore */ new URL("../../scripts/store-msix.mjs", import.meta.url).href)) as { storeManifest: (t: string, v: string) => string };
+    const real = storeManifest(file("src-tauri/windows/store/AppxManifest.xml"), "0.6.3");
+    expect(/<Identity [^>]* Version="([^"]*)"/.exec(real)?.[1]).toBe("1.6.3.0");
+    expect(real).not.toContain("@VERSION@");
+    const trap = storeManifest('<!-- "@VERSION@" is filled in later --><Identity Name="A" Version="@VERSION@" />', "0.6.3");
+    expect(trap).toContain('<Identity Name="A" Version="1.6.3.0" />');
+    expect(() => storeManifest('<Identity Name="A" Version="1.0.0.0" />', "0.6.3")).toThrow();
+  });
+
   it("manifeste : identité de Partner Center, bon programme, aucune autre autorisation", () => {
     const m = file("src-tauri/windows/store/AppxManifest.xml");
     const main = (JSON.parse(file("src-tauri/tauri.conf.json")) as { mainBinaryName: string }).mainBinaryName;

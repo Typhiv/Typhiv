@@ -13,6 +13,13 @@ export function storeVersion(version) {
   return `${Number(m[1]) + 1}.${m[2]}.${m[3]}.0`;
 }
 
+/** The manifest with its number: only the real field is filled in, never the same words in a comment (0.6.3 package refused, Dec 2026). */
+export function storeManifest(text, version) {
+  const field = ' Version="@VERSION@"';
+  if (text.split(field).length !== 2) throw new Error("Numéro de version introuvable dans AppxManifest.xml.");
+  return text.replace(field, ` Version="${storeVersion(version)}"`);
+}
+
 function sdkTool(name) {
   const bin = join(process.env["ProgramFiles(x86)"] ?? "C:/Program Files (x86)", "Windows Kits", "10", "bin");
   const versions = existsSync(bin) ? readdirSync(bin).filter((d) => /^10\./.test(d)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).reverse() : [];
@@ -34,7 +41,7 @@ function build() {
   mkdirSync(stage, { recursive: true });
   cpSync(join(root, "src-tauri/windows/store/Assets"), join(stage, "Assets"), { recursive: true });
   const manifest = readFileSync(join(root, "src-tauri/windows/store/AppxManifest.xml"), "utf8");
-  writeFileSync(join(stage, "AppxManifest.xml"), manifest.replace('"@VERSION@"', `"${storeVersion(version)}"`));
+  writeFileSync(join(stage, "AppxManifest.xml"), storeManifest(manifest, version));
 
   // Icon index: without it, Windows puts the taskbar icon on a coloured square.
   const pri = sdkTool("makepri.exe");
@@ -51,7 +58,12 @@ function build() {
   cpSync(join(root, "LICENSE"), join(stage, "LICENSE.txt"));
 
   const file = join(out, `Typhiv_${version}_store.msix`);
-  execFileSync(sdkTool("makeappx.exe"), ["pack", "/d", stage, "/p", file, "/o"], quiet);
+  try { execFileSync(sdkTool("makeappx.exe"), ["pack", "/d", stage, "/p", file, "/o"], { encoding: "utf8", maxBuffer: 1 << 28 }); }
+  catch (e) {
+    // makeappx writes the reason among thousands of file names, on the ordinary output: the end is enough.
+    console.error(String(e.stdout ?? "").trim().split(/\r?\n/).slice(-12).join("\n"));
+    throw new Error("Le paquet du Store n'a pas pu être fabriqué (raison ci-dessus).");
+  }
   console.log(`Paquet du Store (${storeVersion(version)}) : ${file}`);
 }
 
