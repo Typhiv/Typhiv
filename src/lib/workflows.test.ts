@@ -55,6 +55,13 @@ describe("paquet du Microsoft Store", () => {
     expect(() => storeVersion("v0.4")).toThrow();
   });
 
+  it("remplace la version de l'identité sans toucher au texte du commentaire", async () => {
+    const { storeManifest } = (await import(/* @vite-ignore */ new URL("../../scripts/store-msix.mjs", import.meta.url).href)) as { storeManifest: (manifest: string, version: string) => string };
+    const result = storeManifest('<!-- "@VERSION@" is only a comment -->\n<Identity Version="@VERSION@" />', "0.4.0");
+    expect(result).toBe('<!-- "@VERSION@" is only a comment -->\n<Identity Version="1.4.0.0" />');
+    expect(() => storeManifest("<Identity Version=\"missing\" />", "0.4.0")).toThrow();
+  });
+
   it("manifeste : identité de Partner Center, bon programme, aucune autre autorisation", () => {
     const m = file("src-tauri/windows/store/AppxManifest.xml");
     const main = (JSON.parse(file("src-tauri/tauri.conf.json")) as { mainBinaryName: string }).mainBinaryName;

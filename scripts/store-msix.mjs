@@ -13,6 +13,12 @@ export function storeVersion(version) {
   return `${Number(m[1]) + 1}.${m[2]}.${m[3]}.0`;
 }
 
+export function storeManifest(manifest, version) {
+  const placeholder = 'Version="@VERSION@"';
+  if (!manifest.includes(placeholder)) throw new Error("Version du manifeste Microsoft Store introuvable.");
+  return manifest.replace(placeholder, `Version="${storeVersion(version)}"`);
+}
+
 function sdkTool(name) {
   const bin = join(process.env["ProgramFiles(x86)"] ?? "C:/Program Files (x86)", "Windows Kits", "10", "bin");
   const versions = existsSync(bin) ? readdirSync(bin).filter((d) => /^10\./.test(d)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).reverse() : [];
@@ -34,7 +40,7 @@ function build() {
   mkdirSync(stage, { recursive: true });
   cpSync(join(root, "src-tauri/windows/store/Assets"), join(stage, "Assets"), { recursive: true });
   const manifest = readFileSync(join(root, "src-tauri/windows/store/AppxManifest.xml"), "utf8");
-  writeFileSync(join(stage, "AppxManifest.xml"), manifest.replace('"@VERSION@"', `"${storeVersion(version)}"`));
+  writeFileSync(join(stage, "AppxManifest.xml"), storeManifest(manifest, version));
 
   // Icon index: without it, Windows puts the taskbar icon on a coloured square.
   const pri = sdkTool("makepri.exe");
