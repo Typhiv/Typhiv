@@ -1,5 +1,5 @@
-// Snippets : ceux de l'application et ceux du projet (.vscode/typst.code-snippets), import et export.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Snippets: those of the application and those of the project (.vscode/typst.code-snippets), import and export.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { open as openDialog, save as saveDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg, type Snippet } from "../api";
@@ -16,7 +16,7 @@ import { refreshTree } from "./projects";
 
 const SNIPPET_FILE = ".vscode/typst.code-snippets";
 
-/** Tous les snippets utilisables dans ce projet : ceux du projet passent avant ceux de l'application (même préfixe). */
+/** All the snippets usable in this project: the project's come before the application's (same prefix). */
 export function allSnippets(root?: string | null): Snippet[] {
   const st = useStore.getState();
   const proj = root ? st.projectSnippets[root] ?? [] : [];
@@ -28,7 +28,7 @@ export function findByPrefix(root: string, word: string): Snippet | undefined {
   return allSnippets(root).find((s) => s.prefix && s.prefix === word);
 }
 
-/** Renvoie `false` si l'enregistrement a échoué (l'erreur est affichée). */
+/** Returns `false` if saving failed (the error is displayed). */
 export async function persistSnippets(list: Snippet[]): Promise<boolean> {
   useStore.setState({ snippets: list });
   return !!(await guard(async () => { await api.saveSnippets(list); return true; }));
@@ -46,11 +46,11 @@ export async function loadProjectSnippets(root: string) {
       id: "p:" + v.name, name: v.name, category: "Projet", prefix: v.prefix, body: v.body, description: v.description,
       shortcut: shortcuts[shortcutKey(root, v.name)] ?? "", scope: "project" as const,
     }));
-  } catch { /* pas de fichier : aucun snippet de projet */ }
+  } catch { /* no file: no project snippet */ }
   useStore.setState((s) => ({ projectSnippets: { ...s.projectSnippets, [root]: list } }));
 }
 
-/** Renvoie `false` si le fichier du projet n'a pas pu être écrit (l'erreur est affichée). */
+/** Returns `false` if the project file could not be written (the error is displayed). */
 export async function persistProjectSnippets(root: string, list: Snippet[]): Promise<boolean> {
   useStore.setState((s) => ({ projectSnippets: { ...s.projectSnippets, [root]: list } }));
   const prefs = { ...useStore.getState().settings.prefs };
@@ -60,7 +60,7 @@ export async function persistProjectSnippets(root: string, list: Snippet[]): Pro
   prefs["snippetShortcuts"] = shortcuts;
   await saveSettingsPatch({ prefs });
   if (!list.length) {
-    // plus rien à stocker : on laisse un fichier vide plutôt que de le supprimer (il peut être partagé via Git)
+    // nothing left to store: an empty file is left rather than deleting it (it may be shared through Git)
     const exists = await api.readText(root, SNIPPET_FILE).then(() => true, () => false);
     if (!exists) return true;
   }
@@ -75,7 +75,8 @@ export async function moveSnippetScope(root: string, s: Snippet) {
   if (toProject) {
     const list = useStore.getState().projectSnippets[root] ?? [];
     if (list.some((x) => x.name === s.name)) return toast("error", `Le projet a déjà un snippet « ${s.name} ».`);
-    // L'original n'est retiré que si la copie est bien écrite : sinon le snippet disparaîtrait au prochain démarrage.
+    // The original is only removed if the copy is really written: otherwise the snippet would disappear at the next
+    // startup.
     if (!(await persistProjectSnippets(root, [...list, { ...s, id: "p:" + s.name, scope: "project", category: "Projet" }]))) {
       useStore.setState((st) => ({ projectSnippets: { ...st.projectSnippets, [root]: list } }));
       return;

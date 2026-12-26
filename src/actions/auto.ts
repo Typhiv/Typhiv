@@ -1,5 +1,5 @@
-// Ce que Typhiv fait tout seul : mode simple de Git, versions automatiques, synchronisation et sauvegardes périodiques.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// What Typhiv does on its own: Git's simple mode, automatic versions, periodic synchronisation and backups.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, errMsg } from "../api";
 import { makeSchedule } from "../lib/schedule";
 import { t } from "../i18n";
@@ -10,20 +10,20 @@ import { guard, isLocalMode, setPref, autoBackupOn, requireOnline } from "./base
 import { saveAll } from "./files";
 import { okDespiteErrors, loadConflicts, pushAfterOthers, refreshGit, gitPull, gitSync, receive, stageAll, toastGitError } from "./git";
 
-// ───────────────────────── Git en mode simple ─────────────────────────
+// ───────────────────────── Git in simple mode ─────────────────────────
 
-/** Mode simple : Typhiv enregistre les versions et les envoie tout seul, toutes les N minutes. */
+/** Simple mode: Typhiv saves the versions and sends them on its own, every N minutes. */
 export const simpleMode = () => useStore.getState().settings.prefs["gitSimple"] === true;
 export const simpleMinutes = () => { const n = Number(useStore.getState().settings.prefs["gitSimpleMin"] ?? 10); return n > 0 ? n : 10; };
 export const SIMPLE_SUBJECT = "Version automatique";
 
-/** Projets pour lesquels « indiquez votre nom » a déjà été dit pendant cette session (synchronisation automatique). */
+/** Projects for which "enter your name" was already said during this session (automatic synchronisation). */
 const warnedIdentity = new Set<string>();
 
 /**
- * Identité Git manquante : prise du compte GitHub connecté (adresse « noreply », l'e-mail réel n'est jamais publié).
- * Sans compte : on demande le nom. `silent` (appel automatique) : jamais de fenêtre qui surgit pendant la frappe, mais
- * un seul message, avec un bouton pour l'indiquer.
+ * Missing Git identity: taken from the signed-in GitHub account ("noreply" address, the real e-mail is never
+ * published). Without an account: the name is asked for. `silent` (automatic call): never a window popping up while
+ * typing, but a single message, with a button to enter it.
  */
 async function ensureIdentity(root: string, silent = false): Promise<boolean> {
   const u = useStore.getState().user;
@@ -42,22 +42,22 @@ async function ensureIdentity(root: string, silent = false): Promise<boolean> {
 
 const syncing = new Set<string>();
 const lastSimple = new Map<string, number>();
-/** Projets pour lesquels « pas connecté à GitHub » a déjà été dit pendant cette session (synchronisation automatique). */
+/** Projects for which "not signed in to GitHub" was already said during this session (automatic synchronisation). */
 const warnedSignedOut = new Set<string>();
-/** Même phrase que le cœur Rust (git.rs, NOT_SIGNED_IN) : une seule traduction pour les deux. */
+/** Same sentence as the Rust core (git.rs, NOT_SIGNED_IN): a single translation for both. */
 export const NOT_SIGNED_IN = "Vous n'êtes pas connecté à GitHub dans Typhiv : connectez-vous pour envoyer et récupérer votre travail. Rien n'est perdu, votre travail reste enregistré sur l'ordinateur.";
 
 /**
- * Synchronisation en un clic : enregistre les fichiers, crée une version s'il y a des modifications, récupère celles des
- * autres puis envoie. Hors ligne, la version reste sur l'ordinateur et partira à la prochaine synchronisation.
- * `silent` : appel automatique (pas de message quand tout va bien). Renvoie `true` si tout ce qui était possible a réussi.
+ * One-click synchronisation: saves the files, creates a version if there are changes, pulls those of
+ * others then pushes. Offline, the version stays on the computer and will leave at the next synchronisation.
+ * `silent`: automatic call (no message when all goes well). Returns `true` if everything possible succeeded.
  */
 export async function syncNow(root: string, opts: { silent?: boolean; push?: boolean; subject?: string; confirmErrors?: boolean } = {}): Promise<boolean> {
   if (syncing.has(root)) return true;
   if (isReadOnly(root)) {
     lastSimple.set(root, Date.now());
     if (opts.silent && !useStore.getState().online) return true;
-    return gitPull(root, opts.silent); // rien à envoyer : on récupère seulement la dernière version
+    return gitPull(root, opts.silent); // nothing to push: we only pull the latest version
   }
   if (opts.confirmErrors && !(await okDespiteErrors(root, "send"))) return false;
   syncing.add(root);
@@ -83,7 +83,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
       if (made) await api.gitCommit(root, opts.subject ?? SIMPLE_SUBJECT, "Version enregistrée automatiquement par Typhiv.");
     }
     const online = useStore.getState().online;
-    // Personne n'est connecté à GitHub : Git ne pourrait pas envoyer. On garde la version sur l'ordinateur et on le dit simplement.
+    // Nobody is signed in to GitHub: Git could not push. The version is kept on the computer and we simply say so.
     if (g.has_remote && opts.push !== false && online && !useStore.getState().user) {
       if (!opts.silent || !warnedSignedOut.has(root)) {
         warnedSignedOut.add(root);
@@ -92,7 +92,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
       return true;
     }
     if (g.has_remote && opts.push !== false && online) {
-      // Enregistré depuis (on continue de taper) : rangé dans une version, sinon Git refuserait de réunir les deux textes.
+      // Saved since (typing went on): put into a version, otherwise Git would refuse to merge the two texts.
       const keep = async () => {
         if (getProject(root)?.saved === kept) return;
         kept = getProject(root)?.saved;
@@ -107,7 +107,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
       }
       const after = await api.gitStatus(root);
       if (after.ahead > 0 || !after.upstream) {
-        // Un collègue a pu envoyer à l'instant : on récupère et on recommence, au lieu d'afficher une erreur.
+        // A colleague may have pushed just now: we pull and start again, instead of displaying an error.
         const conflicts = await pushAfterOthers(root, keep);
         if (conflicts.length) {
           toast("error", t("{n} fichier(s) en conflit à résoudre", { n: conflicts.length }));
@@ -116,7 +116,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
         }
       }
       say("success", pulled.up_to_date ? "Synchronisé avec GitHub" : "Synchronisé : les changements des autres ont été récupérés");
-      useStore.setState((st) => ({ notices: withoutTeamNotices(st.notices, root) })); // synchronisé : annonces lues
+      useStore.setState((st) => ({ notices: withoutTeamNotices(st.notices, root) })); // synchronised: announcements read
     } else if (g.has_remote && !online) {
       if (made) say("info", "Hors ligne : version enregistrée sur l'ordinateur. Elle sera envoyée sur GitHub au retour d'internet.");
     } else if (made) {
@@ -124,7 +124,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
     }
     return true;
   } catch (e) {
-    // En automatique, une coupure de réseau n'est pas une erreur à afficher : on réessaiera.
+    // In automatic mode, a network cut is not an error to display: we will try again.
     if (!opts.silent || !/connexion|internet|réseau|temporaire/i.test(errMsg(e))) toastGitError(root, e);
     else void api.logEvent("INFO", `Synchronisation automatique reportée : ${errMsg(e)}`);
     return false;
@@ -134,7 +134,7 @@ export async function syncNow(root: string, opts: { silent?: boolean; push?: boo
   }
 }
 
-/** Chaque minute : en mode simple, synchronise les projets ouverts dont le délai est écoulé. */
+/** Every minute: in simple mode, synchronises the open projects whose delay has elapsed. */
 export async function simpleTick() {
   if (!simpleMode() || isLocalMode()) return;
   const every = simpleMinutes() * 60_000;
@@ -149,46 +149,46 @@ export async function simpleTick() {
 export async function setSimpleMode(on: boolean) {
   await setPref("gitSimple", on);
   if (on) {
-    // On repart du moment présent : la première synchronisation automatique a lieu après le délai choisi.
+    // We start from the present moment: the first automatic synchronisation happens after the chosen delay.
     for (const root of useStore.getState().panes) lastSimple.set(root, Date.now());
     toast("success", t("Mode simple activé : Typhiv enregistre et envoie votre travail toutes les {n} minutes.", { n: simpleMinutes() }));
   }
 }
 
-/** Derniers passages des tâches automatiques (sauvegardes, synchronisation), par projet. Voir lib/schedule.ts. */
+/** Last runs of the automatic tasks (backups, synchronisation), by project. See lib/schedule.ts. */
 const backupSchedule = makeSchedule(Date.now());
 const syncSchedule = makeSchedule(Date.now());
 
-/** Sauvegarde locale automatique : toutes les 10 minutes, seulement si quelque chose a changé. */
+/** Automatic local backup: every 10 minutes, only if something has changed. */
 export async function backupTick() {
   if (!autoBackupOn()) return;
   const now = Date.now();
   for (const root of useStore.getState().panes) {
-    if (isReadOnly(root)) continue; // rien ne peut y changer, et la version de l'équipe est sur GitHub
+    if (isReadOnly(root)) continue; // nothing can change there, and the team's version is on GitHub
     if (!backupSchedule.due(root, now, 10 * 60_000)) continue;
     try {
       await api.backupNow(root);
       backupSchedule.done(root, now);
-    } catch { /* disque plein ou dossier absent : on réessaiera à la prochaine minute */ }
+    } catch { /* disk full or folder missing: we will try again next minute */ }
   }
 }
 
 export async function autoSyncTick() {
   const { settings, panes } = useStore.getState();
   const minutes = settings.auto_sync_minutes;
-  if (!minutes || simpleMode()) return; // le mode simple a sa propre synchronisation
+  if (!minutes || simpleMode()) return; // simple mode has its own synchronisation
   const now = Date.now();
   for (const root of panes) {
     if (!syncSchedule.due(root, now, minutes * 60_000)) continue;
     const g = getProject(root)?.git;
     if (g?.is_repo && g.has_remote && !g.in_merge && requireOnline(true)) {
       syncSchedule.done(root, now);
-      await gitSync(root, { auto: true }); // automatique : jamais de question qui surgit
+      await gitSync(root, { auto: true }); // automatic: never a question popping up
     }
   }
 }
 
-// ───────────────────────── versions automatiques ─────────────────────────
+// ───────────────────────── automatic versions ─────────────────────────
 
 export const AUTO_VERSION_SUBJECT = "Version automatique";
 const lastAuto = new Map<string, number>();
@@ -205,6 +205,6 @@ export async function autoVersionTick() {
       await api.gitCommit(root, AUTO_VERSION_SUBJECT, "Version enregistrée automatiquement par Typhiv.");
       lastAuto.set(root, Date.now());
       await refreshGit(root);
-    } catch { /* conflit, dépôt verrouillé : on réessaiera */ }
+    } catch { /* conflict, locked repository: we will try again */ }
   }
 }

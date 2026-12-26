@@ -102,22 +102,21 @@ Typhiv asks you to type the name.
 
 == How is the project going?
 
-#bouton[Folder] → *Chapter progress…*: give each chapter a *state* and, if you like, a *person in charge*.
+Each project can carry a *label*. Click #bouton[+ Label] on its cover (home page) or above the list of files:
 
-#tableau(titres: ([State], [What it means]),
+#tableau(titres: ([Label], [What it means]),
   ([To write], [Not started yet.]),
-  ([In progress], [Someone is working on it.]),
-  ([To review], [Written; waiting for a colleague's opinion.]),
+  ([Draft], [Being written.]),
+  ([To review], [Written; waiting for someone's opinion.]),
   ([Done], [Nothing left to do.]),
 )
 
-A coloured dot appears next to the file, and a small bar on the project *cover*: “5 of 8 done”.
-Your colleagues see it with the next version you send. It also works alone, without a team or internet.
+Anyone can change or remove it. In a shared project, your colleagues see it with the next version you send.
 
 == Asking for a review
 
 #etapes(
-  [In a team project: #bouton[Folder] → *Ask for a review…* (or 🔎 in the progress window).],
+  [In a team project: #bouton[Folder] → *Ask for a review…*.],
   [Choose the person, the chapter and, if you like, a date. Typhiv can first send your latest changes.],
   [Your colleague sees the request in their bell. #bouton[Open the text] takes them to the right file, where they *suggest corrections*.],
   [They tick the request: you are notified. You accept or refuse each correction in the Comments panel.],

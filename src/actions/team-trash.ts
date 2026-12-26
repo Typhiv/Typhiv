@@ -1,5 +1,5 @@
-// Corbeille d'une équipe : projets et sous-équipes supprimés par un administrateur, gardés 30 jours sur GitHub.
-// Le moteur (team_trash.rs) vérifie auprès de GitHub que la personne est administratrice ; ici, les questions et les messages.
+// Trash of a team: projects and sub-teams deleted by an administrator, kept 30 days on GitHub.
+// The engine (team_trash.rs) checks with GitHub that the person is an administrator; here, the questions and messages.
 import { api, errMsg, type Team, type TeamRepo } from "../api";
 import { t } from "../i18n";
 import { TRASH_DAYS, trashDaysLeft } from "../lib/team-trash";
@@ -10,7 +10,7 @@ import { openTrash } from "./team";
 const SEE = { label: "Voir la corbeille", run: () => openTrash() };
 const orgOf = (r: TeamRepo) => r.full_name.split("/")[0]!;
 
-/** Met un projet d'équipe à la corbeille (son nom est à recopier). */
+/** Sends a team project to the trash (its name must be copied). */
 export async function trashTeamProject(repo: TeamRepo) {
   const ok = await askConfirm({
     title: t("Supprimer « {name} » de l'équipe ?", { name: repo.name }),
@@ -34,7 +34,7 @@ export async function restoreSubteam(org: string, repo: string, name: string) {
   else toast("info", `${t("La sous-équipe « {name} » est revenue, sauf :", { name })}\n${done.problems.map((p) => `• ${t(p)}`).join("\n")}`, undefined, { sticky: true });
 }
 
-/** Efface pour toujours. GitHub demande une autorisation de plus, une seule fois. */
+/** Erases forever. GitHub asks for one more permission, only once. */
 export async function purgeTeamTrash(org: string, repo: string) {
   const can = await api.githubCanDelete().catch((e) => { toast("error", errMsg(e)); return null; });
   if (can === null) return;
@@ -52,8 +52,9 @@ export async function purgeTeamTrash(org: string, repo: string) {
 
 const tried = new Set<string>();
 /**
- * Ménage : ce qui a passé ses 30 jours est effacé, seulement par un administrateur qui a déjà donné l'autorisation
- * d'effacer. Le moteur relit la date sur GitHub avant d'effacer. Un essai par projet et par lancement de Typhiv.
+ * Cleanup: what has passed its 30 days is erased, only by an administrator who already granted the permission
+ * to erase. The engine reads the date again on GitHub before erasing. One attempt per project and per Typhiv
+ * launch.
  */
 export async function sweepTeamTrash(teams: Team[], now = Date.now()) {
   if (!useStore.getState().online) return;
@@ -62,6 +63,6 @@ export async function sweepTeamTrash(teams: Team[], now = Date.now()) {
   if (!old.length || !(await api.githubCanDelete().catch(() => false))) return;
   for (const x of old) {
     tried.add(`${x.org}/${x.repo}/${x.day}`);
-    await api.teamAdmin(x.org, { kind: "purge_trash", repo: x.repo, expired: true }).catch(() => {}); // le bouton « Effacer » reste là
+    await api.teamAdmin(x.org, { kind: "purge_trash", repo: x.repo, expired: true }).catch(() => {}); // the "Erase" button is still there
   }
 }

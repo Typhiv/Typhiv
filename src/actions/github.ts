@@ -1,5 +1,5 @@
-// Comptes GitHub : vérification de la connexion, changement de compte, déconnexion.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// GitHub accounts: checking the sign-in, switching account, signing out.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api } from "../api";
 import { accountOfProject, withProjectAccount } from "../lib/accounts";
 import { t } from "../i18n";
@@ -7,17 +7,18 @@ import { toast, useStore } from "../store";
 import { setPref, guard } from "./base";
 
 /**
- * Vérifie en arrière-plan que GitHub accepte toujours le jeton enregistré. Une panne de réseau ou de GitHub ne change
- * rien : on reste connecté (le jeton ne s'efface jamais tout seul). Seul un refus explicite de GitHub déconnecte.
+ * Checks in the background that GitHub still accepts the saved token. A network or GitHub failure changes
+ * nothing: we stay signed in (the token never erases itself). Only an explicit refusal by GitHub signs out.
  */
 export async function verifyGithub(hadAccount: boolean) {
   const u = await api.githubUser().then((x) => ({ ok: true as const, x })).catch(() => ({ ok: false as const, x: null }));
-  if (!u.ok) return; // erreur inattendue : on ne touche à rien
+  if (!u.ok) return; // unexpected error: nothing is touched
   if (u.x) {
     useStore.setState({ user: u.x });
     void loadAccounts();
   } else if (hadAccount) {
-    // Le compte actif est refusé : si un autre compte enregistré marche encore, on passe dessus au lieu de tout couper.
+    // The active account is refused: if another saved account still works, we switch to it instead of cutting
+    // everything.
     const book = await api.githubAccounts().catch(() => null);
     const dead = book?.active ?? null;
     for (const a of book?.accounts ?? []) {
@@ -31,7 +32,7 @@ export async function verifyGithub(hadAccount: boolean) {
         return;
       }
     }
-    if (dead) await api.githubSwitch(dead).catch(() => null); // aucun autre ne marche : on garde le compte d'origine
+    if (dead) await api.githubSwitch(dead).catch(() => null); // no other one works: the original account is kept
     useStore.setState({ user: null });
     const over = !!dead && !!book?.over?.some((l) => l.toLowerCase() === dead.toLowerCase());
     toast("error", over
@@ -47,21 +48,21 @@ export async function loadAccounts() {
   if (book) useStore.setState({ accounts: book.accounts });
 }
 
-/** Après une connexion réussie : la liste des comptes change et le nouveau compte est actif. */
+/** After a successful sign-in: the list of accounts changes and the new account is active. */
 export async function afterLogin() {
   await loadAccounts();
   const root = useStore.getState().panes[useStore.getState().focus];
   const u = useStore.getState().user;
-  // Un projet publié ou ouvert sous ce compte s'en souvient pour la prochaine fois.
+  // A project published or opened under this account remembers it for next time.
   if (!root || !u || accountOfProject(useStore.getState().settings.prefs, root)) return;
-  // …sauf si c'est un autre de vos comptes qui a accès à ce projet.
+  // …unless another of your accounts has access to this project.
   const best = useStore.getState().accounts.length > 1 ? await api.githubBestAccount(root, u.login).catch(() => null) : null;
   if (!best || best.toLowerCase() === u.login.toLowerCase()) await rememberAccount(root, u.login);
 }
 
 /**
- * Plusieurs comptes connectés : à l'ouverture d'un projet, Typhiv passe tout seul sur celui qui peut le modifier (ou au
- * moins le lire), et s'en souvient. Sans réponse de GitHub, ou si aucun compte n'y a accès, rien ne change.
+ * Several signed-in accounts: when opening a project, Typhiv switches on its own to the one that can modify it (or at
+ * least read it), and remembers it. Without an answer from GitHub, or if no account has access, nothing changes.
  */
 export async function chooseAccount(root: string) {
   const s = useStore.getState();
@@ -84,7 +85,8 @@ export async function switchAccount(login: string, silent = false) {
   const before = useStore.getState().user?.login ?? null;
   const u = await guard(() => api.githubSwitch(login));
   if (u === undefined) return;
-  // GitHub refuse la connexion de ce compte (expirée ou annulée) : on revient au compte qui marchait, et on le dit.
+  // GitHub refuses this account's sign-in (expired or cancelled): we go back to the account that worked, and say
+  // so.
   if (u === null && before && before.toLowerCase() !== login.toLowerCase()) {
     const back = await api.githubSwitch(before).catch(() => null);
     if (back) {
@@ -101,7 +103,7 @@ export async function switchAccount(login: string, silent = false) {
   else if (!silent) toast("success", `Compte GitHub : ${u.login}`);
 }
 
-/** Déconnecte un compte (le compte actif par défaut) ; s'il en reste un autre, on passe dessus. */
+/** Signs out an account (the active one by default); if another one is left, we switch to it. */
 export async function githubLogout(login?: string) {
   const book = await guard(() => api.githubLogout(login));
   if (!book) return;

@@ -1,5 +1,5 @@
-// Un modèle supprimé dans « Gérer… » restait affiché sur la page d'accueil : chaque commande qui change « Mes modèles »
-// doit prévenir les listes affichées, une fois finie.
+// A template deleted in "Manage…" stayed displayed on the home page: each command that changes "My templates"
+// must notify the displayed lists, once finished.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.fn();
@@ -23,7 +23,7 @@ describe("listes de modèles", () => {
     stop();
     await api.templateDelete("mine:a");
     await settle();
-    expect(seen).toHaveLength(all.length); // page fermée : plus rien
+    expect(seen).toHaveLength(all.length); // page closed: nothing more
   });
 
   it("une suppression ratée relit aussi la liste et laisse passer l'erreur ; lire la liste ne prévient pas (boucle sans fin)", async () => {

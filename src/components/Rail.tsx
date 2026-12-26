@@ -1,5 +1,5 @@
-// Boutons de la barre de gauche : une pastille de couleur, un dessin simple et le nom écrit dessous.
-// Les noms se cachent dans les réglages, ou d'eux-mêmes quand la fenêtre est trop basse (index.css, « .rail »).
+// Buttons of the left bar: a coloured badge, a simple drawing and the name written below.
+// Names can be hidden in the settings, or hide by themselves when the window is too low (index.css, ".rail").
 import type { ReactNode } from "react";
 import { t } from "../i18n";
 import type { Panel } from "../store";
@@ -8,7 +8,7 @@ import { Icon, ICONS, cx } from "./ui";
 
 type RailKey = Panel | "home" | "teams" | "contacts" | "trash" | "bell" | "theme" | "settings" | "help";
 
-/** Nom court, couleur (variable --team-N ; `null` : gris). Deux voisins n'ont jamais la même couleur dans l'ordre de départ. */
+/** Short name, colour (variable --team-N; `null`: grey). Two neighbours never have the same colour in the initial order. */
 export const RAIL: Record<RailKey, { name: string; color: number | null }> = {
   home: { name: "Accueil", color: 5 },
   teams: { name: "Équipes", color: 4 },
@@ -33,7 +33,7 @@ export const RAIL: Record<RailKey, { name: string; color: number | null }> = {
 };
 
 export function RailButton({ k, title, active, badge, icon, small, className, ...rest }: {
-  k: RailKey; title: string; active?: boolean; badge?: number; icon?: ReactNode; /** bas de la barre : sans nom, deux par ligne */ small?: boolean; className?: string;
+  k: RailKey; title: string; active?: boolean; badge?: number; icon?: ReactNode; /** bottom of the bar: without a name, two per row */ small?: boolean; className?: string;
   onClick: () => void; onMouseDown?: (e: React.MouseEvent) => void; "data-panel-btn"?: string; "data-tour"?: string;
 }) {
   const { name, color } = RAIL[k];

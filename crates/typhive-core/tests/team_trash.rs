@@ -1,6 +1,6 @@
-// Corbeille d'une équipe (projets et sous-équipes) contre une imitation de GitHub qui garde un état : dépôts, étiquettes,
-// archivage, sous-équipes, membres. Elle applique les règles qui comptent (dépôt archivé : aucun changement sauf le désarchiver ;
-// supprimer une sous-équipe supprime celles qu'elle contient). Jamais le vrai GitHub.
+// Trash of a team (projects and sub-teams) against an imitation of GitHub that keeps a state: repositories, topics,
+// archiving, sub-teams, members. It applies the rules that matter (archived repository: no change except unarchiving;
+// deleting a sub-team deletes those it contains). Never the real GitHub.
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
@@ -222,14 +222,14 @@ async fn a_project_leaves_the_list_comes_back_and_is_erased_only_when_asked_or_a
     let t = listed(&h);
     assert_eq!(t.repos.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["budget"]);
     assert_eq!((t.trash[0].name.as_str(), t.trash[0].trashed.as_deref()), ("these", Some("2026-12-24")));
-    // Une deuxième fois (autre administrateur) : la date ne change pas.
+    // A second time (another administrator): the date does not change.
     run(&gh, json!({ "kind": "trash_project", "repo": "these" }), later(5)).await.unwrap();
     assert_eq!(listed(&h).trash[0].trashed.as_deref(), Some("2026-12-24"));
     run(&gh, json!({ "kind": "restore_project", "repo": "these" }), now()).await.unwrap();
     let r = get(&h, "these").unwrap();
     assert!(!r.archived);
     assert_eq!(r.topics, ["these"], "ses autres étiquettes sont gardées");
-    // Remis : ni le ménage, ni un vieux bouton « Effacer » ne peuvent plus l'effacer.
+    // Restored: neither the cleanup nor an old "Erase" button can erase it any more.
     for expired in [true, false] {
         assert!(run(&gh, json!({ "kind": "purge_trash", "repo": "these", "expired": expired }), later(90)).await.is_err());
     }
@@ -289,7 +289,7 @@ async fn a_subteam_comes_back_with_its_people_projects_reminders_and_inner_teams
     assert!(t.trash.is_empty());
     assert_eq!(t.repos.len(), 2, "les projets restent dans l'équipe");
 
-    h.lock().unwrap().people = vec!["alice", "lea", "zoe"]; // malik a quitté l'équipe entre-temps
+    h.lock().unwrap().people = vec!["alice", "lea", "zoe"]; // malik left the team in the meantime
     let done = run(&gh, json!({ "kind": "restore_team", "repo": ASIDE }), now()).await.unwrap();
     assert_eq!(done.sub.as_deref(), Some("redac"));
     assert_eq!(done.problems, ["malik n'est plus dans l'équipe."]);
@@ -321,7 +321,7 @@ async fn a_name_taken_meanwhile_leaves_the_subteam_in_the_trash() {
 #[tokio::test]
 async fn a_subteam_without_reminders_can_also_come_back_and_be_erased() {
     let (gh, h) = hub();
-    run(&gh, json!({ "kind": "delete_team", "sub": "figures" }), now()).await.unwrap(); // son dépôt est créé pour l'occasion
+    run(&gh, json!({ "kind": "delete_team", "sub": "figures" }), now()).await.unwrap(); // its repository is created for the occasion
     let name = "typhive-equipe-ancien-202612241030-figures";
     assert_eq!(listed(&h).trash_teams[0].repo, name);
     assert!(run(&gh, json!({ "kind": "purge_trash", "repo": name, "expired": true }), later(10)).await.is_err());

@@ -1,8 +1,8 @@
-// Bulle d'aide au survol pour les fonctions définies dans le projet (`#let photo(img, legende: none) = …`) :
-// on montre ce qu'elles attendent, leur commentaire et où elles sont écrites.
+// Hover tooltip for functions defined in the project (`#let photo(img, legende: none) = …`):
+// shows what they expect, their comment and where they are written.
 import { api, type FnDef } from "../api";
 
-/** Nom Typst (lettres, chiffres, - et _) sous la colonne `col` (à partir de 0) de la ligne. */
+/** Typst name (letters, digits, - and _) under column `col` (starting from 0) of the line. */
 export function wordAt(line: string, col: number): string | null {
   const ok = (c: string | undefined) => !!c && /[\p{L}\p{N}_-]/u.test(c);
   let a = col, b = col;
@@ -12,8 +12,8 @@ export function wordAt(line: string, col: number): string | null {
   return w && !/^\d/.test(w) ? w : null;
 }
 
-/** Nom d'une fonction appelée (`figure(`, `#image(`, `table.cell(`) sous la colonne `col` : position juste après sa
- *  parenthèse, pour montrer tous ses paramètres au survol. null : ce n'est pas un appel. */
+/** Name of a called function (`figure(`, `#image(`, `table.cell(`) under column `col`: position right after its
+ *  bracket, to show all its parameters on hover. null: it is not a call. */
 export function callParenAfter(line: string, col: number): number | null {
   const ok = (c: string | undefined) => !!c && /[\p{L}\p{N}_.-]/u.test(c);
   let b = col;
@@ -22,7 +22,7 @@ export function callParenAfter(line: string, col: number): number | null {
   return line[b] === "(" ? b + 1 : null;
 }
 
-/** Nom de l'étiquette posée (« <fig:carte> ») à cet endroit de la ligne. */
+/** Name of the label placed ("<fig:carte>") at this place of the line. */
 export function definedLabelAt(line: string, col: number): string | null {
   for (const m of line.matchAll(/<([\p{L}\p{N}_][\p{L}\p{N}_:.-]*)>/gu)) {
     if (col >= m.index && col <= m.index + m[0].length) return m[1]!;
@@ -30,7 +30,7 @@ export function definedLabelAt(line: string, col: number): string | null {
   return null;
 }
 
-/** Nom de l'étiquette citée (« @fig:carte ») à cet endroit de la ligne. */
+/** Name of the label referenced ("@fig:carte") at this place of the line. */
 export function labelAt(line: string, col: number): string | null {
   for (const m of line.matchAll(/@([\p{L}\p{N}_][\p{L}\p{N}_:.-]*)/gu)) {
     if (col >= m.index && col <= m.index + m[0].length) return m[1]!.replace(/[.:]+$/, "");
@@ -38,13 +38,13 @@ export function labelAt(line: string, col: number): string | null {
   return null;
 }
 
-/** Les trois parties de la bulle : comment l'écrire, ce que dit son commentaire, où elle est définie. */
+/** The three parts of the tooltip: how to write it, what its comment says, where it is defined. */
 export function fnTip(f: FnDef): { usage: string; doc: string; file: string; line: number } {
   return { usage: `#${f.name}(${f.params})`, doc: f.doc, file: f.file, line: f.line };
 }
 
 const cache = new Map<string, { at: number; fns: Promise<FnDef[]> }>();
-/** Fonctions du projet, relues au plus toutes les 10 s (le survol est fréquent). */
+/** Project functions, read again at most every 10 s (hovering is frequent). */
 export function projectFns(root: string, unsaved: () => Record<string, string>, now = Date.now()): Promise<FnDef[]> {
   const c = cache.get(root);
   if (c && now - c.at < 10_000) return c.fns;

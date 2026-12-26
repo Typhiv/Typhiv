@@ -29,8 +29,8 @@ export function dismissNotice(id: string) {
 let running: Promise<number> | null = null;
 
 /**
- * Invitations reçues + nouvelles versions de collaborateurs : lancé au démarrage, toutes les 5 minutes, et à la demande
- * (bouton « Actualiser »). À la demande, on affiche toujours un résultat. Renvoie le nombre de nouveautés.
+ * Invitations received + new versions from collaborators: run at startup, every 5 minutes, and on request
+ * ("Refresh" button). On request, a result is always displayed. Returns the number of news items.
  */
 export function pollNotifications(manual = false): Promise<number> {
   if (running) return running;
@@ -41,7 +41,7 @@ export function pollNotifications(manual = false): Promise<number> {
 async function doPoll(manual: boolean): Promise<number> {
   lastPoll = Date.now();
   const st = useStore.getState();
-  if (manual) for (const root of st.panes) await refreshGit(root); // l'état local (fichiers modifiés…) est relu même sans réseau
+  if (manual) for (const root of st.panes) await refreshGit(root); // the local state (modified files…) is read again even without a network
   if (!st.user && !st.panes.length) { if (manual) toast("info", "Rien à actualiser : connectez-vous à GitHub ou ouvrez un projet."); return 0; }
   if (!st.online || !requireOnline(!manual)) { if (manual) toast("info", "Hors ligne : impossible d'actualiser pour le moment."); return 0; }
   let fresh = 0;
@@ -56,10 +56,10 @@ async function doPoll(manual: boolean): Promise<number> {
           invitation: { id: inv.id, repo: inv.repo, clone_url: inv.clone_url },
         }, !manual)) fresh++;
       }
-    } catch { failed = true; /* hors ligne ou droits insuffisants : on réessaiera */ }
+    } catch { failed = true; /* offline or insufficient permissions: we will retry */ }
     try {
       const orgs = await api.githubOrgInvitations();
-      // Acceptée ou retirée entre-temps : l'annonce disparaît.
+      // Accepted or withdrawn in the meantime: the announcement disappears.
       const open = new Set(orgs.map((o) => `org:${o.org}`));
       useStore.setState((s) => ({ notices: s.notices.filter((n) => n.kind !== "org-invitation" || open.has(n.id)) }));
       for (const o of orgs) {
@@ -70,13 +70,13 @@ async function doPoll(manual: boolean): Promise<number> {
         }, !manual)) fresh++;
       }
     } catch { failed = true; }
-    // Rappels des équipes : en retard, pour aujourd'hui ou pour demain (relus sur GitHub, sinon la dernière liste connue).
+    // Team reminders: late, for today or for tomorrow (read again from GitHub, otherwise the last known list).
     await loadTeams(true);
     const teams = useStore.getState().teams?.teams ?? [];
     const me = st.user.login;
     fresh += tellTasks(teams, me, !manual);
     for (const { org, sub, label, reminder: r, state } of dueReminders(teams, todayIso(), me)) {
-      // Déjà dans la cloche (« Emma vous a confié… ») : redit seulement une fois en retard, à la place de l'autre annonce.
+      // Already in the bell ("Emma assigned you…"): said again only once late, in place of the other announcement.
       const told = useStore.getState().notices.find((n) => n.id === `task:${org}:${r.id}`);
       if (told && state !== "late") continue;
       if (told) dismissNotice(told.id);
@@ -88,7 +88,7 @@ async function doPoll(manual: boolean): Promise<number> {
         detail: r.project ? `${when}\n${t("Projet « {name} »", { name: r.project })}` : when, review: reviewOf(r),
       }, !manual)) fresh++;
     }
-    // Discussions : nouveaux sujets et nouvelles réponses depuis la dernière lecture (les siennes ne comptent pas).
+    // Discussions: new topics and new replies since the last read (one's own do not count).
     for (const { space, topic } of unreadTopics(useStore.getState().seenTopics, allSpaces(teams))) {
       const where = space.label ? t("Équipe {org} › {sub}", { org: space.org, sub: space.label }) : t("Équipe {org}", { org: space.org });
       if (push({
@@ -102,8 +102,8 @@ async function doPoll(manual: boolean): Promise<number> {
   for (const root of useStore.getState().panes) {
     const g = getProject(root)?.git;
     if (!g?.is_repo || !g.has_remote) continue;
-    // Qui travaille sur quel fichier : relu à chaque vérification ; une nouvelle réservation d'un collègue est annoncée.
-    // Commentaires « // @vous : … » arrivés (versions récupérées par la synchronisation automatique, par exemple).
+    // Who is working on which file: read again at each check; a colleague's new claim is announced.
+    // "// @you : …" comments that arrived (versions pulled by automatic synchronisation, for example).
     fresh += await checkMentions(root, !manual);
     const before = useStore.getState().claims[root];
     await loadClaims(root);
@@ -117,7 +117,7 @@ async function doPoll(manual: boolean): Promise<number> {
     if (g.in_merge) continue;
     try {
       const incoming = await api.gitIncoming(root);
-      await refreshGit(root); // l'état « des changements en ligne » est à jour après la récupération
+      await refreshGit(root); // the "changes online" state is up to date after the pull
       const news = incoming.filter((c) => !seenCommits.has(c.hash));
       if (!news.length) continue;
       news.forEach((c) => seenCommits.add(c.hash));
@@ -128,7 +128,7 @@ async function doPoll(manual: boolean): Promise<number> {
         title: `${who.join(", ")} ${news.length > 1 ? `a ajouté ${news.length} versions` : "a ajouté une version"} à « ${getProject(root)?.name ?? root} »`,
         detail: news.slice(0, 3).map((c) => `• ${c.subject}`).join("\n"),
       }, !manual)) fresh++;
-    } catch { failed = true; /* pas de réseau ou dépôt injoignable */ }
+    } catch { failed = true; /* no network or repository unreachable */ }
   }
   if (manual) {
     if (fresh > 0) toast("success", `${fresh} nouveauté(s)`, { label: "Voir", run: () => useStore.setState({ noticesOpen: true }) });
@@ -140,9 +140,9 @@ async function doPoll(manual: boolean): Promise<number> {
 
 const reviewOf = (r: Reminder) => (r.review && r.project ? { project: r.project, file: r.file ?? null } : undefined);
 
-/** « 26 déc. » dans une phrase : le point de la phrase suffit. */
+/** "26 déc." in a sentence: the sentence's full stop is enough. */
 const dateIn = (due: string) => shortDate(due, currentLang()).replace(/\.$/, "");
-/** Ce qu'on m'a confié, et ce que j'avais confié et qui vient d'être fait : annoncé une seule fois, même après un redémarrage. */
+/** What was assigned to me, and what I had assigned and has just been done: announced only once, even after a restart. */
 function tellTasks(teams: Team[], me: string, announce: boolean): number {
   const prefs = useStore.getState().settings.prefs;
   const nick = (login: string) => personName(prefs, `@${login}`, null, login);
@@ -178,7 +178,7 @@ function tellTasks(teams: Team[], me: string, announce: boolean): number {
 
 export function startNotifications() {
   if (timer) return;
-  // Versions déjà récupérées (à la main, en mode simple ou par la synchronisation automatique) : l'annonce disparaît.
+  // Versions already pulled (by hand, in simple mode or by automatic synchronisation): the announcement disappears.
   useStore.subscribe((s) => {
     const kept = freshNotices(
       s.notices, (root) => s.projects[root]?.git?.behind, (root) => s.claims[root],
@@ -189,7 +189,7 @@ export function startNotifications() {
   });
   setTimeout(() => void pollNotifications(), 4000);
   timer = setInterval(() => void pollNotifications(), POLL_MS);
-  // En revenant sur la fenêtre (après avoir travaillé ailleurs), on revérifie tout de suite plutôt que d'attendre.
+  // When coming back to the window (after working elsewhere), we check again at once rather than wait.
   window.addEventListener("focus", () => { if (Date.now() - lastPoll > FOCUS_MIN_GAP_MS) void pollNotifications(); });
 }
 
@@ -208,12 +208,12 @@ export async function answerInvitation(n: Notice, accept: boolean) {
   } catch (e) { toast("error", errMsg(e)); }
 }
 
-/** Page officielle où l'on accepte (ou refuse) d'entrer dans une équipe. */
+/** Official page where one accepts (or refuses) to join a team. */
 export const orgInvitationUrl = (org: string) => `https://github.com/orgs/${encodeURIComponent(org)}/invitation`;
 
 export async function fetchNewVersions(n: Notice) {
   if (!n.root) return;
   const ok = await gitPull(n.root);
   await refreshGit(n.root);
-  if (ok) dismissNotice(n.id); // hors ligne ou conflit : l'annonce reste, rien n'a encore été récupéré
+  if (ok) dismissNotice(n.id); // offline or conflict: the announcement stays, nothing has been pulled yet
 }

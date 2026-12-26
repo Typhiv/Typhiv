@@ -1,4 +1,4 @@
-//! Tests « durs » : entrées piégées, noms de fichiers bizarres, cas limites qu'un utilisateur finit toujours par rencontrer.
+//! "Hard" tests: tricky inputs, odd file names, edge cases a user always ends up meeting.
 
 use std::path::Path;
 use std::sync::Once;
@@ -24,7 +24,7 @@ fn write(p: &Path, f: &str, c: &str) {
     std::fs::write(p.join(f), c).unwrap();
 }
 
-/// Lance `f` dans un fil séparé : un bug de boucle sans fin fait échouer le test au lieu de le bloquer.
+/// Runs `f` in a separate thread: an endless loop bug makes the test fail instead of blocking it.
 fn within<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send + 'static) -> T {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -37,9 +37,9 @@ fn count_files(p: &Path) -> usize {
     walkdir::WalkDir::new(p).into_iter().filter_map(|e| e.ok()).filter(|e| e.file_type().is_file()).count()
 }
 
-// ───────────────────────── fichiers du projet ─────────────────────────
+// ───────────────────────── project files ─────────────────────────
 
-/// Glisser le dossier « chapitres » dans « chapitres » (ou dans un de ses sous-dossiers) ne doit pas copier sans fin.
+/// Dragging the folder "chapitres" into "chapitres" (or one of its subfolders) must not copy endlessly.
 #[test]
 fn importing_a_folder_into_itself_does_not_copy_forever() {
     let d = tempfile::tempdir().unwrap();
@@ -55,7 +55,7 @@ fn importing_a_folder_into_itself_does_not_copy_forever() {
     assert!(count_files(&root) <= 6, "copie dans un sous-dossier de lui-même : {res2:?}");
 }
 
-/// Sous Windows, « .GIT » et « .git. » désignent le dossier de l'historique : il ne doit jamais être supprimé par là.
+/// On Windows, ".GIT" and ".git." designate the history folder: it must never be deleted that way.
 #[test]
 fn the_history_folder_cannot_be_deleted_by_a_disguised_name() {
     let d = tempfile::tempdir().unwrap();
@@ -79,7 +79,7 @@ fn the_history_folder_cannot_be_renamed_or_overwritten() {
     assert!(root.join(".git/HEAD").exists() && root.join("main.typ").exists());
 }
 
-/// Déplacer un dossier dans son propre sous-dossier : message clair, rien de perdu.
+/// Moving a folder into its own subfolder: clear message, nothing lost.
 #[test]
 fn moving_a_folder_into_itself_is_refused_cleanly() {
     let d = tempfile::tempdir().unwrap();
@@ -95,12 +95,12 @@ fn paths_leaving_the_project_are_always_refused() {
     let d = tempfile::tempdir().unwrap();
     let root = d.path().join("projet");
     std::fs::create_dir_all(&root).unwrap();
-    // Refusés sur tous les systèmes.
+    // Refused on all systems.
     for bad in ["../x.typ", "a/../../x.typ", "..\\x.typ", "a\\..\\..\\x.typ"] {
         assert!(project::write_text(&root, bad, "pirate").is_err(), "« {bad} » accepté");
         assert!(project::save_new_bytes(&root, bad, b"pirate").is_err(), "« {bad} » accepté (binaire)");
     }
-    // Lecteurs et partages réseau : refusés, ou lus comme un simple sous-dossier du projet ; jamais hors du projet.
+    // Drives and network shares: refused, or read as a simple subfolder of the project; never outside the project.
     for odd in ["C:\\x.typ", "C:x.typ", "\\\\serveur\\partage\\x.typ", "//serveur/partage/x.typ"] {
         if let Ok(p) = project::resolve(&root, odd) {
             assert!(p.starts_with(&root), "« {odd} » sort du projet : {p:?}");
@@ -140,14 +140,14 @@ fn project_names_that_windows_rejects_are_cleaned() {
     }
 }
 
-// ───────────────────────── recherche / remplacement ─────────────────────────
+// ───────────────────────── search / replace ─────────────────────────
 
 #[test]
 fn case_insensitive_replace_keeps_accents_and_positions() {
     let (out, n) = project::replace_in("ÉCOLE, école, Ecole", "école", "lycée", false);
     assert_eq!(n, 2, "{out}");
     assert_eq!(out, "lycée, lycée, Ecole");
-    // Caractères dont la minuscule change de longueur en octets.
+    // Characters whose lowercase changes length in bytes.
     let (out, n) = project::replace_in("İstanbul et KELVIN", "kelvin", "K", false);
     assert_eq!((out.as_str(), n), ("İstanbul et K", 1));
     let (out, n) = project::replace_in("aaa", "aa", "b", true);
@@ -156,7 +156,7 @@ fn case_insensitive_replace_keeps_accents_and_positions() {
     assert_eq!((out.as_str(), n), ("x", 0), "recherche vide : rien ne change");
 }
 
-// ───────────────────────── renommage et références ─────────────────────────
+// ───────────────────────── renaming and references ─────────────────────────
 
 #[test]
 fn renaming_an_image_updates_every_form_of_reference_and_nothing_else() {
@@ -169,7 +169,7 @@ fn renaming_an_image_updates_every_form_of_reference_and_nothing_else() {
     project::rename(root, "assets/logo.png", "assets/marque.png").unwrap();
     let main = project::read_text(root, "main.typ").unwrap();
     assert_eq!(main, "#image(\"assets/marque.png\")\n#image(\"/assets/marque.png\")\n#image(\"./assets/marque.png\")\n// \"assets/logo.png.bak\"\n#include \"chap/a.typ\"\n");
-    // Dans chap/a.typ, "assets/logo.png" désigne chap/assets/logo.png (qui n'existe pas) : il ne doit pas être touché.
+    // In chap/a.typ, "assets/logo.png" designates chap/assets/logo.png (which does not exist): it must not be touched.
     let a = project::read_text(root, "chap/a.typ").unwrap();
     assert_eq!(a, "#image(\"../assets/marque.png\")\n#image(\"assets/logo.png\")\n");
 }
@@ -197,7 +197,7 @@ fn repo() -> (tempfile::TempDir, Git) {
     (d, g)
 }
 
-/// Un nom avec crochets ou étoile ne doit pas être lu comme un motif : annuler « a[1].typ » ne touche pas « a1.typ ».
+/// A name with brackets or an asterisk must not be read as a pattern: undoing "a[1].typ" does not touch "a1.typ".
 #[test]
 fn discarding_a_file_with_brackets_does_not_touch_other_files() {
     let (d, g) = repo();
@@ -232,7 +232,7 @@ fn unusual_file_names_go_through_status_commit_and_history() {
     let names = ["é à.typ", "日本.typ", "-n.typ", "--help.typ", "l'été \"x\".typ"];
     for n in names {
         if std::fs::write(r.join(n), "x").is_err() {
-            continue; // nom interdit par ce système (guillemets sous Windows)
+            continue; // name forbidden by this system (quotes on Windows)
         }
     }
     let st = g.status().unwrap();
@@ -266,7 +266,7 @@ fn conflict_parsing_survives_windows_line_endings_and_broken_markers() {
     if let Some(Segment::Conflict { ours, theirs, .. }) = segs.iter().find(|s| matches!(s, Segment::Conflict { .. })) {
         assert!(ours.contains("moi") && theirs.contains("toi"));
     }
-    // Marqueur jamais refermé : rien ne doit disparaître.
+    // Marker never closed: nothing must disappear.
     let broken = "a\n<<<<<<< HEAD\nmoi\n=======\ntoi\n";
     let all: String = parse_conflicts(broken)
         .iter()
@@ -278,7 +278,7 @@ fn conflict_parsing_survives_windows_line_endings_and_broken_markers() {
     assert!(all.contains("moi") && all.contains("toi") && all.contains('a'), "texte perdu : {all:?}");
 }
 
-// ───────────────────────── archives zip ─────────────────────────
+// ───────────────────────── zip archives ─────────────────────────
 
 #[test]
 fn zip_with_two_names_differing_only_by_case_loses_nothing() {
@@ -322,7 +322,7 @@ fn zip_entries_escaping_the_folder_are_refused() {
     assert!(!d.path().join("evade.typ").exists());
 }
 
-// ───────────────────────── bibliographie / commentaires / plan ─────────────────────────
+// ───────────────────────── bibliography / comments / outline ─────────────────────────
 
 #[test]
 fn bibtex_parser_never_hangs_or_panics_on_broken_files() {
@@ -381,18 +381,18 @@ fn pasted_images_never_overwrite_and_leave_no_temporary_file() {
     let d = tempfile::tempdir().unwrap();
     let root = d.path();
     let png = [0x89u8, b'P', b'N', b'G', 0, 1, 2, 3, 255];
-    // Dossier créé au besoin, contenu exact (octets quelconques).
+    // Folder created if needed, exact content (arbitrary bytes).
     assert_eq!(project::save_new_bytes(root, "images/collage.png", &png).unwrap(), "images/collage.png");
     assert_eq!(std::fs::read(root.join("images/collage.png")).unwrap(), png);
-    // Le nom existe : -2, puis -3 ; l'image d'origine n'est jamais écrasée.
+    // The name exists: -2, then -3; the original image is never overwritten.
     assert_eq!(project::save_new_bytes(root, "images/collage.png", b"deux").unwrap(), "images/collage-2.png");
     assert_eq!(project::save_new_bytes(root, "/images/collage.png", b"trois").unwrap(), "images/collage-3.png");
     assert_eq!(std::fs::read(root.join("images/collage.png")).unwrap(), png);
     assert_eq!(std::fs::read(root.join("images/collage-3.png")).unwrap(), b"trois");
-    // Sans extension.
+    // Without an extension.
     assert_eq!(project::save_new_bytes(root, "images/brut", b"x").unwrap(), "images/brut");
     assert_eq!(project::save_new_bytes(root, "images/brut", b"y").unwrap(), "images/brut-2");
-    // Aucun fichier temporaire oublié dans le dossier.
+    // No temporary file left in the folder.
     let names: Vec<String> = std::fs::read_dir(root.join("images")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     assert!(names.iter().all(|n| !n.contains("tmp")), "{names:?}");
     assert_eq!(names.len(), 5, "{names:?}");

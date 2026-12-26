@@ -1,4 +1,4 @@
-/** Compte GitHub mémorisé par projet : { dossier du projet → identifiant GitHub }, rangé dans les préférences. */
+/** GitHub account remembered by project: { project folder → GitHub login }, stored in the preferences. */
 export type ProjectAccounts = Record<string, string>;
 
 export function projectAccounts(prefs: Record<string, unknown>): ProjectAccounts {
@@ -15,7 +15,7 @@ export function accountOfProject(prefs: Record<string, unknown>, root: string): 
   return k ? m[k] : undefined;
 }
 
-/** Nouvelle table après avoir associé (ou dissocié, si login est null) un projet à un compte. */
+/** New table after associating (or dissociating, if login is null) a project with an account. */
 export function withProjectAccount(prefs: Record<string, unknown>, root: string, login: string | null): ProjectAccounts {
   const m = { ...projectAccounts(prefs) };
   for (const k of Object.keys(m)) if (norm(k) === norm(root)) delete m[k];
@@ -23,14 +23,14 @@ export function withProjectAccount(prefs: Record<string, unknown>, root: string,
   return m;
 }
 
-/** À l'ouverture d'un projet : le compte vers lequel basculer, ou null s'il n'y a rien à faire. */
+/** When opening a project: the account to switch to, or null if there is nothing to do. */
 export function accountToSwitchTo(prefs: Record<string, unknown>, root: string, active: string | null, known: string[]): string | null {
   const wanted = accountOfProject(prefs, root);
   if (!wanted || (active && same(active, wanted))) return null;
-  return known.find((k) => same(k, wanted)) ?? null; // compte supprimé depuis : on ne change rien
+  return known.find((k) => same(k, wanted)) ?? null; // account deleted since: nothing is changed
 }
 
-/** Réglage « Rester connecté à GitHub » : durée maximale en jours, 0 = sans limite (appliqué dans src-tauri, voir accounts.rs). */
+/** "Stay signed in to GitHub" setting: maximum duration in days, 0 = no limit (applied in src-tauri, see accounts.rs). */
 export const GITHUB_DAYS_PREF = "githubMaxDays";
 const DAYS = [1, 7, 30, 91, 183, 0];
 export const connectionDays = (prefs: Record<string, unknown>): number => {

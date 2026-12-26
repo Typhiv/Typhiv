@@ -1,10 +1,10 @@
-# Code repris d'autres projets
+# Code taken from other projects
 
 ## DBV Typst Editor
 
 https://github.com/davidbuenov/dbv-typst-editor
 
-Le fonctionnement par étapes de l'assistant IA (`src/lib/ai-agent.ts`, `crates/typhive-core/src/ai_agent.rs`) en est adapté.
+The step-by-step operation of the AI assistant (`src/lib/ai-agent.ts`, `crates/typhive-core/src/ai_agent.rs`) is adapted from it.
 
 ```
 MIT License
@@ -30,14 +30,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-Le réemploi du texte déjà analysé entre deux compilations (`crates/typhive-core/src/world.rs`) reprend aussi une idée de ce projet.
+Reusing the already parsed text between two compilations (`crates/typhive-core/src/world.rs`) also takes up an idea from this project.
 
-## Logo de Git
+## Git logo
 
-Git Logo, par Jason Long (https://git-scm.com/downloads/logos), licence
-Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Utilisé sans modification dans `src/components/GitLogo.tsx`.
+Git Logo, by Jason Long (https://git-scm.com/downloads/logos), licensed under
+Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Used unmodified in `src/components/GitLogo.tsx`.
 
 ## typst-eval
 
-https://github.com/typst/typst, The Typst Project Developers, licence Apache 2.0 (`vendor/typst-eval/LICENSE`).
-Copie avec deux petits ajouts, décrits dans `vendor/typst-eval/TYPHIV.md`.
+https://github.com/typst/typst, The Typst Project Developers, Apache 2.0 licence (`vendor/typst-eval/LICENSE`).
+Copy with two small additions, described in `vendor/typst-eval/TYPHIV.md`.

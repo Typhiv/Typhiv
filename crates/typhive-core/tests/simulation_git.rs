@@ -1,20 +1,20 @@
-//! Grande simulation du travail à plusieurs sur un même projet Git (comme avec GitHub, mais avec un dépôt local
-//! qui joue le rôle du serveur). Plusieurs personnes écrivent, enregistrent des versions, synchronisent, se
-//! marchent sur les pieds (conflits), renomment, suppriment, posent des étiquettes… dans un ordre tiré au hasard
-//! mais **reproductible** (graine fixe). On passe par les mêmes fonctions que l'application, dans le même ordre
-//! que les boutons (« Synchroniser » = récupérer puis envoyer ; écran de conflit = `conflict_segments` puis
-//! `resolve_conflicts` ou, si le fichier ne se lit pas comme du texte, `resolve_with_side`).
+//! Large simulation of several people working on one Git project (as with GitHub, but with a local repository
+//! playing the server). Several people write, save versions, synchronise, step on each other's
+//! toes (conflicts), rename, delete, place tags… in a random but **reproducible**
+//! order (fixed seed). It goes through the same functions as the application, in the same order
+//! as the buttons ("Synchronise" = pull then push; conflict screen = `conflict_segments` then
+//! `resolve_conflicts` or, if the file cannot be read as text, `resolve_with_side`).
 //!
-//! Ce qui doit toujours être vrai :
-//! - aucune marque de conflit (`<<<<<<<`, `=======`, `>>>>>>>`) ne reste dans un fichier après résolution ;
-//! - une récupération ne touche jamais un fichier modifié mais pas encore enregistré dans une version ;
-//! - à la fin, après une dernière synchronisation de chacun, tout le monde a exactement les mêmes fichiers ;
-//! - aucune version enregistrée n'est perdue de l'historique ; toutes les étiquettes partagées arrivent chez tous ;
-//! - dans le scénario « sans perte » (ajouts seulement, conflits résolus par « Garder les deux »), chaque ligne
-//!   écrite par quelqu'un se retrouve à la fin, une fois et une seule.
+//! What must always hold:
+//! - no conflict marker (`<<<<<<<`, `=======`, `>>>>>>>`) remains in a file after resolution;
+//! - a pull never touches a file that is modified but not saved in a version yet;
+//! - at the end, after everyone's last synchronisation, everyone has exactly the same files;
+//! - no saved version is lost from the history; all shared tags reach everyone;
+//! - in the "lossless" scenario (additions only, conflicts resolved with "Keep both"), each line
+//!   written by someone is found at the end, once and only once.
 //!
-//! La version courte tourne à chaque `cargo test`. La version longue (plusieurs graines, plus de monde, des
-//! centaines d'étapes) se lance à la main : `cargo test -p typhive-core --test simulation_git -- --ignored`.
+//! The short version runs with each `cargo test`. The long version (several seeds, more people,
+//! hundreds of steps) is started by hand: `cargo test -p typhive-core --test simulation_git -- --ignored`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ fn isolate() {
     });
 }
 
-/// Générateur pseudo-aléatoire minuscule (xorshift64*) : pas de dépendance, et un résultat reproductible.
+/// Tiny pseudo-random generator (xorshift64*): no dependency, and a reproducible result.
 struct Rng(u64);
 impl Rng {
     fn new(seed: u64) -> Self {
@@ -52,7 +52,7 @@ impl Rng {
     }
 }
 
-/// Git lancé directement (pour les vérifications seulement, jamais pour simuler un geste de l'utilisateur).
+/// Git run directly (for checks only, never to simulate a user action).
 fn raw(dir: &Path, args: &[&str]) -> (bool, String) {
     let o = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
     (o.status.success(), String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr))
@@ -70,7 +70,7 @@ struct Person {
     git: Git,
 }
 
-/// Contenu de tous les fichiers d'un dossier de travail (sans `.git`), chemins avec des `/`.
+/// Content of all the files of a working folder (without `.git`), paths with `/`.
 fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
     for e in walkdir::WalkDir::new(dir).into_iter().filter_entry(|e| e.file_name() != ".git") {
@@ -100,7 +100,7 @@ fn write(dir: &Path, rel: &str, content: &[u8]) {
     std::fs::write(p, content).unwrap();
 }
 
-/// Un dépôt « en ligne » (dépôt nu) et `n` personnes qui en ont chacune une copie.
+/// An "online" repository (bare repository) and `n` people each having a copy.
 fn team(n: usize) -> (tempfile::TempDir, PathBuf, Vec<Person>) {
     isolate();
     let d = tempfile::tempdir().unwrap();
@@ -139,7 +139,7 @@ fn team(n: usize) -> (tempfile::TempDir, PathBuf, Vec<Person>) {
     (d, bare, people)
 }
 
-/// Contenu « image » : n'est pas du texte UTF-8 (l'écran de conflit le traite comme un fichier binaire).
+/// "Image" content: not UTF-8 text (the conflict screen treats it as a binary file).
 fn binary(who: usize, step: usize) -> Vec<u8> {
     let mut v = b"\x89PNG\r\n\x1a\n\0\xff\xfe".to_vec();
     v.extend_from_slice(format!("{who}-{step}").as_bytes());
@@ -164,14 +164,14 @@ struct Stats {
 struct World {
     rng: Rng,
     people: Vec<Person>,
-    /// Scénario « sans perte » : seulement des ajouts de lignes, conflits résolus en gardant les deux versions.
+    /// "Lossless" scenario: only line additions, conflicts resolved by keeping both versions.
     lossless: bool,
-    /// Lignes uniques écrites (scénario sans perte) : chacune doit se retrouver une fois à la fin.
+    /// Unique lines written (lossless scenario): each must be found once at the end.
     tokens: Vec<String>,
-    /// Toutes les versions enregistrées par quelqu'un : aucune ne doit disparaître de l'historique.
+    /// All versions saved by someone: none must disappear from the history.
     commits: BTreeSet<String>,
     tags: Vec<String>,
-    /// Compteur pour des noms de fichiers toujours nouveaux
+    /// Counter for always-new file names
     serial: usize,
     stats: Stats,
 }
@@ -198,11 +198,11 @@ impl World {
         self.serial
     }
 
-    /// Une modification par la personne `p` (pas encore enregistrée dans une version).
+    /// A change by person `p` (not saved in a version yet).
     fn edit(&mut self, p: usize, step: usize) {
         let dir = self.people[p].dir.clone();
         let files = typ_files(&dir);
-        // Numéro unique (plusieurs modifications peuvent avoir lieu à la même étape)
+        // Unique number (several changes may happen in the same step)
         let token = format!("⟪{}-{step}-{}⟫", self.people[p].name, self.tokens.len());
         let line = format!("Phrase de {} à l'étape {step} {token}", self.people[p].name);
         let r = self.rng.below(100);
@@ -213,7 +213,7 @@ impl World {
                 let f = files[self.rng.below(files.len())].clone();
                 let text = std::fs::read_to_string(dir.join(&f)).unwrap();
                 let mut lines: Vec<&str> = text.lines().collect();
-                // Souvent à la fin (le cas le plus courant, et celui qui provoque le plus de conflits), sinon n'importe où
+                // Often at the end (the most common case, and the one causing the most conflicts), otherwise anywhere
                 let at = if self.rng.chance(55) { lines.len() } else { self.rng.below(lines.len() + 1) };
                 lines.insert(at, &line);
                 write(&dir, &f, (lines.join("\n") + "\n").as_bytes());
@@ -223,8 +223,9 @@ impl World {
         }
         match r {
             0..=54 => {
-                // Remplacer, insérer ou supprimer une ligne d'un chapitre
-                // Le plus souvent dans un des chapitres de départ (s'il existe encore), vers la fin : c'est là qu'on se gêne.
+                // Replace, insert or delete a line of a chapter
+                // Most often in one of the initial chapters (if it still exists), towards the end: that is where people
+                // collide.
                 let common: Vec<&String> = files.iter().filter(|f| ["intro", "methode", "resultats"].iter().any(|c| f.ends_with(&format!("/{c}.typ")))).collect();
                 let f = if !common.is_empty() && self.rng.chance(70) { common[self.rng.below(common.len())].clone() } else { files[self.rng.below(files.len())].clone() };
                 let text = std::fs::read_to_string(dir.join(&f)).unwrap();
@@ -246,7 +247,7 @@ impl World {
                 write(&dir, &target, &binary(p, step));
             }
             75..=84 => {
-                // Supprimer un fichier (jamais main.typ)
+                // Delete a file (never main.typ)
                 let all: Vec<String> = snapshot(&dir).into_keys().filter(|f| f != "main.typ").collect();
                 if all.len() > 2 {
                     let f = &all[self.rng.below(all.len())];
@@ -255,7 +256,7 @@ impl World {
                 }
             }
             _ => {
-                // Renommer un fichier (comme le gestionnaire de fichiers ; les références sont réécrites)
+                // Rename a file (like the file manager; references are rewritten)
                 let all: Vec<String> = snapshot(&dir).into_keys().filter(|f| f != "main.typ").collect();
                 if !all.is_empty() {
                     let f = all[self.rng.below(all.len())].clone();
@@ -269,7 +270,7 @@ impl World {
         }
     }
 
-    /// « Enregistrer une version » (tout ce qui a changé).
+    /// "Save a version" (everything that changed).
     fn commit(&mut self, p: usize, step: usize) {
         let g = &self.people[p].git;
         if g.status().unwrap().files.is_empty() {
@@ -281,19 +282,19 @@ impl World {
         self.stats.commits += 1;
     }
 
-    /// Bouton « Synchroniser » : récupérer, résoudre les conflits s'il y en a, puis envoyer.
+    /// "Synchronise" button: pull, resolve conflicts if any, then push.
     fn sync(&mut self, p: usize) {
         self.stats.syncs += 1;
         let dir = self.people[p].dir.clone();
         let before = snapshot(&dir);
         let st = self.people[p].git.status().unwrap();
         assert!(!st.in_merge);
-        // Fichiers modifiés mais pas encore enregistrés dans une version : une récupération ne doit jamais y toucher.
+        // Files modified but not saved in a version yet: a pull must never touch them.
         let dirty: Vec<String> = st.files.iter().map(|f| f.path.clone()).collect();
         let outcome = self.people[p].git.pull();
         match outcome {
             Err(e) => {
-                // Seul refus acceptable : Git protège des fichiers pas encore enregistrés. Rien ne doit avoir bougé.
+                // Only acceptable refusal: Git protects files not saved yet. Nothing must have moved.
                 assert!(!dirty.is_empty(), "récupération refusée sans fichier en cours : {e}");
                 assert!(!self.people[p].git.in_merge(), "refus, mais fusion commencée : {e}");
                 assert_eq!(snapshot(&dir), before, "un refus de récupération a modifié des fichiers : {e}");
@@ -323,7 +324,7 @@ impl World {
         }
     }
 
-    /// Écran de conflit : chaque fichier, puis « Terminer la fusion ».
+    /// Conflict screen: each file, then "Finish the merge".
     fn resolve(&mut self, p: usize, conflicts: &[String]) {
         let dir = self.people[p].dir.clone();
         let mut left: Vec<String> = conflicts.to_vec();
@@ -334,7 +335,7 @@ impl World {
             let g = &self.people[p].git;
             match g.conflict_segments(&path) {
                 Err(_) => {
-                    // Fichier binaire (ou absent) : l'écran propose « Ma version » / « Version distante ».
+                    // Binary (or missing) file: the screen offers "My version" / "Remote version".
                     self.stats.conflicts_binary += 1;
                     let ours = self.lossless || self.rng.chance(50);
                     *self.stats.choices.entry(if ours { "binaire : la mienne" } else { "binaire : la leur" }).or_default() += 1;
@@ -393,7 +394,7 @@ impl World {
         let name = format!("v{step}-{}", self.people[p].name.to_lowercase().replace('é', "e"));
         let g = &self.people[p].git;
         g.create_tag(&name, "HEAD", Some("Étiquette de la simulation")).unwrap();
-        // Comme l'application en ligne : envoyée tout de suite (même si la version n'est pas encore en ligne).
+        // Like the application online: sent at once (even if the version is not online yet).
         if g.share_tag(&name, false).is_ok() {
             self.tags.push(name);
             self.stats.tags += 1;
@@ -421,7 +422,7 @@ impl World {
                     self.tag(p, step);
                 }
                 _ => {
-                    // Plusieurs modifications d'affilée avant de synchroniser
+                    // Several changes in a row before synchronising
                     for _ in 0..3 {
                         self.edit(p, step);
                     }
@@ -429,7 +430,7 @@ impl World {
                 }
             }
         }
-        // Fin de journée : chacun enregistre ce qui reste et synchronise, deux tours complets.
+        // End of the day: everyone saves what is left and synchronises, two full rounds.
         for _ in 0..2 {
             for p in 0..self.people.len() {
                 self.commit(p, steps + 1);
@@ -456,12 +457,12 @@ impl World {
             for t in &self.tags {
                 assert!(raw(&p.dir, &["rev-parse", "-q", "--verify", &format!("refs/tags/{t}")]).0, "{} n'a pas reçu l'étiquette {t}", p.name);
             }
-            // L'étiquette est visible dans la liste des versions (là où l'application l'affiche)
+            // The tag is visible in the list of versions (where the application displays it)
             if let Some(t) = self.tags.last() {
                 assert!(p.git.log(100_000).unwrap().iter().any(|c| c.tags.contains(t)), "{} : étiquette {t} absente de l'historique affiché", p.name);
             }
         }
-        // Aucune version perdue
+        // No version lost
         for c in &self.commits {
             let (ok, out) = raw(&self.people[0].dir, &["merge-base", "--is-ancestor", c, "HEAD"]);
             assert!(ok, "version {c} perdue de l'historique : {out}");
@@ -469,7 +470,7 @@ impl World {
         let shown = self.people[0].git.log(100_000).unwrap();
         assert!(shown.len() >= self.commits.len(), "historique affiché : {} versions, {} enregistrées", shown.len(), self.commits.len());
         assert!(shown.iter().all(|c| !c.unpushed));
-        // Scénario sans perte : chaque phrase écrite est là, une fois et une seule.
+        // Lossless scenario: each sentence written is there, once and only once.
         if self.lossless {
             let all: String = reference.iter().filter(|(k, _)| k.ends_with(".typ")).map(|(_, v)| String::from_utf8_lossy(v).into_owned()).collect::<Vec<_>>().join("\n");
             let mut missing = vec![];
@@ -483,7 +484,7 @@ impl World {
             }
             assert!(missing.is_empty(), "phrases perdues : {missing:?}");
             assert!(doubled.is_empty(), "phrases en double : {doubled:?}");
-            // Et les lignes de départ aussi
+            // And the initial lines too
             for f in ["intro", "methode", "resultats"] {
                 for k in 1..=12 {
                     assert_eq!(all.matches(&format!("Ligne {k} du chapitre {f}.")).count(), 1, "ligne {k} de {f}");
@@ -513,8 +514,8 @@ fn trois_personnes_dans_le_desordre() {
     assert!(s.conflicts_text > 0 && s.renames > 0 && s.deletions > 0 && s.tags > 0, "{s:?}");
 }
 
-/// Version longue : 16 simulations (8 graines × avec et sans perte), de 2 à 5 personnes, 200 étapes chacune,
-/// quatre à la fois (Git est lent à démarrer sous Windows : compter une demi-heure à une heure).
+/// Long version: 16 simulations (8 seeds × lossless or not), 2 to 5 people, 200 steps each,
+/// four at a time (Git is slow to start on Windows: allow half an hour to an hour).
 #[test]
 #[ignore]
 fn simulation_longue() {
@@ -538,18 +539,18 @@ fn simulation_longue() {
     assert!(f.is_empty(), "{}", f.join("\n\n"));
 }
 
-// ───────────── cas précis vus pendant la simulation ─────────────
+// ───────────── specific cases seen during the simulation ─────────────
 
-/// Deux personnes, avec un fichier image : l'une le supprime, l'autre le modifie. L'écran de conflit propose
-/// « Ma version » / « Version distante » : les deux boutons doivent marcher, y compris quand la version choisie
-/// est… la suppression.
+/// Two people, with an image file: one deletes it, the other modifies it. The conflict screen offers
+/// "My version" / "Remote version": both buttons must work, including when the chosen version
+/// is… the deletion.
 #[test]
 fn image_supprimee_d_un_cote_modifiee_de_l_autre() {
     for (who_deletes, keep_ours) in [(0usize, true), (0, false), (1, true), (1, false)] {
         let (_d, bare, mut w) = World::new(3, 2, false);
         let (a, b) = (0usize, 1usize);
         let img = "images/schema.png";
-        // a envoie d'abord sa modification, b travaille sur l'ancienne version puis synchronise
+        // a pushes the change first, b works on the old version then synchronises
         let deleter = if who_deletes == 0 { a } else { b };
         let editor = 1 - deleter;
         std::fs::remove_file(w.people[deleter].dir.join(img)).unwrap();
@@ -563,7 +564,7 @@ fn image_supprimee_d_un_cote_modifiee_de_l_autre() {
         assert!(g.conflict_segments(img).is_err(), "une image se traite comme un fichier binaire");
         g.resolve_with_side(img, keep_ours).unwrap_or_else(|e| panic!("supprimé par {deleter}, garder la mienne = {keep_ours} : {e}"));
         g.finish_merge(None).unwrap();
-        // b a supprimé et garde sa version → plus d'image ; b a modifié et garde sa version → son image, etc.
+        // b deleted and keeps their version → no more image; b modified and keeps their version → their image, etc.
         let b_deleted = deleter == b;
         let expect_present = if keep_ours { !b_deleted } else { b_deleted };
         assert_eq!(w.people[b].dir.join(img).exists(), expect_present, "supprimé par {deleter}, garder la mienne = {keep_ours}");
@@ -577,8 +578,8 @@ fn image_supprimee_d_un_cote_modifiee_de_l_autre() {
     }
 }
 
-/// Même situation avec un fichier texte : l'écran n'affiche aucune zone en conflit (le fichier modifié est là,
-/// entier). « Marquer comme résolu » garde le texte : rien de ce qu'a écrit l'autre n'est perdu.
+/// Same situation with a text file: the screen shows no conflicting area (the modified file is there,
+/// whole). "Mark as resolved" keeps the text: nothing the other person wrote is lost.
 #[test]
 fn texte_supprime_d_un_cote_modifie_de_l_autre() {
     let (_d, bare, mut w) = World::new(4, 2, false);

@@ -1,8 +1,8 @@
-// Annotations posées pendant la présentation (demandé par l'utilisateur, 21.12.2026) : stylo, surligneur, flèche, cadre,
-// étiquette, encadré Typst. Gardées en mémoire tant que le projet est ouvert ; à la fermeture, Typhiv propose de les garder
-// dans un calque : `annotations.json` (les données, ce fichier-ci les lit et les écrit) et `annotations.typ` (le dessin
-// en Typst, crates/typhive-core/src/calque.typ). Positions en points depuis le coin en haut à gauche de la page.
-// Règles sans effet de bord, testées seules.
+// Annotations made during the presentation (requested by the user, 21 Dec 2026): pen, highlighter, arrow, frame,
+// label, Typst box. Kept in memory as long as the project is open; on closing, Typhiv offers to keep them
+// in a layer: `annotations.json` (the data, read and written by this file) and `annotations.typ` (the drawing
+// in Typst, crates/typhive-core/src/calque.typ). Positions in points from the top left corner of the page.
+// Rules without side effects, tested alone.
 
 export type Pt = [number, number];
 interface Base { id: string }
@@ -12,26 +12,26 @@ export type Ann = Base & (
   | { type: "forme"; forme: Forme; x: number; y: number; l: number; h: number; couleur: string; epaisseur: number }
   | { type: "cadre"; x: number; y: number; l: number; h: number; couleur: string; epaisseur: number }
   | { type: "texte"; x: number; y: number; texte: string; couleur: string; taille: number }
-  /** `taille` : taille du texte (14 points si absente) ; `fixe` : agrandir l'encadré ne change que sa largeur, pas la taille du texte. */
+  /** `taille`: text size (14 points if absent); `fixe`: enlarging the box only changes its width, not the text size. */
   | { type: "typst"; x: number; y: number; l?: number; code: string; taille?: number; fixe?: boolean }
 );
 export type AnnType = Ann["type"];
-/** Bout d'une flèche : une pointe (par défaut), une à chaque bout, ou aucune (un simple trait droit). */
+/** End of an arrow: one tip (by default), one at each end, or none (a plain straight line). */
 export type Pointe = "simple" | "double" | "aucune";
-/** Formes toutes faites (demandé par l'utilisateur : « des étoiles ou autre chose ») ; « cercle » se dessine en tirant, comme un cadre. */
+/** Ready-made shapes (requested by the user: "stars or something else"); "cercle" is drawn by dragging, like a frame. */
 export type Forme = "etoile" | "coche" | "croix" | "cercle" | "coeur";
 export const FORMES: Forme[] = ["etoile", "coche", "croix", "cercle", "coeur"];
-/** Clé : numéro de page à partir de 1 (comme `here().page()` dans Typst). */
+/** Key: page number starting from 1 (like `here().page()` in Typst). */
 export interface Layer { version: 1; pages: Record<string, Ann[]> }
 
 export const emptyLayer = (): Layer => ({ version: 1, pages: {} });
 export const COLORS = ["#e11d48", "#2563eb", "#16a34a", "#facc15", "#111827", "#ffffff"] as const;
 export const ANNOTATIONS_TYP = "annotations/annotations.typ";
 export const ANNOTATIONS_JSON = "annotations/annotations.json";
-/** Avant la 0.6.1, à la racine du projet : toujours compris, rangés dans le dossier quand on garde des annotations. */
+/** Before 0.6.1, at the project root: still understood, moved into the folder when annotations are kept. */
 export const OLD_ANNOTATIONS_TYP = "annotations.typ";
 export const OLD_ANNOTATIONS_JSON = "annotations.json";
-/** Le projet a un calque gardé (dans son dossier, ou encore à la racine). */
+/** The project has a kept layer (in its folder, or still at the root). */
 export const isLayerFile = (path: string) => path === ANNOTATIONS_TYP || path === OLD_ANNOTATIONS_TYP;
 
 let next = 0;
@@ -42,7 +42,7 @@ const pt = (v: unknown): v is Pt => Array.isArray(v) && v.length === 2 && num(v[
 const color = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
-/** Une annotation lue d'un fichier ou d'une autre fenêtre : vérifiée, ou `null` si elle est abîmée. */
+/** An annotation read from a file or another window: checked, or `null` if damaged. */
 export function checkAnn(v: unknown): Ann | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
@@ -69,7 +69,7 @@ export function checkAnn(v: unknown): Ann | null {
   }
 }
 
-/** Contenu de `annotations.json` (abîmé : calque vide, rien n'est perdu sur le disque tant qu'on ne réécrit pas). */
+/** Content of `annotations.json` (damaged: empty layer, nothing is lost on disk as long as it is not rewritten). */
 export function parseLayer(json: string | null | undefined): Layer {
   if (!json) return emptyLayer();
   let raw: unknown;
@@ -85,7 +85,7 @@ export function parseLayer(json: string | null | undefined): Layer {
   return out;
 }
 
-/** Texte de `annotations.json` : sans les identifiants (inutiles au dessin), nombres arrondis au dixième de point. */
+/** Text of `annotations.json`: without identifiers (useless for drawing), numbers rounded to a tenth of a point. */
 export function layerJson(layer: Layer): string {
   const pages: Record<string, unknown[]> = {};
   for (const k of Object.keys(layer.pages).sort((a, b) => +a - +b)) {
@@ -111,7 +111,7 @@ export function replaceAnn(l: Layer, page: number, a: Ann): Layer {
 }
 export const clearPage = (l: Layer, page: number): Layer => ({ ...l, pages: { ...l.pages, [String(page)]: [] } });
 
-/** L'annotation déplacée de (dx, dy) points. */
+/** The annotation moved by (dx, dy) points. */
 export function moved(a: Ann, dx: number, dy: number): Ann {
   switch (a.type) {
     case "trait": return { ...a, points: a.points.map(([x, y]) => [x + dx, y + dy] as Pt) };
@@ -121,7 +121,7 @@ export function moved(a: Ann, dx: number, dy: number): Ann {
 }
 
 export interface Box { x: number; y: number; w: number; h: number }
-/** Rectangle qui contient l'annotation (`size` : taille connue d'une étiquette ou d'un encadré Typst, mesurée à l'écran). */
+/** Rectangle containing the annotation (`size`: known size of a label or Typst box, measured on screen). */
 export function bounds(a: Ann, size?: { w: number; h: number }): Box {
   const pts = (ps: Pt[], pad: number) => {
     const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
@@ -144,7 +144,7 @@ const segDist = (p: Pt, a: Pt, b: Pt) => {
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
 };
 
-/** Annotation sous le point (la plus haute d'abord), à `tol` points près ; `null` : aucune. */
+/** Annotation under the point (topmost first), within `tol` points; `null`: none. */
 export function hit(list: Ann[], p: Pt, tol = 6, sizes: Record<string, { w: number; h: number }> = {}): Ann | null {
   for (let i = list.length - 1; i >= 0; i--) {
     const a = list[i]!;
@@ -157,7 +157,7 @@ export function hit(list: Ann[], p: Pt, tol = 6, sizes: Record<string, { w: numb
     } else if (a.type === "cadre") {
       const b = bounds(a);
       const inside = (m: number) => p[0] >= b.x - m && p[0] <= b.x + b.w + m && p[1] >= b.y - m && p[1] <= b.y + b.h + m;
-      if (inside(tol + a.epaisseur) && !inside(-(tol + a.epaisseur))) return a; // sur le bord seulement : l'intérieur reste cliquable
+      if (inside(tol + a.epaisseur) && !inside(-(tol + a.epaisseur))) return a; // on the edge only: the inside stays clickable
     } else {
       const b = bounds(a, sizes[a.id]);
       if (p[0] >= b.x - tol && p[0] <= b.x + b.w + tol && p[1] >= b.y - tol && p[1] <= b.y + b.h + tol) return a;
@@ -166,7 +166,7 @@ export function hit(list: Ann[], p: Pt, tol = 6, sizes: Record<string, { w: numb
   return null;
 }
 
-/** Tracé à main levée allégé (Ramer-Douglas-Peucker) : moins de points dans le fichier, même dessin à `tol` près. */
+/** Lightened freehand stroke (Ramer-Douglas-Peucker): fewer points in the file, same drawing within `tol`. */
 export function simplify(points: Pt[], tol = 0.6): Pt[] {
   if (points.length < 3) return points.map(([x, y]) => [r1(x), r1(y)] as Pt);
   const keep = new Array<boolean>(points.length).fill(false);
@@ -186,10 +186,10 @@ export function simplify(points: Pt[], tol = 0.6): Pt[] {
 
 const SET_LINE = "#set page(foreground: annotations) // calque d'annotations de Typhiv";
 
-/** Le fichier utilise déjà le calque. */
+/** The file already uses the layer. */
 export const usesLayer = (text: string) => /#import\s+"(?:\/|(?:\.\.?\/)+)?(?:annotations\/)?annotations\.typ"/.test(text);
 
-/** Fin (index après le « ) ») d'un appel qui commence à `open` (la parenthèse ouvrante), chaînes et commentaires compris. */
+/** End (index after the ")") of a call starting at `open` (the opening bracket), strings and comments included. */
 function closing(text: string, open: number): number {
   let depth = 0;
   for (let k = open; k < text.length; k++) {
@@ -203,14 +203,14 @@ function closing(text: string, open: number): number {
 }
 
 /**
- * Ajoute le calque au fichier principal : l'import et `#set page(foreground: annotations)`, juste après le dernier `#set page(…)`
- * du début (sinon ses réglages de page passeraient après), sinon après les `#import` du début, sinon tout en haut.
- * Renvoie le changement à faire (`null` : déjà là).
+ * Adds the layer to the main file: the import and `#set page(foreground: annotations)`, right after the last `#set page(…)`
+ * of the beginning (otherwise its page settings would come after), otherwise after the first `#import`s, otherwise at the very
+ * top. Returns the change to make (`null`: already there).
  */
 export function layerInsert(text: string, file = "main.typ"): { at: number; insert: string } | null {
   if (usesLayer(text)) return null;
-  // Le calque est dans le dossier « annotations » du projet : un fichier principal rangé dans un sous-dossier l’importe depuis la racine
-  // (sinon Typst le cherchait à côté de lui, et le calque gardé n’apparaissait pas).
+  // The layer is in the project's "annotations" folder: a main file stored in a subfolder imports it from the root
+  // (otherwise Typst looked for it next to that file, and the kept layer did not appear).
   const path = /[\\/]/.test(file) ? `/${ANNOTATIONS_TYP}` : ANNOTATIONS_TYP;
   const block = `#import "${path}": annotations\n${SET_LINE}\n`;
   const lineEnd = (k: number) => { const n = text.indexOf("\n", k); return n < 0 ? text.length : n + 1; };
@@ -229,11 +229,11 @@ export function layerInsert(text: string, file = "main.typ"): { at: number; inse
   return { at, insert: before + block };
 }
 
-/** Le fichier importe déjà diapo.typ. */
+/** The file already imports diapo.typ. */
 export const usesDiapo = (text: string) => /#import\s+"\/?diapo\.typ"/.test(text);
 /**
- * Ajoute `#import "diapo.typ": *` tout en haut, après les autres imports (`null` : déjà là). Un fichier rangé dans un
- * sous-dossier l'importe depuis la racine du projet (`"/diapo.typ"`).
+ * Adds `#import "diapo.typ": *` at the very top, after the other imports (`null`: already there). A file stored in a
+ * subfolder imports it from the project root (`"/diapo.typ"`).
  */
 export function diapoInsert(text: string, file = "main.typ"): { at: number; insert: string } | null {
   if (usesDiapo(text)) return null;
@@ -242,23 +242,23 @@ export function diapoInsert(text: string, file = "main.typ"): { at: number; inse
   return { at: imports ? imports[0].length : 0, insert: `#import "${path}": *\n` };
 }
 
-// ── Retoucher une annotation posée (demandé par l'utilisateur, 21.12.2026) : poignées pour l'agrandir ou la réorienter.
-/** Poignée : bout d'une flèche (`de`, `a`), coin (`nw`, `ne`, `sw`, `se`) ou bord droit (`e`, largeur d'un encadré Typst). */
+// ── Editing an annotation already placed (requested by the user, 21 Dec 2026): handles to enlarge or reorient it.
+/** Handle: end of an arrow (`de`, `a`), corner (`nw`, `ne`, `sw`, `se`) or right edge (`e`, width of a Typst box). */
 export type Handle = "de" | "a" | "nw" | "ne" | "sw" | "se" | "e";
 
-/** Taille du texte d'un encadré Typst quand elle n'est pas donnée (même valeur dans slides.rs et calque.typ). */
+/** Text size of a Typst box when it is not given (same value in slides.rs and calque.typ). */
 export const TYPST_SIZE = 14;
 
-/** Poignées montrées sur l'annotation choisie. */
+/** Handles shown on the chosen annotation. */
 export function handles(a: Ann, size?: { w: number; h: number }): { h: Handle; p: Pt }[] {
   if (a.type === "fleche") return [{ h: "de", p: a.de }, { h: "a", p: a.a }];
   const b = a.type === "trait" ? bounds({ ...a, epaisseur: 0 }) : bounds(a, size);
   if (a.type === "cadre" || a.type === "forme") return [{ h: "nw", p: [b.x, b.y] }, { h: "ne", p: [b.x + b.w, b.y] }, { h: "sw", p: [b.x, b.y + b.h] }, { h: "se", p: [b.x + b.w, b.y + b.h] }];
   if (a.type === "typst") return [{ h: "e", p: [b.x + b.w, b.y + b.h / 2] }, { h: "se", p: [b.x + b.w, b.y + b.h] }];
-  return [{ h: "se", p: [b.x + b.w, b.y + b.h] }]; // trait, étiquette : agrandir depuis le coin
+  return [{ h: "se", p: [b.x + b.w, b.y + b.h] }]; // stroke, label: enlarge from the corner
 }
 
-/** Poignée de `a` sous le point, à `tol` points près (`null` : aucune). */
+/** Handle of `a` under the point, within `tol` points (`null`: none). */
 export function handleAt(a: Ann, p: Pt, tol: number, size?: { w: number; h: number }): Handle | null {
   let best: Handle | null = null, d = tol;
   for (const x of handles(a, size)) {
@@ -269,22 +269,22 @@ export function handleAt(a: Ann, p: Pt, tol: number, size?: { w: number; h: numb
 }
 
 /**
- * L'annotation `a` dont la poignée `h` est tirée jusqu'au point `p`. Flèche : le bout suit. Cadre : le coin suit, le coin
- * opposé reste. Trait et étiquette : agrandis ou réduits sans être déformés, le coin en haut à gauche reste. Encadré Typst :
- * sa largeur, et la taille de son texte dans la même proportion, sauf si elle est verrouillée (`fixe`). Jamais plus petit que 4 points (6 pour un texte, 20 pour un encadré).
+ * The annotation `a` whose handle `h` is dragged to the point `p`. Arrow: the end follows. Frame: the corner follows, the opposite
+ * corner stays. Stroke and label: enlarged or reduced without distortion, the top left corner stays. Typst box:
+ * its width, and its text size in the same proportion, unless locked (`fixe`). Never smaller than 4 points (6 for a text, 20 for a box).
  */
 export function resized(a: Ann, h: Handle, p: Pt, size?: { w: number; h: number }): Ann {
   switch (a.type) {
     case "fleche": return h === "de" ? { ...a, de: p } : h === "a" ? { ...a, a: p } : a;
     case "cadre": case "forme": {
       const b = bounds(a);
-      const fx = h === "nw" || h === "sw" ? b.x + b.w : b.x, fy = h === "nw" || h === "ne" ? b.y + b.h : b.y; // coin qui reste
+      const fx = h === "nw" || h === "sw" ? b.x + b.w : b.x, fy = h === "nw" || h === "ne" ? b.y + b.h : b.y; // corner that stays
       const x0 = Math.min(fx, p[0]), y0 = Math.min(fy, p[1]);
       return { ...a, x: x0, y: y0, l: Math.max(4, Math.abs(p[0] - fx)), h: Math.max(4, Math.abs(p[1] - fy)) };
     }
     case "typst": {
       if (h !== "e" && h !== "se") return a;
-      // Largeur nouvelle ; le texte grandit avec l'encadré (même mise en page, plus grande), sauf taille verrouillée : il se replace.
+      // New width; the text grows with the box (same layout, larger), unless the size is locked: it reflows.
       const w0 = a.l ?? size?.w ?? 120, w = Math.max(20, p[0] - a.x);
       if (a.fixe) return { ...a, l: w };
       const taille = Math.min(400, Math.max(4, Math.round((a.taille ?? TYPST_SIZE) * (w / w0) * 10) / 10));
@@ -305,12 +305,12 @@ export function resized(a: Ann, h: Handle, p: Pt, size?: { w: number; h: number 
   }
 }
 
-/** Annotation qui a une couleur (tout sauf l'encadré Typst, dont la couleur est dans son code). */
+/** Annotation that has a colour (everything except the Typst box, whose colour is in its code). */
 export const recolored = (a: Ann, couleur: string): Ann => (a.type === "typst" || a.couleur === couleur ? a : { ...a, couleur });
 
-// ── Dessin des flèches et des formes : mêmes calculs à l'écran (AnnotationLayer.tsx) et dans le calque Typst (calque.typ).
+// ── Drawing arrows and shapes: same computations on screen (AnnotationLayer.tsx) and in the Typst layer (calque.typ).
 
-/** Pointe en « flèche de navire » : bout, aile gauche, encoche, aile droite. Plus fine que l'ancien triangle. */
+/** Swept-back arrow tip: end, left wing, notch, right wing. Thinner than the old triangle. */
 export function arrowGeom(a: Extract<Ann, { type: "fleche" }>): { line: [Pt, Pt]; heads: Pt[][] } {
   const [x1, y1] = a.de, [x2, y2] = a.a;
   const len = Math.hypot(x2 - x1, y2 - y1) || 1;
@@ -328,7 +328,7 @@ export function arrowGeom(a: Extract<Ann, { type: "fleche" }>): { line: [Pt, Pt]
   return { line: [start.notch, end.notch], heads: [start.poly, end.poly] };
 }
 
-/** Points de l'étoile à cinq branches dans le rectangle (x, y, l, h). */
+/** Points of the five-pointed star in the rectangle (x, y, l, h). */
 export function starPoints(x: number, y: number, l: number, h: number): Pt[] {
   const out: Pt[] = [];
   for (let k = 0; k < 10; k++) {
@@ -337,10 +337,10 @@ export function starPoints(x: number, y: number, l: number, h: number): Pt[] {
   }
   return out;
 }
-/** Coche et croix : traits en coordonnées de 0 à 1 dans le rectangle de la forme. */
+/** Tick and cross: lines in coordinates from 0 to 1 in the shape's rectangle. */
 export const COCHE: Pt[] = [[0.08, 0.55], [0.38, 0.85], [0.92, 0.15]];
 export const CROIX: [Pt, Pt][] = [[[0.15, 0.15], [0.85, 0.85]], [[0.85, 0.15], [0.15, 0.85]]];
-/** Cœur : courbes de Bézier (départ, puis pour chaque morceau : contrôle 1, contrôle 2, arrivée), de 0 à 1. */
+/** Heart: Bézier curves (start, then for each piece: control 1, control 2, end), from 0 to 1. */
 export const COEUR: { start: Pt; parts: [Pt, Pt, Pt][] } = {
   start: [0.5, 0.92],
   parts: [
@@ -350,5 +350,5 @@ export const COEUR: { start: Pt; parts: [Pt, Pt, Pt][] } = {
     [[1, 0.4], [0.9, 0.65], [0.5, 0.92]],
   ],
 };
-/** Épaisseur du trait d'une coche ou d'une croix : suit la taille de la forme. */
+/** Line thickness of a tick or cross: follows the size of the shape. */
 export const formeStroke = (a: { l: number; h: number; epaisseur: number }) => Math.max(a.epaisseur, Math.min(Math.abs(a.l), Math.abs(a.h)) * 0.14);

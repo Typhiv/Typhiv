@@ -12,15 +12,15 @@ describe("menu « / »", () => {
       expect(slashAt(l), l).toBeNull();
   });
   it("trouve par le début d'un mot, sans accents, en français ou par mot-clé", () => {
-    expect(slashMatches("tab").map((i) => i.id)).toEqual(["table", "toc"]); // « table des matières »
+    expect(slashMatches("tab").map((i) => i.id)).toEqual(["table", "toc"]); // "table des matières"
     expect(slashMatches("formu").map((i) => i.id)).toEqual(["math", "inline", "block"]);
     expect(slashMatches("equation").map((i) => i.id)).toContain("block");
-    expect(slashMatches("excel").map((i) => i.id)).toEqual(["table"]);
+    expect(slashMatches("excel").map((i) => i.id)).toEqual(["table", "chart"]);
     expect(slashMatches("")).toHaveLength(SLASH_ITEMS.length);
     expect(slashMatches("zzz")).toEqual([]);
   });
   it("chaque modèle a des cases bien fermées ; tableau, formule et diapositive toute faite ouvrent une fenêtre", () => {
     for (const i of SLASH_ITEMS) if (i.tpl) expect((i.tpl.match(/\$\{/g) ?? []).length, i.id).toBeLessThanOrEqual((i.tpl.match(/\}/g) ?? []).length);
-    expect(SLASH_ITEMS.filter((i) => !i.tpl).map((i) => i.id)).toEqual(["table", "video", "math", "schema"]);
+    expect(SLASH_ITEMS.filter((i) => !i.tpl).map((i) => i.id)).toEqual(["table", "video", "math", "textbox", "schema", "chart"]);
   });
 });

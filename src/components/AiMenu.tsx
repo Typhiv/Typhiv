@@ -1,6 +1,6 @@
-// Clic droit sur un passage sélectionné dans le code : « Demander à l'IA » (reformuler, raccourcir, corriger, traduire,
-// expliquer). La question part avec le passage, le fichier et les lignes ; les modifications proposées passent ensuite,
-// comme toujours, par « Accepter » / « Refuser ».
+// Right-click on a passage selected in the code: "Ask the AI" (rephrase, shorten, correct, translate,
+// explain). The question leaves with the passage, the file and the lines; the suggested changes then go,
+// as always, through "Accept" / "Reject".
 import { useEffect } from "react";
 import { SELECTION_ACTIONS, selectionQuestion, type SelectionAction } from "../lib/ai";
 import { openSuggest } from "./Suggestions";

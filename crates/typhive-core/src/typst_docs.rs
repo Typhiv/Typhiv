@@ -1,4 +1,4 @@
-//! Documentation de Typst, hors ligne : elle est dans le moteur lui-même, donc toujours celle de la version installée.
+//! Typst documentation, offline: it is in the engine itself, hence always that of the installed version.
 
 use std::sync::LazyLock;
 
@@ -6,7 +6,7 @@ use typst::foundations::{CastInfo, Func, Repr, Scope, Value};
 use typst::{Library, LibraryExt};
 
 struct Entry {
-    /// Nom complet : « table », « table.cell », « array.map », « calc.max ».
+    /// Full name: "table", "table.cell", "array.map", "calc.max".
     path: String,
     title: String,
     docs: String,
@@ -42,7 +42,7 @@ fn params(f: &Func) -> String {
     s
 }
 
-/// Début d'un texte, sur une ligne, sans ses exemples.
+/// Start of a text, on one line, without its examples.
 fn summary(s: &str, max: usize) -> String {
     let one = s.split("```").next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
     if one.chars().count() <= max {
@@ -99,7 +99,7 @@ fn full(e: &Entry) -> String {
     s
 }
 
-/// Documentation d'une fonction ou d'un type (nom exact), sinon les entrées qui parlent le plus de `query` (la première en entier).
+/// Documentation of a function or type (exact name), otherwise the entries most related to `query` (the first one in full).
 pub fn lookup(query: &str) -> Option<String> {
     let q = query.trim().trim_start_matches('#').trim_end_matches("()").to_lowercase();
     if q.is_empty() {

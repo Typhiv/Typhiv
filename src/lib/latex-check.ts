@@ -1,7 +1,7 @@
-// Repère le LaTeX dans le code proposé par l'IA (beaucoup de modèles en écrivent par habitude, surtout dans les équations).
-// Typst n'a pas ces commandes : \frac, \text{…}, \begin{…}… ne marchent pas. Le panneau IA prévient et propose de faire refaire.
+// Spots LaTeX in the code suggested by the AI (many models write it out of habit, especially in equations).
+// Typst does not have these commands: \frac, \text{…}, \begin{…}… do not work. The AI panel warns and offers to have it redone.
 
-/** Commandes LaTeX courantes (sans la barre oblique). En Typst, « \ » ne sert qu'à aller à la ligne ou à échapper un caractère. */
+/** Common LaTeX commands (without the backslash). In Typst, "\" is only used to break a line or escape a character. */
 const LATEX = new Set([
   "frac", "dfrac", "tfrac", "text", "textbf", "textit", "texttt", "mathrm", "mathbf", "mathit", "mathbb", "mathcal", "mathsf", "operatorname",
   "begin", "end", "left", "right", "big", "Big", "cdot", "cdots", "ldots", "dots", "times", "div", "pm", "mp",
@@ -15,13 +15,13 @@ const LATEX = new Set([
   "includegraphics", "caption", "hline", "quad", "qquad", "newline", "textwidth", "centering", "footnote", "url", "href",
 ]);
 
-/** Commandes LaTeX trouvées dans \`code\` (« \frac », « $$ »…), sans doublon, dans l'ordre. Vide : rien de suspect. */
+/** LaTeX commands found in \`code\` ("\frac", "$$"…), without duplicates, in order. Empty: nothing suspicious. */
 export function latexIn(code: string): string[] {
   const found = new Set<string>();
   for (const m of code.matchAll(/\\([A-Za-z]+)/g)) {
     const name = m[1]!;
     const next = code[m.index! + m[0].length] ?? "";
-    // « \u{…} » est un caractère Unicode en Typst ; une commande inconnue suivie de « { » est presque sûrement du LaTeX.
+    // "\u{…}" is a Unicode character in Typst; an unknown command followed by "{" is almost certainly LaTeX.
     if (LATEX.has(name) || (next === "{" && name !== "u")) found.add("\\" + name);
   }
   if (/(^|[^\\])\$\$/.test(code)) found.add("$$");
@@ -29,8 +29,8 @@ export function latexIn(code: string): string[] {
 }
 
 /**
- * LaTeX dans une réponse de l'IA : seulement là où il ferait une erreur, c.-à-d. le nouveau texte des modifications de fichiers
- * Typst, et les blocs de code Typst (ou sans langage). Un bloc ```latex (l'original montré pour comparer) ou un .bib ne comptent pas.
+ * LaTeX in an AI answer: only where it would cause an error, i.e. the new text of changes to Typst
+ * files, and Typst code blocks (or without a language). A ```latex block (the original shown for comparison) or a .bib do not count.
  */
 export function latexInReply(edits: { file: string; replace: string }[], parts: ({ type: "text"; text: string } | { type: "code"; lang: string; code: string })[]): string[] {
   const code = [
@@ -40,31 +40,31 @@ export function latexInReply(edits: { file: string; replace: string }[], parts: 
   return latexIn(code.join("\n"));
 }
 
-/** Commandes LaTeX écrites « à la Typst » : elles n'existent pas (vu avec NVIDIA : « remplacer par #section »). */
+/** LaTeX commands written "the Typst way": they do not exist (seen with NVIDIA: "replace with #section"). */
 const FAKE = /#(section|subsection|subsubsection|chapter|textbf|textit|texttt|begin|usepackage|includegraphics|newpage|clearpage|documentclass|maketitle|tableofcontents)\b/g;
 
 /**
- * LaTeX n'importe où dans une réponse, explications comprises : l'IA croit alors que le projet est en LaTeX et ses conseils sont faux.
- * `known` : fonctions du projet (« #section » peut y être définie).
+ * LaTeX anywhere in an answer, explanations included: the AI then believes the project is in LaTeX and its advice is wrong.
+ * `known`: functions of the project ("#section" may be defined there).
  */
 export function latexAdvice(edits: { file: string; replace: string }[], parts: Parameters<typeof latexInReply>[1], known: string[] = []): string[] {
   const found = new Set(latexInReply(edits, parts));
   for (const p of parts) {
     const text = p.type === "text" ? p.text : ["", "typ", "typst", "typc"].includes(p.lang) ? p.code : "";
-    // Dans une phrase, seulement ce qui est sûr : « \\text{ », ou une commande entre deux $.
+    // In a sentence, only what is certain: "\\text{", or a command between two $.
     for (const m of text.matchAll(/\\([A-Za-z]+)\{/g)) if (LATEX.has(m[1]!)) found.add("\\" + m[1]);
     for (const m of text.matchAll(/\$([^$\n]{1,200})\$/g)) for (const c of latexIn(m[1]!)) found.add(c);
     for (const m of text.matchAll(FAKE)) if (!known.includes(m[1]!)) found.add("#" + m[1]);
   }
   return [...found];
 }
-/** L'utilisateur parle lui-même de LaTeX (convertir, comparer) : en trouver dans la réponse est alors normal. */
+/** The user mentions LaTeX themselves (convert, compare): finding some in the answer is then normal. */
 export const aboutLatex = (question: string) => /latex|\btex\b|overleaf|\\[A-Za-z]{2,}/i.test(question);
 
 type Tr = (s: string, vars?: Record<string, string>) => string;
 const fill: Tr = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
 
-/** Demande renvoyée à l'IA pour qu'elle refasse en Typst ce qu'elle a écrit en LaTeX. */
+/** Request sent back to the AI so that it redoes in Typst what it wrote in LaTeX. */
 export function latexQuestion(bits: string[], tr: Tr = fill): string {
   const list = bits.slice(0, 8).join(", ");
   return [

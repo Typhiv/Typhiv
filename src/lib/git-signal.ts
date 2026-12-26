@@ -4,11 +4,11 @@ export type GitLevel = "none" | "ok" | "send" | "receive";
 export interface GitSignal { level: GitLevel; label: string; detail: string }
 
 /**
- * Feu tricolore de Git, d'un coup d'œil :
- * rouge = il faut d'abord recevoir (des changements en ligne, une fusion ou un conflit en cours),
- * orange = il y a quelque chose à enregistrer ou à envoyer, vert = tout est à jour.
- * Quand les deux arrivent en même temps, le rouge passe devant : on reçoit avant d'envoyer.
- * En lecture seule, il n'y a jamais rien à enregistrer ni à envoyer.
+ * Git's traffic light, at a glance:
+ * red = one must first receive (changes online, a merge or conflict in progress),
+ * orange = there is something to save or send, green = everything is up to date.
+ * When both happen at the same time, red comes first: we receive before sending.
+ * In read-only mode, there is never anything to save or send.
  */
 export function gitSignal(git: GitStatus | null | undefined, readOnly = false): GitSignal {
   if (!git || !git.is_repo) return { level: "none", label: "", detail: "" };

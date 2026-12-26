@@ -1,5 +1,5 @@
-// « Ce projet est un modèle » : dans « Mes modèles », ou, pour le projet d'une équipe, dans les modèles de cette équipe.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// "This project is a template": in "My templates", or, for a team's project, in that team's templates.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, type TemplateInfo } from "../api";
 import { t } from "../i18n";
 import { pathKey } from "../lib/pinned";
@@ -10,12 +10,12 @@ import { loadTemplateFlag, saveAsTemplate } from "./projects";
 import { loadTeams } from "./team";
 import { loadTeamTemplates, saveTeamTemplate, templatesKey } from "./team-templates";
 
-/** Endroit où un modèle peut être partagé : toute l'équipe (`sub` absent) ou une sous-équipe. */
+/** Place where a template can be shared: the whole team (`sub` absent) or a sub-team. */
 export interface Space { org: string; sub: string | null; label: string }
 
 /**
- * Équipe de ce projet (`null` : projet personnel) et endroits où la personne connectée a le droit d'ajouter un modèle :
- * l'équipe pour un administrateur, et les sous-équipes du projet qu'elle gère. Le moteur le vérifie de nouveau à l'envoi.
+ * Team of this project (`null`: personal project) and places where the signed-in person may add a template:
+ * the team for an administrator, and the project's sub-teams they manage. The engine checks it again when sending.
  */
 export async function templateSpaces(root: string): Promise<{ org: string | null; spaces: Space[] }> {
   if (!useStore.getState().teams && useStore.getState().user) await loadTeams(false);
@@ -33,8 +33,8 @@ export async function templateSpaces(root: string): Promise<{ org: string | null
 }
 
 /**
- * Ce projet d'équipe est marqué comme modèle, mais l'équipe n'a pas de modèle de ce nom (marqué avec un ancien Typhiv, supprimé
- * ou renommé depuis) : à dire clairement. `false` aussi quand on ne sait pas (hors ligne, projet personnel).
+ * This team project is marked as a template, but the team has no template of that name (marked with an older Typhiv, deleted
+ * or renamed since): to be said clearly. `false` also when we do not know (offline, personal project).
  */
 export async function templateNotShared(root: string, name: string): Promise<boolean> {
   if (!useStore.getState().online || !useStore.getState().user) return false;
@@ -49,20 +49,20 @@ export async function templateNotShared(root: string, name: string): Promise<boo
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Modèle de même nom déjà partagé ici, relu sur GitHub. `undefined` : la relecture a échoué (message déjà montré). */
+/** Template of the same name already shared here, read again on GitHub. `undefined`: reading failed (message already shown). */
 async function shared(at: Space, name: string): Promise<TemplateInfo | null | undefined> {
   const error = await loadTeamTemplates(at.org, at.sub);
   if (error) { toast("error", error); return undefined; }
   return useStore.getState().teamTemplates[templatesKey(at.org, at.sub)]?.find((x) => sameName(x.name, name)) ?? null;
 }
 
-/** Enregistre le projet comme modèle dans `at` (absent : « Mes modèles »). `mark` : le dossier est aussi marqué comme modèle. */
+/** Saves the project as a template in `at` (absent: "My templates"). `mark`: the folder is also marked as a template. */
 export async function makeTemplate(root: string, at: Space | null, name: string, description: string, mark: boolean): Promise<boolean> {
   let ok: boolean;
   if (!at) ok = await saveAsTemplate(root, name, description);
   else {
     if (!(await saveAll(root))) { toast("error", "Certains fichiers n'ont pas pu être enregistrés."); return false; }
-    const old = useStore.getState().online ? await shared(at, name) : null; // hors ligne : saveTeamTemplate le dit
+    const old = useStore.getState().online ? await shared(at, name) : null; // offline: saveTeamTemplate says so
     if (old === undefined) return false;
     if (old && !(await askConfirm({ title: t("Remplacer le modèle « {name} » ?", { name: old.name }), message: "L'équipe a déjà un modèle de ce nom. Son contenu sera remplacé par celui de ce projet, pour tous les membres.", confirm: "Remplacer" }))) return false;
     ok = await saveTeamTemplate(at.org, at.sub, old?.id ?? null, { name: old?.name ?? name, description: description.trim() || (old?.description ?? ""), source: root });
@@ -74,7 +74,7 @@ export async function makeTemplate(root: string, at: Space | null, name: string,
   return ok;
 }
 
-/** Marque (ou démarque) le projet comme modèle. */
+/** Marks (or unmarks) the project as a template. */
 export async function toggleTemplateFlag(root: string) {
   if (!useStore.getState().templateOf[root]) return useStore.setState({ modal: { type: "save-template", root, mark: true } });
   await guard(() => api.projectTemplateSet(root, null));
@@ -84,7 +84,7 @@ export async function toggleTemplateFlag(root: string) {
     : "Ce dossier n'est plus marqué comme modèle");
 }
 
-/** Remplace le modèle enregistré (celui de l'équipe, ou le mien) par l'état actuel du projet. */
+/** Replaces the saved template (the team's, or mine) with the current state of the project. */
 export async function updateTemplate(root: string) {
   const name = useStore.getState().templateOf[root];
   if (!name) return;
@@ -97,6 +97,6 @@ export async function updateTemplate(root: string) {
     if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés.");
     return void (await saveTeamTemplate(at.org, at.sub, old.id, { name: old.name, description: old.description, source: root }));
   }
-  // Pas (ou plus) dans les modèles de l'équipe : on redemande où le mettre, plutôt que de deviner.
+  // Not (or no longer) in the team's templates: we ask again where to put it, rather than guess.
   useStore.setState({ modal: { type: "save-template", root, mark: true } });
 }

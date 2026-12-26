@@ -1,5 +1,5 @@
-// Deuxième fenêtre (aperçu seul, diapositives du public) vue de la fenêtre principale : l'ouvrir, lui annoncer les pages
-// après chaque compilation et la page présentée. Voir src/lib/second-window.ts et components/SecondWindow.tsx.
+// Second window (preview alone, audience slides) seen from the main window: open it, announce the pages to it
+// after each compilation and the page being presented. See src/lib/second-window.ts and components/SecondWindow.tsx.
 import { create } from "zustand";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -8,14 +8,14 @@ import { t } from "../i18n";
 import { EV, pageInfos, WINDOW_LABEL, windowUrl, type PresentMsg, type WindowKind } from "../lib/second-window";
 import { getProject, toast, useStore } from "../store";
 
-let used = false; // aucune deuxième fenêtre ouverte depuis le démarrage : rien à annoncer
+let used = false; // no second window opened since startup: nothing to announce
 let present: PresentMsg | null = null;
-/** Projet montré par chaque deuxième fenêtre ouverte (clé : libellé de la fenêtre). */
+/** Project shown by each open second window (key: window label). */
 const shown = new Map<string, string>();
 
 /**
- * Projet présenté avec l'écran du présentateur (null : aucun) : il est dans Typhiv, le public ne voit que la fenêtre des diapositives.
- * `open` : cette fenêtre existe. Fermée à la main, la présentation continue et un bouton la rouvre.
+ * Project presented with the presenter screen (null: none): it is in Typhiv, the audience only sees the slides window.
+ * `open`: that window exists. Closed by hand, the presentation goes on and a button reopens it.
  */
 export const usePresenter = create<{ root: string | null; open: boolean }>(() => ({ root: null, open: false }));
 const forget = (label: string) => { shown.delete(label); if (label === WINDOW_LABEL.slides) usePresenter.setState({ open: false }); };
@@ -25,7 +25,7 @@ const destroy = async (label: string) => {
   await w?.destroy().catch(() => {});
 };
 
-/** Projet fermé : sa deuxième fenêtre n'a plus rien à montrer, elle se ferme avec lui. */
+/** Project closed: its second window has nothing left to show, it closes with it. */
 function closeOrphans(panes: string[]) {
   const r = usePresenter.getState().root;
   if (r && !panes.includes(r)) usePresenter.setState({ root: null });
@@ -36,7 +36,7 @@ function closeOrphans(panes: string[]) {
   }
 }
 
-/** Typhiv se ferme : les deuxièmes fenêtres d'abord. Ne retient jamais la fermeture plus d'une seconde. */
+/** Typhiv closes: the second windows first. Never holds the closing back more than a second. */
 export async function closeSecondWindows() {
   if (!isTauri()) return;
   shown.clear();
@@ -48,14 +48,14 @@ const announcePages = (root: string) => {
   if (p) void emit(EV.pages, { root, pages: pageInfos(p.compile.pages) }).catch(() => {});
 };
 
-/** Ouvre (ou rouvre pour ce projet) la fenêtre d'aperçu seul, ou celle des diapositives (Typhiv devient l'écran du présentateur). */
+/** Opens (or reopens for this project) the preview-only window, or the slides window (Typhiv becomes the presenter screen). */
 export async function openSecondWindow(kind: WindowKind, root: string) {
   if (!isTauri()) return;
   used = true;
   const label = WINDOW_LABEL[kind];
   const old = await WebviewWindow.getByLabel(label).catch(() => null);
   if (old) await old.destroy().catch(() => {});
-  if (!useStore.getState().panes.includes(root)) return; // projet fermé entre-temps
+  if (!useStore.getState().panes.includes(root)) return; // project closed in the meantime
   shown.set(label, root);
   if (kind === "slides") usePresenter.setState({ root, open: true });
   const name = root.split(/[\\/]/).filter(Boolean).pop() ?? root;
@@ -65,14 +65,14 @@ export async function openSecondWindow(kind: WindowKind, root: string) {
     width: kind === "preview" ? 760 : 960, height: kind === "preview" ? 980 : 540, minWidth: 360, minHeight: 300,
     backgroundColor: "#12151c", zoomHotkeysEnabled: true, dragDropEnabled: false,
   });
-  // Projet fermé pendant que la fenêtre s'ouvrait : elle n'existait pas encore, on la ferme maintenant.
+  // Project closed while the window was opening: it did not exist yet, we close it now.
   void w.once("tauri://created", () => { if (!shown.has(label)) void destroy(label); });
-  // Fermée à la main (✕) : l'écran du présentateur le dit. Vérifié un peu après : elle a pu être rouverte aussitôt.
+  // Closed by hand (✕): the presenter screen says so. Checked a little later: it may have been reopened at once.
   void w.once("tauri://destroyed", () => setTimeout(() => void WebviewWindow.getByLabel(label).then((x) => { if (!x) forget(label); }).catch(() => {}), 300));
   void w.once("tauri://error", (e) => { forget(label); toast("error", t("Impossible d'ouvrir la fenêtre : {0}").replace("{0}", String(e.payload))); });
 }
 
-/** Présentation quittée : la fenêtre des diapositives se ferme avec elle, le public voit le fond d'écran (l'aperçu seul reste). */
+/** Presentation left: the slides window closes with it, the audience sees the wallpaper (the preview-only window stays). */
 function closeSlides(root: string) {
   if (usePresenter.getState().root === root) usePresenter.setState({ root: null });
   if (shown.get(WINDOW_LABEL.slides) !== root) return;
@@ -80,7 +80,7 @@ function closeSlides(root: string) {
   void destroy(WINDOW_LABEL.slides);
 }
 
-/** La présentation annonce la page montrée (et sa fin) à l'écran du présentateur et à la fenêtre du public. */
+/** The presentation announces the page shown (and its end) to the presenter screen and the audience window. */
 export function announcePresent(msg: PresentMsg) {
   present = msg.on ? msg : null;
   if (!used) return;
@@ -88,7 +88,7 @@ export function announcePresent(msg: PresentMsg) {
   if (!msg.on) closeSlides(msg.root);
 }
 
-/** Fenêtre principale : à appeler une fois au démarrage. */
+/** Main window: to be called once at startup. */
 export function watchSecondWindows() {
   if (!isTauri()) return;
   const last = new Map<string, string>();
@@ -102,11 +102,11 @@ export function watchSecondWindows() {
       announcePages(root);
     }
   });
-  // Une deuxième fenêtre vient de s'ouvrir (ou de se recharger) : elle demande l'état actuel.
+  // A second window just opened (or reloaded): it asks for the current state.
   void listen<{ root: string }>(EV.hello, (e) => {
     used = true;
     announcePages(e.payload.root);
     if (present?.root === e.payload.root) void emit(EV.present, present).catch(() => {});
-    else closeSlides(e.payload.root); // présentation quittée pendant que la fenêtre s'ouvrait
+    else closeSlides(e.payload.root); // presentation left while the window was opening
   }).catch(() => {});
 }

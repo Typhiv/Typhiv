@@ -1,5 +1,5 @@
-// Fichier modifié en dehors de Typhiv pendant qu'il est ouvert (vu chez l'utilisateur le 23.12.2026 : Git voyait la
-// modification, l'onglet montrait l'ancien texte, et l'enregistrement automatique l'aurait remise dans le dossier).
+// File modified outside Typhiv while it is open (seen by the user on 23 Dec 2026: Git saw the
+// change, the tab showed the old text, and the automatic save would have put it back into the folder).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { closeTab, leaveProjectDetailed, openFile, refreshGit, refreshTree, reloadAll, saveBeforeClosing, saveFile, setBuffer, touched, watchTrees } from "../actions";
@@ -12,7 +12,7 @@ const init = useStore.getState();
 let disk: FakeDisk;
 const p = () => getProject(ROOT)!;
 const onDisk = (f = "a.typ") => disk.files.get(f);
-/** Lecture de la liste, comme toutes les 3 secondes, puis de quoi laisser finir ce qu'elle a lancé. */
+/** Reading the list, as every 3 seconds, then enough time to let what it started finish. */
 const look = async () => { await refreshTree(ROOT, true); await sleep(20); };
 
 beforeEach(async () => {
@@ -44,7 +44,7 @@ describe("fichier modifié en dehors de Typhiv", () => {
   it("nos propres enregistrements et les fins de ligne de Windows ne comptent pas comme une modification", async () => {
     setBuffer(ROOT, "a.typ", "un\ntrois\n");
     expect(await saveFile(ROOT, "a.typ")).toBe(true);
-    disk.files.set("a.typ", "un\r\ntrois\r\n"); // ce que le moteur écrit dans un fichier Windows
+    disk.files.set("a.typ", "un\r\ntrois\r\n"); // what the engine writes into a Windows file
     await look();
     await reloadAll(ROOT);
     expect([p().buffers["a.typ"], p().rev["a.typ"] ?? 0]).toEqual(["un\ntrois\n", 0]);
@@ -127,8 +127,8 @@ describe("fichier modifié en dehors de Typhiv", () => {
     await vi.waitFor(() => expect(p().buffers["a.typ"]).toBe("IA\n"));
     expect(p().buffers["b.typ"]).toBeUndefined();
     await sleep(1500);
-    expect(status).toHaveBeenCalledTimes(2); // une relecture après le changement, puis plus rien
-    // Rouvrir un onglet déjà ouvert vérifie aussi.
+    expect(status).toHaveBeenCalledTimes(2); // one more read after the change, then nothing
+    // Reopening a tab already open also checks.
     disk.files.set("a.typ", "IA 2\n");
     await openFile(ROOT, "a.typ");
     expect(p().buffers["a.typ"]).toBe("IA 2\n");

@@ -1,6 +1,7 @@
-//! Typhiv core : tout ce qui n'est pas de l'interface.
-//! Ce crate ne dépend pas de Tauri, il est donc testable seul (`cargo test -p typhive-core`).
+//! Typhiv core: everything that is not the interface.
+//! This crate does not depend on Tauri, so it can be tested on its own (`cargo test -p typhive-core`).
 
+pub mod access;
 pub mod accounts;
 pub mod ai;
 pub mod backup;
@@ -8,6 +9,10 @@ pub mod signature;
 pub mod bib;
 mod click_back;
 pub mod commons;
+pub mod convert;
+pub mod data;
+pub mod merge;
+pub mod refmap;
 pub mod note_spot;
 pub mod snippet_catalog;
 pub mod engine;
@@ -20,7 +25,7 @@ pub mod github;
 pub mod journal;
 pub mod org_admin;
 pub mod preview_cache;
-pub mod progress;
+pub mod status;
 pub mod project;
 pub mod recycle;
 pub mod session;
@@ -44,5 +49,5 @@ pub mod world;
 
 pub use error::{Error, Result};
 
-/// Version du moteur Typst embarqué (doit suivre la dépendance `typst` du Cargo.toml).
+/// Version of the bundled Typst engine (must follow the `typst` dependency in Cargo.toml).
 pub const TYPST_VERSION: &str = "0.15.1";

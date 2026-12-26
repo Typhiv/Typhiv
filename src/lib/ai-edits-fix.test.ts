@@ -1,5 +1,5 @@
-// Rattrapage des modifications mal placées par l'IA (lib/ai-edits.ts : correctEdits, fuzzyLocate, rewriteEdit),
-// et ce que le panneau en affiche.
+// Recovery of changes misplaced by the AI (lib/ai-edits.ts: correctEdits, fuzzyLocate, rewriteEdit),
+// and what the panel displays of it.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { alreadyThere, upsideDown, applyEdit, correctEdits, fuzzyLocate, parseEd
 import { DE } from "../i18n/de";
 import { EN } from "../i18n/en";
 
-// Fichier réel d'un utilisateur (graphique lilaq), avec une formule écrite en Typst.
+// A user's real file (lilaq chart), with a formula written in Typst.
 const PLOT = [
   "= Fonctionnement à vide",
   "",
@@ -31,7 +31,7 @@ const files = { "main.typ": MAIN, "2_fonctionnement_a_vide.typ": PLOT, "refs.bib
 const read = async (f: string) => files[f] ?? null;
 const list = Object.keys(files);
 
-// L'IA recopie le passage en « corrigeant » la formule en LaTeX : il n'existe pas tel quel.
+// The AI copies the passage while "correcting" the formula into LaTeX: it does not exist as such.
 const BADCOPY = [
   "      stroke: (paint: red, thickness: 1.5pt),",
   "      label: [Régression : $y = 2.29 \\cdot 10^{-3} x + 92$],",
@@ -50,12 +50,12 @@ const block = (file: string, search: string, replace: string) => `<<<<<<< ${file
 
 describe("passage mal recopié par l'IA", () => {
   it("retrouvé à peu près au seul endroit qui lui ressemble, puis appliqué exactement à cet endroit", async () => {
-    expect(applyEdit(PLOT, { file: "x", search: BADCOPY, replace: NEW })).toEqual({ ok: false, reason: "missing" }); // avant : introuvable
+    expect(applyEdit(PLOT, { file: "x", search: BADCOPY, replace: NEW })).toEqual({ ok: false, reason: "missing" }); // before: not found
     const reply = `Je change la légende et la hauteur.\n${block("2_fonctionnement_a_vide.typ", BADCOPY, NEW)}\n`;
     const r = await correctEdits(reply, list, read);
     expect(r.fixes).toEqual([{ edit: 0, kind: "approx" }]);
     const e = parseEdits(r.content).edits[0]!;
-    expect(e.search).toContain("$y = 2.29 dot 10^(-3) x + 92$"); // la partie rouge montre le VRAI texte du fichier
+    expect(e.search).toContain("$y = 2.29 dot 10^(-3) x + 92$"); // the red part shows the REAL text of the file
     expect(e.replace).toBe(NEW);
     const out = applyEdit(PLOT, e);
     expect(out.ok && out.text).toContain("label: [Régression linéaire],\n    ),\n    width: 100%,\n    height: 9cm,\n    xlabel");
@@ -67,7 +67,7 @@ describe("passage mal recopié par l'IA", () => {
     expect(fuzzyLocate(PLOT, "#table(columns: 3, [a], [b], [c])\n#pagebreak()")).toBeNull();
     const twice = PLOT + "\n" + PLOT.replace("Essai à vide.", "Essai en charge.");
     expect(fuzzyLocate(twice, BADCOPY)).toBeNull();
-    expect(fuzzyLocate(PLOT, "x")).toBeNull(); // trop court pour juger
+    expect(fuzzyLocate(PLOT, "x")).toBeNull(); // too short to judge
     const r = await correctEdits(block("2_fonctionnement_a_vide.typ", "Un paragraphe qui n'existe nulle part dans ce projet.", "Autre"), list, read);
     expect(r.fixes).toEqual([]);
   });
@@ -108,7 +108,7 @@ describe("modification visant le mauvais fichier (celui qui est ouvert)", () => 
 });
 
 describe("bloc rempli à l'envers (nouveau texte au-dessus, rien en dessous)", () => {
-  // Cas réel : « la conclusion est trop longue », l'IA met sa conclusion courte AU-DESSUS de ======= et rien en dessous.
+  // Real case: "the conclusion is too long", the AI puts its short conclusion ABOVE ======= and nothing below.
   const OLD = "= Conclusion\n\nCe laboratoire nous a permis de caractériser un moteur asynchrone à cage de 2.2 kW à travers ses essais à vide et en charge.\n\nL'essai à vide a permis d'isoler les pertes de la machine.\n";
   const SHORT = "= Conclusion\n\nLes essais confirment un bon rendement près du point nominal.";
   const conc: Record<string, string> = { "conclusion.typ": OLD, "main.typ": MAIN };
@@ -120,11 +120,11 @@ describe("bloc rempli à l'envers (nouveau texte au-dessus, rien en dessous)", (
     const e = parseEdits(r.content).edits[0]!;
     expect(e).toMatchObject({ file: "conclusion.typ", search: "", replace: SHORT, why: "conclusion plus courte." });
     const out = applyEdit(OLD, e);
-    expect(out.ok && out.text).toBe(OLD + SHORT); // l'ancienne conclusion n'est PAS effacée
+    expect(out.ok && out.text).toBe(OLD + SHORT); // the old conclusion is NOT erased
     const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: { role: "assistant", content: r.content, fixes: r.fixes }, root: "C:/p", chatId: "c", index: 1, onAsk: () => {} }));
     expect(html).toContain('data-fix="reversed"');
     expect(html).toContain("Lui demander de refaire");
-    expect(html).not.toContain("line-through"); // plus rien de barré en rouge
+    expect(html).not.toContain("line-through"); // nothing struck through in red any more
   });
 
   it("une vraie suppression (passage présent) reste une suppression ; un passage ressemblant n'est jamais supprimé à sa place", async () => {
@@ -133,17 +133,17 @@ describe("bloc rempli à l'envers (nouveau texte au-dessus, rien en dessous)", (
     expect(r.fixes).toEqual([]);
     const near = `<<<<<<< conclusion.typ\nL'essai à vide a permis d'isoler les pertes de la machine électrique.\n=======\n>>>>>>>`;
     const r2 = await correctEdits(near, Object.keys(conc), async (f) => conc[f] ?? null);
-    expect(r2).toEqual({ content: near, fixes: [] }); // ni deviné, ni ajouté au fichier : « introuvable », l'IA peut le refaire
+    expect(r2).toEqual({ content: near, fixes: [] }); // neither guessed nor added to the file: "not found", the AI can redo it
     expect(applyEdit(OLD, parseEdits(near).edits[0]!)).toEqual({ ok: false, reason: "missing" });
   });
 
   it("suppression déjà faite, ou mal recopiée : son texte n'est jamais ajouté à la fin du fichier", async () => {
     const lost = async (search: string, why = "") => (await correctEdits(`${why && `Pourquoi : ${why}\n`}<<<<<<< conclusion.typ\n${search}\n=======\n>>>>>>>`, Object.keys(conc), async (f) => conc[f] ?? null)).fixes;
     for (const why of ["cette phrase est en trop.", "je supprime ce passage.", "remove the duplicate sentence.", "diesen Satz entfernen."]) expect(await lost("Phrase qui n'existe plus du tout ici.", why), why).toEqual([]);
-    // Deux endroits aussi ressemblants : on ne sait pas lequel, mais ce n'est pas un nouveau texte.
+    // Two equally similar places: we do not know which, but it is not a new text.
     conc["conclusion.typ"] = "Le moteur A tourne à vide ici.\n\nLe moteur B tourne à vide ici.\n";
     try { expect(await lost("Le moteur C tourne à vide ici.")).toEqual([]); } finally { conc["conclusion.typ"] = OLD; }
-    // La moitié des lignes est déjà là (une ligne en trop au milieu, par exemple).
+    // Half of the lines are already there (one extra line in the middle, for example).
     expect(await lost("L'essai à vide a permis d'isoler les pertes de la machine.\nUne autre ligne inventée par le modèle.")).toEqual([]);
   });
 });
@@ -165,11 +165,11 @@ describe("dans le panneau", () => {
     const m = { role: "assistant" as const, content: r.content, fixes: r.fixes };
     const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m, root: "C:/p", chatId: "c", index: 1 }));
     expect(html).toContain('data-fix="approx"');
-    expect(html).toContain("vérifiez avant d&#x27;accepter");
+    expect(html).toContain("vérifiez le texte en rouge");
     const moved = { role: "assistant" as const, content: block("2_fonctionnement_a_vide.typ", "    height: 6cm,", "    height: 7cm,"), fixes: [{ edit: 0, kind: "moved" as const, from: "main.typ" }] };
     expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: moved, root: "C:/p", chatId: "c", index: 1 }))).toContain("n&#x27;est pas dans « main.typ »");
     const missing = { ...moved, fixes: undefined, edits: ["missing" as const] };
-    expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: missing, root: "C:/p", chatId: "c", index: 1 }))).toContain("Votre fichier n&#x27;a pas été touché");
+    expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: missing, root: "C:/p", chatId: "c", index: 1 }))).toContain("Passage introuvable : rien n&#x27;a été changé.");
   });
 
   it("chaque modification montre POURQUOI l'IA la propose ; sinon, on peut le lui demander", () => {
@@ -181,10 +181,9 @@ describe("dans le panneau", () => {
     const asked: string[] = [];
     const html2 = renderToStaticMarkup(createElement(AiBubbleForTest, { m: bare, root: "C:/p", chatId: "c", index: 1, onAsk: (q: string) => asked.push(q) }));
     expect(html2).toContain("data-why-missing");
-    expect(html2).toContain("L&#x27;IA n&#x27;a pas expliqué cette modification.");
-    expect(html2).toContain("Lui demander pourquoi");
-    // Sans possibilité de demander (ancienne réponse, IA en train de répondre) : pas de bouton.
-    expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: bare, root: "C:/p", chatId: "c", index: 1 }))).not.toContain("Lui demander pourquoi");
+    expect(html2).toContain("Pourquoi ?");
+    // No way to ask (old answer, AI currently answering): no button.
+    expect(renderToStaticMarkup(createElement(AiBubbleForTest, { m: bare, root: "C:/p", chatId: "c", index: 1 }))).not.toContain("Pourquoi ?");
   });
 
   it("chaque nouvelle phrase est traduite", () => {
@@ -193,15 +192,16 @@ describe("dans le panneau", () => {
       "Lui demander de refaire",
       "⚠ L'IA a rempli son bloc à l'envers : son texte sera AJOUTÉ à la fin du fichier, sans rien enlever. Si elle voulait remplacer un passage, demandez-lui de refaire.",
       "Ta modification de « {file} » est à l'envers : le nouveau texte est au-dessus de ======= et rien en dessous. Refais-la : au-dessus, le passage ACTUEL à remplacer, recopié exactement depuis le fichier ; en dessous, le nouveau texte.",
-      "Pourquoi :", "L'IA n'a pas expliqué cette modification.", "Lui demander pourquoi",
+      "Pourquoi :", "Pourquoi ?", "Demander à l'IA d'expliquer cette modification",
       "Explique en une ou deux phrases simples pourquoi tu proposes la modification de « {file} » (« {quote} »), sans refaire de bloc.",
-      "≈ L'IA avait mal recopié le passage : Typhiv a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.",
-      "Pas appliquée : le passage que l'IA veut remplacer n'existe pas tel quel dans ce fichier (elle l'a mal recopié, ou le fichier a changé). Votre fichier n'a pas été touché : demandez-lui de la refaire, ou insérez le nouveau texte vous-même.",
+      "⚠ Passage retrouvé à peu près : vérifiez le texte en rouge.",
+      "Passage introuvable : rien n'a été changé.",
     ]) { expect(EN[k], k).toBeTruthy(); expect(DE[k], k).toBeTruthy(); }
   });
 });
 
-// Vrai cas (15.12.2026, NVIDIA) : la phrase est déjà juste dans le fichier, l'IA invente la faute « se trouve ».
+// Real case (15 Dec 2026, NVIDIA): the sentence is already right in the file, the AI makes up the mistake "se
+// trouve".
 describe("une phrase au milieu d'un long paragraphe", () => {
   const PARA = "Le moteur est alimenté par le réseau triphasé. Il est accouplé à une machine à courant continu. Les caractéristiques principales de ce moteur se trouvent sur sa plaque signalétique ( @fig:plaque).";
   const one = { "i.typ": `= Intro\n\n${PARA}\n\nSuite du texte.\n` } as Record<string, string>;
@@ -213,7 +213,7 @@ describe("une phrase au milieu d'un long paragraphe", () => {
     expect(alreadyThere(one["i.typ"]!, { file: "i.typ", search: bad, replace: good })).toBe(true);
     const r = await correctEdits(block("i.typ", bad, good), ["i.typ"], get);
     expect(r.fixes).toEqual([]);
-    // Une vraie correction, un raccourci et une suppression ne sont pas « déjà faits ».
+    // A real correction, a shortening and a deletion are not "already done".
     expect(alreadyThere(one["i.typ"]!, { file: "i.typ", search: good, replace: "Les caractéristiques sont sur la plaque." })).toBe(false);
     expect(alreadyThere(one["i.typ"]!, { file: "i.typ", search: "Suite du texte. Et encore une phrase en trop.", replace: "Suite du texte." })).toBe(false);
     expect(alreadyThere(one["i.typ"]!, { file: "i.typ", search: "Absent du fichier.", replace: "" })).toBe(false);
@@ -222,7 +222,7 @@ describe("une phrase au milieu d'un long paragraphe", () => {
   it("textes à l'envers : remis dans le bon sens ; faute inventée : non ; sans preuve : on ne devine pas", async () => {
     const t0 = one["i.typ"]!;
     const now = "Il est accouplé à une machine à courant continu.", better = "Il est couplé à une machine à courant continu.";
-    // Le haut contient la version de l'IA, le bas le texte de l'utilisateur.
+    // The top contains the AI's version, the bottom the user's text.
     const inv = { file: "i.typ", search: better, replace: now };
     expect(upsideDown(t0, { ...inv, why: "remplacer « accouplé » par « couplé », plus courant." })).toBe("swapped");
     expect(upsideDown(t0, inv)).toBe("unsure");

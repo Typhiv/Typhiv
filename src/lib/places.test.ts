@@ -1,4 +1,4 @@
-// Clic dans l'aperçu : plusieurs endroits possibles, l'utilisateur choisit ; fermer la fenêtre ne va nulle part.
+// Click in the preview: several possible places, the user chooses; closing the window goes nowhere.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

@@ -1,9 +1,9 @@
-// Lignes d'une comparaison en deux colonnes, partagées par « Comparer deux versions » et l'historique d'un fichier.
+// Rows of a two-column comparison, shared by "Compare two versions" and the history of a file.
 import type { Row } from "../lib/linediff";
 
 export type Item = { kind: "row"; row: Row; i: number } | { kind: "fold"; id: number; rows: Row[]; i: number };
 
-/** Regroupe les lignes : les longues zones identiques sont repliées (3 lignes de contexte gardées autour de chaque changement). */
+/** Groups the lines: long identical areas are folded (3 lines of context kept around each change). */
 export function toItems(rows: Row[], open: Set<number>): { items: Item[]; marks: { at: number; kind: Row["kind"] }[] } {
   const near = new Array<boolean>(rows.length).fill(false);
   rows.forEach((r, k) => { if (r.kind !== "same") for (let d = -3; d <= 3; d++) if (rows[k + d]) near[k + d] = true; });
@@ -26,7 +26,7 @@ export function toItems(rows: Row[], open: Set<number>): { items: Item[]; marks:
   return { items, marks };
 }
 
-/** Surligne, dans une ligne modifiée, la partie qui change (entre le début et la fin communs). */
+/** Highlights, in a modified line, the part that changes (between the common start and end). */
 export function Inter({ a, b, side }: { a: string; b: string; side: "l" | "r" }) {
   let s = 0; while (s < a.length && s < b.length && a[s] === b[s]) s++;
   let e = 0; while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;

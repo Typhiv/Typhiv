@@ -1,5 +1,5 @@
-// Modèles partagés d'une équipe ou d'une sous-équipe, et barre de gauche (couleurs et noms). Faux moteur :
-// src/lib/fake-api.ts ; les échanges avec GitHub sont testés dans crates/typhive-core/tests/team_templates.rs.
+// Shared templates of a team or sub-team, and left bar (colours and names). Fake engine:
+// src/lib/fake-api.ts; the exchanges with GitHub are tested in crates/typhive-core/tests/team_templates.rs.
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ const shown = (sub: string | null = null) => (useStore.getState().teamTemplates[
 const toasts = () => useStore.getState().toasts.map((x) => x.text).join("\n");
 const me = { login: "Moi", id: 1, name: "Moi", avatar_url: "", noreply_email: "" };
 
-// Rendu « serveur » : React lit l'état de départ du store, on y met donc l'état du moment.
+// "Server" rendering: React reads the store's initial state, so we put the current state there.
 const init = useStore.getInitialState() as unknown as Record<string, unknown>;
 function html<P extends object>(c: ComponentType<P>, props: P) {
   const now = useStore.getState() as unknown as Record<string, unknown>;
@@ -151,7 +151,7 @@ describe("barre de gauche", () => {
     await goHome();
     expect(useStore.getState()).toMatchObject({ panel: "files", sidebarOpen: true, noticesOpen: false });
     expect(homeLit()).toBe(true);
-    useStore.setState({ panel: "git", sidebarOpen: false, contactsOpen: true }); // choix d'un projet : gardés
+    useStore.setState({ panel: "git", sidebarOpen: false, contactsOpen: true }); // choosing a project: kept
     await goHome();
     expect(useStore.getState()).toMatchObject({ panel: "git", sidebarOpen: false, contactsOpen: false });
   });
@@ -167,6 +167,6 @@ describe("barre de gauche", () => {
     expect(bar()).toMatch(/rail-btn is-active[^>]*/);
     useStore.setState({ settings: { ...initial, prefs: { barNames: false } } });
     expect(bar()).not.toMatch(/has-names/);
-    expect(bar()).toContain('aria-label="Versions"'); // le nom reste pour les lecteurs d'écran
+    expect(bar()).toContain('aria-label="Versions"'); // the name stays for screen readers
   });
 });

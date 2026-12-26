@@ -1,4 +1,4 @@
-// Ce qu'on annonce avant d'écrire une « Présentation web » : taille totale, vidéos copiées, vidéos qui n'y seront pas.
+// What is announced before writing a "Web presentation": total size, videos copied, videos that will not be in it.
 import type { WebExport } from "../api";
 import { t } from "../i18n";
 import { megabytes } from "./videos";

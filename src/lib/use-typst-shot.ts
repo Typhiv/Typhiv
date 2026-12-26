@@ -1,13 +1,13 @@
-// Aperçu en direct d'un petit morceau de Typst (fenêtres « Tableau » et « Formule ») : compilé par Typst, rien n'est écrit.
+// Live preview of a small piece of Typst ("Table" and "Formula" windows): compiled by Typst, nothing is written.
 import { useEffect, useRef, useState } from "react";
 import { api, errMsg } from "../api";
 
-export interface TypstShot { /** Dernière image réussie : gardée pendant une erreur ou une nouvelle frappe. */ url: string | null; error: string | null }
+export interface TypstShot { /** Last successful image: kept during an error or new typing. */ url: string | null; error: string | null }
 
-/** Langue du texte ajouté par Typst (« Tableau 1 », « Table 1 », « Tabelle 1 »). */
+/** Language of the text added by Typst ("Tableau 1", "Table 1", "Tabelle 1"). */
 export const inLang = (code: string, lang: string) => `#set text(lang: "${lang}")\n${code}`;
 
-/** `code` vide : rien à montrer. Compile après `delay` ms sans frappe ; une réponse dépassée est ignorée. */
+/** `code` empty: nothing to show. Compiles after `delay` ms without typing; an outdated answer is ignored. */
 export function useTypstShot(root: string, code: string, lang: string, delay = 200): TypstShot {
   const [s, setS] = useState<TypstShot>({ url: null, error: null });
   const last = useRef<string | null>(null);

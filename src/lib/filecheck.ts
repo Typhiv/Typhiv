@@ -15,7 +15,7 @@ export function previewKind(path: string): PreviewKind {
   return IMG.includes(e) ? "image" : e === "pdf" ? "pdf" : TXT.includes(e) ? "text" : "none";
 }
 
-/** Premières lignes d'un texte, pour l'aperçu d'un fichier .typ ou de données. */
+/** First lines of a text, for the preview of a .typ or data file. */
 export function firstLines(text: string, n = 30, maxChars = 2400) {
   const lines = text.split(/\r?\n/);
   let out = lines.slice(0, n).join("\n");
@@ -31,15 +31,15 @@ export function groupIssues(issues: FileIssue[] | null): Groups {
   return { broken: of("broken"), mentioned: of("mentioned"), unused: of("unused") };
 }
 
-/** Fichiers qu'on peut proposer à la suppression : jamais le fichier principal, jamais une référence cassée. */
+/** Files that can be offered for deletion: never the main file, never a broken reference. */
 export function deletable(issues: FileIssue[], main: string | null | undefined) {
   return issues.filter((i) => i.kind !== "broken" && i.file !== main);
 }
 
-/** Sélection de départ : rien n'est coché d'avance (supprimer reste un geste volontaire). */
+/** Initial selection: nothing is ticked in advance (deleting stays a deliberate act). */
 export const emptySelection = (): Set<string> => new Set();
 
-/** Retire de la sélection ce qui n'existe plus ou n'est plus supprimable (après une nouvelle analyse). */
+/** Removes from the selection what no longer exists or can no longer be deleted (after a new analysis). */
 export function pruneSelection(sel: Set<string>, issues: FileIssue[], main: string | null | undefined) {
   const ok = new Set(deletable(issues, main).map((i) => i.file));
   return new Set([...sel].filter((f) => ok.has(f)));
@@ -51,12 +51,12 @@ export function toggleAll(sel: Set<string>, files: string[], on: boolean) {
   return n;
 }
 
-/** Message de confirmation du second clic : annonce combien de fichiers « probablement utilisés » sont dans la sélection. */
+/** Confirmation message of the second click: announces how many "probably used" files are in the selection. */
 export function mentionedInSelection(sel: Set<string>, issues: FileIssue[]) {
   return issues.filter((i) => i.kind === "mentioned" && sel.has(i.file)).length;
 }
 
-/** Sépare « fichier:ligne » (le nom peut contenir des « : » sous Windows : on coupe au dernier). */
+/** Splits "file:line" (the name may contain ":" on Windows: we cut at the last one). */
 export function parseMention(m: string): { file: string; line: number } {
   const k = m.lastIndexOf(":");
   const n = Number(m.slice(k + 1));

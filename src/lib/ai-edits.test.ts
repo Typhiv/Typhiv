@@ -24,9 +24,9 @@ describe("lecture des modifications proposées", () => {
   it("trouve chaque bloc, garde les explications", () => {
     const { text, edits } = parseEdits(REPLY);
     expect(edits).toEqual([
-      // La phrase juste avant le bloc devient son « pourquoi » (affiché avec la modification) ;
+      // The sentence right before the block becomes its "why" (displayed with the change);
       { file: "chap/analyse.typ", search: "= Analysis", replace: "= Analysis\nLes résultats montrent une hausse nette.", why: "J'ajoute un paragraphe dans la partie Analysis." },
-      // une phrase d'introduction qui finit par « : » n'en est pas une, elle reste dans le texte.
+      // an introductory sentence ending with ":" is not one, it stays in the text.
       { file: "annexe.typ", search: "", replace: "= Annexe" },
     ]);
     expect(text).toBe("Et je crée un fichier d'annexe :\n\nVoilà.");
@@ -53,10 +53,10 @@ describe("lecture des modifications proposées", () => {
       "la légende était en LaTeX, Typst ne l'affichait pas.",
       "the height was too small for the labels.",
       "titre plus clair.",
-      undefined, // collé au bloc précédent, sans phrase : pas de pourquoi
+      undefined, // stuck to the previous block, without a sentence: no why
     ]);
     expect(text).toBe("Voici mes propositions :\n\nDites-moi si cela vous convient.");
-    expect(text).not.toContain("```"); // les ``` autour d'un bloc ne laissent pas de bloc de code ouvert
+    expect(text).not.toContain("```"); // the ``` around a block do not leave an open code block
   });
   it("un long texte avant le premier bloc reste dans la réponse ; seul son dernier paragraphe court sert de pourquoi", () => {
     const long = "Analyse détaillée. ".repeat(30).trim();
@@ -64,7 +64,7 @@ describe("lecture des modifications proposées", () => {
     expect(r.edits[0]!.why).toBe("Je raccourcis le titre.");
     expect(r.text).toBe(long);
     const r2 = parseEdits(`${long}\n<<<<<<< a.typ\nx\n=======\ny\n>>>>>>>`);
-    expect(r2.edits[0]!.why).toBeUndefined(); // trop long pour être une justification : laissé dans le texte
+    expect(r2.edits[0]!.why).toBeUndefined(); // too long to be a justification: left in the text
     expect(r2.text).toBe(long);
   });
   it("fins de ligne Windows, chemin entre guillemets, suppression pure", () => {
@@ -139,24 +139,24 @@ describe("réponses imparfaites de l'IA", () => {
     expect(matchPath("main/03-design.typ", files)).toBe("chapitres/03-design.typ");
     expect(matchPath("Chapitres/03-Design.typ", files)).toBe("chapitres/03-design.typ");
     expect(matchPath("main.typ", files)).toBe("main.typ");
-    // Deux fichiers « x.typ » : on ne devine pas.
+    // Two "x.typ" files: we do not guess.
     expect(matchPath("c/x.typ", files)).toBe("c/x.typ");
     expect(matchPath("nouveau.typ", files)).toBe("nouveau.typ");
   });
   it("création : jamais envoyée vers un fichier du même nom rangé ailleurs", () => {
     expect(samePath("annexes/03-design.typ", files)).toBe("annexes/03-design.typ");
-    expect(samePath("Chapitres/03-Design.typ", files)).toBe("chapitres/03-design.typ"); // le même fichier pour Windows
+    expect(samePath("Chapitres/03-Design.typ", files)).toBe("chapitres/03-design.typ"); // the same file for Windows
     expect(samePath("main.typ", files)).toBe("main.typ");
   });
   it("suppression : passage présent, enlevé ; passage introuvable, signalé et surtout pas ajouté au fichier", () => {
     const doc = "= Intro\nTexte\n";
     const gone = { file: "a.typ", search: "== Architecture\n#figure(image(\"x.png\"))", replace: "" };
     expect(placeEdit(doc, gone)).toBe("missing");
-    // Un ajout (haut vide) va à la fin, sur sa propre ligne.
+    // An addition (empty top) goes at the end, on its own line.
     expect(placeEdit("sans fin", { file: "a.typ", search: "", replace: "Suite" })).toEqual({ from: 8, to: 8, insert: "\nSuite" });
-    // Une vraie suppression d'un passage présent reste une suppression.
+    // A real deletion of an existing passage stays a deletion.
     expect(placeEdit(doc, { file: "a.typ", search: "Texte", replace: "" })).toEqual({ from: 8, to: 13, insert: "" });
-    // Passage introuvable AVEC un nouveau texte : toujours signalé.
+    // Passage not found WITH a new text: always reported.
     expect(placeEdit(doc, { file: "a.typ", search: "Rien", replace: "x" })).toBe("missing");
   });
   it("le texte à copier n'est jamais vide quand l'IA a donné du texte", () => {

@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clampSplit, DEFAULT_SPLIT, readSplit, saveSplit, swipeDir } from "./presenter-layout";
 
-// Stockage de la fenêtre : Node récent en a un ; sinon, un en mémoire.
+// Window storage: recent Node has one; otherwise, an in-memory one.
 beforeAll(() => {
   if (typeof globalThis.localStorage?.getItem === "function") return;
   const mem = new Map<string, string>();

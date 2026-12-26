@@ -20,8 +20,13 @@ Tippen Sie im Editor *`/diagramm`* (oder `/schema`, `/smartart`), dann #touche[E
   [#bouton[Diagramm einfügen] (oder Doppelklick auf das Diagramm).],
 )
 
-Typhiv fügt den Code am Cursor ein und die Datei `schemas.typ` ins Projekt (sie zeichnet die Diagramme; Sie können sie ändern,
-sie wird nie überschrieben). Die Sonderzeichen von Typst (`#`, `$`, `*`…) in Ihrem Text werden automatisch geschützt.
+Typhiv fügt den Code am Cursor ein und einen Ordner `schema` ins Projekt. Die Sonderzeichen von Typst (`#`, `$`, `*`…) in Ihrem Text werden automatisch geschützt.
+
+== Farben oder ein Detail ändern
+
+Der Ordner `schema` enthält eine Datei pro verwendeter Diagrammart: `cycle.typ`, `pyramide.typ`… Öffnen Sie sie: Die *Farben* stehen ganz oben,
+die *Zeichnung* und ihre Größen direkt darunter. Alle Diagramme dieser Art im Dokument folgen. `commun.typ` enthält, was sie gemeinsam haben
+(Kästen, Text, andere Farbreihen). Diese Dateien gehören Ihnen: Typhiv überschreibt sie nie. Für das Original löschen Sie die Datei und fügen das Diagramm erneut ein.
 
 == Die 14 Diagramme
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, shareTemplateEdit, dropTemplateEdit, templateNotShared, toggleTemplateFlag, updateTemplate, exportDoc, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
-  setCompileMode, setPref, setView,
+  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, shareTemplateEdit, dropTemplateEdit, templateNotShared, toggleTemplateFlag, updateTemplate, exportDoc, startMerge, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
+  setCompileMode, setPref, setView, importDocument,
 } from "../actions";
 import { currentLang, t } from "../i18n";
 import { clampPreviewPct, pctFromPointer, PREVIEW_DEFAULT } from "../lib/split";
@@ -123,8 +123,14 @@ export function Pane({ index, root }: { index: number; root: string }) {
                 {!readOnly && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "pdf", "build"); }}>PDF — dossier build/ du projet</button>}
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Norme d'archivage PDF/A-2b, parfois exigée pour un travail de diplôme ou une administration. Même rendu que le PDF normal."
                   onClick={() => { setPdfMenu(false); void exportDoc(root, "pdfa", "ask"); }}>PDF/A (archivage) — enregistrer sous…</button>
+                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" data-testid="export-access" title="Lisible par un lecteur d'écran (norme PDF/UA). Typhiv vérifie ce qui manque, comme la description des images"
+                  onClick={() => { setPdfMenu(false); useStore.setState({ modal: { type: "access", root } }); }}>PDF accessible (PDF/UA)…</button>
+                {!readOnly && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" data-testid="export-merge" title="Attestations, bulletins, invitations… : un PDF par ligne d'un tableau Excel ou CSV"
+                  onClick={() => { setPdfMenu(false); void startMerge(root); }}>Un PDF par personne (publipostage)…</button>}
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "png", "ask"); }}>Images PNG (une par page)…</button>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setPdfMenu(false); void exportDoc(root, "svg", "ask"); }}>Images SVG (une par page)…</button>
+                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" data-testid="export-office" title="Convertit le document en fichier PowerPoint, Word ou Excel, à continuer dans Office"
+                  onClick={() => { setPdfMenu(false); useStore.setState({ modal: { type: "export-office", root } }); }}>PowerPoint, Word ou Excel…</button>
                 {slides && <>
                   <div className="my-1 border-t border-line" />
                   <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" data-testid="export-handout" title="À imprimer pour le public : chaque diapositive une seule fois (sa dernière étape), deux par feuille A4"
@@ -144,6 +150,7 @@ export function Pane({ index, root }: { index: number; root: string }) {
               <div className="absolute right-0 top-8 z-20 w-60 rounded border border-line bg-raise p-1 shadow-xl" onMouseLeave={() => setDirMenu(false)}>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void pickAndOpenProject(index); }}>Ouvrir un autre dossier…</button>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "welcome-new" } }); }}>Nouveau projet…</button>
+                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Convertir un fichier Word, PowerPoint, Excel, PDF ou LaTeX en projet Typst" onClick={() => { setDirMenu(false); void importDocument(); }}>Importer un document…</button>
                 <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "clone" } }); }}>Cloner depuis GitHub… <span className="text-dim" data-no-i18n>{shortcutOf("clone", useStore.getState().settings.prefs)}</span></button>
                 <div className="my-1 border-t border-line" />
                 {!templateEdit && <>
@@ -155,7 +162,6 @@ export function Pane({ index, root }: { index: number; root: string }) {
                 {readOnly
                   ? <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void copyToEdit(root); }}>Faire ma copie modifiable…</button>
                   : <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void duplicateProject(root); }}>Dupliquer ce projet…</button>}
-                <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="À écrire, en cours, à relire, fini : avec un responsable par chapitre" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "progress", root } }); }}>Avancement des chapitres…</button>
                 {!readOnly && signedIn && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "ask-review", root, file: null } }); }}>Demander une relecture…</button>}
                 {!readOnly && signedIn && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" title="Logo, bibliographie, couleurs… gardés à un seul endroit pour toute l'équipe" onClick={() => { setDirMenu(false); useStore.setState({ modal: { type: "commons", root } }); }}>Fichiers communs de l'équipe…</button>}
                 {tplName && !readOnly && <button className="w-full rounded px-2 py-1.5 text-left hover:bg-line" onClick={() => { setDirMenu(false); void updateTemplate(root); }}>Mettre à jour le modèle</button>}

@@ -1,9 +1,9 @@
-// Modifications proposées par l'IA : règles vérifiées sur des milliers de cas générés au hasard.
-// Le générateur est déterministe (graine fixe) : un échec se reproduit toujours à l'identique.
+// Changes suggested by the AI: rules checked on thousands of randomly generated cases.
+// The generator is deterministic (fixed seed): a failure always reproduces identically.
 import { describe, expect, it, vi } from "vitest";
 import { applyEdit, cleanPath, editLines, locate, parseEdits, type AiEdit } from "./ai-edits";
 
-// Des milliers de cas par test : on laisse le temps nécessaire sur un ordinateur lent ou occupé (compilation en cours).
+// Thousands of cases per test: enough time is allowed on a slow or busy computer (compilation in progress).
 vi.setConfig({ testTimeout: 60_000 });
 
 function rng(seed: number) {
@@ -55,7 +55,7 @@ describe("chemins proposés par l'IA (milliers de cas)", () => {
   });
 });
 
-/** Petits textes avec beaucoup de lignes répétées : c'est là que « introuvable » et « ambigu » se cachent. */
+/** Small texts with many repeated lines: that is where "not found" and "ambiguous" hide. */
 const LINES = ["= Titre", "Bonjour.", "  #let x = 1", "", "#figure(", "  caption: [Légende],", ")", "Fin.\t", "@ref", "Bonjour."];
 function text(r: ReturnType<typeof rng>, eol = "\n") {
   const n = r.below(12);
@@ -110,7 +110,7 @@ describe("application d'une modification (milliers de cas)", () => {
       const doc = text(r, r.below(2) ? "\r\n" : "\n");
       const at = locate(doc, `  ${r.pick(LINES)}  \n${r.pick(LINES)}`);
       if (typeof at === "string") continue;
-      // La zone trouvée commence et finit en début/fin de ligne : on ne coupe jamais une ligne en deux.
+      // The area found starts and ends at the start/end of a line: a line is never cut in two.
       expect(at.from === 0 || doc[at.from - 1] === "\n", JSON.stringify(doc)).toBe(true);
       expect(at.to === doc.length || doc[at.to] === "\n" || doc[at.to] === "\r", JSON.stringify(doc)).toBe(true);
     }
@@ -128,7 +128,7 @@ describe("application d'une modification (milliers de cas)", () => {
         if (l.kind === "add") expect(b).toContain(l.text);
       }
       if (e.search === e.replace) expect(lines.filter((l) => l.kind !== "same")).toEqual([]);
-      // Tout ce qui diffère est montré : autant de lignes retirées + gardées que d'un côté, idem de l'autre.
+      // Everything that differs is shown: as many removed + kept lines as on one side, same on the other.
       const del = lines.filter((l) => l.kind === "del").length;
       const add = lines.filter((l) => l.kind === "add").length;
       expect(a.length - del).toBe(b.length - add);

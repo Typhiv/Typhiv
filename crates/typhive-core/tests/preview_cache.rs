@@ -1,4 +1,4 @@
-//! Aperçu gardé sur l'ordinateur (ouverture instantanée, couvertures de l'accueil) et fichier .typ ouvert par double-clic.
+//! Preview kept on the computer (instant opening, home page covers) and .typ file opened with a double-click.
 use std::path::{Path, PathBuf};
 use typhive_core::engine::{CompileRequest, Engine};
 use typhive_core::{preview_cache as cache, project};
@@ -32,10 +32,10 @@ fn kept_preview_comes_back_and_never_touches_the_project() {
     assert!(c.pages[cache::PAGES..].iter().all(|p| p.data.is_none() && p.height > 299.0));
     assert!(c.words > 0);
     assert!(cache::load(data.path(), root, "autre.typ").is_none());
-    // Seulement main.typ dans le projet.
+    // Only main.typ in the project.
     assert_eq!(std::fs::read_dir(root).unwrap().count(), 1);
 
-    // Document modifié : les anciennes images partent, il n'y en a jamais plus que nécessaire.
+    // Document modified: the old images go, there are never more than needed.
     let before = files(data.path());
     std::fs::write(root.join("main.typ"), DOC.replace("Page", "Feuille")).unwrap();
     assert!(compile(&e, root, "main.typ") && cache::save(data.path(), &e, &name, "main.typ").unwrap());
@@ -47,7 +47,7 @@ fn kept_preview_comes_back_and_never_touches_the_project() {
     assert!((now - card[0].modified).abs() < 60);
     assert_eq!((card[1].cover.clone(), card[1].modified), (None, 0));
 
-    // Projet renommé : la couverture le suit.
+    // Project renamed: the cover follows.
     let moved = d.path().join("ailleurs");
     cache::follow(data.path(), root, &moved);
     assert!(cache::load(data.path(), root, "main.typ").is_none());
@@ -97,7 +97,7 @@ fn double_click_finds_the_project_of_a_file() {
     let (docs, these, seul) = (home.join("Documents"), home.join("Documents/these"), home.join("Documents/notes"));
     std::fs::create_dir_all(these.join("chapitres")).unwrap();
     std::fs::create_dir_all(these.join(".git")).unwrap();
-    std::fs::create_dir_all(home.join(".git")).unwrap(); // un dossier personnel suivi par Git n'est pas un projet
+    std::fs::create_dir_all(home.join(".git")).unwrap(); // a home folder tracked by Git is not a project
     std::fs::create_dir_all(&seul).unwrap();
     let (chap, note, loose) = (these.join("chapitres/un.typ"), seul.join("a.typ"), docs.join("lettre.typ"));
     for f in [&chap, &note, &loose] {
@@ -107,7 +107,7 @@ fn double_click_finds_the_project_of_a_file() {
     let of = |f: &PathBuf, known: &[PathBuf]| project::project_of(f, known, &wide).unwrap();
     assert_eq!(of(&chap, &[]), (these.clone(), "chapitres/un.typ".to_string()));
     assert_eq!(of(&note, &[]), (seul.clone(), "a.typ".to_string()));
-    // Projet déjà connu : le plus proche du fichier l'emporte.
+    // Project already known: the one closest to the file wins.
     assert_eq!(of(&note, &[docs.clone(), seul.clone()]), (seul.clone(), "a.typ".to_string()));
     assert_eq!(of(&note, std::slice::from_ref(&docs)), (docs.clone(), "notes/a.typ".to_string()));
     let (root, _) = of(&loose, &[]);

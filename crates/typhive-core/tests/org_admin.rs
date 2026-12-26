@@ -1,5 +1,5 @@
-// Outils de l'administrateur d'une équipe, et renommage / déplacement d'un projet.
-// GitHub est un petit serveur imité (jamais le vrai) ; les dossiers, eux, sont de vrais dossiers.
+// Tools of a team administrator, and renaming / moving a project.
+// GitHub is a small imitation server (never the real one); the folders, however, are real folders.
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,8 @@ use typhive_core::team::{inside, SubTeam};
 
 type Log = Arc<Mutex<Vec<String>>>;
 
-/// Répond selon « MÉTHODE chemin » (404 sinon) et note « MÉTHODE chemin corps ». Un statut 301 redirige vers `corps`.
+/// Answers according to "METHOD path" (404 otherwise) and records "METHOD path body". A 301 status redirects to
+/// `corps`.
 fn github(rules: Vec<(&'static str, u16, &'static str)>) -> (GitHub, Log) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -93,7 +94,7 @@ async fn members_are_invited_by_login_or_email_and_removed() {
         "DELETE /orgs/labo/memberships/lea",
         "DELETE /orgs/labo/invitations/7",
     ]);
-    // Ce qui ne peut pas être un nom n'est jamais envoyé.
+    // What cannot be a name is never sent.
     for who in ["a/b", "", "x y", "zoe@", "a b@c.d", "../orgs"] {
         assert!(gh.org_admin("labo", &OrgOp::SetMember { who: who.into(), admin: false }, &[], now()).await.is_err(), "{who}");
     }
@@ -126,7 +127,7 @@ async fn subteams_are_created_and_moved() {
     assert_eq!(body(1), serde_json::json!({ "name": "Relecture", "description": "", "privacy": "closed", "parent_team_id": 42 }), "contenue : jamais secrète");
     assert_eq!(body(4), serde_json::json!({ "parent_team_id": 42, "privacy": "closed" }));
     assert_eq!(body(5), serde_json::json!({ "parent_team_id": null }));
-    // Dans elle-même, ou dans une sous-équipe qu'elle contient : refusé sans rien demander à GitHub.
+    // Into itself, or into a sub-team it contains: refused without asking GitHub anything.
     for p in ["relecture", "figures"] {
         let o = OrgOp::MoveTeam { sub: "relecture".into(), parent: Some(p.into()) };
         assert!(gh.org_admin("labo", &o, &["figures".into()], now()).await.is_err());
@@ -162,7 +163,7 @@ async fn a_subteam_keeps_its_name_if_its_reminders_cannot_follow() {
 
 #[tokio::test]
 async fn a_new_subteam_never_shows_the_reminders_of_an_older_one() {
-    // « a » a été renommée « b » : GitHub redirige encore l'ancien dépôt vers celui de « b ».
+    // "a" was renamed "b": GitHub still redirects the old repository to that of "b".
     let (gh, log) = github(vec![
         ("POST /orgs/labo/teams", 201, r#"{"id":9,"name":"A","slug":"a"}"#),
         ("GET /repos/labo/typhive-equipe-a", 301, "/repos/labo/typhive-equipe-b"),
@@ -226,7 +227,7 @@ fn subteams_contained_at_every_level() {
     assert_eq!(inside(&list, "x"), vec!["y"], "données en boucle : pas de blocage");
 }
 
-// ───────────── renommer et déplacer le dossier d'un projet ─────────────
+// ───────────── renaming and moving a project's folder ─────────────
 
 fn project(dir: &Path) -> PathBuf {
     let root = dir.join("these");
@@ -263,7 +264,7 @@ fn a_project_is_renamed_and_moved_with_its_history() {
     let m = relocate(&r.path, &tmp.path().join("Cours/2026"), "Mémoire - version 2").unwrap();
     assert_eq!(m.path, tmp.path().join("Cours/2026").join("Mémoire - version 2"));
     intact(&m.path);
-    // Seule la casse change.
+    // Only the case changes.
     let c = relocate(&m.path, m.path.parent().unwrap(), "mémoire - VERSION 2").unwrap();
     let names: Vec<_> = std::fs::read_dir(c.path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(names, vec!["mémoire - VERSION 2"]);
@@ -319,7 +320,7 @@ fn backups_follow_the_project() {
     assert!(typhive_core::backup::list(data.path(), &root).is_empty());
 }
 
-// ---------- plusieurs comptes GitHub : lequel pour ce projet ? ----------
+// ---------- several GitHub accounts: which one for this project? ----------
 
 const WRITE: &str = r#"{"name":"these","full_name":"labo/these","private":true,"html_url":"h","clone_url":"c","permissions":{"push":true,"admin":false}}"#;
 const READ: &str = r#"{"name":"these","full_name":"labo/these","private":false,"html_url":"h","clone_url":"c","permissions":{"push":false,"admin":false}}"#;
@@ -337,7 +338,7 @@ async fn the_account_that_can_write_is_chosen() {
     assert_eq!(best(vec![("perso", gh(404, "{}")), ("ecole", gh(200, READ))]).await.unwrap().as_deref(), Some("ecole"), "à défaut, celui qui peut lire");
     assert_eq!(best(vec![("expire", gh(401, "{}")), ("perso", gh(404, "{}"))]).await.unwrap(), None, "aucun : on ne change rien");
     assert!(best(vec![("perso", gh(500, "{}")), ("ecole", gh(200, WRITE))]).await.is_err(), "GitHub en panne : on ne tranche pas au hasard");
-    // Le premier qui peut écrire suffit : les suivants ne sont pas interrogés.
+    // The first one that can write is enough: the following ones are not queried.
     let (second, log) = github(vec![(THESE, 200, WRITE)]);
     assert_eq!(best(vec![("a", gh(200, WRITE)), ("b", second)]).await.unwrap().as_deref(), Some("a"));
     assert!(log_of(&log).is_empty());
@@ -351,7 +352,7 @@ fn accounts_are_tried_in_a_sensible_order() {
     assert_eq!(account_order(&[], None, "x", None), Vec::<String>::new());
 }
 
-// ---------- renommer un projet : réservé à son administrateur ----------
+// ---------- renaming a project: reserved for its administrator ----------
 
 const ADMIN: &str = r#"{"name":"these","full_name":"labo/these","private":true,"html_url":"h","clone_url":"c","permissions":{"push":true,"admin":true}}"#;
 
@@ -363,16 +364,16 @@ async fn only_an_administrator_may_rename_a_project() {
         let list: Vec<_> = list.into_iter().map(|(l, g)| (l.to_string(), g)).collect();
         async move { rename_account(&known, list, owner, "these").await.map_err(|e| e.to_string()) }
     };
-    // Écrire ou lire ne suffit pas, ne rien voir non plus.
+    // Writing or reading is not enough, nor is seeing nothing.
     for (status, body) in [(200, WRITE), (200, READ), (404, "{}"), (401, "{}")] {
         assert!(right(vec![("cam", gh(status, body))], "labo").await.unwrap_err().contains("Seul un administrateur du projet « labo/these »"), "{status}");
     }
     assert_eq!(right(vec![("cam", gh(200, ADMIN))], "labo").await.unwrap(), ("cam".into(), "labo/these".into()));
     assert_eq!(right(vec![("perso", gh(200, WRITE)), ("ecole", gh(200, ADMIN))], "labo").await.unwrap().0, "ecole", "un autre de mes comptes l'est");
-    // Sans réponse de GitHub, on ne sait pas : refusé, avec la raison.
+    // Without an answer from GitHub, we do not know: refused, with the reason.
     assert!(right(vec![("cam", gh(500, "{}"))], "labo").await.unwrap_err().contains("Impossible de vérifier"));
     assert!(right(vec![], "labo").await.unwrap_err().contains("Connectez-vous"));
     assert!(rename_account(&["cam".into()], vec![], "labo", "these").await.unwrap_err().to_string().contains("Impossible de vérifier"));
-    // Mon propre dépôt : toujours permis, sans même interroger GitHub (hors ligne compris).
+    // My own repository: always allowed, without even asking GitHub (offline included).
     assert_eq!(rename_account(&["Cam".into()], vec![], "cam", "these").await.unwrap(), ("Cam".into(), "cam/these".into()));
 }

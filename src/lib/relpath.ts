@@ -1,8 +1,8 @@
 /**
- * Chemin à écrire dans le fichier `fromFile` pour désigner `target` (les deux relatifs à la racine du projet).
- * Typst lit un chemin relatif depuis le dossier du fichier qui le contient : une image `assets/a.png` citée
- * depuis `main/chap.typ` doit s'écrire `../assets/a.png`, sinon Typst la cherche dans `main/assets/`.
- * Sans fichier de départ connu, on écrit le chemin depuis la racine du projet (`/assets/a.png`).
+ * Path to write in the file `fromFile` to designate `target` (both relative to the project root).
+ * Typst reads a relative path from the folder of the file containing it: an image `assets/a.png` mentioned
+ * from `main/chap.typ` must be written `../assets/a.png`, otherwise Typst looks for it in `main/assets/`.
+ * Without a known starting file, the path is written from the project root (`/assets/a.png`).
  */
 export function pathFrom(fromFile: string | null | undefined, target: string): string {
   const t = target.replace(/\\/g, "/").replace(/^\/+/, "");

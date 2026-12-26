@@ -1,16 +1,16 @@
-// Réunir deux versions d'un même texte parties d'une version commune : ce que l'on vient de taper et ce qu'un collègue a envoyé.
-// Rien n'est deviné : si les deux ont changé le même passage, `merge3` renvoie `null`.
+// Merge two versions of a text that started from a common version: what one just typed and what a colleague sent.
+// Nothing is guessed: if both changed the same passage, `merge3` returns `null`.
 import { smallestChange, toLf } from "./eol";
 
 export interface Change { from: number; to: number; insert: string }
 
-/** Lignes avec leur fin de ligne : mises bout à bout, elles redonnent exactement le texte. */
+/** Lines with their line ending: put end to end, they give back exactly the text. */
 const lines = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 
-/** Au-delà de ce nombre de lignes différentes, le détail ne sert plus : un seul grand morceau. */
+/** Beyond this number of differing lines, the detail is no longer useful: a single large piece. */
 const MAX_DIFF = 1500;
 
-/** Groupes de lignes différentes (algorithme de Myers), en numéros de ligne ; `null` si les textes ont trop peu en commun. */
+/** Groups of differing lines (Myers' algorithm), as line numbers; `null` if the texts have too little in common. */
 function hunks(a: string[], b: string[]): { a0: number; a1: number; b0: number; b1: number }[] | null {
   const n = a.length, m = b.length, max = Math.min(n + m, MAX_DIFF);
   const v = new Int32Array(2 * max + 3), mid = max + 1;
@@ -22,7 +22,7 @@ function hunks(a: string[], b: string[]): { a0: number; a1: number; b0: number; 
       while (x < n && x - k < m && a[x] === b[x - k]) x++;
       v[mid + k] = x;
       if (x < n || x - k < m) continue;
-      // Arrivé au bout : on remonte le chemin en notant chaque ligne ajoutée ou retirée.
+      // At the end: we go back up the path, noting each line added or removed.
       const out: { a0: number; a1: number; b0: number; b1: number }[] = [];
       let cx = n, cy = m;
       for (let e = d; e > 0; e--) {
@@ -41,7 +41,7 @@ function hunks(a: string[], b: string[]): { a0: number; a1: number; b0: number; 
   return null;
 }
 
-/** Petits morceaux à remplacer pour passer de `from` à `to`, dans l'ordre. */
+/** Small pieces to replace to go from `from` to `to`, in order. */
 export function changesBetween(from: string, to: string): Change[] {
   if (from === to) return [];
   const whole = smallestChange(from, to);
@@ -64,8 +64,8 @@ export function changesBetween(from: string, to: string): Change[] {
 }
 
 /**
- * Texte qui contient les deux changements, ou `null` si le même passage a été changé des deux côtés.
- * Deux ajouts au même endroit sont gardés l'un après l'autre (celui du collègue d'abord) : rien n'est perdu.
+ * Text containing both changes, or `null` if the same passage was changed on both sides.
+ * Two additions at the same place are kept one after the other (the colleague's first): nothing is lost.
  */
 export function merge3(base: string, mine: string, theirs: string): string | null {
   const [o, m, t] = [toLf(base), toLf(mine), toLf(theirs)];
@@ -79,7 +79,7 @@ export function merge3(base: string, mine: string, theirs: string): string | nul
     if (!b || (a && a.to <= b.from)) { put(a!); i++; continue; }
     if (!a || b.to <= a.from) { put(b); j++; continue; }
     if (a.from !== b.from || a.to !== b.to || a.insert !== b.insert) return null;
-    put(a); i++; j++; // exactement le même changement
+    put(a); i++; j++; // exactly the same change
   }
   return out + o.slice(at);
 }

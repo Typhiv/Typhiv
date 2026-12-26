@@ -1,5 +1,5 @@
-// Vidéos d'une présentation : accords (gardés sur cet ordinateur), vidéo retrouvée, copie dans le projet, ajout au document.
-// Règles : src/lib/videos.ts ; contrôle des fichiers : crates/typhive-core/src/video.rs ; lecteur : components/VideoLayer.tsx.
+// Videos of a presentation: consents (kept on this computer), video found again, copy into the project, adding to the
+// document. Rules: src/lib/videos.ts; file checks: crates/typhive-core/src/video.rs; player: components/VideoLayer.tsx.
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, errMsg, type VideoPicked, type VideoStatus } from "../api";
@@ -13,10 +13,10 @@ import { guard } from "./base";
 import { writeRange } from "./files";
 import { refreshTree } from "./projects";
 
-/** Adresse interne d'une vidéo ouverte par le moteur (`video_open`). */
+/** Internal address of a video opened by the engine (`video_open`). */
 export const streamUrl = (id: string) => convertFileSrc(id, "typhiv-video");
 
-// ───────────────────────── accord pour YouTube et Vimeo, par projet, sur cet ordinateur ─────────────────────────
+// ───────────────────────── consent for YouTube and Vimeo, by project, on this computer ─────────────────────────
 
 const SITES = "typhiv-videos-sites";
 const readSites = (): Record<string, SiteAnswers> => {
@@ -26,17 +26,17 @@ export const siteAnswers = (root: string): SiteAnswers => readSites()[rootKey(ro
 export function answerSite(root: string, site: Site, ok: boolean) {
   const all = readSites();
   all[rootKey(root)] = { ...all[rootKey(root)], [site]: ok };
-  try { localStorage.setItem(SITES, JSON.stringify(all)); } catch { /* stockage indisponible : la question sera reposée */ }
+  try { localStorage.setItem(SITES, JSON.stringify(all)); } catch { /* storage unavailable: the question will be asked again */ }
 }
 
 export const openInBrowser = (url: string) => { if (/^https?:\/\//i.test(url)) void guard(() => openUrl(url)); };
 
-// ───────────────────────── fichiers ─────────────────────────
+// ───────────────────────── files ─────────────────────────
 
 const FILTERS = () => [{ name: t("Vidéos"), extensions: ["mp4", "m4v", "webm"] }];
 export const pickVideo = (title: string) => open({ title, filters: FILTERS() });
 
-/** « Retrouver la vidéo… » : le fichier choisi est retenu sur cet ordinateur ; le document n'est pas modifié. */
+/** "Find the video…": the chosen file is remembered on this computer; the document is not modified. */
 export async function findVideo(root: string, s: VideoStatus): Promise<VideoStatus | undefined> {
   const path = await pickVideo(t("Retrouver la vidéo « {name} »", { name: s.name }));
   return path ? guard(() => api.videoLink(root, s.source, path)) : undefined;
@@ -47,13 +47,13 @@ const textOf = async (root: string, file: string) => {
   return p?.active === file && h ? h.getText() : (p?.buffers[file] ?? (await api.readText(root, file)));
 };
 
-/** Remplace `video("ancien")` par `video("nouveau")` dans tous les fichiers du projet. Renvoie le nombre de remplacements. */
+/** Replaces `video("old")` with `video("new")` in all the project files. Returns the number of replacements. */
 export async function replaceVideoSource(root: string, old: string, rel: string): Promise<number> {
   let n = 0;
   for (const e of getProject(root)?.tree.filter((x) => !x.is_dir && /\.typ$/i.test(x.path)) ?? []) {
     let text = await textOf(root, e.path).catch(() => null);
     if (text === null) continue;
-    // De la fin vers le début : les places d'avant restent justes.
+    // From the end to the start: earlier positions stay right.
     for (const c of videoCalls(text).filter((x) => x.source === old).reverse()) {
       const insert = typstString(projectSource(rel, e.path));
       await writeRange(root, e.path, text, { from: c.from, to: c.to, insert });
@@ -64,7 +64,7 @@ export async function replaceVideoSource(root: string, old: string, rel: string)
   return n;
 }
 
-/** « Copier dans le projet » : la vidéo suit le projet, et le document désigne la copie. */
+/** "Copy into the project": the video follows the project, and the document designates the copy. */
 export async function copyVideo(root: string, s: VideoStatus): Promise<boolean> {
   if (!s.path || isReadOnly(root)) return false;
   const path = s.path;
@@ -76,12 +76,12 @@ export async function copyVideo(root: string, s: VideoStatus): Promise<boolean> 
   return true;
 }
 
-/** « Rendre disponible hors connexion » : OneDrive la télécharge ensuite, l'état est relu régulièrement. */
+/** "Make available offline": OneDrive then downloads it, the state is read again regularly. */
 export const keepOffline = (root: string, s: VideoStatus) => guard(async () => { await api.videoKeepOffline(root, s.source); return true; });
 
-// ───────────────────────── ajout au document ─────────────────────────
+// ───────────────────────── adding to the document ─────────────────────────
 
-/** `JPEG` de l'image affichée par le lecteur (1920 points de large au plus), en base64 ; null : image illisible. */
+/** `JPEG` of the image displayed by the player (1920 points wide at most), in base64; null: unreadable image. */
 export function grabFrame(v: HTMLVideoElement): string | null {
   if (!v.videoWidth) return null;
   const k = Math.min(1, 1920 / v.videoWidth);
@@ -94,10 +94,10 @@ export function grabFrame(v: HTMLVideoElement): string | null {
   } catch { return null; }
 }
 
-/** Nom de l'image d'aperçu : celui de la vidéo, sans signe interdit dans un nom de fichier. */
+/** Name of the preview image: that of the video, without characters forbidden in a file name. */
 export const posterName = (video: string) => `videos/${video.replace(/\.[^.]*$/, "").replace(/[\\/:*?"<>|#%]+/g, "-").trim() || "video"}.jpg`;
 
-/** Ajoute `video.typ` au projet et son import en haut du fichier. */
+/** Adds `video.typ` to the project and its import at the top of the file. */
 export async function ensureVideo(root: string, file: string) {
   try {
     if (await api.videoHelper(root)) void refreshTree(root, true);
@@ -111,8 +111,8 @@ export async function ensureVideo(root: string, file: string) {
 }
 
 /**
- * Insère la vidéo au curseur. `copy` : le fichier est copié dans le projet ; sinon il reste où il est (« Lier »), et l'accord
- * de le lire est retenu puisque c'est l'utilisateur qui l'a choisi. `frame` : image d'aperçu à enregistrer (JPEG en base64).
+ * Inserts the video at the cursor. `copy`: the file is copied into the project; otherwise it stays where it is ("Link"), and
+ * the consent to read it is remembered since the user chose it. `frame`: preview image to save (JPEG in base64).
  */
 export async function addVideo(root: string, v: VideoPicked, o: VideoOptions & { copy: boolean; frame: string | null }): Promise<boolean> {
   const file = getProject(root)?.active;

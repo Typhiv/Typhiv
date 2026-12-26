@@ -1,230 +1,262 @@
-# Typhiv — instructions pour Claude Code
+# Typhiv — instructions for Claude Code
 
-Typhiv est une alternative **locale et gratuite** à l'éditeur web de Typst.
-Pile : Tauri 2 + cœur Rust `crates/typhive-core` + React / TypeScript / Tailwind v4 + CodeMirror 6.
-Typst 0.15.1 est embarqué. Collaboration par Git / GitHub. Doit fonctionner **hors ligne**.
+Typhiv is a **local and free** alternative to Typst's web editor.
+Stack: Tauri 2 + Rust core `crates/typhive-core` + React / TypeScript / Tailwind v4 + CodeMirror 6.
+Typst 0.15.1 is embedded. Collaboration through Git / GitHub. Must work **offline**.
 
-L'utilisateur parle **français**. Réponds en français, simplement, sans jargon : il ne programme pas.
-Dis toujours honnêtement ce qui n'a PAS été testé sur un vrai Windows ou un vrai GitHub.
+The user speaks **French**. Answer in French, simply, without jargon: they do not program.
+Always say honestly what has NOT been tested on a real Windows or the real GitHub.
 
-**Nom** : l'application s'appelle **Typhiv**, sans « e » (elle s'appelait Typhive jusqu'à la 0.3.9 ; dépôt `Typhiv/Typhiv`, organisation GitHub `Typhiv`, depuis le 17 décembre 2026).
-Les noms techniques gardent l'ancien nom, car ils retrouvent les données des utilisateurs : `identifier` (`app.typhive.desktop`), trousseau `typhive`, dossiers `.typhive/`,
-branche `typhive-claims`, dépôts `typhive-equipe…`, clés `typhive-…` du stockage, variables `TYPHIVE_…`, crate `typhive-core`, `MARK` (git_repair.rs), code de mise à jour du `.msi` (`upgradeCode`).
-Ne jamais les « corriger ». L'installateur remplace l'ancien Typhive : `src-tauri/windows/ancien-nom.nsh`. L'application de connexion GitHub est une **OAuth App** (`Ov23li…`), pas une GitHub App (`Iv23…`).
+**Name**: the application is called **Typhiv**, without an "e" (it was called Typhive up to 0.3.9; repository `Typhiv/Typhiv`, GitHub organisation `Typhiv`, since 17 December 2026).
+Technical names keep the old name, because they are how users' data is found: `identifier` (`app.typhive.desktop`), keyring `typhive`, `.typhive/` folders,
+branch `typhive-claims`, repositories `typhive-equipe…`, storage keys `typhive-…`, variables `TYPHIVE_…`, crate `typhive-core`, `MARK` (git_repair.rs), upgrade code of the `.msi` (`upgradeCode`).
+Never "correct" them. The installer replaces the old Typhive: `src-tauri/windows/ancien-nom.nsh`. The GitHub sign-in application is an **OAuth App** (`Ov23li…`), not a GitHub App (`Iv23…`).
 
-## Règles à ne jamais enfreindre
-- Le texte de l'interface est écrit **en français dans le code** ; les traductions anglaise et allemande
-  sont dans `src/i18n/en.ts` et `src/i18n/de.ts`, avec **exactement les mêmes clés** (un test le vérifie).
-  Toute nouvelle phrase visible = une entrée dans les deux fichiers.
-- **Pas de co-édition en direct**, et tout ce qui marche hors ligne doit continuer à marcher.
-- L'**assistant IA** (demandé par l'utilisateur) reste **facultatif et désactivé par défaut** : il ne lit que les fichiers texte
-  du projet ouvert, ses modifications ne s'appliquent qu'après « Accepter » (une par une ou toutes), et ses clés vont dans
-  le trousseau du système (jamais dans le dépôt). Consignes par projet : fichier `consignes-ia.md` à la racine du projet.
-  Garder ce module léger, sans nouvelle dépendance. À la demande de l'utilisateur (fonctionnement de DBV), l'IA consulte le projet par étapes :
-  plusieurs appels par question (12 au plus), réglable (préférence `aiAgent` ; décochée : un seul appel par question).
-- Des tests **réels et sérieux** pour chaque changement (pas de version « vite fait »).
-- Ne jamais mettre de clé, jeton ou mot de passe dans le dépôt (`*.key` est ignoré par Git).
+## Rules never to break
+- **Code comments and `.md` notes are written in English** (requested by the user, 26 Dec 2026; `README.fr.md` and `README.de.md` stay in their language). The application itself stays trilingual.
+- The interface text is written **in French in the code**; the English and German translations
+  are in `src/i18n/en.ts` and `src/i18n/de.ts`, with **exactly the same keys** (a test checks it).
+  Any new visible sentence = an entry in both files. (French names between « » below are those keys.)
+- **No live co-editing**, and everything that works offline must keep working.
+- The **AI assistant** (requested by the user) stays **optional and off by default**: it only reads the text files
+  of the open project, its changes only apply after « Accepter » (one by one or all at once), and its keys go into
+  the system keyring (never into the repository). Per-project instructions: file `consignes-ia.md` at the project root.
+  Keep this module light, without new dependencies. At the user's request (how DBV works), the AI consults the project step by step:
+  several calls per question (12 at most), adjustable (preference `aiAgent`; unticked: a single call per question).
+- **Real, serious** tests for each change (no "quick and dirty" version).
+- Never put a key, token or password in the repository (`*.key` is ignored by Git).
 
-## Commandes utiles
-- Typage : `npx tsc --noEmit`
-- Tests de l'interface : `npx vitest run`
-- Construction de l'interface : `npx vite build`
-- Tests du cœur Rust : `cargo test -p typhive-core` (pas `--workspace`)
-  - un seul filtre de test par appel à `cargo test`
-- Vérifier le code Tauri : `cargo check -p typhive` (long à froid, rapide ensuite)
-- Compiler l'application pour l'utilisateur (PowerShell) : `npm.cmd run build:fast`
-  - ne **jamais** lancer `cargo clean` (la compilation devient très longue)
-  - l'installateur sort dans `target\release\bundle\nsis\` (à la racine du projet, pas dans `src-tauri`)
-  - cet `.exe` local n'a PAS de mise à jour automatique
+## Useful commands
+- Type checking: `npx tsc --noEmit`
+- Interface tests: `npx vitest run`
+- Interface build: `npx vite build`
+- Rust core tests: `cargo test -p typhive-core` (not `--workspace`)
+  - a single test filter per call to `cargo test`
+- Check the Tauri code: `cargo check -p typhive` (long when cold, fast afterwards)
+- Compile the application for the user (PowerShell): `npm.cmd run build:fast`
+  - **never** run `cargo clean` (compiling becomes very long)
+  - the installer comes out in `target\release\bundle\nsis\` (at the project root, not in `src-tauri`)
+  - this local `.exe` has NO automatic update
 
-## Publier une version (mise à jour automatique)
-0. Ajouter les nouveautés de la version (phrases simples, avec leur traduction) en tête de `NEWS` dans `src/lib/whats-new.ts` :
-   elles s'affichent une fois dans la fenêtre « Quoi de neuf » après la mise à jour.
-1. Pousser le code : `git add -A`, `git commit`, `git push`.
-2. Créer une **nouvelle** étiquette `vX.Y.Z` (jamais réutilisée) : `git tag vX.Y.Z` puis `git push origin vX.Y.Z`.
-3. GitHub Actions (`.github/workflows/release.yml`) construit Windows, macOS et Linux, signe les mises à jour
-   et crée un **brouillon** de release. Il faut cliquer sur **Publish release** pour le publier.
-- Vidéo de présentation : `npm.cmd run video` (`scripts/envoyer-video.mjs`) la met sur la page de la version écrite dans `VIDEO_URL`, sans rien glisser à la main ; à refaire seulement si la vidéo change.
-- Le numéro de version de l'application est pris dans l'étiquette.
-- Variables / secrets du dépôt : `TYPHIVE_UPDATER_PUBKEY` (variable, contenu complet de `typhive.key.pub`),
-  `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (secrets).
-- Les tests de la construction GitHub sont non bloquants : un échec s'affiche en rouge mais n'arrête pas la publication.
+## Publishing a version (automatic update)
+0. Add the version's news (simple sentences, with their translation) at the top of `NEWS` in `src/lib/whats-new.ts`:
+   they are shown once in the « Quoi de neuf » window after the update.
+1. Push the code: `git add -A`, `git commit`, `git push`.
+2. Create a **new** tag `vX.Y.Z` (never reused): `git tag vX.Y.Z` then `git push origin vX.Y.Z`.
+3. GitHub Actions (`.github/workflows/release.yml`) builds Windows, macOS and Linux, signs the updates
+   and creates a **draft** release. One must click **Publish release** to publish it.
+- Introduction video: `npm.cmd run video` (`scripts/envoyer-video.mjs`) puts it on the page of the version written in `VIDEO_URL`, with nothing to drag by hand; to redo only if the video changes.
+- The application's version number is taken from the tag.
+- Repository variables / secrets: `TYPHIVE_UPDATER_PUBKEY` (variable, full content of `typhive.key.pub`),
+  `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (secrets).
+- The tests of the GitHub build are non-blocking: a failure shows in red but does not stop the publication.
 
 ## Microsoft Store
-Paquet MSIX non signé (Microsoft le signe) : `npm.cmd run build:store` sur l'ordinateur, ou fichier « paquet-microsoft-store » en bas de la page de la construction GitHub.
-Manifeste et icônes : `src-tauri/windows/store/` (identité donnée par Partner Center : ne jamais la changer) ; script : `scripts/store-msix.mjs` (0.4.0 → 1.4.0.0, le Store refuse un 0 en tête).
-Même programme que la version GitHub : `cmd_app::from_store` reconnaît le Store et coupe la mise à jour intégrée. Textes de la fiche : `docs/store/fiche.md` ; confidentialité : `docs/confidentialite.md`
-(à tenir à jour si une fonction envoie autre chose). Le Store exige le bouton « Signaler cette réponse » de l'IA et sa déclaration : ne pas l'enlever.
+Unsigned MSIX package (Microsoft signs it): `npm.cmd run build:store` on the computer, or the "paquet-microsoft-store" file at the bottom of the GitHub build page.
+Manifest and icons: `src-tauri/windows/store/` (identity given by Partner Center: never change it); script: `scripts/store-msix.mjs` (0.4.0 → 1.4.0.0, the Store refuses a leading 0).
+Same program as the GitHub version: `cmd_app::from_store` recognises the Store and turns off the built-in update. Listing texts: `docs/store/fiche.md`; privacy: `docs/confidentialite.md`
+(to be kept up to date if a feature sends something else). The Store requires the AI's « Signaler cette réponse » button and its declaration: do not remove it.
 
-## Pièges connus
-- Quand l'utilisateur extrait une archive par-dessus son dossier, les fichiers **supprimés** restent chez lui
-  (c'est ainsi que `FocusMode.tsx` a cassé la construction). Quand tu supprimes un fichier, dis-le-lui explicitement.
-- Arguments des commandes Tauri : camelCase côté JS, snake_case côté Rust.
-- Commandes Tauri rangées par thème dans `src-tauri/src/cmd_*.rs` (`pub`, enregistrées dans `lib.rs` avec le fichier devant :
-  `cmd_git::git_status`) ; logique de l'interface dans `src/actions/*.ts` (`src/actions.ts` = sommaire). Voir DEVELOPPEMENT.md.
-- Catalogue des modèles officiels (Typst Universe) : format et adresses écrits de mémoire, jamais testés contre le vrai
-  réseau ; en cas de souci, voir `crates/typhive-core/src/universe.rs` (`parse_index`, `thumb`, `archive`).
-- Espace « Équipe » (organisations GitHub, rappels dans `<équipe>/typhive-equipe/rappels.json`) : jamais testé contre un vrai GitHub ;
-  une organisation qui restreint les applications tierces cache ses dépôts privés à Typhiv tant qu'un administrateur ne l'a pas autorisé.
-  Sous-équipes (teams GitHub, dépôt `typhive-equipe-<sous-équipe>`) et discussions (issues de ces dépôts) : jamais testées contre un vrai GitHub non plus.
-  Page « Équipes » (organigramme, membres, teams fermées) et projets en lecture seule (`src/lib/readonly.ts`) : testés contre un faux serveur, pas contre un vrai GitHub.
-  Corbeille d'équipe (24.12.2026, demandé par l'utilisateur, `team_trash.rs`, `actions/team-trash.ts`) : projets et sous-équipes, administrateurs seulement (vérifié par le moteur), 30 jours (`KEEP_DAYS` = `TRASH_DAYS`).
-  Projet = dépôt archivé + étiquette `typhiv-corbeille-AAAA-MM-JJ` (les deux, sinon rien n'est effacé) ; sous-équipe = `sous-equipe.json` écrit dans son dépôt avant la suppression, dépôt renommé `typhive-equipe-ancien-…`.
-  Effacement après 30 jours : seulement à l'ouverture de la page Équipes ou Corbeille par un administrateur qui a donné l'autorisation `delete_repo`. Une équipe entière se supprime sur GitHub, pas dans Typhiv.
-  Corbeille d’équipe essayée sur le vrai GitHub le 24.12.2026 (équipe d’essai) : projet et sous-équipe supprimés puis remis, avec les vrais boutons ; simple membre : ni 🗑 ni corbeille d’équipe, refus du moteur. Jamais essayés : effacement définitif, 30 jours réels.
-  Outils d'administrateur (`org_admin.rs`, autorisation `admin:org`), renommage sur GitHub et choix automatique du compte : testés contre un faux serveur seulement ; déplacement vers un autre disque jamais essayé avec un vrai second disque.
-  Modèles d'équipe et de sous-équipe (`team_templates.rs`, dossier `modeles/` du dépôt de l'espace) : testés contre un faux serveur seulement. L'ancienne version (activation, propositions, éditeurs) a été retirée à la demande de l'utilisateur : rester simple.
-  Les modèles sont gérés seulement par les administrateurs et, pour une sous-équipe, ses responsables (« maintainer » GitHub, `team_templates::manages`) ; tous les membres les utilisent.
-  « Ce projet est un modèle » dans un projet d'équipe (demandé par l'utilisateur, 23.12.2026) : proposé d'abord pour l'équipe, `src/actions/mark-template.ts` ; retrouvé ensuite par son nom, jamais essayé sur le vrai GitHub.
-  Vu sur le vrai GitHub (0.3.6, décembre 2026) : créer un dépôt avec `team_id` est refusé à un simple membre ; créer le dépôt, puis `grant_team` (voir `team::ensure_space`).
-- Modèles d'équipe (24.12.2026, vu lent et confus chez l'utilisateur) : envoi en arrière-plan (`templatesSending`), images et polices 5 à la fois, fichiers identiques pas renvoyés, copie locale retouchée au lieu d'être retéléchargée (`follow`).
-  « Modifier » = dossier de travail `templates/edit/` (`open_work`), partagé seulement avec « Enregistrer pour l'équipe » ; projet marqué mais absent des modèles : bandeau (`templateNotShared`). Essayé sur le vrai GitHub le 24.12.2026 (équipe d’essai `vrtteamessai`, administrateur) : ajouter 7 s, renommer ou modifier 4 à 5 s, supprimer 5 s.
-- Toute nouvelle commande Tauri qui reçoit `rootPath` se range dans `src/lib/readonly.ts` (lecture ou écriture) : un test le vérifie.
-- Assistant IA : les modifications mal placées sont rattrapées avant affichage (`correctEdits` dans `src/lib/ai-edits.ts` :
-  autre fichier si le passage n'est que là, passage « à peu près » à ≥ 80 % de ressemblance) ; le LaTeX est signalé (`src/lib/latex-check.ts`).
-  Équivalents LaTeX → Typst donnés à l'IA : `MATH_LATEX_TO_TYPST` (ai.rs), chacun compilé par un test.
-  Règle de l'utilisateur : **toute proposition montrée doit compiler**. `onlyCompiling` / `makeTrial` (`src/lib/ai-check.ts`, `Engine::check`, n'abîme pas
-  l'aperçu) : sinon l'IA la refait (1 fois pour une demande courte, 3 sinon), puis elle est retirée (`dropped`, affiché avec l'erreur). Ne jamais afficher « ça compile » sans preuve
-  (fichier non utilisé par le document, ou erreur déjà là : `false` = pas vérifiable).
-  Guide « comment coder en Typst » : `typst_guide.rs` (pièges joints à chaque question, chapitres par l'outil `typst_guide`) ; chaque exemple est compilé par un test. Pièces jointes (PDF, images,
-  choisies par l'utilisateur, hors du projet) redonnées avec chaque nouvelle question de la discussion, sauf demande courte sur un texte (`load_attachments`, `toSend`, `earlierFiles` : sans elles, l'IA cherchait 8 min un PDF « déjà lu ») : formats Gemini /
-  Claude / OpenAI / Ollama écrits d'après la documentation, jamais essayés contre les vrais services. Modèle léger automatique : `pickModel`.
-  Mode débogage 🐞 : `DEBUG_CASES` (ai.rs), chaque erreur et sa correction sont compilées par un test. « Arrêter » : `requestId` + `ai_stop`
-  (ferme la connexion ; le service peut quand même compter les jetons déjà utilisés). Fichiers lus au choix : `Scope` (ai.ts), `only_listed` (ai.rs).
-  Annuler une modification acceptée : `src/lib/ai-undo.ts` (ne touche à rien si l'endroit n'est pas certain).
-- IA, demande courte sur un texte (corriger, reformuler, traduire : `isQuickText`) : UN seul appel avec le fichier ouvert, des consignes courtes (`build_quick_system`) et peu de réflexion (`chat_quick`), jamais la boucle ;
-  faute inventée par l'IA (texte proposé déjà dans le fichier) : écartée, deux textes à l'envers : remis dans le bon sens ou redemandé à l'IA (`upsideDown`) ; passage introuvable : refait une fois ; modèle surchargé : `otherModel`.
-  L'utilisateur ne veut PAS de durée limite imposée à l'IA : optimiser, et ne montrer que ce qui s'applique et compile. « essai », « bonjour » (`isHello`) : rien du projet n'est envoyé ;
-  l'IA répond `OUTILS` si le texte n'y est pas, et la boucle reprend. Réglages de réflexion : acceptés par les vrais Gemini et NVIDIA (décembre 2026 : 1 à 7 s au lieu de 54 s) ; Claude jamais essayé. Durées réelles : lignes « PERF IA » du journal.
-- Débogage, dans cet ordre : `localRepair` (`src/actions/fixes.ts` : corrections en un clic essayées en mémoire, montrées seulement si TOUT le document compile),
-  puis une seule réponse rapide de l'IA (gardée si elle compile), puis les étapes. Essai d'une proposition : UNE compilation dans le cas courant
-  (`CompileOutput.files` dit quels fichiers Typst a lus) ; ne pas en rajouter, c'était plus long que la réponse de l'IA.
-- Réflexion réduite à chaque étape aussi (`send_light`) ; pleine réflexion (`deep`, une étape à la fois) seulement après DEUX réponses sans proposition alors qu'une modification
-  était demandée (`wantsEdit`, `isRealAnswer`, `asksLeave`), ou après une proposition refusée. Premier rappel : précis (`HOW`) et sans longue réflexion (en pleine réflexion, nemotron hésitait 2 min pour une correction sur dix, vu le 16.12.2026). Vu avec le vrai NVIDIA : « j'ai ajouté le paragraphe » sans rien proposer.
-- IA, fichier non permis : rien n'en sort (contenu, fonctions, paquets, code autour d'une erreur), sauf son nom et les messages d'erreur de Typst ;
-  tout passe par `Where::allows` (ai.rs) ou `readable` (étapes). `whole` : tout le projet est permis, mais un seul fichier est joint.
-  Réponse coupée par le service : `CUT_MARK` (même texte dans ai.rs et ai-edits.ts). Ollama : place demandée par `ollama_ctx`, contenu limité
-  par `OLLAMA_BUDGET` (jamais essayé avec un vrai Ollama). Suppression introuvable : jamais transformée en ajout si elle ressemble à une suppression
-  (`isLostRemoval`) ; création de fichier : jamais redirigée vers un autre dossier (`samePath`).
-- IA en direct (`ai_live.rs`, `src/lib/ai-live.ts`, préférence `aiLive`) : réponse demandée au fil de l'eau puis recollée au format habituel ; évènement `ai-live`.
-  Formats des quatre services essayés contre un faux serveur seulement ; un service qui refuse est redemandé d'un bloc. Seul un silence de 5 min arrête l'attente.
-- PDF joint (`ai_pdf.rs`) : NVIDIA refuse les PDF (vu en décembre 2026) : pages envoyées en images (20 au plus), dessinées par `hayro` (déjà dans Typst) avec
-  les commentaires du PDF, que Typst cache ; leur texte est joint pour tous les services sauf Ollama. Images refusées (nemotron-lightning ne les voit pas ; filtre « content safety screening » de minimax, vu le 16.12.2026) : redemandé une fois avec le TEXTE du PDF
-  (`pictures_or_text`, `attachments_as_text`), et retenu. Le passage sous un surlignage est joint au commentaire (`marked`). Autre refus du filtre : jamais redemandé, message clair (`filtered`).
-- Modèle lent ou surchargé (`src/lib/ai-relay.ts`, `withOther` dans AiPanel) : après 10 s de silence (services gratuits seulement), l'autre modèle du service part en parallèle et le
-  premier qui écrit est gardé, l'autre arrêté ; pas de durée limite. Vu le 16.12.2026 : 124 s d'attente avec minimax (NVIDIA), 175 s avec gemini-flash-lite, puis « surchargé ». Service payant : jamais deux demandes
-  sans que l'utilisateur le veuille. Jamais en parallèle pour une pleine réflexion (`deep`). Gemini qui refuse « minimal » : « low » (`LOW_ONLY`).
-- Propositions mal emballées (guillemets de `P_"fr"` non protégés, liste envoyée en texte, JSON écrit dans la réponse) : relues par `src/lib/ai-loose.ts`, en entier ou pas du tout ; elles passent ensuite par les contrôles habituels (passage exact, compilation).
-- GitHub Models : fermé par GitHub le 30 juillet 2026, retiré de la liste (son adresse répond « OK » à tout) ; ne pas le remettre. Message pour un service qui ne répond pas comme une IA : `NOT_AI` (ai.rs).
-- NVIDIA : un PDF joint (aussi plus tôt dans la discussion) passe par `sees` (nemotron-3.5-super-vl, vu dans la liste publique le 16.12.2026, jamais essayé avec une vraie clé) ; refus ou lenteur : modèle normal.
-- Réponse en LaTeX (`latexAdvice`, explications comprises) : refaite une fois avant d'être montrée, sauf si la question parle de LaTeX (`aboutLatex`). L'IA sait si le document compile (`Where::compiles`).
-- Page Corbeille (`recycle.rs`, `components/Trash.tsx`) : toujours sur l'accueil ; dans un projet ouvert, seulement s'il y a quelque chose de supprimé dans CE projet (demandé par l'utilisateur, `countTrash`) ; seulement ce qui vient des projets récents et épinglés, lu dans la corbeille de l'ordinateur ;
-  et, sur l'accueil, les projets supprimés en entier (`recycle::projects` : reconnus à leur contenu, car ils ont quitté les récents) ; essayé avec la vraie corbeille de Windows, impossible sur Mac, jamais essayé sous Linux.
-- Accueil en couvertures (`Home.tsx`, `covers.ts`), aperçu gardé (`preview_cache.rs`), double-clic sur un `.typ` et fenêtre unique (`openRequested`) : voir DEVELOPPEMENT.md. Double-clic, association et fenêtre unique : jamais essayés
-  avec l'application installée (Windows, Store, Mac, Linux).
-- Services d'IA en liste (`AiServices.tsx`, `serviceState`) : « Prêt » = clé enregistrée et internet, rien de plus ; pastilles à initiales, car les logos officiels sont des marques. Ollama et LM Studio ne sont pas interrogés.
-- `Git::status` : deux lancements de Git en parallèle, pas plus (chacun prend jusqu'à 0,5 s sous Windows, et fermer un projet l'attend).
-- Fenêtres de choix de fichier : passer par `src/lib/dialog.ts` (commande `file_dialog`), jamais par `@tauri-apps/plugin-dialog` : ce module plantait
-  sans répondre (« RecvError », vu chez l'utilisateur en décembre 2026, cause jamais trouvée).
-- IA par étapes : boucle `src/lib/ai-agent.ts`, outils `src/lib/ai-tools.ts` (aucun n'écrit : `propose_changes` produit les blocs habituels),
-  formats des services `crates/typhive-core/src/ai_agent.rs`, documentation Typst hors ligne `typst_docs.rs`, image d'une page `Engine::page_image`.
-  Un fichier non permis n'est jamais lu (`readable`). Service ou modèle sans outils : retour automatique à l'ancienne méthode (`toolsRefused`).
-  Formats écrits d'après la documentation, testés contre un faux serveur seulement. Adapté de DBV (MIT) : garder la mention dans `docs/licences-tierces.md`.
-- Demande d'accès de l'IA (demandée par l'utilisateur) : `read_file` sur un fichier non permis, ou `list_versions` / `read_version` (anciennes versions Git), affiche « Autoriser / Refuser » dans le panneau
-  (`ask` dans ai-tools.ts, `askAccess` dans AiPanel), pour cette question seulement ; un refus n'est jamais redemandé. L'utilisateur parle lui-même d'anciennes versions (`asksPast`) : accordé d'office.
-- IA et internet (demandé par l'utilisateur, `ai_web.rs`, préférence `aiWeb`, outils `web_search` / `web_read`) : documentation officielle, Universe, « Typst Examples Book » et forum lus librement ; tout autre site demande
-  l'accord avec l'adresse entière ; jamais le réseau local. La recherche se fait sur l'ordinateur dans les pages téléchargées ; la recherche du forum est interdite aux programmes (robots.txt) : ne pas l'utiliser. Vrais sites : test `ai_web -- --ignored`.
-- Écriture visuelle (0.5.0) : menu « / » (`src/lib/slash-menu.ts`, préférence `slashMenu`), tableaux (`table-builder.ts` + `.cases.json`, collage depuis Excel dans l'éditeur) et formules (`math-builder.ts`, `math-pieces.json`) : tout code inséré est compilé par `tests/builders.rs`.
-  Bulle des paramètres : `signature.rs` + `src/lib/signature-help.ts` ; F2 = `rename_symbol` (project.rs) ou `rename_label`. Export « comme la dernière fois » : `src/lib/export-memory.ts`.
-  Tableau (bordures, couleurs des cases) et formule : dessinés en direct par `annotation_preview` (`src/lib/use-typst-shot.ts`).
-- Textes insérés dans le document, dans la langue de l'interface : modèles inclus (`templates/`, `templates/en/`, `templates/de/` : changer un modèle = changer les TROIS, `tests/templates.rs` le vérifie),
-  snippets de départ (`src/lib/starter-snippets.ts`, jamais ceux que l'utilisateur a changés), cases du menu « / » (`localTpl`) et mots des formules (`localPiece`). Raccourcis affichés : toujours `pretty` ou `shortcutOf` (keymap.ts), jamais « Ctrl+Maj » écrit en dur.
-  Erreurs de Typst : mots traduits dans `WORDS` (typst-errors.ts) ; une astuce inconnue reste entière en anglais.
-- Deuxième fenêtre (aperçu seul, ou diapositives pour le public) : `src/lib/second-window.ts`, `actions/windows.ts`, `components/SecondWindow.tsx` (choisi dans `main.tsx` par `?w=`). Seule la fenêtre principale compile ; évènements `typhiv-pages`, `typhiv-present`…
-  Libellés `apercu` / `diapositives` dans `capabilities/default.json` ; fermer la fenêtre principale quitte tout (`closeSecondWindows`, puis `on_window_event`, lib.rs) ; fermer le projet ferme sa deuxième fenêtre (`closeOrphans`). Jamais essayé avec deux vrais écrans.
-- Relecture par l'IA (demandée par l'utilisateur : sens, hors contexte, logique, contradictions ; jamais orthographe ni style) : `src/lib/ai-remarks.ts` (découpage, lecture des réponses, passage retrouvé), `src/actions/ai-remarks.ts` (une demande par partie d'environ
-  12 000 lettres, l'une après l'autre, avec le résumé des parties d'avant), consignes `build_review_system` (ai.rs). Remarques gardées dans `typhive-remarques-ia` (stockage local), jamais dans `.typhive/relecture/`. Pleine réflexion voulue. Remarques montrées dès qu'elles sont écrites en entier (`onText` dans `readPart`), la réponse complète n'ajoute que ce qui manque. Jamais essayée avec un vrai service.
-- Relecture (corrections proposées par un collègue, demandée par l'utilisateur) : un fichier par correction dans `.typhive/relecture/` (`suggestions.rs`), envoyé avec les versions Git ; place retrouvée par `placeSuggestion` (`src/lib/suggestions.ts`,
-  jamais devinée) ; affichage rouge / vert partagé avec l'IA (`ai-review.ts`, clés `relecture:…`). Échange entre deux copies testé avec le vrai Git, jamais entre deux personnes sur le vrai GitHub.
-- Dossier `build/` : montré dans Fichiers (`list_shown`), ignoré partout ailleurs (`list_tree`). Couverture : numéro 0 à 5 ou couleur libre `#rrggbb` (`paint`, covers.ts) ; cinq couleurs proposées (`PICKED`), la sixième est gardée pour les anciens projets.
-- Corrections en un clic : `src/lib/quick-fix.ts` + `src/lib/quick-fix.cases.json` (chaque cas est compilé par `tests/quick_fix.rs`).
-- Présentation (F5) : `src/lib/page-loader.ts` prépare les pages voisines ; une préparation commencée n'est jamais jetée.
-- Présentation (21.12.2026, demandé par l'utilisateur) : notes `#notes[…]` et apparition `#pas-a-pas` / `#apparait(k)` de `diapo.typ` (crates/typhive-core/src/diapo.typ, ajouté au projet par le menu « / »),
-  lus par `slides::page_marks` (étiquettes `<typhiv-notes>`, `<typhiv-etape>` ; `<pdfpc>` de touying / polylux d'après leur documentation, jamais essayé) ; pages → diapositives : `src/lib/slides.ts`.
-  Touches G (grille), B / W (écran noir / blanc), L (laser), D (stylo). Annotations (`AnnotationLayer.tsx`, `actions/annotations.ts`) : en mémoire tant que le projet est ouvert,
-  question « Garder ? » à sa fermeture → dossier `annotations/` (24.12.2026, demandé par l'utilisateur ; à la racine avant la 0.6.1, rangé par `tidy_annotations` au prochain « Garder ») : `annotations.json` + calque `annotations.typ` (encadres.typ + calque.typ, `page(foreground:)`) ; pendant la présentation, le calque gardé est
-  retouchable et caché de l'aperçu par `previewOverlay` (compile.ts, jamais pour l'export). Écran du présentateur synchronisé par évènements (`EV.layer`, `layerOp`, `laser`, `screen`).
-  Retouche (✥) : poignées `handles` / `resized` (annotations.ts), couleur changée si une annotation est choisie ; étiquette et encadré Typst écrits dans `AnnotationEditor` (aperçu en direct, « Poser » seulement si ça compile ;
-  pendant l’écriture, les raccourcis de la présentation attendent : `writing()`). Bouton « ✏️ Calque » de l’aperçu : `setLayerHidden` (jamais l’export).
-  Jamais essayé avec deux vrais écrans, un écran tactile ni un stylet.
-- Calque d'annotations abîmé (demandé par l'utilisateur) : jamais bloquant. `engine::build` recompile sans lui et rend un avertissement (`LAYER_IGNORED`, bandeau orange de l'aperçu), exports compris ; toute nouvelle compilation du document passe par `build`.
-  Un essai de l'IA qui change `annotations.typ` lui-même doit compiler tel quel (`check`). L'écran du présentateur se ferme en quittant la présentation (`closeSlides`) ; molette : préférence `wheelPages`.
-  Écran du présentateur (inversé le 24.12.2026, demandé par l'utilisateur) : il s'affiche DANS Typhiv (`Presenter.tsx`, `usePresenter`), et la deuxième fenêtre (`Audience.tsx`) ne contient que la diapositive, à glisser sur l'écran du public ; quitter la ferme : le public voit le fond d'écran, jamais le code.
-  Fermée à la main : bandeau et « La rouvrir (P) ». La vidéo du public a le son, celle du présentateur est toujours muette (`PresenterVideo.tsx`, recalée par `adrift`) ;
-  volume, vitesse et avancement (`PlayerOp`) agissent sur celle du public. YouTube : deuxième lecteur muet, recalé à 1,5 s près. Jamais essayé avec deux vrais écrans.
-- Présentation, suite (22.12.2026, demandé par l'utilisateur) : formes (étoile, coche, croix, cercle, cœur) et pointes de flèche (`arrowGeom`, `starPoints`… dans annotations.ts, mêmes calculs dans calque.typ) ;
-  étiquettes centrées (largeur mesurée, `Label`) ; avec les outils étiquette / encadré : tirer = déplacer, double-clic = réécrire (`HANDS`). Encadré Typst : `taille` (14 pt par défaut, `STICKER_SIZE` / `TYPST_SIZE`) et largeur ;
-  agrandi, son texte grandit avec lui sauf si `fixe` (🔒). Écran du présentateur : position en clair (`positionText`), zones redimensionnables (`presenter-layout.ts`), durée prévue (`timeState`),
-  note retouchée sur place (`noteAt` donné par `slides::note_place`, positions UTF-16 ; la fenêtre principale vérifie le passage puis écrit : `editNote`). Glisser le doigt : diapositive suivante / précédente (`swipeDir`).
-  Export : `nom.pdfpc` à côté du PDF d'une présentation (`pdfpc_json`, écrit d'après la documentation, jamais essayé avec le vrai pdfpc) ; polycopié (`export_handout`, dernière étape de chaque diapositive, images SVG en mémoire).
-  Gros boutons au doigt : `useTouch`. Encadré Typst : l'image a une marge (`sticker_pad`), sinon `$x_2$` était coupé.
-- Notes écrites depuis l'écran du présentateur (23.12.2026, demandé par l'utilisateur) : gardées en mémoire (`src/actions/notes.ts`, `useNoteDrafts`), question en quittant la présentation avec les annotations (`askKeepAnnotations`).
-  Note nouvelle : endroits proposés par `note_spot.rs` (`note_spots`), chacun ESSAYÉ en mémoire (`note_fits` : bonne diapositive, aucune page changée, `drawn`) avant d'écrire. Texte qui ne compile pas (« 50 $ ») : écrit en simple texte (`plainNote`).
-- À plusieurs dans un projet (24.12.2026, demandé par l'utilisateur) : rappel confié (`assignee`), relecture demandée (`review`), avancement par chapitre (`progress.rs`, un fichier par personne : jamais de conflit),
-  fichiers communs (`commons.rs`) ; interface : `actions/team-work.ts`, `TeamWork.tsx`. Rappel confié et fichiers communs essayés sur le vrai GitHub le 24.12.2026 (administrateur).
-  Deux comptes de l’utilisateur sur le même ordinateur, vrai GitHub, 24.12.2026 (projet personnel et projet d’équipe) : invitation, réservations, envois croisés, conflit, correction proposée, relecture demandée, avancement : tout marche. Seul souci : téléchargement refusé juste après une invitation (`patient`, git.rs). Les versions prennent le nom réglé dans le Git de l’ordinateur, pas celui du compte choisi. Un Typhiv d'avant la 0.6.1 qui change un rappel efface `assignee` / `review` de TOUS les rappels.
-- « Voir la définition ici » (Alt+F12, `src/lib/peek.ts`) et historique d'un fichier (`FileHistory.tsx`, `file-history.ts` : versions Git + sauvegardes, `backup::versions_of`), demandés par l'utilisateur le 23.12.2026.
-- Schémas façon SmartArt (22.12.2026, demandé par l'utilisateur, à la place des « diapositives toutes faites » jugées « nulles ») : menu « / » → `SchemaPicker.tsx`
-  (catégories, vignettes et aperçu compilés par `schema_preview`, rien d'écrit), texte → code par `src/lib/schemas.ts` (une ligne par élément, lignes décalées = organigramme),
-  fonctions dans `crates/typhive-core/src/schemas.typ` (ajouté au projet par `schemas_helper`, jamais écrasé). Tailles en em (suivent le texte), schéma trop grand réduit (`_sch-ajuste`, 70 % de la hauteur) ;
-  chaque cas de `schemas.cases.json` est compilé, et doit laisser les marges vierges à 24 pt (`tests/builders.rs`, vérifié sur l'image).
-- Vidéos (`#video("…")`, 23.12.2026, demandé par l'utilisateur) : `video.typ` ajouté au projet par le menu « / » (anciens projets compris) ; `video.rs` contrôle les fichiers (vrai MP4 / WebM, réseau refusé, liens suivis,
-  accord par projet gardé dans `videos.json` des réglages, jamais dans le projet) ; lecture par l'adresse interne `typhiv-video` (morceaux de 2 Mo, `cmd_video::serve`). Rien ne démarre tout seul (`automatique: false`) : K, M, clic ou
-  écran du présentateur (`src/lib/players.ts`, `EV.videoOp`). YouTube / Vimeo : accord par projet (`typhiv-videos-sites`), page du site chargée seulement au lancement, commandée par messages (`siteOrder`, `siteNews`).
-  Essayé en vrai sous Windows : 90 Mo, YouTube depuis l'application. Jamais essayés : Vimeo, Mac, Linux, téléchargement OneDrive, deux vrais écrans.
-  Un lien direct https vers un .mp4 s'ouvre dans le navigateur : ne pas élargir la CSP sans l'accord de l'utilisateur.
-- Export « Présentation web » (`web_export.rs`, `web_export.html`) : dossier autonome, jamais écrit dans un dossier existant, sans les notes ; YouTube refuse une page ouverte par double-clic : image et bouton.
-- Supprimer un projet entier (accueil, « Supprimer le dossier… » / 🗑, demandé par l'utilisateur) : nom du dossier à recopier (`typed` d'`askConfirm`), dossier entier à la corbeille
-  (`recycle::delete_project`), jamais d'effacement définitif ; refusé pour un disque, le dossier personnel, Bureau, Documents… et un dossier sans `.typ` (`project_folder`). Essayé par les tests seulement, pas avec la vraie corbeille.
-- « Compilation… » n'apparaît qu'après 600 ms (`src/lib/calm-busy.ts`) et sa place est fixe : avant, il clignotait à chaque frappe et faisait bouger « − 100 % + ».
-- Guide complet (demandé par l'utilisateur, 23.12.2026) : `docs/guide` (français, anglais, allemand, mêmes chapitres), PDF inclus dans le programme (`cmd_app::guide_pdf`, `guide_save`, `GuideModal.tsx`), lisible hors ligne ; compilé par `tests/guide.rs`.
-  Une fonction change : corriger les TROIS langues et refaire les trois PDF. Sous Linux, téléchargement seulement (la fenêtre n'y affiche pas de PDF). Vidéo : lien GitHub `VIDEO_URL` (`src/lib/guide.ts`), téléchargée par le navigateur.
-- Orthographe allemande (`src/lib/german.ts`, 23.12.2026) : nspell mélangeait les deux entrées d’un même mot (« gehen » souligné) et ignore les mots composés ; dictionnaire coupé en deux avant lui, composés vérifiés d’après les drapeaux j / e / oz.
-  Règle stricte voulue : accepter n’importe quel nom comme début laissait passer plus de fautes.
-- Corbeille : supprimer un fichier l'envoie à la corbeille de l'ordinateur (crate `trash`, dans `recycle.rs`) ;
-  si elle refuse, l'interface demande avant de supprimer définitivement. Vraie corbeille macOS / Linux jamais essayée par un test.
-- Fichiers de plus de 100 Mo (`git_repair.rs`) : laissés hors des versions (`.git/info/exclude`), « Réparer l'envoi » réécrit seulement les versions
-  pas encore envoyées et garde l'ancien historique sous `refs/typhive/avant-reparation`. Testé contre un faux serveur, pas contre un vrai GitHub.
-- Vitesse de compilation : `world.rs` garde entre deux compilations les fichiers inchangés (taille + date) et le texte déjà analysé (`Source::replace`).
-  Mesurer avant et après tout changement : `cargo run --release -p typhive-core --example vitesse -- <dossier> <fichier> [principal]`.
-- Invitations à une équipe (`github_org_invitations`) : annoncées dans la cloche, acceptées sur la page de GitHub ; testées contre un faux serveur seulement.
-- Listes « Mes modèles » : relues par `src/lib/template-watch.ts` ; toute nouvelle commande qui change ces modèles doit y être ajoutée.
-- Projets récents : la liste appartient au moteur (`recent_list` enlève les dossiers supprimés, `recent_change`) ; `save_settings` ignore `recent_projects`.
-- Fichier modifié en dehors de Typhiv (vu chez l'utilisateur, 23.12.2026 : l'onglet gardait l'ancien texte) : `src/actions/disk.ts`. `Entry.modified` (date en ms) est comparée à chaque lecture de la liste (3 s), puis `followDisk` relit l'onglet ;
-  `saveFile` relit le fichier avant d'écrire et n'écrase jamais une version pas encore lue (`settleClash` : la mienne / les deux / celle du dossier). Toujours passer par `fileQueue` pour lire puis changer un onglet, et comparer avec `sameText` (fins de ligne de Windows).
-- Taper pendant une récupération (24.12.2026, trouvé en essayant de casser l'application : 6 à 8 mots perdus à chaque fois) : toujours passer par `receive` (git.ts), jamais `api.gitPull` seul : téléchargement (`git_fetch`), puis `whileHeld`
-  (files.ts : aucun enregistrement pendant que Git change les fichiers), puis `merge3` (`src/lib/merge3.ts`) réunit la frappe et le texte reçu ; même passage changé des deux côtés : « Remettre ma frappe ». Ctrl+Z n'enlève jamais le travail reçu (`received`, bridge.ts).
-- Document qui dévore la mémoire (24.12.2026, demandé par l'utilisateur ; 100 Go vus avant) : `guard.rs`. Au-delà de 30 % de la mémoire (2,5 à 8 Go), `typst_eval::STOP` arrête Typst (notre copie `vendor/typst-eval`, deux ajouts, à refaire quand Typst change : `TYPHIV.md`) ;
-  sinon (70 %, ou une seule demande démesurée, `Careful`) : `save-now`, relance, projet rouvert mais pas recompilé avant une modification (`asleep`). Toute compilation passe par `compile_doc` (engine.rs). Essayé en vrai sous Windows (arrêt en 30 à 60 s) ; jamais sous Mac ni Linux.
-  Tester avec un seuil bas (`TYPHIVE_MEMOIRE_MO`).
-- Clic dans l'aperçu (demandé par l'utilisateur, 23.12.2026) : `click_back.rs` remonte de la fonction qui dessine jusqu'au texte écrit (texte ou nom d'image cherché dans les `.typ` lus, sinon endroits où le `#let` est utilisé ; départage par les voisins sur la page).
-  Doute : liste (`PlacesModal`), jamais deviné ; Alt + clic = ancien comportement. Les erreurs ne passent pas par là.
-- Couleurs du code sans « # » : `src/lib/typst-lang.ts` garde une pile (`stack`) des accolades, parenthèses et crochets ouverts.
-- « Aller voir » dans la fenêtre des modifications Git : `DiffModal.tsx`, `src/lib/diff-view.ts` (ligne retrouvée si le texte a été retouché depuis).
-- Réservations « ✋ je travaille dessus » : branche Git `typhive-claims`, jamais testée contre un vrai GitHub
-  (une protection de branche pourrait en interdire la création).
+## Known pitfalls
+- When the user extracts an archive over their folder, **deleted** files stay on their computer
+  (that is how `FocusMode.tsx` broke the build). When you delete a file, tell them explicitly.
+- Tauri command arguments: camelCase on the JS side, snake_case on the Rust side.
+- Tauri commands sorted by theme in `src-tauri/src/cmd_*.rs` (`pub`, registered in `lib.rs` with the file in front:
+  `cmd_git::git_status`); interface logic in `src/actions/*.ts` (`src/actions.ts` = table of contents). See DEVELOPPEMENT.md.
+- Catalogue of official templates (Typst Universe): format and addresses written from memory, never tested against the real
+  network; in case of trouble, see `crates/typhive-core/src/universe.rs` (`parse_index`, `thumb`, `archive`).
+- "Team" space (GitHub organisations, reminders in `<team>/typhive-equipe/rappels.json`): never tested against the real GitHub;
+  an organisation restricting third-party applications hides its private repositories from Typhiv until an administrator allows it.
+  Sub-teams (GitHub teams, repository `typhive-equipe-<sub-team>`) and discussions (issues of these repositories): never tested against the real GitHub either.
+  "Teams" page (organisation chart, members, closed teams) and read-only projects (`src/lib/readonly.ts`): tested against a fake server, not the real GitHub.
+  Team trash (24 Dec 2026, requested by the user, `team_trash.rs`, `actions/team-trash.ts`): projects and sub-teams, administrators only (checked by the engine), 30 days (`KEEP_DAYS` = `TRASH_DAYS`).
+  Project = archived repository + topic `typhiv-corbeille-YYYY-MM-DD` (both, otherwise nothing is erased); sub-team = `sous-equipe.json` written in its repository before the deletion, repository renamed `typhive-equipe-ancien-…`.
+  Erasure after 30 days: only when the Teams or Trash page is opened by an administrator who gave the `delete_repo` permission. A whole team is deleted on GitHub, not in Typhiv.
+  Team trash tried on the real GitHub on 24 Dec 2026 (test team): project and sub-team deleted then restored, with the real buttons; plain member: neither 🗑 nor team trash, refused by the engine. Never tried: permanent erasure, 30 real days.
+  Administrator tools (`org_admin.rs`, permission `admin:org`), renaming on GitHub and automatic account choice: tested against a fake server only; moving to another disk never tried with a real second disk.
+  Team and sub-team templates (`team_templates.rs`, `modeles/` folder of the space's repository): tested against a fake server only. The old version (activation, suggestions, editors) was removed at the user's request: keep it simple.
+  Templates are managed only by administrators and, for a sub-team, its maintainers (GitHub "maintainer", `team_templates::manages`); all members use them.
+  « Ce projet est un modèle » in a team project (requested by the user, 23 Dec 2026): offered for the team first, `src/actions/mark-template.ts`; found again afterwards by its name, never tried on the real GitHub.
+  Seen on the real GitHub (0.3.6, December 2026): creating a repository with `team_id` is refused to a plain member; create the repository, then `grant_team` (see `team::ensure_space`).
+- Team templates (24 Dec 2026, seen slow and confusing on the user's computer): sent in the background (`templatesSending`), images and fonts 5 at a time, identical files not sent again, local copy edited instead of downloaded again (`follow`).
+  « Modifier » = working folder `templates/edit/` (`open_work`), shared only with « Enregistrer pour l'équipe »; project marked but absent from the templates: banner (`templateNotShared`). Tried on the real GitHub on 24 Dec 2026 (test team `vrtteamessai`, administrator): adding 7 s, renaming or editing 4 to 5 s, deleting 5 s.
+- Any new Tauri command receiving `rootPath` goes into `src/lib/readonly.ts` (read or write): a test checks it.
+- AI assistant: misplaced changes are recovered before display (`correctEdits` in `src/lib/ai-edits.ts`:
+  other file if the passage is only there, "approximate" passage at ≥ 80 % similarity); LaTeX is reported (`src/lib/latex-check.ts`).
+  LaTeX → Typst equivalents given to the AI: `MATH_LATEX_TO_TYPST` (ai.rs), each compiled by a test.
+  User's rule: **every suggestion shown must compile**. `onlyCompiling` / `makeTrial` (`src/lib/ai-check.ts`, `Engine::check`, does not damage
+  the preview): otherwise the AI redoes it (once for a short request, 3 times otherwise), then it is removed (`dropped`, displayed with the error). Never display "it compiles" without proof
+  (file not used by the document, or error already there: `false` = cannot be checked).
+  "How to write Typst" guide: `typst_guide.rs` (pitfalls attached to each question, chapters through the `typst_guide` tool); each example is compiled by a test. Attachments (PDF, images,
+  chosen by the user, outside the project) given again with each new question of the discussion, except a short request about a text (`load_attachments`, `toSend`, `earlierFiles`: without them, the AI spent 8 min looking for a PDF "already read"): Gemini /
+  Claude / OpenAI / Ollama formats written from the documentation, never tried against the real services. Automatic light model: `pickModel`.
+  Debugging mode 🐞: `DEBUG_CASES` (ai.rs), each error and its fix are compiled by a test. « Arrêter »: `requestId` + `ai_stop`
+  (closes the connection; the service may still count the tokens already used). Choice of files read: `Scope` (ai.ts), `only_listed` (ai.rs).
+  Undoing an accepted change: `src/lib/ai-undo.ts` (touches nothing if the place is not certain).
+- AI, short request about a text (correct, rephrase, translate: `isQuickText`): a SINGLE call with the open file, short instructions (`build_quick_system`) and little thinking (`chat_quick`), never the loop;
+  mistake made up by the AI (suggested text already in the file): discarded, two texts backwards: turned the right way round or asked again (`upsideDown`); passage not found: redone once; overloaded model: `otherModel`.
+  The user does NOT want any time limit imposed on the AI: optimise, and only show what applies and compiles. « essai », « bonjour » (`isHello`): nothing of the project is sent;
+  the AI answers `OUTILS` if the text is not there, and the loop takes over. Thinking settings: accepted by the real Gemini and NVIDIA (December 2026: 1 to 7 s instead of 54 s); Claude never tried. Real durations: "PERF IA" lines of the log.
+- Debugging, in this order: `localRepair` (`src/actions/fixes.ts`: one-click fixes tried in memory, shown only if the WHOLE document compiles),
+  then a single quick answer from the AI (kept if it compiles), then the steps. Trying a suggestion: ONE compilation in the usual case
+  (`CompileOutput.files` says which files Typst read); do not add more, it took longer than the AI's answer.
+- Reduced thinking at each step too (`send_light`); full thinking (`deep`, one step at a time) only after TWO answers without a suggestion although a change
+  was requested (`wantsEdit`, `isRealAnswer`, `asksLeave`), or after a refused suggestion. First reminder: precise (`HOW`) and without long thinking (in full thinking, nemotron hesitated for 2 min over one correction out of ten, seen on 16 Dec 2026). Seen with the real NVIDIA: "I added the paragraph" without suggesting anything.
+- AI, file not allowed: nothing of it gets out (content, functions, packages, code around an error), except its name and Typst's error messages;
+  everything goes through `Where::allows` (ai.rs) or `readable` (steps). `whole`: the whole project is allowed, but a single file is attached.
+  Answer cut by the service: `CUT_MARK` (same text in ai.rs and ai-edits.ts). Ollama: room requested by `ollama_ctx`, content limited
+  by `OLLAMA_BUDGET` (never tried with a real Ollama). Deletion not found: never turned into an addition if it looks like a deletion
+  (`isLostRemoval`); file creation: never redirected to another folder (`samePath`).
+- Live AI (`ai_live.rs`, `src/lib/ai-live.ts`, preference `aiLive`): answer requested as a stream then put back together in the usual format; event `ai-live`.
+  Formats of the four services tried against a fake server only; a service that refuses is asked again in one block. Only a 5 min silence stops the wait.
+- Attached PDF (`ai_pdf.rs`): NVIDIA refuses PDFs (seen in December 2026): pages sent as images (20 at most), drawn by `hayro` (already in Typst) with
+  the PDF's comments, which Typst hides; their text is attached for all services except Ollama. Images refused (nemotron-lightning does not see them; minimax's "content safety screening" filter, seen on 16 Dec 2026): asked again once with the TEXT of the PDF
+  (`pictures_or_text`, `attachments_as_text`), and remembered. The passage under a highlight is attached to the comment (`marked`). Any other refusal by the filter: never asked again, clear message (`filtered`).
+- Slow or overloaded model (`src/lib/ai-relay.ts`, `withOther` in AiPanel): after 10 s of silence (free services only), the service's other model starts in parallel and the
+  first to write is kept, the other stopped; no time limit. Seen on 16 Dec 2026: 124 s of waiting with minimax (NVIDIA), 175 s with gemini-flash-lite, then "overloaded". Paid service: never two requests
+  unless the user wants it. Never in parallel for full thinking (`deep`). Gemini refusing "minimal": "low" (`LOW_ONLY`).
+- Badly wrapped suggestions (unescaped quotes of `P_"fr"`, list sent as text, JSON written in the answer): read again by `src/lib/ai-loose.ts`, entirely or not at all; they then go through the usual checks (exact passage, compilation).
+- GitHub Models: closed by GitHub on 30 July 2026, removed from the list (its address answers "OK" to everything); do not put it back. Message for a service that does not answer like an AI: `NOT_AI` (ai.rs).
+- NVIDIA: an attached PDF (also earlier in the discussion) goes through `sees` (nemotron-3.5-super-vl, seen in the public list on 16 Dec 2026, never tried with a real key); refusal or slowness: normal model.
+- Answer in LaTeX (`latexAdvice`, explanations included): redone once before being shown, unless the question mentions LaTeX (`aboutLatex`). The AI knows whether the document compiles (`Where::compiles`).
+- Trash page (`recycle.rs`, `components/Trash.tsx`): always on the home page; in an open project, only if something was deleted in THAT project (requested by the user, `countTrash`); only what comes from recent and pinned projects, read from the computer's trash;
+  and, on the home page, projects deleted entirely (`recycle::projects`: recognised by their content, because they have left the recent list); tried with the real Windows trash, impossible on Mac, never tried on Linux.
+- Home page as covers (`Home.tsx`, `covers.ts`), kept preview (`preview_cache.rs`), double-click on a `.typ` and single window (`openRequested`): see DEVELOPPEMENT.md. Double-click, association and single window: never tried
+  with the installed application (Windows, Store, Mac, Linux).
+- Lighter AI panel (26 Dec 2026, requested by the user): short messages, the rest in « Détails » under the answer (`ReplyDetails`, AiPanel); hide there neither a warning to read before accepting, nor « Signaler ».
+  List of services: `shortList` (ai.ts) shows the recommended ones (`first`), the chosen service and those with a key; the rest under « Autres services ».
+- Faster AI (26 Dec 2026, requested by the user; measured in their log: 96 % of the time = waiting for the service, hence fewer steps and less rewritten text): `likelyFiles` (ai.ts) attaches the useful files from the start (30,000 letters, not for Ollama);
+  `search_project` returns the exact text around (8 results at most) and accepts "a|b"; refused suggestion: the good changes are kept (`kept`, ai-tools.ts), only the faulty ones are requested again, with the real passage (`closest`). Simulated AI: 20 calls → 13, a third less text written; never measured with a real service.
+- Question from the AI (26 Dec 2026, requested by the user: "the AI must ask for clarification before working endlessly"): `ask_user` tool, `choices` buttons under the answer; `isVague` (ai.ts) requires it for a layout request with nothing precise. Never two questions in a row (`answers`, AiPanel).
+  Layout = a few #set at the top, never the text copied out (seen: 8,551 tokens, 2 min 56 s, and smaller margins for "airy").
+- Rest of the changes (26 Dec 2026, requested by the user, VS Code style; firm condition: slow down neither the compilation, nor the preview, nor typing): `src/lib/next-edit.ts` (the same edit on TWO lines, without AI; when in doubt, nothing), display `cm-next-edit.ts` (Tab, Alt+Enter, Esc),
+  optional AI `actions/next-edit.ts` (preference `nextEditAi`, off at first because the passage leaves without a question being asked; one call per edit, 5 min of silence after a failure). No trial compilation, on purpose (exception to "every suggestion must compile"): `sameBalance` discards lines with broken brackets.
+  Measured: less than 0.05 ms per letter and 5 to 17 ms of search in 20,000 lines. AI never tried with a real service.
+- AI services as a list (`AiServices.tsx`, `serviceState`): « Prêt » = key saved and internet, nothing more; badges with initials, because the official logos are trademarks. Ollama and LM Studio are not queried.
+- `Git::status`: two Git runs in parallel, no more (each takes up to 0.5 s on Windows, and closing a project waits for it).
+- File choice windows: go through `src/lib/dialog.ts` (command `file_dialog`), never through `@tauri-apps/plugin-dialog`: that module crashed
+  without answering ("RecvError", seen on the user's computer in December 2026, cause never found).
+- Step-by-step AI: loop `src/lib/ai-agent.ts`, tools `src/lib/ai-tools.ts` (none writes: `propose_changes` produces the usual blocks),
+  service formats `crates/typhive-core/src/ai_agent.rs`, offline Typst documentation `typst_docs.rs`, image of a page `Engine::page_image`.
+  A file that is not allowed is never read (`readable`). Service or model without tools: automatic return to the old method (`toolsRefused`).
+  Formats written from the documentation, tested against a fake server only. Adapted from DBV (MIT): keep the notice in `docs/licences-tierces.md`.
+- Access request by the AI (requested by the user): `read_file` on a file that is not allowed, or `list_versions` / `read_version` (old Git versions), shows « Autoriser / Refuser » in the panel
+  (`ask` in ai-tools.ts, `askAccess` in AiPanel), for this question only; a refusal is never asked again. The user mentions old versions themselves (`asksPast`): granted from the start.
+- AI and the internet (requested by the user, `ai_web.rs`, preference `aiWeb`, tools `web_search` / `web_read`): official documentation, Universe, "Typst Examples Book" and forum read freely; any other site requires
+  consent with the whole address; never the local network. The search is done on the computer in the downloaded pages; the forum's search is forbidden to programs (robots.txt): do not use it. Real sites: test `ai_web -- --ignored`.
+- Visual writing (0.5.0): "/" menu (`src/lib/slash-menu.ts`, preference `slashMenu`), tables (`table-builder.ts` + `.cases.json`, pasting from Excel into the editor) and formulas (`math-builder.ts`, `math-pieces.json`): all inserted code is compiled by `tests/builders.rs`.
+  Parameter tooltip: `signature.rs` + `src/lib/signature-help.ts`; F2 = `rename_symbol` (project.rs) or `rename_label`. "Like last time" export: `src/lib/export-memory.ts`.
+  Table (borders, cell colours) and formula: drawn live by `annotation_preview` (`src/lib/use-typst-shot.ts`).
+- Texts inserted into the document, in the interface language: included templates (`templates/`, `templates/en/`, `templates/de/`: changing a template = changing all THREE, `tests/templates.rs` checks it),
+  starter snippets (`src/lib/starter-snippets.ts`, never those the user changed), fields of the "/" menu (`localTpl`) and words of formulas (`localPiece`). Displayed shortcuts: always `pretty` or `shortcutOf` (keymap.ts), never a hard-coded « Ctrl+Maj ».
+  Typst errors: words translated in `WORDS` (typst-errors.ts); an unknown hint stays entirely in English.
+- Second window (preview alone, or slides for the audience): `src/lib/second-window.ts`, `actions/windows.ts`, `components/SecondWindow.tsx` (chosen in `main.tsx` by `?w=`). Only the main window compiles; events `typhiv-pages`, `typhiv-present`…
+  Labels `apercu` / `diapositives` in `capabilities/default.json`; closing the main window quits everything (`closeSecondWindows`, then `on_window_event`, lib.rs); closing the project closes its second window (`closeOrphans`). Never tried with two real screens.
+- Review by the AI (requested by the user: meaning, off-topic, logic, contradictions; never spelling or style): `src/lib/ai-remarks.ts` (splitting, reading the answers, finding the passage), `src/actions/ai-remarks.ts` (one request per part of about
+  12,000 letters, one after the other, with the summary of the previous parts), instructions `build_review_system` (ai.rs). Remarks kept in `typhive-remarques-ia` (local storage), never in `.typhive/relecture/`. Full thinking on purpose. Remarks shown as soon as they are fully written (`onText` in `readPart`), the complete answer only adds what is missing. Never tried with a real service.
+- Review (corrections suggested by a colleague, requested by the user): one file per correction in `.typhive/relecture/` (`suggestions.rs`), sent with the Git versions; place found by `placeSuggestion` (`src/lib/suggestions.ts`,
+  never guessed); red / green display shared with the AI (`ai-review.ts`, keys `relecture:…`). Exchange between two copies tested with the real Git, never between two people on the real GitHub.
+- `build/` folder: shown in Files (`list_shown`), ignored everywhere else (`list_tree`). Cover: number 0 to 5 or free colour `#rrggbb` (`paint`, covers.ts); five colours offered (`PICKED`), the sixth is kept for old projects.
+- One-click fixes: `src/lib/quick-fix.ts` + `src/lib/quick-fix.cases.json` (each case is compiled by `tests/quick_fix.rs`).
+- Presentation (F5): `src/lib/page-loader.ts` prepares the neighbouring pages; a started preparation is never thrown away.
+- Presentation (21 Dec 2026, requested by the user): notes `#notes[…]` and appearance `#pas-a-pas` / `#apparait(k)` from `diapo.typ` (crates/typhive-core/src/diapo.typ, added to the project by the "/" menu),
+  read by `slides::page_marks` (labels `<typhiv-notes>`, `<typhiv-etape>`; `<pdfpc>` of touying / polylux according to their documentation, never tried); pages → slides: `src/lib/slides.ts`.
+  Keys G (grid), B / W (black / white screen), L (laser), D (pen). Annotations (`AnnotationLayer.tsx`, `actions/annotations.ts`): in memory as long as the project is open,
+  question « Garder ? » when it closes → `annotations/` folder (24 Dec 2026, requested by the user; at the root before 0.6.1, tidied by `tidy_annotations` at the next « Garder »): `annotations.json` + layer `annotations.typ` (encadres.typ + calque.typ, `page(foreground:)`); during the presentation, the kept layer is
+  editable and hidden from the preview by `previewOverlay` (compile.ts, never for the export). Presenter screen synchronised through events (`EV.layer`, `layerOp`, `laser`, `screen`).
+  Editing (✥): handles `handles` / `resized` (annotations.ts), colour changed if an annotation is chosen; label and Typst box written in `AnnotationEditor` (live preview, « Poser » only if it compiles;
+  while writing, the presentation shortcuts wait: `writing()`). « ✏️ Calque » button of the preview: `setLayerHidden` (never the export).
+  Never tried with two real screens, a touch screen or a stylus.
+- Damaged annotation layer (requested by the user): never blocking. `engine::build` compiles again without it and returns a warning (`LAYER_IGNORED`, orange banner of the preview), exports included; any new compilation of the document goes through `build`.
+  An AI trial changing `annotations.typ` itself must compile as is (`check`). The presenter screen closes when leaving the presentation (`closeSlides`); wheel: preference `wheelPages`.
+  Presenter screen (swapped on 24 Dec 2026, requested by the user): it is displayed INSIDE Typhiv (`Presenter.tsx`, `usePresenter`), and the second window (`Audience.tsx`) only contains the slide, to drag onto the audience's screen; leaving closes it: the audience sees the wallpaper, never the code.
+  Closed by hand: banner and « La rouvrir (P) ». The audience's video has the sound, the presenter's is always muted (`PresenterVideo.tsx`, realigned by `adrift`);
+  volume, speed and progress (`PlayerOp`) act on the audience's. YouTube: second muted player, realigned to within 1.5 s. Never tried with two real screens.
+- Presentation, continued (22 Dec 2026, requested by the user): shapes (star, tick, cross, circle, heart) and arrow heads (`arrowGeom`, `starPoints`… in annotations.ts, same computations in calque.typ);
+  centred labels (measured width, `Label`); with the label / box tools: drag = move, double-click = rewrite (`HANDS`). Typst box: `taille` (14 pt by default, `STICKER_SIZE` / `TYPST_SIZE`) and width;
+  when enlarged, its text grows with it unless `fixe` (🔒). Presenter screen: position in plain words (`positionText`), resizable areas (`presenter-layout.ts`), planned duration (`timeState`),
+  note edited in place (`noteAt` given by `slides::note_place`, UTF-16 positions; the main window checks the passage then writes: `editNote`). Finger swipe: next / previous slide (`swipeDir`).
+  Export: `name.pdfpc` next to the PDF of a presentation (`pdfpc_json`, written from the documentation, never tried with the real pdfpc); handout (`export_handout`, last step of each slide, SVG images in memory).
+  Large buttons for fingers: `useTouch`. Typst box: the image has a margin (`sticker_pad`), otherwise `$x_2$` was cut.
+- Notes written from the presenter screen (23 Dec 2026, requested by the user): kept in memory (`src/actions/notes.ts`, `useNoteDrafts`), question when leaving the presentation together with the annotations (`askKeepAnnotations`).
+  New note: places offered by `note_spot.rs` (`note_spots`), each TRIED in memory (`note_fits`: right slide, no page changed, `drawn`) before writing. Text that does not compile ("50 $"): written as plain text (`plainNote`).
+- Several people in a project (24 Dec 2026, requested by the user): assigned reminder (`assignee`), requested review (`review`), project state (`status.rs`, `StatusChip.tsx`: ONE label per project, À écrire / Brouillon / À relire / Fini, which everybody can change; replaces the progress by chapter, 25 Dec 2026, at their request),
+  shared files (`commons.rs`); interface: `actions/team-work.ts`, `TeamWork.tsx`. Assigned reminder and shared files tried on the real GitHub on 24 Dec 2026 (administrator).
+  Two accounts of the user on the same computer, real GitHub, 24 Dec 2026 (personal project and team project): invitation, claims, crossed pushes, conflict, suggested correction, requested review, progress: everything works. Only trouble: download refused right after an invitation (`patient`, git.rs). Versions take the name set in the computer's Git, not that of the chosen account. A Typhiv older than 0.6.1 that changes a reminder erases `assignee` / `review` from ALL reminders.
+- Conversions (25 Dec 2026, requested by the user: "clean and easy to edit"): `crates/typhive-core/src/convert/`, `cmd_convert.rs`, `Convert.tsx`. Import of Word, PowerPoint, Excel, PDF, LaTeX (« comme l'original » or « propre »);
+  export to Word, PowerPoint, Excel (no LaTeX). Word and Excel start from Typst's HTML tree (`dom.rs`, one more compilation, with rules recording colour, size and side); PowerPoint starts from the pages (`pptx_out.rs`, shapes and tables: `pptx_draw.rs`), the rest goes into the background image.
+  After any change: `cargo run -p typhive-core --example allerretour -- <file> <folder> [propre]`: the second round must not change anything any more. In created styles, never name a variable like a math function (`accent`: vectors displayed "rgb(…)").
+  Tried with the real Office (Windows). Never tried: real PDF made by LaTeX, scanned PDF, LibreOffice, video played in PowerPoint.
+- Presentations (26 Dec 2026, requested by the user): no bar above the code (tried then removed the same day at their request: "it breaks everything"): everything is in the Format panel, « Présenter » included; included template `demo` (`templates/demo`, `en/demo`, `de/demo`, video and image in `demo-media`).
+  « Apparition pas à pas » button (26 Dec 2026, seen on the user's computer: the points went alone to another page): `stepsEdit` (`src/lib/steps.ts`) puts the WHOLE slide into `#pas-a-pas[…]` and adds the point after the others; settings or labels in the slide: old template and message.
+  `#pas-a-pas`: the current step is read from a style setting (`terms.separator`), not from a `state`: with a state, the document did not converge. The bullet of a hidden point is hidden; not if the bullet is set inside `#pas-a-pas`, nor in old projects (their `diapo.typ` is never overwritten).
+- Home page: dragged file = conversion, folder or `.typ` = opening (`dropFiles`, app.ts); within a project, nothing changes (`importDropped`).
+- Word export with the user's template (`docx_model.rs`, preference `wordModel`): styles found by their NAME (German or French Word), headers, logo and theme copied, text never taken, template never modified. Background colours kept (`dom.rs`: `div.box`, `span.back`).
+- Rendering of an AI suggestion on hover (25 Dec 2026, requested by the user): `proposal_view` (engine.rs, trial in memory), `ProposalPeek.tsx`.
+- « Bloc de texte » (26 Dec 2026, requested by the user): `TextBoxPicker.tsx`, `src/lib/text-box.ts` (code: one setting per line, commented in the interface language), preview = the real page through `proposal_view` (in memory), moved with the mouse; x / y start from the corner of the text (`place`), not from the edge of the sheet.
+- « Insérer » section of the Format panel (25 Dec 2026, requested by the user: the "/" menu could not be found): built from `SLASH_ITEMS` (`group`, `sample`, `hint`), never a second list; placed by `placeItem` (`actions/insert.ts`), selection never erased.
+  Grey reminder on empty lines: `slash-hint.ts`, preference `slashHint`. Compiled cases: `slash-menu.cases.json` (to be rewritten with `ECRIRE_CAS=1 npx vitest run src/lib/slash-insert`).
+- Spell checker (25 Dec 2026, seen on the user's computer): grammar remarks follow the text (`followFaults`), otherwise the correction replaced a piece of the word; repeated letter: `unrepeat` (speller.ts).
+- « Voir la définition ici » (Alt+F12, `src/lib/peek.ts`) and history of a file (`FileHistory.tsx`, `file-history.ts`: Git versions + backups, `backup::versions_of`), requested by the user on 23 Dec 2026.
+- SmartArt-style diagrams (22 Dec 2026, requested by the user, instead of the "ready-made slides" judged "useless"): "/" menu → `SchemaPicker.tsx`
+  (categories, thumbnails and preview compiled by `schema_preview`, nothing written), text → code through `src/lib/schemas.ts` (one line per item, indented lines = organisation chart),
+  `schema/` folder of the project (26 Dec 2026, requested by the user): one file per diagram used, colours at the top (`mes-couleurs`), plus `commun.typ`, taken from `schemas.typ` by `slides::schema_files`, never overwritten; an old edited `schemas.typ` is still used (`own_schemas`),
+  functions in `crates/typhive-core/src/schemas.typ` (the only code to maintain). Sizes in em (follow the text), diagram that is too large reduced (`_sch-ajuste`, 70 % of the height);
+  each case of `schemas.cases.json` is compiled, and must leave the margins blank at 24 pt (`tests/builders.rs`, checked on the image).
+- Videos (`#video("…")`, 23 Dec 2026, requested by the user): `video.typ` added to the project by the "/" menu (old projects included); `video.rs` checks the files (real MP4 / WebM, network refused, links followed,
+  consent per project kept in the settings' `videos.json`, never in the project); playback through the internal address `typhiv-video` (2 MB pieces, `cmd_video::serve`). Nothing starts on its own (`automatique: false`): K, M, click or
+  presenter screen (`src/lib/players.ts`, `EV.videoOp`). YouTube / Vimeo: consent per project (`typhiv-videos-sites`), site page loaded only when started, controlled by messages (`siteOrder`, `siteNews`).
+  Really tried on Windows: 90 MB, YouTube from the application. Never tried: Vimeo, Mac, Linux, OneDrive download, two real screens.
+  A direct https link to an .mp4 opens in the browser: do not widen the CSP without the user's agreement.
+- « Présentation web » export (`web_export.rs`, `web_export.html`): standalone folder, never written into an existing folder, without the notes; YouTube refuses a page opened by double-click: image and button.
+- Deleting a whole project (home page, « Supprimer le dossier… » / 🗑, requested by the user): folder name to copy out (`typed` of `askConfirm`), whole folder to the trash
+  (`recycle::delete_project`), never permanent erasure; refused for a disk, the home folder, Desktop, Documents… and a folder without a `.typ` (`project_folder`). Tried by the tests only, not with the real trash.
+- « Compilation… » only appears after 600 ms (`src/lib/calm-busy.ts`) and its place is fixed: before, it flickered at each keystroke and made « − 100 % + » move.
+- Complete guide (requested by the user, 23 Dec 2026): `docs/guide` (French, English, German, same chapters), PDFs included in the program (`cmd_app::guide_pdf`, `guide_save`, `GuideModal.tsx`), readable offline; compiled by `tests/guide.rs`.
+  A feature changes: correct all THREE languages and redo the three PDFs. On Linux, download only (the window does not display PDFs there). Video: GitHub link `VIDEO_URL` (`src/lib/guide.ts`), downloaded by the browser.
+- German spelling (`src/lib/german.ts`, 23 Dec 2026): nspell mixed the two entries of one word ("gehen" underlined) and ignores compound words; dictionary split in two before it, compounds checked according to the flags j / e / oz.
+  Strict rule on purpose: accepting any noun as a start let more mistakes through.
+- Trash: deleting a file sends it to the computer's trash (crate `trash`, in `recycle.rs`);
+  if it refuses, the interface asks before deleting permanently. Real macOS / Linux trash never tried by a test.
+- Files over 100 MB (`git_repair.rs`): left out of versions (`.git/info/exclude`), « Réparer l'envoi » only rewrites the versions
+  not sent yet and keeps the old history under `refs/typhive/avant-reparation`. Tested against a fake server, not the real GitHub.
+- Compilation speed: `world.rs` keeps between two compilations the unchanged files (size + date) and the already parsed text (`Source::replace`).
+  Measure before and after any change: `cargo run --release -p typhive-core --example vitesse -- <folder> <file> [main]`.
+- Invitations to a team (`github_org_invitations`): announced in the bell, accepted on GitHub's page; tested against a fake server only.
+- « Mes modèles » lists: read again by `src/lib/template-watch.ts`; any new command that changes these templates must be added to it.
+- Recent projects: the list belongs to the engine (`recent_list` removes deleted folders, `recent_change`); `save_settings` ignores `recent_projects`.
+- File modified outside Typhiv (seen on the user's computer, 23 Dec 2026: the tab kept the old text): `src/actions/disk.ts`. `Entry.modified` (date in ms) is compared at each reading of the list (3 s), then `followDisk` reads the tab again;
+  `saveFile` reads the file again before writing and never overwrites a version not read yet (`settleClash`: mine / both / the folder's). Always go through `fileQueue` to read then change a tab, and compare with `sameText` (Windows line endings).
+- Typing during a pull (24 Dec 2026, found while trying to break the application: 6 to 8 words lost each time): always go through `receive` (git.ts), never `api.gitPull` alone: download (`git_fetch`), then `whileHeld`
+  (files.ts: no saving while Git changes the files), then `merge3` (`src/lib/merge3.ts`) merges the typing and the text received; same passage changed on both sides: « Remettre ma frappe ». Ctrl+Z never removes the work received (`received`, bridge.ts).
+- Document eating up the memory (24 Dec 2026, requested by the user; 100 GB seen before): `guard.rs`. Beyond 30 % of the memory (2.5 to 8 GB), `typst_eval::STOP` stops Typst (our copy `vendor/typst-eval`, two additions, to redo when Typst changes: `TYPHIV.md`);
+  otherwise (70 %, or a single oversized request, `Careful`): `save-now`, restart, project reopened but not compiled again before a change (`asleep`). Every compilation goes through `compile_doc` (engine.rs). Really tried on Windows (stopped in 30 to 60 s); never on Mac nor Linux.
+  Test with a low threshold (`TYPHIVE_MEMOIRE_MO`).
+- Click in the preview (requested by the user, 23 Dec 2026): `click_back.rs` goes back from the function that draws to the written text (text or image name searched for in the `.typ` files read, otherwise the places where the `#let` is used; decided by the neighbours on the page).
+  Doubt: list (`PlacesModal`), never guessed; Alt + click = old behaviour. Errors do not go through it.
+- Colours of code without "#": `src/lib/typst-lang.ts` keeps a stack (`stack`) of the open braces, round and square brackets.
+- « Aller voir » in the window of Git changes: `DiffModal.tsx`, `src/lib/diff-view.ts` (line found again if the text was edited since).
+- « ✋ je travaille dessus » claims: Git branch `typhive-claims`, never tested against the real GitHub
+  (a branch protection could forbid creating it).
+- Data (26 Dec 2026, requested by the user, "easy to use"): charts from Excel / CSV (`data.rs`, `graphiques.typ`, `ChartPicker.tsx`, `charts.ts`; data in `donnees/`, never another drawing online), mail merge (`merge.rs`, `MergePanel.tsx` at the top of the Format panel, fields `«Colonne»`, table never copied into the project, new folder),
+  PDF/UA (`access.rs`, `AccessModal.tsx`: one sentence per image without a description; formulas described by their code, in the PDF only), reference map (`refmap.rs`, `RefMapModal.tsx`, Biblio panel). Commands: `cmd_data.rs`. No code taken from another editor.
+  Tried in a browser with the real engine; never in the installed application, nor with a real screen reader, nor with a PDF/UA checker (veraPDF, PAC). In German « Graphique » = "Datendiagramm", because "Diagramm" = diagram (schema).
+- Solidity (26 Dec 2026, requested by the user: "everything that exists must be rock solid"): `tests/convert_abime.rs` feeds damaged files to the conversions (`-- --ignored`: 3,000 files); XML nested beyond 150 levels refused (`office::parse`);
+  `guard::roomy_stacks` (first line of `run`): 16 MB of stack per thread, otherwise a very nested document closed the application. A stack overflow cannot be caught.
+  Before rewriting a file, never take an unreadable one for an empty one (`fsx::read_kept`, `append_bibtex`); settings and snippets have a spare copy (`….json.copie`, store.rs). File deleted by a colleague while one types in it: typing kept in "…-ma-version" (`reloadAll`).
 
-## Pas encore vérifié sur une vraie machine
-(Vérifié par l'utilisateur en décembre 2026 : la mise à jour automatique fonctionne et la connexion GitHub survit à une mise à jour.)
-Persistance de la connexion GitHub sur plusieurs semaines, Git embarqué (MinGit),
-zoom à deux doigts sur un vrai pavé tactile (testé seulement par calcul ; sous Windows il arrive comme Ctrl + molette),
-aperçus des modèles officiels (adresses `thumbnails/…-small.webp` vérifiées sur 3 modèles seulement),
-renommage qui ne change que la casse, vrai plein écran, rotation EXIF dans « Alléger les grosses images »,
-existence du dépôt `typhive-app/templates`, vitesse de démarrage réelle (WebView2),
-assistant IA contre les vrais services (Ollama, Groq, OpenRouter, Claude : testés seulement contre un faux serveur ; Gemini et NVIDIA essayés en vrai en décembre 2026, sans pièce jointe ;
-noms de modèles par défaut écrits de mémoire, à vérifier en cas d'erreur 404).
+## Not checked on a real machine yet
+(Checked by the user in December 2026: the automatic update works and the GitHub sign-in survives an update. Checked by users of the Typst forum in December 2026:
+the application opens on an Apple silicon Mac, and the full-screen presentation works on Ubuntu 25.10.)
+GitHub sign-in lasting several weeks, embedded Git (MinGit),
+two-finger zoom on a real touchpad (tested only by computation; on Windows it arrives as Ctrl + wheel),
+previews of the official templates (addresses `thumbnails/…-small.webp` checked on 3 templates only),
+renaming that only changes the case, real full screen, EXIF rotation in « Alléger les grosses images »,
+existence of the repository `typhive-app/templates`, real startup speed (WebView2),
+AI assistant against the real services (Ollama, Groq, OpenRouter, Claude: tested only against a fake server; Gemini and NVIDIA really tried in December 2026, without an attachment;
+default model names written from memory, to be checked in case of a 404 error).
 
-## Livraison
-Avant de dire « c'est fait » : typage + tests passent. Résume en quelques phrases ce qui change pour l'utilisateur,
-puis donne la commande exacte à lancer s'il y en a une.
-Un état du projet plus détaillé existe dans le Projet « TYPST_APP » (`claude/typhive-etat-du-projet.md`) et dans `DEVELOPPEMENT.md` (le `README.md` est la page de présentation pour les utilisateurs).
+## Delivery
+Before saying "it is done": type checking + tests pass. Sum up in a few sentences what changes for the user,
+then give the exact command to run if there is one.
+A more detailed state of the project exists in the "TYPST_APP" Project (`claude/typhive-etat-du-projet.md`) and in `DEVELOPPEMENT.md` (`README.md` is the presentation page for users).

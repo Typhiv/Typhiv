@@ -1,16 +1,16 @@
-//! Grande simulation du gestionnaire de fichiers : on crée, renomme, déplace, supprime des fichiers et des
-//! dossiers au hasard (graine fixe), comme le ferait quelqu'un pendant des semaines, avec des noms piégés
-//! (espaces, accents, emoji, casse). On passe par les mêmes fonctions que l'application.
+//! Large simulation of the file manager: files and folders are created, renamed, moved and deleted at
+//! random (fixed seed), as someone would do for weeks, with tricky names
+//! (spaces, accents, emoji, case). It goes through the same functions as the application.
 //!
-//! Ce qui doit toujours être vrai, après chaque geste :
-//! - le document compile, sans erreur, avec le bon fichier principal (même après avoir renommé `main.typ`) ;
-//! - aucune référence cassée (`#include`, `#image`, chemins relatifs ou depuis la racine « /… ») ;
-//! - rien n'est créé hors du projet.
+//! What must always hold, after each action:
+//! - the document compiles, without error, with the right main file (even after renaming `main.typ`);
+//! - no broken reference (`#include`, `#image`, paths relative or from the root "/…");
+//! - nothing is created outside the project.
 //!
-//! Et aussi : chaque sauvegarde automatique, restaurée plus tard, redonne **exactement** les fichiers de son
-//! moment ; un projet exporté en zip puis réimporté est identique et compile.
+//! And also: each automatic backup, restored later, gives back **exactly** the files of its
+//! moment; a project exported as a zip then imported again is identical and compiles.
 //!
-//! Version longue (à la main) : `cargo test -p typhive-core --test simulation_fichiers -- --ignored`.
+//! Long version (by hand): `cargo test -p typhive-core --test simulation_fichiers -- --ignored`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -36,7 +36,7 @@ impl Rng {
     }
 }
 
-/// Fichiers du projet tels qu'une sauvegarde doit les rendre (sans `.git`, `build`, `.typhive`…).
+/// Project files as a backup must return them (without `.git`, `build`, `.typhive`…).
 fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
     let skip = [".git", "build", ".typhive", "node_modules", "images-reduites"];
     let mut out = BTreeMap::new();
@@ -57,7 +57,7 @@ fn png(seed: u32) -> Vec<u8> {
     out.into_inner()
 }
 
-/// Chemin de `target` vu depuis le fichier `from` (tous deux relatifs à la racine).
+/// Path of `target` seen from the file `from` (both relative to the root).
 fn rel(from: &str, target: &str) -> String {
     let from_dir: Vec<&str> = from.split('/').collect();
     let from_dir = &from_dir[..from_dir.len() - 1];
@@ -75,7 +75,7 @@ struct Sim {
     rng: Rng,
     root: std::path::PathBuf,
     engine: Engine,
-    /// Fichier principal attendu (il doit suivre ses renommages)
+    /// Expected main file (it must follow its renamings)
     main: String,
     serial: usize,
     stats: BTreeMap<&'static str, usize>,
@@ -98,7 +98,7 @@ impl Sim {
         if dir.is_empty() { file } else { format!("{dir}/{file}") }
     }
 
-    /// Une référence vers `target` depuis le fichier `from`, sous une des formes qu'on écrit à la main.
+    /// A reference to `target` from the file `from`, in one of the forms written by hand.
     fn reference(&mut self, from: &str, target: &str) -> String {
         match self.rng.below(3) {
             0 => format!("/{target}"),
@@ -125,7 +125,7 @@ impl Sim {
         let typs = self.files(".typ");
         let imgs = self.files(".png");
         match self.rng.below(100) {
-            // Nouveau chapitre, inclus depuis un fichier existant, avec une image
+            // New chapter, included from an existing file, with an image
             0..=17 => {
                 let new = self.fresh_name(".typ");
                 let mut body = format!("== Partie {}\nTexte de la partie.\n", self.serial);
@@ -142,7 +142,7 @@ impl Sim {
                 self.append(&host, &format!("#include \"{r}\""));
                 self.count("chapitre créé");
             }
-            // Nouvelle image, utilisée dans un fichier existant
+            // New image, used in an existing file
             18..=32 => {
                 let new = self.fresh_name(".png");
                 let p = project::resolve(&self.root, &new).unwrap();
@@ -153,7 +153,7 @@ impl Sim {
                 self.append(&host, &format!("#image(\"{r}\", width: 1cm)"));
                 self.count("image ajoutée");
             }
-            // Renommer ou déplacer un fichier (y compris le fichier principal)
+            // Rename or move a file (including the main file)
             33..=62 => {
                 let all: Vec<String> = typs.iter().chain(imgs.iter()).cloned().collect();
                 let old = all[self.rng.below(all.len())].clone();
@@ -167,7 +167,7 @@ impl Sim {
                 }
                 self.count("fichier renommé");
             }
-            // Renommer ou déplacer un dossier
+            // Rename or move a folder
             63..=77 => {
                 let dirs = self.dirs();
                 if dirs.is_empty() {
@@ -187,13 +187,13 @@ impl Sim {
                         self.count("dossier renommé");
                     }
                     Err(e) => {
-                        // Seul refus attendu : déplacer un dossier dans lui-même
+                        // Only expected refusal: moving a folder into itself
                         assert!(new.starts_with(&format!("{old}/")), "{old} → {new} : {e}");
                         self.count("déplacement dans lui-même refusé");
                     }
                 }
             }
-            // Changer seulement la casse d'un nom de fichier
+            // Change only the case of a file name
             78..=85 => {
                 let all: Vec<String> = typs.iter().chain(imgs.iter()).cloned().collect();
                 let old = all[self.rng.below(all.len())].clone();
@@ -209,7 +209,7 @@ impl Sim {
                 }
                 self.count("casse changée");
             }
-            // Fichier brouillon créé puis supprimé, dossier vide créé puis supprimé
+            // Draft file created then deleted, empty folder created then deleted
             86..=92 => {
                 let tmp = self.fresh_name(".md");
                 project::create_file(&self.root, &tmp, "brouillon").unwrap();
@@ -221,7 +221,7 @@ impl Sim {
                 project::delete(&self.root, &d).unwrap();
                 self.count("brouillon supprimé");
             }
-            // Modification de texte
+            // Text change
             _ => {
                 let f = typs[self.rng.below(typs.len())].clone();
                 self.append(&f, &format!("Phrase ajoutée n° {}.", self.serial));
@@ -260,26 +260,26 @@ fn simulate(seed: u64, steps: usize) -> BTreeMap<&'static str, usize> {
             if let Some(b) = backup::create(&data, &root).unwrap() {
                 saved.push((b.id, snapshot(&root), sim.main.clone()));
             } else {
-                // « Rien n'a changé » ne doit être répondu que si rien n'a changé
+                // "Nothing has changed" must be answered only if nothing has changed
                 let last = saved.last().map(|s| &s.1);
                 assert_eq!(last, Some(&snapshot(&root)), "étape {i} : sauvegarde sautée alors que le projet a changé");
             }
         }
     }
-    // Les sauvegardes, restaurées dans le désordre, redonnent chacune exactement leur état
+    // The backups, restored out of order, each give back exactly their state
     for _ in 0..saved.len().min(6) {
         let k = sim.rng.below(saved.len());
         let (id, snap, main) = &saved[k];
-        // Liste relue à chaque fois : une restauration sauvegarde d'abord l'état actuel, ce qui peut retirer la plus ancienne.
+        // List read again each time: a restore first backs up the current state, which may remove the oldest one.
         if !backup::list(&data, &root).iter().any(|b| &b.id == id) {
-            continue; // supprimée par la limite du nombre de sauvegardes
+            continue; // removed by the limit on the number of backups
         }
         backup::restore(&data, &root, id).unwrap();
         assert!(snapshot(&root) == *snap, "la sauvegarde {id} ne redonne pas le même projet");
         sim.main = main.clone();
         sim.count("sauvegarde restaurée");
     }
-    // Export zip puis import : identique, et le document compile
+    // Zip export then import: identical, and the document compiles
     let zip = outside.path().join("export.zip");
     tools::zip_project(&root, &zip, false).unwrap();
     let copy = outside.path().join("copie importée");
@@ -287,7 +287,7 @@ fn simulate(seed: u64, steps: usize) -> BTreeMap<&'static str, usize> {
     let (a, b) = (snapshot(&root), snapshot(&copy));
     assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>());
     assert!(a == b);
-    // Rien n'a été écrit hors du projet (seulement nos dossiers de test)
+    // Nothing was written outside the project (only our test folders)
     let mut outside_entries: Vec<String> = std::fs::read_dir(outside.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     outside_entries.sort();
     assert_eq!(outside_entries, vec!["Mon mémoire", "copie importée", "donnees-typhive", "export.zip"]);
@@ -311,10 +311,10 @@ fn gestion_de_fichiers_longue() {
     }
 }
 
-// ───────────── cas précis ─────────────
+// ───────────── specific cases ─────────────
 
-/// Projet dont tout le contenu est dans un seul dossier : l'export puis l'import ne doivent pas « aplatir » ce dossier
-/// (l'import retire le dossier racine unique des zip téléchargés sur Internet).
+/// Project whose content is all in a single folder: export then import must not "flatten" that folder
+/// (the import removes the single root folder of zips downloaded from the internet).
 #[test]
 fn zip_d_un_projet_tout_entier_dans_un_dossier() {
     let d = tempfile::tempdir().unwrap();
@@ -329,7 +329,7 @@ fn zip_d_un_projet_tout_entier_dans_un_dossier() {
     tools::unzip_project(&zip, &copy).unwrap();
     assert!(copy.join("src/main.typ").is_file(), "le dossier src/ a disparu à l'import : {:?}", snapshot(&copy).keys().collect::<Vec<_>>());
     assert!(snapshot(&root) == snapshot(&copy));
-    // Une sauvegarde de ce projet se restaure aussi à l'identique
+    // A backup of this project is also restored identically
     let data = d.path().join("data");
     let b = backup::create(&data, &root).unwrap().unwrap();
     std::fs::write(root.join("src/main.typ"), "abîmé").unwrap();
@@ -337,8 +337,8 @@ fn zip_d_un_projet_tout_entier_dans_un_dossier() {
     assert_eq!(std::fs::read_to_string(root.join("src/main.typ")).unwrap(), "#include \"/src/chapitres/a.typ\"\n");
 }
 
-/// Une modification de même taille, faite dans la même seconde que la sauvegarde précédente, doit quand même être
-/// sauvegardée (l'empreinte ne doit pas reposer sur des secondes entières).
+/// A change of the same size, made in the same second as the previous backup, must still be
+/// backed up (the fingerprint must not rely on whole seconds).
 #[test]
 fn sauvegarde_d_une_modification_rapide_de_meme_taille() {
     let d = tempfile::tempdir().unwrap();
@@ -356,7 +356,7 @@ fn sauvegarde_d_une_modification_rapide_de_meme_taille() {
 }
 
 
-/// Renommer `main.typ` (jamais choisi explicitement comme fichier principal) : il reste le fichier principal.
+/// Renaming `main.typ` (never explicitly chosen as the main file): it remains the main file.
 #[test]
 fn renommer_main_typ_garde_le_fichier_principal() {
     let d = tempfile::tempdir().unwrap();

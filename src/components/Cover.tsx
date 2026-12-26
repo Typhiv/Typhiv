@@ -1,32 +1,31 @@
-// Couverture d'un projet : un livre de couleur, avec la vraie première page du document quand elle est connue.
+// Cover of a project: a coloured book, with the document's real first page when it is known.
 import { useEffect, useRef, useState } from "react";
 import { api, type ProjectCard } from "../api";
 import { COVER_COLORS, paint, PICKED, type CoverColor } from "../lib/covers";
 import { useStore } from "../store";
 import { cx } from "./ui";
 
-export function Cover({ color, name, image, className, progress }: { color: CoverColor; name: string; image?: string | null; className?: string; /** chapitres finis : petite barre en bas */ progress?: ProjectCard["progress"] }) {
+export function Cover({ color, name, image, className }: { color: CoverColor; name: string; image?: string | null; className?: string }) {
   const c = paint(color);
   return (
     <span className={cx("cover", className)} style={{ "--cover": c.bg, "--cover-fg": c.fg } as React.CSSProperties} data-cover={color}>
       {image
         ? <img src={image} alt="" draggable={false} loading="lazy" className="cover-page" />
         : <span className="cover-name" data-no-i18n>{name}</span>}
-      {progress && <span className="cover-progress" data-testid="cover-progress"><span style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%` }} /></span>}
     </span>
   );
 }
 
-/** Choix de la couleur, au clavier comme à la souris : une de celles proposées, ou n'importe laquelle (la palette du système). */
+/** Colour choice, with the keyboard as well as the mouse: one of those offered, or any other (the system palette). */
 export function ColorPicker({ value, onChange }: { value: CoverColor; onChange: (n: CoverColor) => void }) {
-  // En glissant dans la palette, la couleur change sans arrêt : on la montre aussitôt, on ne la garde qu'une fois posée.
+  // When dragging in the palette, the colour changes constantly: it is shown at once, but only kept once settled.
   const [draft, setDraft] = useState<string | null>(null);
   const wait = useRef<{ timer: ReturnType<typeof setTimeout>; color: string } | null>(null);
   const save = useRef(onChange);
   save.current = onChange;
   const drop = () => { if (wait.current) clearTimeout(wait.current.timer); wait.current = null; };
   const keep = () => { const w = wait.current; drop(); if (w) save.current(w.color); };
-  useEffect(() => keep, []); // menu fermé juste après le choix : il est gardé quand même
+  useEffect(() => keep, []); // menu closed right after the choice: it is kept anyway
   const slide = (color: string) => { drop(); setDraft(color); wait.current = { color, timer: setTimeout(() => { keep(); setDraft(null); }, 250) }; };
   const other = draft ? paint(draft) : typeof value === "string" || value >= PICKED ? paint(value) : null;
   return (
@@ -45,7 +44,7 @@ export function ColorPicker({ value, onChange }: { value: CoverColor; onChange: 
   );
 }
 
-/** Couvertures (première page gardée) et dates de ces projets, relues au retour dans Typhiv. */
+/** Covers (kept first page) and dates of these projects, read again when returning to Typhiv. */
 export function useCards(roots: string[]): Record<string, ProjectCard> {
   const rev = useStore((s) => s.coversRev);
   const [cards, setCards] = useState<Record<string, ProjectCard>>({});

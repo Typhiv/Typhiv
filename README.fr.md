@@ -14,8 +14,8 @@ Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'hi
 
 📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (8 min, 150 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.1/typhiv-demo-8min.mp4)
 
-> **Version d'essai (bêta).** Typhiv est utilisé au quotidien sous Windows, mais il est encore jeune :
-> gardez une copie de vos documents importants et signalez ce qui ne va pas (voir plus bas).
+> **Typhiv n'est plus en bêta.** Il est utilisé au quotidien sous Windows et déjà bien testé : plus de 2 000 vérifications automatiques,
+> et de vrais essais dans l'application. Il a aussi été essayé sous Linux (Ubuntu) et sur Mac (puce Apple) par des utilisateurs du forum Typst (voir plus bas).
 
 ---
 
@@ -61,7 +61,7 @@ Typhiv est fait pour travailler **seul ou chacun sur sa partie**, sans dépendre
   Les étiquettes (« version rendue », « relu par le prof »…) sont partagées tout de suite.
 - **S'organiser en équipe** : la page « Équipes » montre les membres, les sous-équipes et leurs projets, avec des rappels,
   des discussions, des modèles et des fichiers communs (logo, bibliographie…). Un rappel ou une relecture se confie à
-  quelqu'un, et chaque chapitre a son état : la couverture montre où en est le projet. Les invitations reçues s'affichent dans les notifications 🔔.
+  quelqu'un, et chaque projet a son étiquette (à écrire, brouillon, à relire, fini), visible sur sa couverture. Les invitations reçues s'affichent dans les notifications 🔔.
 - **Pas de mauvaise surprise** : Typhiv demande confirmation avant d'enregistrer ou d'envoyer une version
   dont le document ne compile pas.
 
@@ -149,8 +149,10 @@ Le détail : [page Confidentialité](docs/confidentialite.md) ([English](docs/co
 ## Systèmes
 
 - **Windows 10 et 11** : utilisé au quotidien.
-- **macOS et Linux** : les installateurs sont construits automatiquement, mais **pas encore essayés**.
-  Vos retours sont les bienvenus.
+- **Linux** : essayé par un utilisateur sous Ubuntu 25.10 (AppImage), présentation en plein écran comprise.
+- **macOS** : un utilisateur a confirmé que l'application s'ouvre sur un Mac récent (puce Apple). L'application n'est pas enregistrée chez Apple : macOS demande une confirmation la première fois.
+
+Linux et macOS comptent moins d'utilisateurs que Windows : si quelque chose cloche, dites-le-nous.
 
 Les mises à jour sont proposées dans l'application dès qu'une nouvelle version est publiée.
 

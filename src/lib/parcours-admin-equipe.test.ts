@@ -1,5 +1,5 @@
-// Parcours de l'administrateur d'une équipe, choix automatique du compte GitHub, carnet d'adresses, et place du bouton
-// « Équipes ». Faux moteur : src/lib/fake-api.ts ; les échanges avec GitHub sont testés dans crates/…/tests/org_admin.rs.
+// Path of a team administrator, automatic choice of the GitHub account, address book, and place of the
+// "Teams" button. Fake engine: src/lib/fake-api.ts; the exchanges with GitHub are tested in crates/…/tests/org_admin.rs.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,7 +31,7 @@ beforeEach(() => {
   const out = { teams: [team()], fetched_at: "2026-12-11T09:00:00Z", error: null };
   vi.mocked(api.teamList).mockResolvedValue(out as never);
   vi.mocked(api.teamPeople).mockResolvedValue(people);
-  const me = acc(`moi${n++}`); // un compte neuf à chaque essai : l'autorisation n'est vérifiée qu'une fois par compte
+  const me = acc(`moi${n++}`); // a new account for each trial: the permission is only checked once per account
   useStore.setState({ panes: [], focus: 0, projects: {}, modal: null, toasts: [], notices: [], online: true, user: me, accounts: [me], teams: out as never, teamPeople: { labo: people }, outbox: [], readOnly: {}, teamsPage: { open: true, org: "labo", sub: null }, settings: { ...initial, prefs: {} } });
 });
 afterEach(async () => { await sleep(20); vi.restoreAllMocks(); useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], user: null, accounts: [], teams: null, teamPeople: {}, teamsPage: { open: false, org: null, sub: null }, settings: initial }); });
@@ -66,7 +66,7 @@ describe("administrateur", () => {
     }
     expect(ops()).toEqual([]);
     const run = removeMember("labo", "a", "lea"); await answerModal(true); await run;
-    await setAdmin("labo", "lea", false); // redevenir simple membre : sans question
+    await setAdmin("labo", "lea", false); // becoming a plain member again: without a question
     expect(ops()).toEqual([{ kind: "remove_from_team", sub: "a", login: "lea" }, { kind: "set_member", who: "lea", admin: false }]);
   });
   it("supprimer une sous-équipe : la question nomme toutes celles qui partiraient avec elle", async () => {
@@ -86,11 +86,11 @@ describe("administrateur", () => {
     expect(ops()).toEqual([
       { kind: "create_team", name: "Neuve", description: "", parent: "a", secret: false },
       { kind: "edit_team", sub: "b", name: "Bis", description: "" },
-      { kind: "move_team", sub: "bis", parent: null }, // sous son nouvel identifiant
+      { kind: "move_team", sub: "bis", parent: null }, // under its new identifier
     ]);
     vi.mocked(api.teamAdmin).mockClear();
     await saveSubteam("labo", "b", { name: "B", description: "", parent: "a", secret: false });
-    expect(ops()).toEqual([]); // rien n'a changé : rien n'est envoyé
+    expect(ops()).toEqual([]); // nothing changed: nothing is sent
   });
   it("GitHub tarde à montrer la sous-équipe créée : on relit jusqu'à la voir, puis on s'arrête", async () => {
     vi.mocked(api.teamAdmin).mockResolvedValueOnce({ pending: false, sub: "neuve" });
@@ -117,7 +117,7 @@ describe("administrateur", () => {
 });
 
 describe("à l'écran", () => {
-  // Rendu « serveur » : React lit l'état de départ du store, on y met donc l'état du moment.
+  // "Server" rendering: React reads the store's initial state, so we put the current state there.
   const init = useStore.getInitialState() as unknown as Record<string, unknown>;
   const html = (c: () => unknown) => {
     const now = useStore.getState() as unknown as Record<string, unknown>;
@@ -135,7 +135,7 @@ describe("à l'écran", () => {
     expect(h.match(/confié à aucune sous-équipe/g)).toHaveLength(1);
     expect(h).toContain("👥 A");
     expect(h).toContain("ce ne sont pas des projets");
-    expect(h.match(/Confier à…/g)).toHaveLength(2); // « these » peut encore aller à B
+    expect(h.match(/Confier à…/g)).toHaveLength(2); // "these" can still go to B
   });
   it("les outils ne sont montrés qu'à l'administrateur", () => {
     expect(page()).toContain("Gérer les membres");
@@ -150,7 +150,7 @@ describe("à l'écran", () => {
     expect(bar()).toBe(true);
     useStore.setState({ panes: ["C:/p"] });
     expect(bar()).toBe(false);
-    useStore.setState({ teamsPage: { open: true, org: null, sub: null } }); // ouverte depuis la cloche : on peut la refermer
+    useStore.setState({ teamsPage: { open: true, org: null, sub: null } }); // opened from the bell: it can be closed again
     expect(bar()).toBe(true);
   });
   it("« Mes contacts » est un onglet de la barre de gauche, jamais ouvert en même temps que « Équipes »", () => {
@@ -165,7 +165,7 @@ describe("à l'écran", () => {
     openContacts(); closePages();
     expect(useStore.getState()).toMatchObject({ contactsOpen: false, teamsPage: { open: false } });
     useStore.setState({ panes: ["C:/p"] });
-    expect(bar()).toBe(false); // pendant qu'on écrit : seulement les outils du projet
+    expect(bar()).toBe(false); // while writing: only the project's tools
     expect(html(Welcome)).not.toContain('data-testid="contacts"');
   });
 });

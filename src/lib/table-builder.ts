@@ -1,8 +1,8 @@
-// Tableaux visuels : une grille à remplir (ou collée depuis Excel, LibreOffice, Google Sheets, Word) devient un tableau Typst.
-// Règles sans effet de bord, testées seules ; chaque tableau produit est compilé par un test.
+// Visual tables: a grid to fill in (or pasted from Excel, LibreOffice, Google Sheets, Word) becomes a Typst table.
+// Rules without side effects, tested alone; each table produced is compiled by a test.
 
-/** Cellules d'un texte copié depuis un tableur : colonnes séparées par des tabulations, cellules « entre guillemets »
- *  quand elles contiennent un retour à la ligne, une tabulation ou un guillemet (doublé). */
+/** Cells of a text copied from a spreadsheet: columns separated by tabs, cells "in quotes"
+ *  when they contain a line break, a tab or a quote (doubled). */
 export function parseTsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false;
@@ -19,13 +19,13 @@ export function parseTsv(text: string): string[][] {
     else cell += c;
   }
   if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  // Lignes vides en fin (le tableur en ajoute souvent une) : retirées ; lignes plus courtes : complétées.
+  // Empty lines at the end (the spreadsheet often adds one): removed; shorter lines: completed.
   while (rows.length && rows[rows.length - 1]!.every((x) => x.trim() === "")) rows.pop();
   const width = Math.max(0, ...rows.map((r) => r.length));
   return rows.map((r) => [...r, ...Array(width - r.length).fill("")]);
 }
 
-/** Le texte collé ressemble-t-il à un tableau (au moins 2 colonnes et 2 lignes, ou une ligne venue d'un tableau HTML) ? */
+/** Does the pasted text look like a table (at least 2 columns and 2 rows, or a row coming from an HTML table)? */
 export function looksLikeTable(text: string, html = ""): boolean {
   if (!text.includes("\t")) return false;
   const rows = parseTsv(text);
@@ -34,48 +34,48 @@ export function looksLikeTable(text: string, html = ""): boolean {
   return rows.length >= 2 || /<table[\s>]/i.test(html);
 }
 
-/** Texte d'une cellule rendu sûr pour Typst : les caractères spéciaux du texte sont protégés, les retours à la ligne gardés. */
+/** Text of a cell made safe for Typst: the special characters of the text are protected, line breaks kept. */
 export function cellText(s: string): string {
   return s.trim().replace(/[\\#*_$@<>[\]`~]/g, (c) => "\\" + c).replace(/^(=|-|\+|\/)/, "\\$1").replace(/\n/g, " \\\n");
 }
 
-/** Traits du tableau : quadrillage (celui de Typst), lignes horizontales, titre et bords (style des livres), contour seul, aucun. */
+/** Table lines: grid (Typst's), horizontal lines, header and edges (book style), outline only, none. */
 export type Borders = "all" | "rows" | "book" | "outer" | "none";
 export const BORDERS: [Borders, string][] = [["all", "Toutes les cases"], ["rows", "Lignes horizontales"], ["book", "Titre et bords"], ["outer", "Contour seulement"], ["none", "Aucune"]];
-/** Couleurs proposées pour le fond des cases : assez claires pour rester lisibles une fois imprimées. */
+/** Colours offered for the background of cells: light enough to stay readable once printed. */
 export const CELL_COLORS = ["#dbeafe", "#d1fae5", "#fef3c7", "#fee2e2", "#ede9fe", "#e5e7eb", "#1f5f8b"] as const;
 
 export interface TableOptions {
   header: boolean; caption?: string; label?: string; align?: "left" | "center";
   borders?: Borders;
-  /** Une ligne sur deux grisée. */
+  /** Every other row in grey. */
   zebra?: boolean;
-  /** Fond de chaque case (« #rrggbb »), même forme que les lignes ; vide : pas de couleur. */
+  /** Background of each cell ("#rrggbb"), same shape as the rows; empty: no colour. */
   fills?: (string | undefined)[][];
 }
 
 const isColor = (c: string | undefined): c is string => /^#[0-9a-f]{6}$/i.test(c ?? "");
-/** Sur ce fond, un texte blanc se lit-il mieux que le noir ? (contraste WCAG) */
+/** On this background, is white text easier to read than black? (WCAG contrast) */
 export function needsWhite(color: string): boolean {
   if (!isColor(color)) return false;
   const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(color.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.179;
 }
 
-/** Colorie une case, sa ligne ou sa colonne (`null` : enlève la couleur) ; la grille reçue n'est pas modifiée. */
+/** Colours a cell, its row or its column (`null`: removes the colour); the grid received is not modified. */
 export function paintCells(fills: (string | undefined)[][], size: { rows: number; cols: number }, at: { r: number; c: number }, what: "cell" | "row" | "col", color: string | null): (string | undefined)[][] {
   return Array.from({ length: size.rows }, (_, r) => Array.from({ length: size.cols }, (_, c) =>
     (what === "row" ? r === at.r : what === "col" ? c === at.c : r === at.r && c === at.c) ? color ?? undefined : fills[r]?.[c]));
 }
 
-/** Traits : ce qui va dans `stroke:` (rien pour le quadrillage habituel). */
+/** Lines: what goes into `stroke:` (nothing for the usual grid). */
 function strokeOf(b: Borders, rows: number, cols: number): string[] {
   if (b === "rows") return ["  stroke: (x: none, y: 0.5pt),"];
   if (b === "outer") return [`  stroke: (x, y) => (left: if x == 0 { 0.7pt }, right: if x == ${cols - 1} { 0.7pt }, top: if y == 0 { 0.7pt }, bottom: if y == ${rows - 1} { 0.7pt }),`];
   return b === "none" || b === "book" ? ["  stroke: none,"] : [];
 }
 
-/** Code Typst du tableau : dans une figure (légende et étiquette) si on en donne une, sinon le tableau seul. */
+/** Typst code of the table: in a figure (caption and label) if one is given, otherwise the table alone. */
 export function tableTypst(rows: string[][], o: TableOptions): string {
   const width = Math.max(1, ...rows.map((r) => r.length));
   const full = (rows.length ? rows : [[""]]).map((r) => [...r, ...Array(width - r.length).fill("")]);

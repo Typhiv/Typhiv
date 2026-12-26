@@ -1,4 +1,4 @@
-// Assistant épuré : état des services, cartes de démarrage, résumé des changements.
+// Simplified assistant: state of the services, starting cards, summary of changes.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: () => Pro
 import { ServiceList } from "../components/AiServices";
 import { DE as de } from "../i18n/de";
 import { EN as en } from "../i18n/en";
-import { AI_PRESETS, isQuickText, mentionedFiles, serviceState, starterQuestion } from "./ai";
+import { AI_PRESETS, isQuickText, mentionedFiles, serviceState, shortList, starterQuestion } from "./ai";
 import { editStat } from "./ai-edits";
 
 const by = (id: string) => AI_PRESETS.find((p) => p.id === id)!;
@@ -27,7 +27,25 @@ describe("état d'un service", () => {
     const html = renderToStaticMarkup(createElement(ServiceList, { value: "groq", onPick: () => {} }));
     expect(html.match(/data-service=/g)).toHaveLength(AI_PRESETS.length);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(html).not.toContain('data-state="ready"><'); // clés pas encore lues
+    expect(html).not.toContain('data-state="ready"><'); // keys not read yet
+    // The chosen service is at the top, never hidden in "Other services"; the closed part says it has not been tried.
+    expect(html.indexOf('data-service="groq"')).toBeLessThan(html.indexOf("data-others"));
+    expect(html).not.toContain("<details open");
+    expect(html.slice(html.indexOf("data-others"))).toContain("Pas encore essayés en vrai");
+  });
+  it("liste courte : les conseillés, le choisi, ceux qui ont une clé ; aucun service perdu ni en double", () => {
+    const ids = (l: { id: string }[]) => l.map((p) => p.id);
+    expect(ids(shortList("gemini", null).first)).toEqual(["gemini", "web", "nvidia"]);
+    expect(ids(shortList("ollama", null).first)).toEqual(["gemini", "web", "nvidia", "ollama"]);
+    expect(ids(shortList("gemini", { claude: true, groq: false }).first)).toEqual(["gemini", "web", "nvidia", "claude"]);
+    for (const p of AI_PRESETS) {
+      const { first, others } = shortList(p.id, { mistral: true });
+      expect(ids([...first, ...others]).sort()).toEqual(ids(AI_PRESETS).sort());
+      expect(ids(first)).toContain(p.id);
+    }
+  });
+  it("les nouvelles phrases sont traduites", () => {
+    for (const k of ["Autres services ({n})", "Pas encore essayés en vrai avec Typhiv : ils devraient marcher, mais ce n'est pas vérifié."]) for (const d of [en, de]) expect((d as Record<string, string>)[k], k).toBeTruthy();
   });
 });
 

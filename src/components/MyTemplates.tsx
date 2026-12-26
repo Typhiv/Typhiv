@@ -6,7 +6,7 @@ import { Armed, Btn, Field, cx } from "./ui";
 
 const close = () => useStore.setState({ modal: null });
 
-/** « Mes modèles » : aperçu, nom et description, duplication, suppression et modification du contenu des modèles personnels. */
+/** "My templates": preview, name and description, duplication, deletion and content editing of personal templates. */
 export function MyTemplates() {
   const [list, setList] = useState<TemplateInfo[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);

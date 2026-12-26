@@ -1,4 +1,4 @@
-// Tableaux visuels et collage depuis Excel ; formules visuelles. Le code produit est compilé par tests/builders.rs.
+// Visual tables and pasting from Excel; visual formulas. The code produced is compiled by tests/builders.rs.
 import { describe, expect, it } from "vitest";
 import cases from "./table-builder.cases.json";
 import { localPiece, matrixTypst, MATH_GROUPS, wrapMath } from "./math-builder";
@@ -18,7 +18,7 @@ describe("collage depuis un tableur", () => {
     expect(looksLikeTable("a\tb", "<table><tr><td>a</td><td>b</td></tr></table>")).toBe(true);
     expect(looksLikeTable("a\tb")).toBe(false);
     expect(looksLikeTable("Une phrase\nsans tabulation")).toBe(false);
-    expect(looksLikeTable("\tindenté\n\tcode")).toBe(true); // deux colonnes, la première vide : le tableur aussi
+    expect(looksLikeTable("\tindenté\n\tcode")).toBe(true); // two columns, the first empty: the spreadsheet too
   });
 });
 
@@ -49,7 +49,7 @@ describe("formules visuelles", () => {
   it("matrices de toutes tailles, entre parenthèses ou crochets", () => {
     expect(matrixTypst(2, 2)).toBe("mat(\n  a_(11), a_(12);\n  a_(21), a_(22);\n)");
     expect(matrixTypst(1, 3, "[")).toBe('mat(\n  delim: "[",\n  a_(11), a_(12), a_(13);\n)');
-    expect(matrixTypst(0, 99).split("\n")).toHaveLength(3); // bornée : 1 ligne, 10 colonnes au plus
+    expect(matrixTypst(0, 99).split("\n")).toHaveLength(3); // bounded: 1 row, 10 columns at most
   });
   it("dans le texte ou centrée", () => {
     expect(wrapMath(" frac(a, b) ", false)).toBe("$frac(a, b)$");

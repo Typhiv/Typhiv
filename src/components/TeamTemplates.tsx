@@ -1,5 +1,5 @@
-// Carte « Modèles » d'une équipe ou d'une sous-équipe : tous les membres les utilisent ; les administrateurs (et les
-// responsables d'une sous-équipe) en ajoutent, les changent et les suppriment.
+// "Templates" card of a team or sub-team: all the members use them; administrators (and the
+// maintainers of a sub-team) add, change and delete them.
 import { useEffect, useMemo, useState } from "react";
 import { copyTeamTemplate, editTeamTemplate, loadTeamTemplates, removeTeamTemplate, saveTeamTemplate, templatesKey } from "../actions";
 import { api, type TemplateInfo } from "../api";
@@ -10,14 +10,14 @@ import { useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
 import { Btn, Field } from "./ui";
 
-/** Gère-t-on ces modèles ? Le moteur le vérifie de nouveau à chaque changement (team_templates.rs::manages). */
+/** Do we manage these templates? The engine checks again at each change (team_templates.rs::manages). */
 export function useTemplateManager(org: string, sub: string | null, owner: boolean): boolean {
   const online = useStore((s) => s.online);
   const me = useStore((s) => s.user?.login);
   const [manager, setManager] = useState(false);
   useEffect(() => {
     setManager(false);
-    if (owner || !sub || !online || !me) return; // toute l'équipe : les administrateurs seulement
+    if (owner || !sub || !online || !me) return; // whole team: administrators only
     let alive = true;
     void api.teamTemplatesManager(org, sub).then((ok) => { if (alive) setManager(ok); }).catch(() => {});
     return () => { alive = false; };
@@ -81,7 +81,7 @@ export function TeamTemplates({ org, sub, owner }: { org: string; sub: string | 
   );
 }
 
-/** Fenêtre « Ajouter un modèle » / « Modifier le modèle » de l'équipe. */
+/** "Add a template" / "Edit the template" window of the team. */
 export function TeamTemplateModal({ org, sub, tpl }: { org: string; sub: string | null; tpl?: TemplateInfo }) {
   const recent = useStore((s) => s.settings.recent_projects);
   const [mine, setMine] = useState<TemplateInfo[]>([]);
@@ -92,13 +92,13 @@ export function TeamTemplateModal({ org, sub, tpl }: { org: string; sub: string 
   const projects = useMemo(() => recent.map((path) => ({ path, name: basename(path.replace(/\\/g, "/").replace(/\/+$/, "")) })), [recent]);
   const choose = (v: string) => {
     setSource(v);
-    if (tpl) return; // on garde le nom et la description du modèle de l'équipe
+    if (tpl) return; // the name and description of the team's template are kept
     const m = mine.find((x) => x.id === v);
     setName(m?.name ?? projects.find((p) => p.path === v)?.name ?? "");
     setDescription(m?.description ?? "");
   };
   const ready = !!name.trim() && (!!tpl || !!source);
-  // La fenêtre se ferme tout de suite : l'envoi se suit dans la carte « Modèles », et un message dit quand c'est fait.
+  // The window closes at once: the upload can be followed in the "Templates" card, and a message says when it is done.
   const save = () => { closeModal(); void saveTeamTemplate(org, sub, tpl?.id ?? null, { name, description, source: source || null }); };
   const from = (
     <Field label={tpl ? "Remplacer ses fichiers par ceux de… (facultatif)" : "À partir de"}>

@@ -1,234 +1,241 @@
-# Typhiv — notes de développement
+# Typhiv — development notes
 
-> Page pour qui compile ou modifie Typhiv. La présentation pour les utilisateurs est dans [README.md](README.md) (anglais), [README.fr.md](README.fr.md) et [README.de.md](README.de.md).
+> Page for those who compile or modify Typhiv. The presentation for users is in [README.md](README.md) (English), [README.fr.md](README.fr.md) and [README.de.md](README.de.md).
+> Names between « » are the French labels of the interface, as written in the code (their translations are in `src/i18n/`).
 
-Éditeur Typst **local** avec Git et GitHub intégrés (Tauri 2 + Rust + React/TypeScript/Tailwind).
-Typst 0.15 est embarqué dans l'application : rien d'autre à installer que Git.
+**Local** Typst editor with built-in Git and GitHub (Tauri 2 + Rust + React/TypeScript/Tailwind).
+Typst 0.15 is embedded in the application: nothing else to install except Git.
 
-## Prérequis
-- Rust (stable) : https://rustup.rs
-- Node 20+ (LTS) : https://nodejs.org
-- Windows : Build Tools C++ de Visual Studio ; Git **n'est pas nécessaire** pour l'utilisateur final (MinGit est embarqué)
-- Mac / Linux : Git installé sur le système
-- Linux : `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libssl-dev pkg-config build-essential`
-- macOS : Xcode Command Line Tools · Windows : WebView2 + Build Tools C++
+## Requirements
+- Rust (stable): https://rustup.rs
+- Node 20+ (LTS): https://nodejs.org
+- Windows: Visual Studio C++ Build Tools; Git is **not needed** by the end user (MinGit is embedded)
+- Mac / Linux: Git installed on the system
+- Linux: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libssl-dev pkg-config build-essential`
+- macOS: Xcode Command Line Tools · Windows: WebView2 + C++ Build Tools
 
-## Lancer
+## Running
 ```bash
 npm install
 cargo install tauri-cli --version "^2" --locked
-cargo tauri dev            # développement
-cargo tauri build          # installateur (.deb/.AppImage/.dmg/.msi/.exe)
+cargo tauri dev            # development
+cargo tauri build          # installer (.deb/.AppImage/.dmg/.msi/.exe)
 ```
-Sous PowerShell, si `npm` est bloqué : `npm.cmd install`.
+In PowerShell, if `npm` is blocked: `npm.cmd install`.
 
-### Git embarqué (Windows)
-`cargo tauri build` télécharge automatiquement MinGit (Git for Windows, GPL v2) dans `src-tauri/resources/mingit`
-et l'ajoute à l'installateur : l'utilisateur n'a rien d'autre à installer. Pour le préparer à la main : `npm run prepare:git`.
-Si le téléchargement échoue, le build continue et Typhiv utilisera le Git installé sur l'ordinateur.
+### Embedded Git (Windows)
+`cargo tauri build` automatically downloads MinGit (Git for Windows, GPL v2) into `src-tauri/resources/mingit`
+and adds it to the installer: the user has nothing else to install. To prepare it by hand: `npm run prepare:git`.
+If the download fails, the build goes on and Typhiv will use the Git installed on the computer.
 
-### Journal d'erreurs
-`Réglages → Afficher le journal d'erreurs` ouvre le fichier `typhive.log` (jetons et mots de passe masqués) à envoyer en cas de bug.
-Tests : `cargo test -p typhive-core` (moteur, Git avec vrais conflits, GitHub simulé) et `npx vitest run`.
-- **Parcours de l'interface** (`src/lib/parcours-*.test.ts`) : les actions sont rejouées comme par un utilisateur, derrière
-  un faux disque et un faux Git en mémoire (`src/lib/fake-api.ts`), avec les vrais délais d'enregistrement automatique.
-  Le faux disque peut refuser d'écrire (`disk.failWrite`) et le faux GitHub être injoignable (`git.online`, `git.pullError`).
-  Règle vérifiée partout : une action qui réécrit des fichiers sur le disque puis les relit (récupérer, renommer,
-  remplacer…) enregistre d'abord la frappe, et s'arrête si ce n'est pas possible.
-- **Simulations à graine** (moteur) : `tests/simulation_git.rs` (équipe de 2 à 5 personnes sur un vrai dépôt),
-  `tests/simulation_fichiers.rs` (opérations de fichiers au hasard), `tests/robustesse.rs` (modèles abîmés au hasard).
-  La version courte tourne à chaque fois ; la longue est marquée `#[ignore]` (une graine qui échoue se rejoue à l'identique) :
-  `cargo test -p typhive-core --test simulation_git -- --ignored` (environ 1 h), idem avec `simulation_fichiers` et `robustesse`.
-`./target/debug/typhive /chemin/projet` ouvre directement un dossier.
+### Error log
+« Réglages → Afficher le journal d'erreurs » opens the `typhive.log` file (tokens and passwords masked) to send in case of a bug.
+Tests: `cargo test -p typhive-core` (engine, Git with real conflicts, simulated GitHub) and `npx vitest run`.
+- **Paths through the interface** (`src/lib/parcours-*.test.ts`): the actions are replayed as by a user, in front of
+  an in-memory fake disk and fake Git (`src/lib/fake-api.ts`), with the real automatic save delays.
+  The fake disk can refuse to write (`disk.failWrite`) and the fake GitHub be unreachable (`git.online`, `git.pullError`).
+  Rule checked everywhere: an action that rewrites files on disk then reads them again (pull, rename,
+  replace…) first saves the typing, and stops if that is not possible.
+- **Seeded simulations** (engine): `tests/simulation_git.rs` (team of 2 to 5 people on a real repository),
+  `tests/simulation_fichiers.rs` (random file operations), `tests/robustesse.rs` (randomly damaged templates).
+  The short version runs every time; the long one is marked `#[ignore]` (a failing seed is replayed identically):
+  `cargo test -p typhive-core --test simulation_git -- --ignored` (about 1 h), same with `simulation_fichiers` and `robustesse`.
+`./target/debug/typhive /path/project` opens a folder directly.
 
-## Connexion GitHub
-1. github.com → Settings → Developer settings → **OAuth Apps → New**, cochez **Enable Device Flow** (URL de callback quelconque).
-2. Copiez le **Client ID** (aucun secret) dans Typhiv : Partage → Se connecter → « Par le navigateur ».
-3. Un code s'affiche, vous le validez sur github.com. Le jeton est stocké dans le trousseau du système (repli : fichier 0600).
+## GitHub sign-in
+1. github.com → Settings → Developer settings → **OAuth Apps → New**, tick **Enable Device Flow** (any callback URL).
+2. Copy the **Client ID** (no secret) into Typhiv: « Partage → Se connecter → Par le navigateur ».
+3. A code is displayed, you confirm it on github.com. The token is stored in the system keyring (fallback: 0600 file).
 
-**Session durable** : le jeton est lu localement au lancement (aucun appel réseau n'est nécessaire pour afficher « connecté »). Il n'est effacé que par « Déconnexion » ou si GitHub le révoque vraiment (réponse 401) ; une coupure réseau, un trousseau lent ou un GitHub en panne ne vous déconnectent jamais. La connexion et le changement de compte sont aussi disponibles sur la page d'accueil. Un jeton d'OAuth App n'expire pas ; il reste valable tant que vous ne le révoquez pas sur github.com.
+**Lasting session**: the token is read locally at launch (no network call is needed to display "signed in"). It is only erased by « Déconnexion » or if GitHub really revokes it (401 answer); a network cut, a slow keyring or a GitHub outage never sign you out. Signing in and changing account are also available on the home page. An OAuth App token does not expire; it stays valid as long as you do not revoke it on github.com.
 
-Alternative sans OAuth App : onglet « Jeton d'accès » avec un Personal Access Token (droit `repo`).
-Sans connexion, tout fonctionne en local ; Git seul suffit pour l'historique, les tags et les retours en arrière.
+Alternative without an OAuth App: « Jeton d'accès » tab with a Personal Access Token (`repo` scope).
+Without signing in, everything works locally; Git alone is enough for the history, tags and going back.
 
-## Client ID intégré (connexion en un clic)
-Créez une fois l'OAuth App (ci-dessus), puis mettez son Client ID **public** (`Ov23li…`) dans `src-tauri/github-client-id.txt`
-(ou variable `TYPHIVE_GITHUB_CLIENT_ID` à la compilation). Les utilisateurs n'ont alors plus rien à saisir.
+## Built-in Client ID (one-click sign-in)
+Create the OAuth App once (above), then put its **public** Client ID (`Ov23li…`) in `src-tauri/github-client-id.txt`
+(or the variable `TYPHIVE_GITHUB_CLIENT_ID` when compiling). Users then have nothing to enter.
 
-## Fonctions
-- **Éditeur** : aperçu en direct, erreurs traduites, orthographe fr/en/de (dictionnaire perso), recherche, plan, symboles, bibliographie (BibTeX/Hayagriva, DOI), commentaires `@nom`, collage d'images, compteur de mots/pages.
-- **Export** : PDF, PNG, SVG ; archive zip (avec ou sans Git) ; « Nettoyer avant publication » (retire les commentaires de relecture).
-- **Outils** (Outils du projet) : **vérifier les fichiers** (cassés, « probablement utilisés » parce que leur nom est cité dans une bibliothèque ou un fichier de données, jamais utilisés — avec aperçu, cases à cocher et suppression), réduire les images, polices du dossier `fonts/`, **paquets Typst téléchargés à l'avance**, **sauvegardes**, enregistrer comme **modèle**.
-- **Git** : état, versions, historique, **comparaison côte à côte de deux versions**, étiquettes, conflits guidés, synchronisation.
-- **Commentaires qui vous visent** (`// @momo : relis`, ou `@momo` au milieu d'un commentaire) : annoncés dans la cloche (`kind: "mention"`, « Voir » ouvre le fichier à la ligne) à l'ouverture d'un projet, après chaque relecture des fichiers (`reloadAll`, donc après une récupération) et à chaque vérification des notifications. Vos noms = identifiants GitHub des comptes connectés + réglage `mentionNames` (« Mes pseudos… » dans le panneau Commentaires, filtre « Pour moi »). Déjà annoncés : `localStorage` `typhive-seen-mentions` (projet + fichier + empreinte du texte). Rien n'est envoyé et on ne suit pas qui ouvre quel fichier. Code : `src/lib/mentions.ts`, `src/actions/mentions.ts`.
-  - Un `@nom` n'est une personne que s'il correspond au **répertoire** (`lib/directory.ts`) : contacts (identifiant ou surnom), mes comptes et pseudos, membres de mes équipes, auteurs Git du projet. `@preview/…` et les références Typst restent de simples mots ; les noms inconnus sont listés dans le panneau Commentaires avec un « + » pour en faire un contact.
-- **Carnet d'adresses** (`components/Contacts.tsx`) : le même éditeur sur la page « Mes contacts » (barre de gauche, `contactsOpen` ; cachée dès qu'un projet est ouvert) et dans le panneau Partage ; `addContact` / `renameContact` dans `lib/people.ts`.
-- **Renommer / déplacer un projet** (`actions/relocate.ts`, `lib/relocate.ts`, `project.rs::relocate`) : le projet ouvert est enregistré, fermé puis rouvert ; réglages, sessions, épinglés, sauvegardes suivent le dossier. « Renommer partout » change aussi le dépôt GitHub : si GitHub refuse, le dossier reprend son ancien nom. Renommer un projet relié à GitHub est réservé à son administrateur, même pour la seule copie locale (`github.rs::rename_account`, vérifié par le moteur) ; déplacer est permis à tous. Vers un autre disque : copie vérifiée, puis suppression de l'original. Chez les collègues, `github_repo_info` met l'adresse à jour toute seule (GitHub redirige l'ancienne).
-- **Plusieurs comptes GitHub** (`chooseAccount` dans `actions/github.ts`, `github.rs::best_account`) : à l'ouverture d'un projet, Typhiv passe sur le compte qui peut le modifier (ordre : compte déjà associé, propriétaire du dépôt, compte actif, les autres). GitHub en panne ou aucun compte valable : rien ne change.
-- **Dossiers et fichiers épinglés** : dossiers en tête des couvertures de l'accueil (menu du projet), fichiers dans la section « Fichiers épinglés » ; punaise sur chaque fichier de la liste des fichiers ; palette de commandes. Fichiers épinglés dans le réglage `pinnedFiles` (`{root, path}`, 50 au plus), mis à jour quand on renomme, déplace ou supprime dans Typhiv (`followPinnedRename`, `forgetPinnedEntry` appelés par `actions/files.ts`). Liste gardée dans le réglage `pinnedFolders` (30 au plus ; même dossier reconnu malgré « \ » ou « / », un « / » final ou casse sous Windows). Code : `src/lib/pinned.ts`, `src/actions/pinned.ts`, `src/components/PinnedMenu.tsx`.
-- **Connexion GitHub qui dure** : selon le réglage de l'application OAuth, GitHub donne un jeton de 8 heures avec une clé de renouvellement (6 mois sans utilisation). Toute action GitHub demande son jeton à `load_token` / `require_token` / `git_net` (`src-tauri/src/tokens.rs`), qui le renouvelle 5 minutes avant la fin via `crates/typhive-core/src/session.rs` (une clé ne sert qu'une fois : verrou dans le programme + `github-refresh.lock` entre plusieurs Typhiv). La clé est dans le trousseau (`github-renewal:<compte>`, repli `tokens/<compte>.renewal`). Panne ou hors ligne = rien n'est perdu ; seul un refus clair de GitHub mène à « reconnectez-vous ». Réglage « Rester connecté à GitHub » (`prefs.githubMaxDays`, en jours ; 0 = sans limite ; défaut 183 = 6 mois) : compté depuis la dernière connexion (`github-sign-ins.json`), appliqué par `Store::connection_over` ; la déconnexion n'a lieu que si GitHub répond, jamais hors ligne. Ne jamais lire le jeton directement avec `account_token` pour appeler GitHub. Tests : `tests/session.rs`, et `cargo test -p typhive --lib` pour le vrai trousseau.
-- **Équipes** (page d'accueil) : une équipe = une organisation GitHub (gratuite). Tous ses projets sont listés (« Télécharger » = copie en un clic dans DocumentsTyphive, « Ouvrir » si déjà présent), « Nouveau projet » et « Publier » peuvent créer le dépôt directement dans l'équipe, et des **rappels internes** (texte, échéance, projet) sont rangés dans `rappels.json` du dépôt privé `typhive-equipe` de l'équipe (créé au premier rappel ; écriture par l'API « contents » avec l'empreinte `sha`, nouvel essai si un collègue écrit en même temps). Copie locale `teams/<compte>.json` pour l'affichage hors ligne. Rappels en retard / du jour / du lendemain dans la cloche. Code : `crates/typhive-core/src/team.rs`, `src-tauri/src/cmd_team.rs`, `src/actions/team.ts`, `src/components/TeamSection.tsx`. La connexion GitHub demande en plus `read:org` (voir ses équipes).
-  - **Page « Équipes »** (`components/TeamsPage.tsx`, icône de la barre de gauche, cachée dès qu'un projet est ouvert (les annonces de la cloche y mènent toujours) ; l'accueil n'en montre qu'un résumé) : une carte par organisation en haut, organigramme à gauche (`lib/team-tree.ts`), contenu à droite. Toutes les teams visibles sont nommées (`GET /orgs/{org}/teams`) ; droits = `team.rs::Access` (`member`, `inherited` par une sous-équipe, `owner` administrateur, `none` cadenas). Le contenu d'une team fermée n'est jamais demandé ; celui d'une team dont on est seulement administrateur est lu à l'ouverture (`team_subteam`). Membres : `team_people`, lus seulement quand la page est ouverte, au plus toutes les 10 minutes.
-  - **Outils de l'administrateur** (`components/TeamAdmin.tsx`, `actions/team-admin.ts`, moteur `org_admin.rs`) : montrés si `team.owner`. Inviter (identifiant ou e-mail), rôle, retirer, annuler une invitation ; créer, renommer, déplacer, supprimer une sous-équipe ; y ajouter des membres, lui confier ou retirer un projet. Demande l'autorisation GitHub `admin:org`, une seule fois, au premier changement (`EXTRA_SCOPES` : les autorisations déjà données sont redemandées avec la nouvelle, sinon GitHub les retire). Renommer une sous-équipe renomme son dépôt `typhive-equipe-<identifiant>` (annulé si ce dépôt ne peut pas suivre) ; la supprimer le met de côté sous `typhive-equipe-ancien-<date>-<identifiant>` (archivé). GitHub supprime avec une sous-équipe toutes celles qu'elle contient : la question les nomme.
-  - **Modèles d'équipe** (`team_templates.rs`, `actions/team-templates.ts`, `components/TeamTemplates.tsx`) : carte « Modèles » de la page « Équipes », pour l'équipe et pour chaque sous-équipe. Rangés dans le dépôt privé de l'espace (`modeles/<dossier>/`, avec `template.json` : nom, description, auteur). Ajout et changement en une seule version par l'API « Git » de GitHub (`commit_files`, sans jamais écraser l'envoi d'un collègue). Ajouter, changer ou supprimer : les administrateurs de l'équipe et, pour une sous-équipe, ses responsables (rôle « maintainer » de GitHub) ; règle tenue par Typhiv, pas par GitHub. « Nouveau projet » dans une équipe propose d'abord ces modèles (`src/lib/team-templates.ts`). Copie locale dans `<données>/templates/teams/`, relue seulement si l'empreinte du dossier `modeles` a changé ; identifiant `team:<équipe>/<dépôt>:<dossier>`. Testé contre un faux GitHub seulement (`tests/team_templates.rs`).
-  - **À plusieurs dans un projet** (`actions/team-work.ts`, `components/TeamWork.tsx`) :
-    - *Rappel confié* : champs `assignee`, `file`, `review` de `rappels.json` (absents = comme avant). Règles d'annonce dans `lib/team.ts` (`dueReminders`, `givenToMe`, `doneForMe`), annonces dans `notifications.ts` (`tellTasks`), « déjà dit » gardé avec les mentions (`seenList`).
-    - *Avancement* (`progress.rs`) : `.typhive/avancement/`, un fichier par chapitre ET par personne, le choix le plus récent compte : jamais de conflit Git. Barre des couvertures : `Card.progress`.
-    - *Demander une relecture* : un rappel confié avec `review` ; écrit dans la sous-équipe commune du projet, sinon dans l'équipe (`spaceFor`).
-    - *Fichiers communs* (`commons.rs`) : originaux dans `communs/` du dépôt de l'espace (mêmes droits que les modèles), copie dans `communs/` du projet, provenance et empreinte dans `.typhive/communs/` (fins de ligne de Windows ignorées). Copie retouchée : gardée sous « … (ma version) » avant d'être remplacée.
-  - **Projets en lecture seule** (`lib/readonly.ts`, `actions/access.ts`) : verrouillé si GitHub refuse l'écriture et que le dépôt est privé ou d'une de mes équipes. La porte `c()` de `src/api.ts` refuse toute commande de `WRITE_COMMANDS` ; **toute nouvelle commande avec `rootPath` doit être rangée dans `WRITE_COMMANDS` ou `READ_COMMANDS`** (un test l'exige). État gardé dans `localStorage` `typhive-readonly` pour le hors-ligne ; une vérification ratée ne change rien. `copyToEdit` crée une copie sans Git.
-  - **Sous-équipes** = les « teams » GitHub de l'organisation dont on est membre (`/user/teams`). Chacune a son espace : dépôt privé `typhive-equipe-<identifiant>` (créé au premier rappel, modèle ou discussion, sans `team_id` — refusé par GitHub à un simple membre —, puis droit « push » donné à la sous-équipe), ses rappels et ses projets (ceux auxquels la sous-équipe a accès). Un projet créé « pour une sous-équipe » reçoit le même droit. Si la « Base permissions » de l'organisation n'est pas `none`, tous les membres voient tout : l'écran le signale (`everyone_sees_all`).
-  - **Discussions** = les « issues » du dépôt de l'espace (pull requests écartées) ; réponses = commentaires. Sujets lus avec la liste des équipes, réponses lues à l'ouverture d'une discussion et gardées dans `teams/<compte>.json` (200 sujets au plus) pour la lecture hors ligne. « Déjà lu » : `localStorage` `typhive-seen-topics:<compte>` ; au premier passage sur un espace, ses sujets existants comptent comme lus. Les nouveautés vont dans la cloche (`kind: "topic"`), effacées dès la lecture. Code en plus : `src/lib/discussions.ts`, `src/components/Discussion.tsx`.
-  - **Boîte d'envoi (hors ligne)** : rappels (ajout, coche, suppression), nouvelles discussions, réponses et clore / rouvrir écrits hors ligne — ou quand GitHub ne répond pas — sont gardés dans `localStorage` `typhive-team-outbox:<compte>`, affichés tout de suite (« ⏳ en attente d'envoi », « Annuler »), puis envoyés **dans l'ordre** au retour d'internet (évènement `online`, toutes les minutes, après chaque actualisation des équipes). Erreur passagère = on s'arrête et on réessaiera ; refus de GitHub = envoi marqué ⚠ (« Réessayer » / « Annuler »), sans bloquer les suivants. Cocher puis décocher hors ligne n'envoie rien. Logique pure : `src/lib/outbox.ts` ; envoi : `sendOutbox` dans `src/actions/team.ts`.
-- **GitHub** : publier, cloner (Fichiers → Cloner…, Ctrl+Maj+O), collaborateurs, **invitations reçues et nouvelles versions des collaborateurs dans la cloche** (vérifié toutes les 5 min).
-- **Mode local** (Réglages) : masque Git/Partage ; sauvegardes automatiques toutes les 10 min (20 dernières, restauration réversible).
-- **Modèles de projet** : 7 modèles inclus hors ligne (rapport, **travail de semestre, rapport de laboratoire, CV, compte rendu de réunion, présentation**, lettre — sans paquet, testés à la compilation) + dépôt GitHub de modèles (`typhive-app/templates` par défaut, modifiable dans Réglages, dépôts personnalisés possibles). Format d'un dépôt : un dossier par modèle contenant `template.json` (`{"name","description"}`), `preview.png` facultatif et les fichiers du projet ; `{{name}}` est remplacé par le nom du projet.
-- **Édition** : Ctrl+P ouverture rapide (fichiers, titres, étiquettes, snippets) · panneau **Mise en forme** pour débutants (gras, titres, listes, tableau, image…) · **aide au survol** des fonctions Typst et **Ctrl+clic = aller à la définition** · **mise en forme du code** (typstyle, Ctrl+Alt+L) · **mode présentation** plein écran (F5) · **renommer une étiquette** `<nom>` et tous ses `@nom` (panneau Bibliographie).
-- **Fichiers** : glisser-déposer pour déplacer (les `#include`, `#image`… suivent, bouton Annuler) · ✋ « je travaille sur ce fichier » (réservation partagée sur la branche technique `typhive-claims`, sans toucher au travail en cours ; avertissement à l'ouverture par un collègue).
-- **Dupliquer / modèles** : Dossier ▾ → « Dupliquer ce projet… » (avec ou sans historique) ; « Ce projet est un modèle… » marque le dossier (bandeau « Mettre à jour le modèle » / « Créer un projet à partir de celui-ci »).
-- **Versions automatiques** (Réglages) : « Version automatique » toutes les X minutes si le projet a changé ; regroupées dans l'historique, locales jusqu'à « Envoyer ».
-- **Zotero** : exporter la collection en *Better BibTeX* « Garder à jour » vers `refs.bib` ; Typhiv relit le fichier au retour dans la fenêtre (voir l'aide).
-- **Langues** : interface français / anglais / allemand. Aide « Comment ça marche » (F1) et visite guidée au premier lancement.
+## Features
+- **Editor**: live preview, translated errors, fr/en/de spelling (personal dictionary), search, outline, symbols, bibliography (BibTeX/Hayagriva, DOI), `@name` comments, pasting images, word/page counter.
+- **Export**: PDF, PNG, SVG; zip archive (with or without Git); « Nettoyer avant publication » (removes review comments).
+- **Tools** (project tools): **check the files** (broken, "probably used" because their name is mentioned in a library or data file, never used — with preview, checkboxes and deletion), reduce images, fonts of the `fonts/` folder, **Typst packages downloaded in advance**, **backups**, save as a **template**.
+- **Git**: status, versions, history, **side-by-side comparison of two versions**, tags, guided conflicts, synchronisation.
+- **Comments aimed at you** (`// @momo : relis`, or `@momo` in the middle of a comment): announced in the bell (`kind: "mention"`, « Voir » opens the file at the line) when a project opens, after each re-reading of the files (`reloadAll`, hence after a pull) and at each notification check. Your names = GitHub logins of the signed-in accounts + `mentionNames` setting (« Mes pseudos… » in the Comments panel, « Pour moi » filter). Already announced: `localStorage` `typhive-seen-mentions` (project + file + fingerprint of the text). Nothing is sent and nobody tracks who opens which file. Code: `src/lib/mentions.ts`, `src/actions/mentions.ts`.
+  - An `@name` is a person only if it matches the **directory** (`lib/directory.ts`): contacts (login or nickname), my accounts and other names, members of my teams, Git authors of the project. `@preview/…` and Typst references stay plain words; unknown names are listed in the Comments panel with a "+" to make them a contact.
+- **Address book** (`components/Contacts.tsx`): the same editor on the « Mes contacts » page (left bar, `contactsOpen`; hidden as soon as a project is open) and in the Sharing panel; `addContact` / `renameContact` in `lib/people.ts`.
+- **Renaming / moving a project** (`actions/relocate.ts`, `lib/relocate.ts`, `project.rs::relocate`): the open project is saved, closed then reopened; settings, sessions, pinned items and backups follow the folder. « Renommer partout » also changes the GitHub repository: if GitHub refuses, the folder takes its old name back. Renaming a project linked to GitHub is reserved for its administrator, even for the local copy alone (`github.rs::rename_account`, checked by the engine); moving is allowed to all. To another disk: checked copy, then deletion of the original. For colleagues, `github_repo_info` updates the address on its own (GitHub redirects the old one).
+- **Several GitHub accounts** (`chooseAccount` in `actions/github.ts`, `github.rs::best_account`): when a project opens, Typhiv switches to the account that can modify it (order: account already associated, owner of the repository, active account, the others). GitHub down or no suitable account: nothing changes.
+- **Pinned folders and files**: folders at the top of the home page covers (project menu), files in the « Fichiers épinglés » section; pin on each file of the file list; command palette. Pinned files in the `pinnedFiles` setting (`{root, path}`, 50 at most), updated when renaming, moving or deleting in Typhiv (`followPinnedRename`, `forgetPinnedEntry` called by `actions/files.ts`). List kept in the `pinnedFolders` setting (30 at most; same folder recognised despite "\" or "/", a final "/" or the case on Windows). Code: `src/lib/pinned.ts`, `src/actions/pinned.ts`, `src/components/PinnedMenu.tsx`.
+- **GitHub sign-in that lasts**: depending on the OAuth application's setting, GitHub gives an 8-hour token with a refresh token (6 months without use). Every GitHub action asks `load_token` / `require_token` / `git_net` (`src-tauri/src/tokens.rs`) for its token, which renews it 5 minutes before the end through `crates/typhive-core/src/session.rs` (a refresh token is used only once: lock within the program + `github-refresh.lock` between several Typhivs). The refresh token is in the keyring (`github-renewal:<account>`, fallback `tokens/<account>.renewal`). Outage or offline = nothing is lost; only a clear refusal by GitHub leads to "sign in again". « Rester connecté à GitHub » setting (`prefs.githubMaxDays`, in days; 0 = no limit; default 183 = 6 months): counted from the last sign-in (`github-sign-ins.json`), applied by `Store::connection_over`; signing out only happens if GitHub answers, never offline. Never read the token directly with `account_token` to call GitHub. Tests: `tests/session.rs`, and `cargo test -p typhive --lib` for the real keyring.
+- **Teams** (home page): a team = a (free) GitHub organisation. All its projects are listed (« Télécharger » = one-click copy into DocumentsTyphive, « Ouvrir » if already there), « Nouveau projet » and « Publier » can create the repository directly in the team, and **internal reminders** (text, due date, project) are stored in `rappels.json` of the team's private repository `typhive-equipe` (created with the first reminder; written through the "contents" API with the `sha` fingerprint, new attempt if a colleague writes at the same time). Local copy `teams/<account>.json` for offline display. Reminders that are late / for today / for tomorrow in the bell. Code: `crates/typhive-core/src/team.rs`, `src-tauri/src/cmd_team.rs`, `src/actions/team.ts`, `src/components/TeamSection.tsx`. Signing in to GitHub also requests `read:org` (to see one's teams).
+  - **« Équipes » page** (`components/TeamsPage.tsx`, icon in the left bar, hidden as soon as a project is open (the bell's announcements still lead to it); the home page only shows a summary): one card per organisation at the top, organisation chart on the left (`lib/team-tree.ts`), content on the right. All visible teams are named (`GET /orgs/{org}/teams`); rights = `team.rs::Access` (`member`, `inherited` through a sub-team, `owner` administrator, `none` padlock). The content of a closed team is never requested; that of a team one only administers is read when opened (`team_subteam`). Members: `team_people`, read only when the page is open, at most every 10 minutes.
+  - **Administrator's tools** (`components/TeamAdmin.tsx`, `actions/team-admin.ts`, engine `org_admin.rs`): shown if `team.owner`. Invite (login or e-mail), role, remove, cancel an invitation; create, rename, move, delete a sub-team; add members to it, give it a project or take it back. Requests the GitHub permission `admin:org`, only once, at the first change (`EXTRA_SCOPES`: permissions already given are requested again with the new one, otherwise GitHub removes them). Renaming a sub-team renames its repository `typhive-equipe-<identifier>` (cancelled if that repository cannot follow); deleting it sets it aside as `typhive-equipe-ancien-<date>-<identifier>` (archived). GitHub deletes with a sub-team all those it contains: the question names them.
+  - **Team templates** (`team_templates.rs`, `actions/team-templates.ts`, `components/TeamTemplates.tsx`): « Modèles » card of the « Équipes » page, for the team and for each sub-team. Stored in the space's private repository (`modeles/<folder>/`, with `template.json`: name, description, author). Adding and changing in a single version through GitHub's "Git" API (`commit_files`, never overwriting a colleague's push). Adding, changing or deleting: the team's administrators and, for a sub-team, its maintainers (GitHub's "maintainer" role); a rule kept by Typhiv, not by GitHub. « Nouveau projet » in a team offers these templates first (`src/lib/team-templates.ts`). Local copy in `<data>/templates/teams/`, read again only if the fingerprint of the `modeles` folder changed; identifier `team:<team>/<repository>:<folder>`. Tested against a fake GitHub only (`tests/team_templates.rs`).
+  - **Several people in a project** (`actions/team-work.ts`, `components/TeamWork.tsx`):
+    - *Assigned reminder*: fields `assignee`, `file`, `review` of `rappels.json` (absent = as before). Announcement rules in `lib/team.ts` (`dueReminders`, `givenToMe`, `doneForMe`), announcements in `notifications.ts` (`tellTasks`), "already said" kept with the mentions (`seenList`).
+    - *Project state* (`status.rs`, `lib/status.ts`, `StatusChip.tsx`): one label per project (to write, draft, to review, finished), in `.typhive/etat/`; one file per person, the most recent choice counts: never a Git conflict.
+  - **Conversions** (`crates/typhive-core/src/convert/`, `cmd_convert.rs`, `Convert.tsx`): import of Word, PowerPoint, Excel, PDF, LaTeX; export to Word and Excel (Typst's HTML tree, `dom.rs`), PowerPoint (pages, `pptx_out.rs` and `pptx_draw.rs`); look of a chosen Word template (`docx_model.rs`). Check with the `allerretour` example: the second round must not change anything any more.
+  - **Several people, continued**:
+    - *Requesting a review*: an assigned reminder with `review`; written in the project's common sub-team, otherwise in the team (`spaceFor`).
+    - *Shared files* (`commons.rs`): originals in `communs/` of the space's repository (same rights as templates), copy in the project's `communs/`, origin and fingerprint in `.typhive/communs/` (Windows line endings ignored). Edited copy: kept as "… (ma version)" before being replaced.
+  - **Read-only projects** (`lib/readonly.ts`, `actions/access.ts`): locked if GitHub refuses writing and the repository is private or belongs to one of my teams. The gateway `c()` of `src/api.ts` refuses every command of `WRITE_COMMANDS`; **any new command with `rootPath` must be put in `WRITE_COMMANDS` or `READ_COMMANDS`** (a test requires it). State kept in `localStorage` `typhive-readonly` for offline use; a failed check changes nothing. `copyToEdit` creates a copy without Git.
+  - **Sub-teams** = the organisation's GitHub "teams" one is a member of (`/user/teams`). Each has its space: private repository `typhive-equipe-<identifier>` (created with the first reminder, template or discussion, without `team_id` — refused by GitHub to a plain member —, then "push" right given to the sub-team), its reminders and its projects (those the sub-team has access to). A project created "for a sub-team" receives the same right. If the organisation's "Base permissions" is not `none`, all members see everything: the screen reports it (`everyone_sees_all`).
+  - **Discussions** = the "issues" of the space's repository (pull requests left out); replies = comments. Topics read with the list of teams, replies read when a discussion is opened and kept in `teams/<account>.json` (200 topics at most) for offline reading. "Already read": `localStorage` `typhive-seen-topics:<account>`; on the first visit to a space, its existing topics count as read. News goes into the bell (`kind: "topic"`), cleared once read. More code: `src/lib/discussions.ts`, `src/components/Discussion.tsx`.
+  - **Outbox (offline)**: reminders (addition, tick, deletion), new discussions, replies and close / reopen written offline — or when GitHub does not answer — are kept in `localStorage` `typhive-team-outbox:<account>`, displayed at once (« ⏳ en attente d'envoi », « Annuler »), then sent **in order** when the internet is back (`online` event, every minute, after each refresh of the teams). Temporary error = we stop and will retry; refusal by GitHub = item marked ⚠ (« Réessayer » / « Annuler »), without blocking the following ones. Ticking then unticking offline sends nothing. Pure logic: `src/lib/outbox.ts`; sending: `sendOutbox` in `src/actions/team.ts`.
+- **GitHub**: publish, clone (« Fichiers → Cloner… », Ctrl+Shift+O), collaborators, **invitations received and collaborators' new versions in the bell** (checked every 5 min).
+- **Local mode** (Settings): hides Git/Sharing; automatic backups every 10 min (last 20, reversible restoration).
+- **Project templates**: 7 templates included offline (report, **semester project, lab report, CV, meeting minutes, presentation**, letter — without packages, tested by compiling) + GitHub template repository (`typhive-app/templates` by default, can be changed in the Settings, custom repositories possible). Format of a repository: one folder per template containing `template.json` (`{"name","description"}`), an optional `preview.png` and the project's files; `{{name}}` is replaced with the project's name.
+- **Editing**: Ctrl+P quick open (files, headings, labels, snippets) · **Formatting** panel for beginners (bold, headings, lists, table, image…) · **hover help** for Typst functions and **Ctrl+click = go to the definition** · **code formatting** (typstyle, Ctrl+Alt+L) · full-screen **presentation mode** (F5) · **rename a label** `<name>` and all its `@name` (Bibliography panel).
+- **Files**: drag and drop to move (the `#include`, `#image`… follow, Undo button) · ✋ "I am working on this file" (claim shared on the technical branch `typhive-claims`, without touching the work in progress; warning when a colleague opens it).
+- **Duplicate / templates**: « Dossier ▾ → Dupliquer ce projet… » (with or without history); « Ce projet est un modèle… » marks the folder (banner « Mettre à jour le modèle » / « Créer un projet à partir de celui-ci »).
+- **Automatic versions** (Settings): "Automatic version" every X minutes if the project changed; grouped in the history, local until « Envoyer ».
+- **Zotero**: export the collection as *Better BibTeX* "Keep updated" to `refs.bib`; Typhiv reads the file again when coming back to the window (see the help).
+- **Languages**: French / English / German interface. « Comment ça marche » help (F1) and guided tour at first launch.
 
-## Publier des versions et mises à jour automatiques
-`.github/workflows/release.yml` construit les installateurs Windows, macOS (Intel et Apple Silicon) et Linux quand vous poussez une étiquette :
-`git tag v0.1.0 && git push origin v0.1.0` (une version brouillon est créée sur GitHub).
-Pour activer la **mise à jour automatique** : `npx tauri signer generate -w typhive.key` (la clé privée `*.key` est ignorée par Git : elle ne part jamais sur GitHub ; gardez-en une copie hors du dossier), puis dans le dépôt GitHub : secret `TAURI_SIGNING_PRIVATE_KEY` (contenu de `typhive.key`, + `…_PASSWORD` si besoin) et variable `TYPHIVE_UPDATER_PUBKEY` (contenu de `typhive.key.pub`).
-Sans cette clé, l'application se compile normalement, sans mise à jour automatique.
+## Publishing versions and automatic updates
+`.github/workflows/release.yml` builds the Windows, macOS (Intel and Apple silicon) and Linux installers when you push a tag:
+`git tag v0.1.0 && git push origin v0.1.0` (a draft release is created on GitHub).
+To enable the **automatic update**: `npx tauri signer generate -w typhive.key` (the private key `*.key` is ignored by Git: it never goes to GitHub; keep a copy outside the folder), then in the GitHub repository: secret `TAURI_SIGNING_PRIVATE_KEY` (content of `typhive.key`, + `…_PASSWORD` if needed) and variable `TYPHIVE_UPDATER_PUBKEY` (content of `typhive.key.pub`).
+Without this key, the application compiles normally, without automatic updates.
 
-## Mises à jour de Typst et de Git : automatiques
-`.github/workflows/watch-upstream.yml` regarde chaque lundi si Typst (crates.io) ou Git for Windows ont une nouvelle version.
-Typst : mise à jour de `Cargo.toml`, tests, puis **pull request** (ou une *issue* si le code doit être adapté). Git : pull request pour republier (MinGit est téléchargé à chaque build).
-Vous fusionnez la PR, poussez une étiquette `vX.Y.Z`, et le .exe est reconstruit ; les utilisateurs reçoivent la mise à jour dans Typhiv.
-Vérification manuelle : `node scripts/check-upstream.mjs`.
+## Typst and Git updates: automatic
+`.github/workflows/watch-upstream.yml` checks every Monday whether Typst (crates.io) or Git for Windows have a new version.
+Typst: update of `Cargo.toml`, tests, then a **pull request** (or an *issue* if the code must be adapted). Git: pull request to publish again (MinGit is downloaded at each build).
+You merge the PR, push a tag `vX.Y.Z`, and the .exe is rebuilt; users receive the update in Typhiv.
+Manual check: `node scripts/check-upstream.mjs`.
 
-## Correction de grammaire (facultative, en ligne)
-Réglages → « Vérifier aussi la grammaire » : le texte (sans le code) est envoyé à LanguageTool (service public ou serveur personnel). Désactivé par défaut.
+## Grammar checking (optional, online)
+« Réglages → Vérifier aussi la grammaire »: the text (without the code) is sent to LanguageTool (public service or personal server). Off by default.
 
-## Assistant IA (facultatif, désactivé par défaut)
-Réglages → Assistant IA → « Activer l'assistant IA » : un panneau apparaît à gauche, avec plusieurs discussions par projet
-(rangées sur l'ordinateur). L'IA lit seulement les fichiers texte du projet ouvert (tout le projet, le fichier ouvert, ou rien),
-jamais `.git` ni les images. Elle propose des modifications (blocs `<<<<<<< fichier / ======= / >>>>>>>`) que l'utilisateur
-accepte ou refuse une par une, ou toutes d'un coup. Elles s'affichent dans le code même (ancien texte barré en rouge,
-nouveau en vert dessous, « ✓ Accepter / ✗ Refuser » sur place : `src/lib/cm-ai-review.ts`, `src/lib/ai-review.ts`) et passent
-par l'éditeur (Ctrl+Z les annule). L'IA reçoit aussi les erreurs de compilation actuelles. Les discussions se renomment (✎).
-L'IA reçoit la version de Typst, le fichier principal, les paquets utilisés, la partie où se trouve le curseur, et les consignes
-écrites dans `consignes-ia.md` (racine du projet, partagé par Git).
-Services : Google Gemini (gratuit avec limite, par défaut), copier-coller avec une IA web (sans clé), Ollama et LM Studio
-(sur l'ordinateur, 100 % gratuits, hors ligne), Groq, OpenRouter `:free`, Mistral, Cerebras (gratuits avec limite),
-Claude (repli automatique sur un autre modèle en cas de refus), OpenAI, DeepSeek, Grok, et tout service compatible OpenAI.
-Chaque projet peut choisir son service. « Modèles disponibles » demande au service la liste de ses modèles.
-Les clés vont dans le trousseau du système (sinon un fichier privé), jamais dans le projet.
-Par défaut, l'IA travaille par étapes (lire, chercher, documentation, proposer, regarder la page) : `src/lib/ai-agent.ts` (boucle),
-`src/lib/ai-tools.ts` (outils), `crates/typhive-core/src/ai_agent.rs` (formats des services), `typst_docs.rs` (documentation hors ligne),
-`typst_guide.rs` (guide « comment coder en Typst », exemples compilés par un test).
-Une demande courte sur un texte (corriger, reformuler, traduire) part en un seul appel (`isQuickText`, `chat_quick`).
-« Corrige ce bug » : d'abord `localRepair` (`src/actions/fixes.ts`, sans IA ni internet), puis en mode 🐞 une seule réponse de l'IA, et les étapes en dernier.
-Toute proposition est compilée avant d'être montrée (`src/lib/ai-check.ts`) : sinon l'IA la refait (1 ou 3 fois), puis elle est écartée avec son erreur.
+## AI assistant (optional, off by default)
+« Réglages → Assistant IA → Activer l'assistant IA »: a panel appears on the left, with several discussions per project
+(stored on the computer). The AI only reads the text files of the open project (the whole project, the open file, or nothing),
+never `.git` nor the images. It suggests changes (blocks `<<<<<<< file / ======= / >>>>>>>`) that the user
+accepts or rejects one by one, or all at once. They are displayed in the code itself (old text struck through in red,
+new one in green below, « ✓ Accepter / ✗ Refuser » in place: `src/lib/cm-ai-review.ts`, `src/lib/ai-review.ts`) and go
+through the editor (Ctrl+Z undoes them). The AI also receives the current compilation errors. Discussions can be renamed (✎).
+The AI receives the Typst version, the main file, the packages used, the part where the cursor is, and the instructions
+written in `consignes-ia.md` (project root, shared through Git).
+Services: Google Gemini (free with a limit, by default), copy-paste with a web AI (without a key), Ollama and LM Studio
+(on the computer, 100 % free, offline), Groq, OpenRouter `:free`, Mistral, Cerebras (free with a limit),
+Claude (automatic fallback to another model in case of refusal), OpenAI, DeepSeek, Grok, and any OpenAI-compatible service.
+Each project can choose its service. « Modèles disponibles » asks the service for the list of its models.
+Keys go into the system keyring (otherwise a private file), never into the project.
+By default, the AI works step by step (read, search, documentation, suggest, look at the page): `src/lib/ai-agent.ts` (loop),
+`src/lib/ai-tools.ts` (tools), `crates/typhive-core/src/ai_agent.rs` (service formats), `typst_docs.rs` (offline documentation),
+`typst_guide.rs` ("how to write Typst" guide, examples compiled by a test).
+A short request about a text (correct, rephrase, translate) leaves in a single call (`isQuickText`, `chat_quick`).
+"Fix this bug": first `localRepair` (`src/actions/fixes.ts`, without AI or internet), then in 🐞 mode a single answer from the AI, and the steps last.
+Every suggestion is compiled before being shown (`src/lib/ai-check.ts`): otherwise the AI redoes it (once or 3 times), then it is discarded with its error.
 
-Code : `crates/typhive-core/src/ai.rs`, `src/lib/ai.ts`, `src/lib/ai-edits.ts`, `src/panels/AiPanel.tsx`, `src/components/AiSettings.tsx`.
-Pas de GitHub Copilot : il n'a pas d'accès simple pour une autre application (voir l'historique du projet).
-L'IA reçoit aussi un aide-mémoire Typst, la liste des fonctions `#let nom(…)` du projet (aussi montrées au survol dans le code)
-et, pour un document en plusieurs langues (branches fr / en / de), la consigne de modifier toutes les versions.
-Réponses imparfaites rattrapées : chemin de fichier mal deviné (fichier du même nom), bloc inversé (nouveau texte en haut,
-bas vide : proposé comme ajout en vert à la fin du fichier) ; « Copier » et « Insérer au curseur » donnent toujours le texte utile.
+Code: `crates/typhive-core/src/ai.rs`, `src/lib/ai.ts`, `src/lib/ai-edits.ts`, `src/panels/AiPanel.tsx`, `src/components/AiSettings.tsx`.
+No GitHub Copilot: it has no simple access for another application (see the project's history).
+The AI also receives a Typst cheat sheet, the list of the project's `#let name(…)` functions (also shown on hover in the code)
+and, for a document in several languages (fr / en / de branches), the instruction to modify all the versions.
+Imperfect answers recovered: file path badly guessed (file of the same name), backwards block (new text at the top,
+empty bottom: offered as an addition in green at the end of the file); « Copier » and « Insérer au curseur » always give the useful text.
 
-## Prêt à rendre ?
-Bouton « ✓ Prêt ? » (ou Ctrl+K) : erreurs de compilation, références introuvables, `#todo` et `// TODO`, `#stabilo` /
-`#highlight`, figures sans légende, version d'une langue laissée vide. Un clic ouvre l'endroit. Code : `src/lib/ready.ts`.
+## Ready to hand in?
+« ✓ Prêt ? » button (or Ctrl+K): compilation errors, references not found, `#todo` and `// TODO`, `#stabilo` /
+`#highlight`, figures without a caption, a language version left empty. A click opens the place. Code: `src/lib/ready.ts`.
 
-## Compiler vite
-- **Gardez le dossier `src-tauri/target`** d'une version à l'autre (ne le supprimez pas, ne lancez pas `cargo clean`) : seul ce qui a changé est recompilé. Le plus simple est d'extraire la nouvelle archive **par-dessus** l'ancien dossier `typhive` en remplaçant les fichiers.
-- `npm.cmd install` n'est utile que si `package.json` a changé.
-- `npm.cmd run build:fast` ne fabrique que l'installateur `-setup.exe` (au lieu de tous les formats) : le plus rapide.
-- Le profil `release` est réglé pour compiler vite (pas de LTO, 16 unités). Les versions publiées par GitHub Actions repassent en optimisation maximale.
+## Compiling fast
+- **Keep the `target` folder** from one version to the next (do not delete it, do not run `cargo clean`): only what changed is compiled again. The simplest is to extract the new archive **over** the old folder, replacing the files.
+- `npm.cmd install` is only useful if `package.json` changed.
+- `npm.cmd run build:fast` only makes the `-setup.exe` installer (instead of all formats): the fastest.
+- The `release` profile is set to compile fast (no LTO, 16 units). The versions published by GitHub Actions go back to maximum optimisation.
 
-## Raccourcis
-Ctrl+K palette · Ctrl+P ouverture rapide · F5 présentation · Ctrl+Alt+L formater · Ctrl+S enregistrer+compiler · Ctrl+Shift+F recherche · Ctrl+J curseur → aperçu · Ctrl+B panneau latéral · clic dans l'aperçu → code · deux doigts (ou Ctrl + molette) : zoom de l'aperçu ou du code, Ctrl+0 taille normale du code · « ⇣ Suivre » : l'aperçu suit le curseur.
-Snippets : raccourci libre (panneau Snippets) ou `préfixe` + Tab.
+## Shortcuts
+Ctrl+K palette · Ctrl+P quick open · F5 presentation · Ctrl+Alt+L format · Ctrl+S save+compile · Ctrl+Shift+F search · Ctrl+J cursor → preview · Ctrl+B side panel · click in the preview → code · two fingers (or Ctrl + wheel): zoom of the preview or the code, Ctrl+0 normal code size · « ⇣ Suivre »: the preview follows the cursor.
+Snippets: free shortcut (Snippets panel) or `prefix` + Tab.
 
-## Limites connues
-GitHub uniquement (pas GitLab) · pas de séparateur redimensionnable ·  **non testé sous Windows/macOS** (Git embarqué MinGit, installateurs et mise à jour automatique à vérifier lors du premier build) · le dépôt de modèles par défaut `typhive-app/templates` est à créer (ou changer dans Réglages).
+## Known limits
+GitHub only (not GitLab) · the default template repository `typhive-app/templates` is to be created (or changed in the Settings) · what has not been tried on a real machine yet is listed in [CLAUDE.md](CLAUDE.md).
 
-## Partage, contacts et catalogue de snippets
+## Sharing, contacts and snippet catalogue
 
-- **Contacts** (panneau Partage) : enregistrez un surnom + identifiant GitHub une fois ; le surnom s'affiche dans la liste des collaborateurs et l'historique, et on invite en choisissant dans la liste. Un bouton copie un message d'invitation pour quelqu'un qui n'a pas encore de compte.
-- **Catalogue de snippets** (panneau Snippets) : dépôt GitHub contenant `snippets.json` (liste de `{ name, category, prefix, body, description }`), copie gardée hors ligne ; dépôts supplémentaires configurables.
+- **Contacts** (Sharing panel): save a nickname + GitHub login once; the nickname is displayed in the list of collaborators and the history, and one invites by choosing from the list. A button copies an invitation message for someone who does not have an account yet.
+- **Snippet catalogue** (Snippets panel): GitHub repository containing `snippets.json` (list of `{ name, category, prefix, body, description }`), copy kept offline; additional repositories can be configured.
 
-## Affichage de l'éditeur (important)
+## Editor display (important)
 
-- La fenêtre ne défile jamais ; seuls l'éditeur, l'aperçu et les panneaux ont leur défilement (un filet de sécurité remet à zéro tout défilement parasite).
-- Les couleurs de la syntaxe et la mise en page de base de CodeMirror sont écrites en **CSS statique** (`src/index.css`, classes `tok-*`) : elles ne dépendent d'aucun style injecté à l'exécution. En plus, `tauri.conf.json` contient `dangerousDisableAssetCspModification: ["style-src"]` : sans cela, Tauri ajoute un « nonce » à la politique de sécurité et le moteur web ignore `'unsafe-inline'`, ce qui bloque les styles dynamiques de CodeMirror (éditeur décalé, sans couleurs, qui ne défile pas).
-- Séparateur code / aperçu : glisser la barre entre les deux (double-clic : rétablir) ; la largeur est mémorisée.
-- Les messages temporaires disparaissent après 5 s (le survol les garde affichés).
-- Écran de lancement : « Bonjour / Hello / Hallo » selon la langue.
-- Page d'accueil (`components/Home.tsx`, `lib/covers.ts`) : projets en couvertures (`Cover.tsx`), épinglés d'abord, puis récents ; 12 montrés, puis « Tout afficher ». Réglages `homeView` (`list`) et `coverColors` ({dossier: n° de couleur}, suit un renommage par `relocate.ts`). Image et date : commande `project_cards`, relue quand `coversRev` change (fermeture d'un projet) et au retour dans Typhiv. Aucun dossier n'est supprimé d'ici.
-- Aperçu gardé (`preview_cache.rs`, dossier de données `apercus/`) : 6 premières pages et la couverture de chaque projet (80 projets, 200 Mo au plus), écrites 4 s après une compilation réussie et à la fermeture ; montrées à l'ouverture en attendant la vraie compilation.
-- Ouverture par double-clic : association `.typ` (`tauri.conf.json`, `AppxManifest.xml`), une seule fenêtre (`tauri-plugin-single-instance`), évènement `open-path` → `openRequested`. Fichier posé seul sur le Bureau ou dans Téléchargements : Typhiv propose d'en faire un projet.
+- The window never scrolls; only the editor, the preview and the panels have their own scrolling (a safety net resets any stray scrolling).
+- The syntax colours and CodeMirror's base layout are written in **static CSS** (`src/index.css`, `tok-*` classes): they do not depend on any style injected at run time. In addition, `tauri.conf.json` contains `dangerousDisableAssetCspModification: ["style-src"]`: without it, Tauri adds a "nonce" to the security policy and the web engine ignores `'unsafe-inline'`, which blocks CodeMirror's dynamic styles (editor shifted, without colours, not scrolling).
+- Code / preview separator: drag the bar between the two (double-click: reset); the width is remembered.
+- Temporary messages disappear after 5 s (hovering keeps them displayed).
+- Launch screen: "Bonjour / Hello / Hallo" depending on the language.
+- Home page (`components/Home.tsx`, `lib/covers.ts`): projects as covers (`Cover.tsx`), pinned first, then recent; 12 shown, then « Tout afficher ». Settings `homeView` (`list`) and `coverColors` ({folder: colour no.}, follows a renaming through `relocate.ts`). Image and date: command `project_cards`, read again when `coversRev` changes (a project closing) and when coming back to Typhiv. No folder is deleted from here.
+- Kept preview (`preview_cache.rs`, data folder `apercus/`): first 6 pages and cover of each project (80 projects, 200 MB at most), written 4 s after a successful compilation and on closing; shown on opening while waiting for the real compilation.
+- Opening by double-click: `.typ` association (`tauri.conf.json`, `AppxManifest.xml`), a single window (`tauri-plugin-single-instance`), event `open-path` → `openRequested`. File lying alone on the Desktop or in Downloads: Typhiv offers to make a project of it.
 
-## Gérer Git et GitHub sans quitter l'application
+## Managing Git and GitHub without leaving the application
 
-Fenêtre **« Git travaille… »** (en bas au centre, non bloquante) : toute opération Git longue (cloner, récupérer, envoyer, publier,
-étiquette, réservation, version, retour en arrière, rangement) s'y affiche si elle dure plus de 0,8 s, avec le temps écoulé.
-Même fenêtre, intitulée « Typhiv travaille… », pour l'export, les modèles, les archives zip, l'allègement des images et la restauration.
-Listes des commandes suivies : `GIT_LABELS` et `WORK_LABELS` dans `src/lib/git-activity.ts` (branché dans `c()` de `src/api.ts`).
+**« Git travaille… »** window (bottom centre, non-blocking): any long Git operation (clone, pull, push, publish,
+tag, claim, version, going back, cleaning) is displayed there if it lasts more than 0.8 s, with the time elapsed.
+Same window, titled « Typhiv travaille… », for the export, templates, zip archives, image reduction and restoration.
+Lists of tracked commands: `GIT_LABELS` and `WORK_LABELS` in `src/lib/git-activity.ts` (connected in `c()` of `src/api.ts`).
 
-**Corbeille** : supprimer un fichier ou un dossier l'envoie à la corbeille de l'ordinateur (`delete_entry` avec `permanent: false`) ;
-si la corbeille refuse (disque réseau, clé USB…), une question propose la suppression définitive (une seule question pour une sélection).
-Dans un projet ouvert, le bouton « Corbeille » n'apparaît que si quelque chose de CE projet s'y trouve (`countTrash`, `trashCount`).
+**Trash**: deleting a file or folder sends it to the computer's trash (`delete_entry` with `permanent: false`);
+if the trash refuses (network drive, USB stick…), a question offers permanent deletion (a single question for a selection).
+In an open project, the « Corbeille » button only appears if something of THAT project is in it (`countTrash`, `trashCount`).
 
-**Quoi de neuf** : `src/lib/whats-new.ts` (liste `NEWS`, à compléter à chaque publication) ; montré une fois par version au démarrage
-(`showNewsIfUpdated`, préférence `newsSeen`), jamais à la toute première installation ; aussi dans la palette de commandes.
+**What's new**: `src/lib/whats-new.ts` (`NEWS` list, to complete at each release); shown once per version at startup
+(`showNewsIfUpdated`, preference `newsSeen`), never at the very first installation; also in the command palette.
 
-Bouton **Gérer Git et GitHub…** sur la page d'accueil (aussi dans le menu « Dossier » et la palette de commandes) :
-- *Sur cet ordinateur* : taille du dépôt, **nettoyer l'historique** (gc), lister puis supprimer les **fichiers non suivis**, **débrancher GitHub**, **supprimer l'historique Git** (les fichiers du projet sont toujours conservés), retirer de la liste des récents. Les actions destructrices demandent un second clic.
-- *Mes dépôts GitHub* : cloner, **supprimer un dépôt** (confirmation en tapant son nom ; GitHub exige un droit supplémentaire, bouton « Autoriser la suppression »).
+**« Gérer Git et GitHub… »** button on the home page (also in the « Dossier » menu and the command palette):
+- *On this computer*: size of the repository, **clean the history** (gc), list then delete **untracked files**, **disconnect GitHub**, **delete the Git history** (the project's files are always kept), remove from the recent list. Destructive actions ask for a second click.
+- *My GitHub repositories*: clone, **delete a repository** (confirmation by typing its name; GitHub requires an additional permission, « Autoriser la suppression » button).
 
-## Guide de l'utilisateur (docs/guide)
-Guide complet en Typst, en trois langues : `guide.typ` + `chapitres/` (français), `guide-en.typ` + `chapters/` (anglais), `guide-de.typ` + `kapitel/` (allemand). Mise en page commune : `gabarit.typ` et `outils.typ` ;
-`schemas.typ` = copie de `crates/typhive-core/src/schemas.typ`. Captures dans `images/`, `images-en/` et `images-de/`, prises avec une copie de démonstration sur un projet d'essai, déjà recadrées :
-ni nom d'utilisateur Windows, ni adresse mail, ni compte GitHub. Un nom à cacher s'efface dans l'image elle-même (un cadre posé par Typst laisserait l'original dans le PDF).
-PDF : `guide-typhiv.pdf`, `typhiv-guide-en.pdf` et `typhiv-handbuch-de.pdf`, inclus dans le programme (`cmd_app::guide_bytes`). Quand l'application change : corriger les trois langues, puis refaire les trois PDF :
-`cargo run --release -p typhive-core --example guide_pdf`. `tests/guide.rs` vérifie que les trois compilent. Les pages Équipes et IA sont montrées en français dans les guides anglais et allemand.
+## User guide (docs/guide)
+Complete guide in Typst, in three languages: `guide.typ` + `chapitres/` (French), `guide-en.typ` + `chapters/` (English), `guide-de.typ` + `kapitel/` (German). Common layout: `gabarit.typ` and `outils.typ`;
+`schemas.typ` = copy of `crates/typhive-core/src/schemas.typ`. Screenshots in `images/`, `images-en/` and `images-de/`, taken with a demonstration copy on a test project, already cropped:
+no Windows user name, e-mail address or GitHub account. A name to hide is erased in the image itself (a frame placed by Typst would leave the original in the PDF).
+PDFs: `guide-typhiv.pdf`, `typhiv-guide-en.pdf` and `typhiv-handbuch-de.pdf`, included in the program (`cmd_app::guide_bytes`). When the application changes: correct all three languages, then redo the three PDFs:
+`cargo run --release -p typhive-core --example guide_pdf`. `tests/guide.rs` checks that all three compile. The Teams and AI pages are shown in French in the English and German guides.
 
-## Organisation du code
+## Charts, mail merge, accessible PDF, reference map
+Engine: `data.rs` (reads Excel, CSV and pasted tables), `graphiques.typ` (drawing, added to the project), `merge.rs` (fills `«Colonne»` in memory, one PDF per row), `access.rs` (what is missing for PDF/UA and where to write it), `refmap.rs`.
+Commands: `cmd_data.rs`. Interface: `actions/data.ts`, `lib/charts.ts`, `merge-fields.ts`, `ref-map.ts`, windows `ChartPicker`, `MergePanel`, `AccessModal`, `RefMapModal`.
+The code produced by the « Graphique » window is compiled by `tests/graphiques.rs` from `src/lib/charts.cases.json` (to be rewritten with `WRITE_CASES=1 npx vitest run src/lib/charts`).
 
-- **Interface** (`src/`) : les composants restent fins ; toute la logique est dans `src/actions/`, rangée par thème
+## Code organisation
+
+- **Interface** (`src/`): components stay thin; all the logic is in `src/actions/`, sorted by theme
   (`base`, `app`, `projects`, `files`, `compile`, `git`, `auto`, `github`, `claims`, `snippets`, `editing`).
-  `src/actions.ts` n'est plus que le sommaire (`export *`) : les composants importent toujours depuis `../actions`.
-  `src/actions/modules.test.ts` vérifie que chaque fichier se charge quel que soit l'ordre et qu'aucun nom n'est exporté deux fois.
-- **Coque Tauri** (`src-tauri/src/`) : `lib.rs` garde l'état partagé, le démarrage et la liste `generate_handler!` ;
-  les commandes sont rangées par thème dans `cmd_app.rs`, `cmd_projects.rs`, `cmd_document.rs`, `cmd_git.rs`,
-  `cmd_github.rs`, `cmd_ai.rs`, et le jeton GitHub dans `tokens.rs`. Une commande doit être `pub` et enregistrée avec
-  son fichier devant son nom (`cmd_git::git_status`).
-- **Test de contrat** (`src/lib/tauri-contract.test.ts`) : relit `src/api.ts` et toute la coque Tauri, et vérifie noms de
-  commandes, arguments (camelCase ⇄ snake_case), enregistrement, fichier de chaque commande et champs des structures échangées.
-- **Cœur** (`crates/typhive-core`) : toute la logique testable (Git, GitHub, compilation, IA…). Les lectures des sorties
-  de Git sont des fonctions pures testées à part (`tests/git_parsers.rs`).
+  `src/actions.ts` is now only the table of contents (`export *`): components always import from `../actions`.
+  `src/actions/modules.test.ts` checks that each file loads whatever the order and that no name is exported twice.
+- **Tauri shell** (`src-tauri/src/`): `lib.rs` keeps the shared state, the startup and the `generate_handler!` list;
+  the commands are sorted by theme in `cmd_app.rs`, `cmd_projects.rs`, `cmd_document.rs`, `cmd_git.rs`,
+  `cmd_github.rs`, `cmd_ai.rs`, and the GitHub token in `tokens.rs`. A command must be `pub` and registered with
+  its file in front of its name (`cmd_git::git_status`).
+- **Contract test** (`src/lib/tauri-contract.test.ts`): reads `src/api.ts` and the whole Tauri shell again, and checks the names of
+  commands, arguments (camelCase ⇄ snake_case), registration, the file of each command and the fields of the structures exchanged.
+- **Core** (`crates/typhive-core`): all the testable logic (Git, GitHub, compilation, AI…). Reading Git's output
+  is done by pure functions tested separately (`tests/git_parsers.rs`).
 
-## Corrections récentes
-- Visite guidée : le cadre et la bulle restent toujours entièrement visibles (cibles au bord de la fenêtre comprises).
-- Mode présentation : page A4 entière visible, zoom (Ctrl+molette / pincement, +/−, glisser, double-clic).
-- Plan du document : le bouton indique l'action possible (« Voir ce fichier seulement » / « Voir le document entier »).
-- Paquets hors ligne : seulement « Paquets utilisés par ce projet » ; message « déjà téléchargés » si tout est en cache.
-- Erreur React #185 (boucle de rendu) à l'ouverture du panneau Snippets : un sélecteur du store fabriquait un tableau neuf à chaque appel. Un test (`selectors.test.ts`) interdit désormais ce motif.
-- L'éditeur permet de dérouler d'environ 15 lignes après la fin du texte, pas plus.
-- Revue complète (`rapport-revue-typhive.md`) : écritures atomiques de tous les fichiers (réglages, comptes, fichiers du projet, CRLF conservé), restauration de sauvegarde sans risque (extraction d'abord, projet intact si l'archive est illisible), plafond de taille des sauvegardes, import zip sécurisé (config Git nettoyée, dossiers `__MACOSX` ignorés), renommage du fichier principal suivi dans la config, renommage ne changeant que la casse, suppression protégée (`.git`, racine), recherche/remplacement insensibles à la casse pour tous les alphabets, noms de projet à caractères spéciaux, pagination GitHub (plus de 100 dépôts), suppression de dépôt refusée si le propriétaire est un autre compte, connexion GitHub tolérante aux coupures réseau, Git durci (hooks/fsmonitor désactivés, version minimale), analyse BibTeX sans plantage, orthographe en temps linéaire.
-- Démarrage : le mot d'accueil est dans le HTML (affiché avant le chargement du code), l'interface n'attend plus ni le réseau ni Git, l'éditeur (CodeMirror) est chargé à la demande, Git est vérifié en arrière-plan.
-- Aperçu : plus de boucle de recompilation sur un document d'une ou deux pages (la barre de défilement ne change plus la largeur disponible).
-- Grammaire : tout le document est vérifié (jusqu'à 180 000 caractères), pas seulement le début.
-- Page de démarrage : trois sections dépliables (Récents, Modèles officiels, Mes modèles). Le bouton « Accueil » (haut de la barre d'icônes) **ferme le projet** et y revient : tout est enregistré, puis Typhiv propose d'enregistrer une version et de l'envoyer sur GitHub s'il reste du travail non envoyé (« Rester » annule).
-- **Mode simple de Git** (en haut du panneau Git, « Simple / Avancé ») : Typhiv enregistre une version et l'envoie sur GitHub toutes les N minutes (5 à 60), récupère le travail des autres, et le bouton « Synchroniser maintenant » fait la même chose tout de suite. Hors ligne, les versions restent sur l'ordinateur et partent au retour d'internet. L'identité Git est prise du compte GitHub connecté.
-- **Barre de gauche** (`components/Rail.tsx`, classes `.rail…` de `index.css`) : une pastille de couleur, un dessin et un nom court par panneau (`RAIL`). Noms cachés par le réglage `barNames` ou si la fenêtre fait moins de 690 pixels de haut.
-- **Surnoms** : le surnom donné dans « Mes contacts » s'affiche à la place du nom Git (historique, fichiers partagés, réservations ✋, notifications). La personne est reconnue par son identifiant GitHub, retrouvé dans son adresse « noreply ».
-- **Orthographe par fichier ou dossier** : bouton <s>abc</s> dans le panneau Fichiers, ou cases dans le panneau Orthographe. Réglage personnel (propre à l'ordinateur), qui suit les renommages.
-- **Images collées** : le chemin écrit dans le code part du fichier ouvert (`../assets/x.png` depuis `main/chapitre.typ`), comme le veut Typst.
-- **Noms de projet** : les caractères refusés par Windows (`< > : " | ? *`) deviennent `-` dans le nom du dossier ; le titre du document garde le nom complet.
-- Modèles officiels de Typst : catalogue Typst Universe (`packages.typst.org/preview/index.json`), recherche par nom, mot-clé, catégorie, discipline ou auteur, vignette de la première page, agrandissement, création du projet en un clic. Le catalogue, les vignettes et les archives sont gardés sur disque (recherche utilisable hors ligne après un premier chargement). Les paquets importés par le modèle sont téléchargés en arrière-plan à la création.
-- Bandeau « Ce dossier est le modèle… » : bouton ✕ (mémorisé par dossier ; « Afficher le bandeau » et « Mettre à jour le modèle » restent dans le menu « Dossier »).
-- Bouton « ↻ Actualiser » dans le panneau Git et dans les notifications : relit l'état local, récupère les versions des autres et les invitations GitHub, puis dit ce qui a changé.
-- Mode concentration supprimé.
-- Titres de versions en français : les fusions faites par Typhiv s'écrivent « Fusion des changements de GitHub (main) » ; les anciens titres automatiques anglais (`Merge remote-tracking branch…`, `Update x.typ`, `Initial commit`…) sont affichés en français ou en allemand dans l'historique.
-- Voyant Git en bas à droite : vert = à jour, orange = à enregistrer ou à envoyer, rouge = à recevoir (version plus récente en ligne), conflit ou fusion en cours. Le rouge passe avant l'orange. Un clic ouvre le panneau Git et revérifie. Vérification automatique toutes les 2 minutes et à chaque retour sur la fenêtre.
-- « ✋ Je travaille sur ce fichier » : la réservation est partagée tout de suite, sans commit ni envoi de votre travail ni récupération chez les autres. Elle est stockée sur une branche technique `typhive-claims` (un seul fichier `claims.json`), construite sans toucher à votre dossier, à votre index ni à votre branche. Quand quelqu'un d'autre travaille sur le fichier ouvert, une barre rouge s'affiche au sommet du code (« Vérifier », « Prendre la main »). Hors ligne, réserver échoue avec un message clair plutôt que de faire croire que c'est partagé. L'ancien fichier `.typhive/claims.json` n'est plus lu.
-
+## Earlier fixes worth knowing
+- Guided tour: the frame and the bubble always stay entirely visible (targets at the edge of the window included).
+- Presentation mode: whole A4 page visible, zoom (Ctrl+wheel / pinch, +/−, drag, double-click).
+- Document outline: the button states the possible action (« Voir ce fichier seulement » / « Voir le document entier »).
+- Offline packages: only « Paquets utilisés par ce projet »; "already downloaded" message if everything is cached.
+- React error #185 (rendering loop) when opening the Snippets panel: a store selector made a new array at each call. A test (`selectors.test.ts`) now forbids this pattern.
+- The editor allows scrolling about 15 lines past the end of the text, no more.
+- Full review (`rapport-revue-typhive.md`): atomic writes of all files (settings, accounts, project files, CRLF kept), safe backup restoration (extraction first, project intact if the archive is unreadable), size cap for backups, secure zip import (Git configuration cleaned, `__MACOSX` folders ignored), renaming of the main file followed in the configuration, renaming that only changes the case, protected deletion (`.git`, root), case-insensitive search/replace for all alphabets, project names with special characters, GitHub pagination (more than 100 repositories), repository deletion refused if the owner is another account, GitHub sign-in tolerant of network cuts, hardened Git (hooks/fsmonitor disabled, minimum version), BibTeX parsing without crashing, spell checking in linear time.
+- Startup: the welcome word is in the HTML (displayed before the code loads), the interface no longer waits for the network or Git, the editor (CodeMirror) is loaded on demand, Git is checked in the background.
+- Preview: no more recompilation loop on a one- or two-page document (the scrollbar no longer changes the available width).
+- Grammar: the whole document is checked (up to 180,000 characters), not only the beginning.
+- Start page: three collapsible sections (Recent, Official templates, My templates). The « Accueil » button (top of the icon bar) **closes the project** and returns there: everything is saved, then Typhiv offers to save a version and push it to GitHub if there is unsent work (« Rester » cancels).
+- **Simple Git mode** (top of the Git panel, « Simple / Avancé »): Typhiv saves a version and pushes it to GitHub every N minutes (5 to 60), pulls the others' work, and the « Synchroniser maintenant » button does the same at once. Offline, versions stay on the computer and leave when the internet is back. The Git identity is taken from the signed-in GitHub account.
+- **Left bar** (`components/Rail.tsx`, `.rail…` classes of `index.css`): a coloured badge, a drawing and a short name per panel (`RAIL`). Names hidden by the `barNames` setting or if the window is less than 690 pixels high.
+- **Nicknames**: the nickname given in « Mes contacts » is displayed instead of the Git name (history, shared files, ✋ claims, notifications). The person is recognised by their GitHub login, found in their "noreply" address.
+- **Spelling by file or folder**: <s>abc</s> button in the Files panel, or checkboxes in the Spelling panel. Personal setting (specific to the computer), which follows renamings.
+- **Pasted images**: the path written in the code starts from the open file (`../assets/x.png` from `main/chapitre.typ`), as Typst requires.
+- **Project names**: characters refused by Windows (`< > : " | ? *`) become `-` in the folder name; the document's title keeps the full name.
+- Official Typst templates: Typst Universe catalogue (`packages.typst.org/preview/index.json`), search by name, keyword, category, discipline or author, thumbnail of the first page, enlargement, project creation in one click. The catalogue, thumbnails and archives are kept on disk (search usable offline after a first load). The packages imported by the template are downloaded in the background on creation.
+- « Ce dossier est le modèle… » banner: ✕ button (remembered by folder; « Afficher le bandeau » and « Mettre à jour le modèle » stay in the « Dossier » menu).
+- « ↻ Actualiser » button in the Git panel and the notifications: reads the local state again, pulls the others' versions and the GitHub invitations, then says what changed.
+- Focus mode removed.
+- Version titles in the interface language: merges made by Typhiv are written « Fusion des changements de GitHub (main) »; old automatic English titles (`Merge remote-tracking branch…`, `Update x.typ`, `Initial commit`…) are displayed in French or German in the history.
+- Git light at the bottom right: green = up to date, orange = to save or push, red = to receive (more recent version online), conflict or merge in progress. Red comes before orange. A click opens the Git panel and checks again. Automatic check every 2 minutes and each time the window comes back.
+- « ✋ Je travaille sur ce fichier »: the claim is shared at once, without a commit or push of your work nor a pull for the others. It is stored on a technical branch `typhive-claims` (a single file `claims.json`), built without touching your folder, your index or your branch. When someone else is working on the open file, a red bar is displayed at the top of the code (« Vérifier », « Prendre la main »). Offline, claiming fails with a clear message rather than suggesting that it is shared. The old file `.typhive/claims.json` is no longer read.

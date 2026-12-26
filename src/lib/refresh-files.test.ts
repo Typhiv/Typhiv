@@ -1,4 +1,4 @@
-// Fichier ajouté à la main dans le dossier du projet (image collée avec l'explorateur…) : il doit apparaître dans Typhiv.
+// File added by hand to the project folder (image pasted with the explorer…): it must appear in Typhiv.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeApi, type FakeDisk } from "./fake-api";
 import { api } from "../api";
@@ -33,13 +33,13 @@ describe("relire les fichiers du projet", () => {
     await wait();
     expect(paths()).toContain("images/photo.jpg");
     disk.files.delete("images/photo.jpg");
-    refreshTreesOnFocus(1_000_500); // trop tôt : ignoré
+    refreshTreesOnFocus(1_000_500); // too early: ignored
     await wait();
     expect(paths()).toContain("images/photo.jpg");
     refreshTreesOnFocus(1_003_000);
     await wait();
-    expect(paths()).not.toContain("images/photo.jpg"); // un fichier supprimé à la main disparaît aussi
-    expect(useStore.getState().toasts).toEqual([]); // sans bruit
+    expect(paths()).not.toContain("images/photo.jpg"); // a file deleted by hand disappears too
+    expect(useStore.getState().toasts).toEqual([]); // quietly
   });
 
   it("un dossier créé ailleurs apparaît sans quitter ni retrouver la fenêtre, et un projet inchangé n'est pas redessiné", async () => {
@@ -52,7 +52,7 @@ describe("relire les fichiers du projet", () => {
       const read = vi.spyOn(api, "listTree"), n = read.mock.calls.length;
       await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(n + 2));
       expect(useStore.getState().projects[ROOT]).toBe(same);
-      // Une lecture ratée n'efface rien et n'arrête pas la surveillance.
+      // A failed read erases nothing and does not stop the monitoring.
       read.mockRejectedValueOnce(new Error("disque occupé"));
       disk.files.set("encore/b.typ", "");
       await vi.waitFor(() => expect(paths()).toContain("encore"));
@@ -62,7 +62,7 @@ describe("relire les fichiers du projet", () => {
       await wait();
       const m = read.mock.calls.length;
       await new Promise((r) => setTimeout(r, 60));
-      expect(read.mock.calls.length).toBe(m); // fenêtre réduite
+      expect(read.mock.calls.length).toBe(m); // window minimised
     } finally { stop(); vi.unstubAllGlobals(); useStore.setState({ panes: init.panes }); }
   });
 

@@ -1,5 +1,5 @@
-//! Sauvegardes locales automatiques (pour travailler sans Git) : les N dernières versions d'un projet,
-//! stockées en zip dans le dossier de données de Typhiv.
+//! Automatic local backups (for working without Git): the last N versions of a project,
+//! stored as zips in Typhiv's data folder.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -11,16 +11,16 @@ use crate::error::{Error, Result};
 use crate::tools::{extract_zip, is_skipped, zip_flat};
 
 pub const KEEP: usize = 20;
-/// Place maximale occupée par les sauvegardes d'un même projet : au-delà, les plus anciennes sont supprimées (deux restent toujours).
+/// Maximum space taken by the backups of one project: beyond this, the oldest are deleted (two always remain).
 pub const MAX_TOTAL_BYTES: u64 = 1_500_000_000;
-/// Un projet plus lourd n'est pas recompressé toutes les dix minutes.
+/// A heavier project is not compressed again every ten minutes.
 pub const MAX_PROJECT_BYTES: u64 = 800_000_000;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Backup {
-    /// nom du fichier (sert d'identifiant)
+    /// file name (used as identifier)
     pub id: String,
-    /// secondes depuis 1970
+    /// seconds since 1970
     pub time: u64,
     pub bytes: u64,
 }
@@ -37,13 +37,13 @@ fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// Taille jusqu'à laquelle un fichier compte par son contenu dans l'empreinte.
+/// Size up to which a file counts by its content in the fingerprint.
 const SMALL_FILE: u64 = 256 * 1024;
 
-/// Empreinte du contenu du projet pour ne pas sauvegarder deux fois la même chose, et taille totale des fichiers
-/// concernés. Les petits fichiers (le texte : .typ, .bib…) comptent par leur contenu : une modification de même taille
-/// faite dans la même seconde que la sauvegarde précédente n'est pas manquée ; les gros (images, PDF) par leur taille et
-/// leur date précise, pour rester rapide.
+/// Fingerprint of the project content, to avoid backing up the same thing twice, and total size of the files
+/// concerned. Small files (text: .typ, .bib…) count by their content: a change of the same size made in the same
+/// second as the previous backup is not missed; large ones (images, PDF) by their size and
+/// precise date, to stay fast.
 fn fingerprint(root: &Path) -> (u64, u64) {
     let mut h = DefaultHasher::new();
     let mut total = 0u64;
@@ -68,7 +68,7 @@ fn fingerprint(root: &Path) -> (u64, u64) {
     (h.finish(), total)
 }
 
-/// Le projet a changé de dossier : ses sauvegardes le suivent.
+/// The project changed folder: its backups follow.
 pub fn follow(data: &Path, from: &Path, to: &Path) {
     let (a, b) = (project_dir(data, from), project_dir(data, to));
     if a.is_dir() && !b.exists() {
@@ -87,21 +87,21 @@ pub fn list(data: &Path, root: &Path) -> Vec<Backup> {
             let stem = name.strip_suffix(".zip")?;
             let mut parts = stem.split('-');
             let time = parts.next()?.parse::<u64>().ok()?;
-            // Numéro d'ordre (« s003 ») : départage les sauvegardes faites dans la même seconde. Anciens noms : 0.
+            // Sequence number ("s003"): tells apart backups made in the same second. Old names: 0.
             let seq = parts.next().and_then(|p| p.strip_prefix('s')).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0);
             let md = e.metadata().ok();
             let mtime = md.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
             Some((seq, mtime, Backup { id: name, time, bytes: md.map(|m| m.len()).unwrap_or(0) }))
         })
         .collect::<Vec<_>>();
-    // Plus récente d'abord ; deux sauvegardes dans la même seconde sont départagées par leur numéro d'ordre
-    // (la date du fichier n'est pas assez précise sur tous les systèmes).
+    // Most recent first; two backups in the same second are told apart by their sequence number
+    // (the file date is not precise enough on all systems).
     v.sort_by(|a, b| b.2.time.cmp(&a.2.time).then(b.0.cmp(&a.0)).then(b.1.cmp(&a.1)).then(b.2.id.cmp(&a.2.id)));
     let v: Vec<Backup> = v.into_iter().map(|x| x.2).collect();
     v
 }
 
-/// Texte d'un fichier dans une sauvegarde.
+/// Text of a file in a backup.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FileVersion {
     pub id: String,
@@ -109,8 +109,8 @@ pub struct FileVersion {
     pub text: String,
 }
 
-/// Textes différents qu'a eus ce fichier, d'après les sauvegardes, le plus récent d'abord. Chacun porte la date de la
-/// première sauvegarde où il apparaît. Une archive illisible, ou un fichier qui n'est pas du texte, est ignoré.
+/// Different texts this file has had, according to the backups, most recent first. Each carries the date of the
+/// first backup where it appears. An unreadable archive, or a file that is not text, is ignored.
 pub fn versions_of(data: &Path, root: &Path, path: &str) -> Result<Vec<FileVersion>> {
     use std::io::Read;
     const MOST: u64 = 4 * 1024 * 1024;
@@ -134,12 +134,12 @@ pub fn versions_of(data: &Path, root: &Path, path: &str) -> Result<Vec<FileVersi
     Ok(out)
 }
 
-/// Garde les `KEEP` plus récentes, dans la limite de place `MAX_TOTAL_BYTES` (les deux dernières restent toujours).
+/// Keeps the `KEEP` most recent ones, within the space limit `MAX_TOTAL_BYTES` (the last two always remain).
 fn prune(data: &Path, root: &Path) {
     prune_with(data, root, KEEP, MAX_TOTAL_BYTES);
 }
 
-/// Cœur de `prune`, avec des limites réglables (pour les tests).
+/// Core of `prune`, with adjustable limits (for tests).
 pub fn prune_with(data: &Path, root: &Path, keep: usize, max_total: u64) {
     let dir = project_dir(data, root);
     let all = list(data, root);
@@ -156,7 +156,7 @@ pub fn prune_with(data: &Path, root: &Path, keep: usize, max_total: u64) {
     }
 }
 
-/// Crée une sauvegarde si le projet a changé depuis la dernière. `None` = rien de nouveau.
+/// Creates a backup if the project changed since the last one. `None` = nothing new.
 pub fn create(data: &Path, root: &Path) -> Result<Option<Backup>> {
     let dir = project_dir(data, root);
     std::fs::create_dir_all(&dir)?;
@@ -169,7 +169,7 @@ pub fn create(data: &Path, root: &Path) -> Result<Option<Backup>> {
         return Err(Error::msg("Projet trop volumineux pour la sauvegarde automatique (plus de 800 Mo) : utilisez Git ou exportez un zip."));
     }
     let t = now();
-    // Numéro d'ordre = 1 de plus que la plus grande sauvegarde déjà faite pendant cette même seconde.
+    // Sequence number = 1 more than the largest backup already made in this same second.
     let seq = std::fs::read_dir(&dir)
         .into_iter()
         .flatten()
@@ -194,7 +194,7 @@ pub fn create(data: &Path, root: &Path) -> Result<Option<Backup>> {
     Ok(Some(Backup { id: name, time: t, bytes }))
 }
 
-/// Déplace tout le contenu de `src` dans `dst` (même disque : simple renommage ; sinon copie).
+/// Moves all the content of `src` into `dst` (same disk: simple rename; otherwise copy).
 fn move_tree(src: &Path, dst: &Path) -> Result<()> {
     for e in walkdir::WalkDir::new(src).min_depth(1).into_iter().filter_map(|e| e.ok()) {
         let Ok(rel) = e.path().strip_prefix(src) else { continue };
@@ -213,11 +213,11 @@ fn move_tree(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Remet le projet dans l'état d'une sauvegarde. L'état actuel est d'abord sauvegardé : la restauration est réversible.
+/// Puts the project back in the state of a backup. The current state is backed up first: the restore is reversible.
 ///
-/// Ordre voulu : (1) la sauvegarde choisie est extraite dans un dossier de préparation — si elle est illisible, le projet
-/// n'a pas bougé ; (2) l'état actuel est sauvegardé (ce qui peut supprimer la plus ancienne archive, sans conséquence
-/// puisque son contenu est déjà prêt) ; (3) seulement alors le projet est vidé puis rempli.
+/// Intended order: (1) the chosen backup is extracted into a staging folder — if it is unreadable, the project
+/// has not moved; (2) the current state is backed up (which may delete the oldest archive, harmlessly
+/// since its content is already prepared); (3) only then is the project emptied and filled.
 pub fn restore(data: &Path, root: &Path, id: &str) -> Result<usize> {
     if id.contains(['/', '\\']) || id.contains("..") {
         return Err(Error::msg("Sauvegarde inconnue."));
@@ -252,7 +252,7 @@ pub fn restore(data: &Path, root: &Path, id: &str) -> Result<usize> {
                 first_err.get_or_insert(err.into());
             }
         } else if e.file_type().is_dir() {
-            let _ = std::fs::remove_dir(e.path()); // seulement si vide
+            let _ = std::fs::remove_dir(e.path()); // only if empty
         }
     }
     let moved = move_tree(&stage, root);

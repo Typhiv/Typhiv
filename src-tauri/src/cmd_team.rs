@@ -1,6 +1,6 @@
-//! Commandes de l'espace « Équipe » : projets d'une organisation GitHub et de ses sous-équipes, copie en un clic,
-//! rappels et discussions internes. (La logique est dans typhive_core::team ; ici, seulement la plomberie.)
-//! `sub` = une sous-équipe (son identifiant GitHub, ex. « redaction ») ; absent = toute l'équipe.
+//! Commands of the "Team" space: projects of a GitHub organisation and its sub-teams, one-click copy,
+//! internal reminders and discussions. (The logic is in typhive_core::team; here, only the plumbing.)
+//! `sub` = a sub-team (its GitHub identifier, e.g. "redaction"); absent = the whole team.
 use super::*;
 use typhive_core::commons::{self, CommonFile, Linked};
 use typhive_core::github::{Message, Topic};
@@ -10,29 +10,29 @@ use typhive_core::team::{self, People, Reminder, ReminderOp, SubTeam, Team};
 #[derive(Serialize, Default)]
 pub(crate) struct TeamsOut {
     teams: Vec<Team>,
-    /// Date de la dernière lecture réussie sur GitHub (ISO), `None` si jamais lue.
+    /// Date of the last successful read on GitHub (ISO), `None` if never read.
     fetched_at: Option<String>,
-    /// La lecture sur GitHub a échoué (hors ligne…) : `teams` est alors la dernière liste connue.
+    /// Reading from GitHub failed (offline…): `teams` is then the last known list.
     error: Option<String>,
 }
 
-/// Nom de la copie locale : un fichier par compte GitHub.
+/// Name of the local copy: one file per GitHub account.
 fn cache_key(store: &Store) -> String {
     store.active_login().unwrap_or_else(|| "compte".into())
 }
 
-/// Une écriture de la copie locale qui échoue n'empêche rien : elle est seulement notée dans le journal.
+/// A failed write of the local copy prevents nothing: it is only recorded in the log.
 fn log_cache(r: Result<()>) {
     if let Err(e) = r {
         typhive_core::journal::log("EQUIPE", &format!("copie locale : {e}"));
     }
 }
 
-/// Équipes du compte connecté. `refresh` = relire sur GitHub (sinon : la dernière liste connue, instantané et hors ligne).
+/// Teams of the signed-in account. `refresh` = read again on GitHub (otherwise: the last known list, instant and offline).
 #[tauri::command]
 pub async fn team_list(app: AppHandle, state: S<'_>, refresh: bool) -> Result<TeamsOut> {
     if state.store.active_login().map(|l| account_token(&state.store, &l)).unwrap_or_else(|| legacy_token(&state.store)).is_none() {
-        return Ok(TeamsOut::default()); // pas connecté
+        return Ok(TeamsOut::default()); // not signed in
     }
     let (dir, key) = (state.store.dir().to_path_buf(), cache_key(&state.store));
     let mut out = TeamsOut::default();
@@ -70,8 +70,8 @@ pub async fn team_list(app: AppHandle, state: S<'_>, refresh: bool) -> Result<Te
     Ok(out)
 }
 
-/// Contenu d'une sous-équipe ouverte par le propriétaire de l'organisation (il n'en est pas membre : elle n'est pas
-/// relue à chaque vérification). Aussi gardé hors ligne.
+/// Content of a sub-team opened by the organisation owner (they are not a member: it is not
+/// read again at each check). Also kept offline.
 #[tauri::command]
 pub async fn team_subteam(state: S<'_>, org: String, sub: String) -> Result<SubTeam> {
     let (dir, login) = (state.store.dir().to_path_buf(), cache_key(&state.store));
@@ -87,8 +87,8 @@ pub async fn team_subteam(state: S<'_>, org: String, sub: String) -> Result<SubT
     Ok(fresh)
 }
 
-/// Membres d'une équipe et de ses sous-équipes : relus sur GitHub si `refresh`, sinon (ou si GitHub ne répond pas) ceux
-/// gardés sur l'ordinateur.
+/// Members of a team and its sub-teams: read again on GitHub if `refresh`, otherwise (or if GitHub does not answer)
+/// those kept on the computer.
 #[tauri::command]
 pub async fn team_people(state: S<'_>, org: String, refresh: bool) -> Result<People> {
     let (dir, login) = (state.store.dir().to_path_buf(), cache_key(&state.store));
@@ -114,13 +114,13 @@ pub async fn team_people(state: S<'_>, org: String, refresh: bool) -> Result<Peo
     }
 }
 
-/// La connexion a-t-elle déjà l'autorisation de gérer une équipe (membres, sous-équipes) ?
+/// Does the sign-in already have permission to manage a team (members, sub-teams)?
 #[tauri::command]
 pub async fn team_can_manage(state: S<'_>) -> Result<bool> {
     GitHub::new(require_token(&state).await?).can_manage_orgs().await
 }
 
-/// Applique un changement demandé par l'administrateur d'une équipe (membres, sous-équipes, projets confiés).
+/// Applies a change requested by a team administrator (members, sub-teams, assigned projects).
 #[tauri::command]
 pub async fn team_admin(state: S<'_>, org: String, op: OrgOp) -> Result<OrgDone> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -136,8 +136,8 @@ pub async fn team_admin(state: S<'_>, org: String, op: OrgOp) -> Result<OrgDone>
     Ok(done)
 }
 
-/// Copie un projet de l'équipe sur cet ordinateur, en un clic : dans le dossier des projets (Documents\Typhiv),
-/// sous un nom libre (« memoire », sinon « memoire-2 »…). Renvoie le dossier créé.
+/// Copies a team project onto this computer, in one click: into the projects folder (Documents\Typhiv),
+/// under a free name ("memoire", otherwise "memoire-2"…). Returns the folder created.
 #[tauri::command]
 pub async fn team_clone(app: AppHandle, state: S<'_>, clone_url: String, name: String) -> Result<String> {
     if !clone_url.starts_with("https://github.com/") {
@@ -161,7 +161,7 @@ pub async fn team_clone(app: AppHandle, state: S<'_>, clone_url: String, name: S
     .await
 }
 
-/// Ajoute, coche, décoche ou supprime un rappel. Renvoie la nouvelle liste (aussi gardée hors ligne).
+/// Adds, ticks, unticks or deletes a reminder. Returns the new list (also kept offline).
 #[tauri::command]
 pub async fn team_reminder(state: S<'_>, org: String, sub: Option<String>, op: ReminderOp) -> Result<Vec<Reminder>> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -171,7 +171,7 @@ pub async fn team_reminder(state: S<'_>, org: String, sub: Option<String>, op: R
     Ok(list)
 }
 
-/// Ouvre un sujet de discussion.
+/// Opens a discussion topic.
 #[tauri::command]
 pub async fn team_topic_new(state: S<'_>, org: String, sub: Option<String>, title: String, body: String) -> Result<Topic> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -180,7 +180,7 @@ pub async fn team_topic_new(state: S<'_>, org: String, sub: Option<String>, titl
     Ok(topic)
 }
 
-/// Réponses d'un sujet : relues sur GitHub si `refresh` (sinon, ou hors ligne : celles gardées sur l'ordinateur).
+/// Replies of a topic: read again on GitHub if `refresh` (otherwise, or offline: those kept on the computer).
 #[tauri::command]
 pub async fn team_messages(state: S<'_>, org: String, sub: Option<String>, number: u64, refresh: bool) -> Result<Vec<Message>> {
     let (dir, login) = (state.store.dir().to_path_buf(), cache_key(&state.store));
@@ -203,11 +203,11 @@ pub async fn team_messages(state: S<'_>, org: String, sub: Option<String>, numbe
 #[derive(Serialize)]
 pub(crate) struct ReplyOut {
     message: Message,
-    /// Le sujet avec sa nouvelle date d'activité (pour ne pas annoncer sa propre réponse comme nouvelle).
+    /// The topic with its new activity date (so as not to announce one's own reply as new).
     topic: Topic,
 }
 
-/// Répond dans un sujet.
+/// Replies in a topic.
 #[tauri::command]
 pub async fn team_reply(state: S<'_>, org: String, sub: Option<String>, number: u64, body: String) -> Result<ReplyOut> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -223,7 +223,7 @@ pub async fn team_reply(state: S<'_>, org: String, sub: Option<String>, number: 
     Ok(ReplyOut { message, topic })
 }
 
-/// Clôt (`open` = false) ou rouvre un sujet.
+/// Closes (`open` = false) or reopens a topic.
 #[tauri::command]
 pub async fn team_topic_open(state: S<'_>, org: String, sub: Option<String>, number: u64, open: bool) -> Result<Topic> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -232,12 +232,12 @@ pub async fn team_topic_open(state: S<'_>, org: String, sub: Option<String>, num
     Ok(topic)
 }
 
-// ───────────── modèles de l'équipe ou d'une sous-équipe (typhive_core::team_templates) ─────────────
+// ───────────── templates of the team or a sub-team (typhive_core::team_templates) ─────────────
 
 use typhive_core::team_templates::{self, Content, Place};
 use typhive_core::templates::{self, TemplateInfo};
 
-/// Nom montré comme origine : « equipe », ou « equipe › Sous-équipe ».
+/// Name shown as origin: "team", or "team › Sub-team".
 fn space_label(team: &Team, sub: Option<&SubTeam>) -> String {
     match sub {
         None => team.login.clone(),
@@ -245,7 +245,7 @@ fn space_label(team: &Team, sub: Option<&SubTeam>) -> String {
     }
 }
 
-/// Tous les modèles d'équipe connus du compte connecté (sans internet), pour la fenêtre « Nouveau projet ».
+/// All known team templates of the signed-in account (without internet), for the "New project" window.
 pub(crate) fn known_templates(store: &Store) -> Vec<TemplateInfo> {
     if store.active_login().is_none() {
         return vec![];
@@ -261,8 +261,8 @@ pub(crate) fn known_templates(store: &Store) -> Vec<TemplateInfo> {
     out
 }
 
-/// Relit les modèles de toutes les équipes dont on est membre, pour la fenêtre « Nouveau projet ». Un espace illisible
-/// n'empêche pas les autres : sa dernière copie reste.
+/// Reads again the templates of all the teams one is a member of, for the "New project" window. An unreadable space
+/// does not prevent the others: its last copy stays.
 #[tauri::command]
 pub async fn team_templates_refresh(state: S<'_>) -> Result<()> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -290,7 +290,7 @@ async fn templates_of(state: &S<'_>, org: String, sub: Option<String>) -> Result
     .await
 }
 
-/// Modèles d'un espace. `refresh` : les relire sur GitHub (sinon la copie de l'ordinateur, instantanée et hors ligne).
+/// Templates of a space. `refresh`: read them again on GitHub (otherwise the computer's copy, instant and offline).
 #[tauri::command]
 pub async fn team_templates(state: S<'_>, org: String, sub: Option<String>, refresh: bool) -> Result<Vec<TemplateInfo>> {
     if refresh {
@@ -300,8 +300,8 @@ pub async fn team_templates(state: S<'_>, org: String, sub: Option<String>, refr
     templates_of(&state, org, sub).await
 }
 
-/// Ajoute un modèle (`id` absent) ou change celui qui existe. `source` : d'où viennent les fichiers, `mine:x` (un de mes
-/// modèles) ou le dossier d'un projet ; absent : les fichiers ne changent pas.
+/// Adds a template (`id` absent) or changes the existing one. `source`: where the files come from, `mine:x` (one of my
+/// templates) or a project's folder; absent: the files do not change.
 #[tauri::command]
 pub async fn team_template_save(state: S<'_>, org: String, sub: Option<String>, id: Option<String>, name: String, description: String, source: Option<String>) -> Result<Vec<TemplateInfo>> {
     let st = state.inner().clone();
@@ -312,14 +312,14 @@ pub async fn team_template_save(state: S<'_>, org: String, sub: Option<String>, 
                     if files.is_empty() {
                         return Err(Error::msg("Ce projet est vide sur cet ordinateur : ouvrez-le et récupérez ses fichiers avant d'en faire un modèle."));
                     }
-                    // Sans aperçu (le modèle ne compile pas seul…), il est partagé quand même.
+                    // Without a preview (the template does not compile on its own…), it is shared anyway.
                     let preview = templates::first_page(&files, &st.engine).ok();
                     Ok(Some(Content { files, preview }))
                 })
                 .await
     };
     let gh = GitHub::new(require_token(&state).await?);
-    // L'image du modèle se fabrique pendant que GitHub répond.
+    // The template's image is made while GitHub answers.
     let (content, me) = tokio::join!(content, gh.user());
     let (content, who) = (content?, me?.login);
     let at = Place { org: &org, sub: sub.as_deref(), who: &who };
@@ -327,7 +327,7 @@ pub async fn team_template_save(state: S<'_>, org: String, sub: Option<String>, 
     templates_of(&state, org, sub).await
 }
 
-/// La personne connectée gère-t-elle les modèles de cet espace (administrateur, ou responsable de la sous-équipe) ?
+/// Does the signed-in person manage this space's templates (administrator, or maintainer of the sub-team)?
 #[tauri::command]
 pub async fn team_templates_manager(state: S<'_>, org: String, sub: Option<String>) -> Result<bool> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -335,7 +335,7 @@ pub async fn team_templates_manager(state: S<'_>, org: String, sub: Option<Strin
     team_templates::manages(&gh, &org, sub.as_deref(), &who).await
 }
 
-/// Retire un modèle de l'équipe.
+/// Removes a template from the team.
 #[tauri::command]
 pub async fn team_template_remove(state: S<'_>, org: String, sub: Option<String>, id: String) -> Result<Vec<TemplateInfo>> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -344,7 +344,7 @@ pub async fn team_template_remove(state: S<'_>, org: String, sub: Option<String>
     templates_of(&state, org, sub).await
 }
 
-/// Fichiers communs d'un espace (logo, bibliographie…). `refresh` : les relire sur GitHub (sinon la copie de l'ordinateur).
+/// Shared files of a space (logo, bibliography…). `refresh`: read them again on GitHub (otherwise the computer's copy).
 #[tauri::command]
 pub async fn team_commons(state: S<'_>, org: String, sub: Option<String>, refresh: bool) -> Result<Vec<CommonFile>> {
     if refresh {
@@ -355,7 +355,7 @@ pub async fn team_commons(state: S<'_>, org: String, sub: Option<String>, refres
     blocking(move || Ok(commons::list(&dir, &org, sub.as_deref()))).await
 }
 
-/// Ajoute ces fichiers de l'ordinateur aux fichiers communs (même nom : remplacé).
+/// Adds these files from the computer to the shared files (same name: replaced).
 #[tauri::command]
 pub async fn team_commons_add(state: S<'_>, org: String, sub: Option<String>, sources: Vec<String>) -> Result<Vec<CommonFile>> {
     let gh = GitHub::new(require_token(&state).await?);
@@ -372,8 +372,8 @@ pub async fn team_commons_remove(state: S<'_>, org: String, sub: Option<String>,
     Ok(commons::list(state.store.dir(), &org, sub.as_deref()))
 }
 
-/// Où en sont les fichiers communs copiés dans ce projet. `refresh` : relire d'abord les originaux sur GitHub ; un espace
-/// illisible (hors ligne, plus membre) n'empêche rien, sa dernière copie sert.
+/// Where the shared files copied into this project stand. `refresh`: first read the originals again on GitHub; an
+/// unreadable space (offline, no longer a member) prevents nothing, its last copy is used.
 #[tauri::command]
 pub async fn commons_status(state: S<'_>, root_path: String, refresh: bool) -> Result<Vec<Linked>> {
     let dir = state.store.dir().to_path_buf();
@@ -381,7 +381,7 @@ pub async fn commons_status(state: S<'_>, root_path: String, refresh: bool) -> R
         let r = root(&root_path);
         let spaces = blocking(move || Ok(commons::spaces(&r))).await?;
         if !spaces.is_empty() {
-            // Pas connecté : la dernière copie sert aussi.
+            // Not signed in: the last copy is used too.
             if let Ok(token) = require_token(&state).await {
                 let gh = GitHub::new(token);
                 for (org, sub) in &spaces {
@@ -393,35 +393,35 @@ pub async fn commons_status(state: S<'_>, root_path: String, refresh: bool) -> R
     blocking(move || Ok(commons::status(&dir, &root(&root_path)))).await
 }
 
-/// Copie des fichiers communs dans le projet. Renvoie leurs chemins.
+/// Copies shared files into the project. Returns their paths.
 #[tauri::command]
 pub async fn commons_use(state: S<'_>, root_path: String, org: String, sub: Option<String>, names: Vec<String>) -> Result<Vec<String>> {
     let dir = state.store.dir().to_path_buf();
     blocking(move || commons::use_in(&dir, &root(&root_path), &org, sub.as_deref(), &names)).await
 }
 
-/// Met à jour ces copies ; une copie retouchée est gardée à côté.
+/// Updates these copies; an edited copy is kept alongside.
 #[tauri::command]
 pub async fn commons_update(state: S<'_>, root_path: String, paths: Vec<String>) -> Result<Vec<Linked>> {
     let dir = state.store.dir().to_path_buf();
     blocking(move || commons::update(&dir, &root(&root_path), &paths)).await
 }
 
-/// Ne plus suivre l'original : la copie devient un fichier ordinaire.
+/// Stop following the original: the copy becomes an ordinary file.
 #[tauri::command]
 pub async fn commons_unlink(state: S<'_>, root_path: String, path: String) -> Result<Vec<Linked>> {
     let dir = state.store.dir().to_path_buf();
     blocking(move || commons::unlink(&dir, &root(&root_path), &path)).await
 }
 
-/// Copie un modèle de l'équipe dans « Mes modèles » (pour en changer le contenu). Renvoie son identifiant.
+/// Copies a team template into "My templates" (to change its content). Returns its identifier.
 #[tauri::command]
 pub async fn team_template_started(state: S<'_>, id: String) -> Result<bool> {
     let dir = state.store.dir().to_path_buf();
     blocking(move || Ok(team_templates::started(&dir, &id))).await
 }
 
-/// Dossier de travail pour changer les fichiers d'un modèle de l'équipe (rien n'est partagé avant « Enregistrer pour l'équipe »).
+/// Work folder to change the files of a team template (nothing is shared before "Save for the team").
 #[tauri::command]
 pub async fn team_template_open(state: S<'_>, id: String, resume: bool) -> Result<String> {
     let dir = state.store.dir().to_path_buf();

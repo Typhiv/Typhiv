@@ -9,7 +9,7 @@ import { READY_GROUPS, scanText, sortIssues, type ReadyIssue } from "../lib/read
 import { getProject } from "../store";
 import { Btn, cx } from "./ui";
 
-/** Tout ce qui reste à faire avant de rendre le document, en lisant tous les fichiers .typ du projet. */
+/** Everything left to do before handing in the document, reading all the .typ files of the project. */
 async function collect(root: string): Promise<ReadyIssue[]> {
   const p = getProject(root);
   if (!p) return [];
@@ -38,7 +38,7 @@ async function collect(root: string): Promise<ReadyIssue[]> {
   return sortIssues(list);
 }
 
-/** Fenêtre « Prêt à rendre ? » : liste des oublis ; un clic ouvre l'endroit dans le code. */
+/** "Ready to hand in?" window: list of things forgotten; a click opens the place in the code. */
 export function ReadyModal({ root, onClose }: { root: string; onClose: () => void }) {
   const [issues, setIssues] = useState<ReadyIssue[] | null>(null);
   const [copying, setCopying] = useState(false);

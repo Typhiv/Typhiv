@@ -43,14 +43,14 @@ fn finds_broken_and_unused() {
 #[test]
 fn mentioned_files_are_probably_used_not_unused() {
     let d = tempfile::tempdir().unwrap();
-    // Chemin construit dynamiquement dans une bibliothèque : Typst le charge, mais aucun littéral ne le désigne.
+    // Path built dynamically in a library: Typst loads it, but no literal designates it.
     w(d.path(), "main.typ", b"#import \"lib/outils.typ\": logo\n#logo()\n");
     w(d.path(), "lib/outils.typ", b"#let logo() = image(\"../picture_template/\" + \"logo_hes\" + \".svg\")\n");
     w(d.path(), "picture_template/logo_hes.svg", b"<svg/>");
-    // Nom complet cité en commentaire / dans un fichier de données.
+    // Full name quoted in a comment / in a data file.
     w(d.path(), "annexes/rapport.pdf", b"%PDF");
     w(d.path(), "notes.yml", b"annexe: annexes/rapport.pdf\n");
-    // Rien ne les cite : vraiment inutilisés.
+    // Nothing mentions them: really unused.
     w(d.path(), "img/vieux.png", b"1");
     w(d.path(), "exemple_tableaux.typ", b"= x");
     let issues = check_files(d.path(), Some("main.typ")).unwrap();
@@ -70,8 +70,8 @@ fn mentioned_files_are_probably_used_not_unused() {
 fn short_or_embedded_names_do_not_count_as_mentions() {
     let d = tempfile::tempdir().unwrap();
     w(d.path(), "main.typ", b"Un texte avec logotype et imagerie partout, figure 12.\n");
-    w(d.path(), "img/logo.png", b"1"); // radical court (< 5 caractères) : pas de repli sur le radical
-    w(d.path(), "img/image.png", b"1"); // « imagerie » contient « image » mais pas comme mot entier
+    w(d.path(), "img/logo.png", b"1"); // short stem (< 5 characters): no fallback on the stem
+    w(d.path(), "img/image.png", b"1"); // "imagerie" contains "image" but not as a whole word
     w(d.path(), "img/12.png", b"1");
     let issues = check_files(d.path(), Some("main.typ")).unwrap();
     for f in ["img/logo.png", "img/image.png", "img/12.png"] {
@@ -121,24 +121,24 @@ fn scans_and_cleans_comments() {
     assert_eq!(all[0].line, 2);
     assert_eq!(all[1].author.as_deref(), Some("Paul"));
     assert_eq!(all[2].author, None);
-    // Une référence Typst expliquée en commentaire n'est pas une personne ; « @Paul: » (avec espace) en reste une.
+    // A Typst reference explained in a comment is not a person; "@Paul: " (with a space) still is one.
     let e = tempfile::tempdir().unwrap();
     w(e.path(), "a.typ", "// @eq:... affiche seulement (1)\n// @ann:reference3 -> Annexe A\n// @Léa:relis\n// @Zoé : relis\n".as_bytes());
     let refs: Vec<_> = scan_comments(e.path()).unwrap().into_iter().map(|c| c.author).collect();
     assert_eq!(refs, [None, None, None, Some("Zoé".to_string())]);
-    // seulement les commentaires de relecture
+    // only review comments
     let review: Vec<_> = all.iter().filter(|c| c.author.is_some()).cloned().collect();
-    // copie zip nettoyée : le projet reste intact
+    // cleaned zip copy: the project stays intact
     let z = d.path().join("../clean.zip");
     export_clean_zip(d.path(), &z, &review).unwrap();
     assert_eq!(std::fs::read_to_string(d.path().join("main.typ")).unwrap(), src);
     let out = tempfile::tempdir().unwrap();
     unzip_project(&z, &out.path().join("c")).unwrap();
     assert_eq!(std::fs::read_to_string(out.path().join("c/main.typ")).unwrap(), "= Titre\nTexte\n#let u = \"http://x.fr // pas un commentaire\"\n/* note privée */\nFin\n");
-    // nettoyage en place
+    // in-place cleanup
     assert_eq!(clean_comments(d.path(), &all).unwrap(), 3);
     assert_eq!(std::fs::read_to_string(d.path().join("main.typ")).unwrap(), "= Titre\nTexte\n#let u = \"http://x.fr // pas un commentaire\"\nFin\n");
-    // fichier modifié depuis l'analyse : refus, rien n'est touché
+    // file modified since the analysis: refusal, nothing is touched
     w(d.path(), "main.typ", b"x");
     assert!(clean_comments(d.path(), &all).is_err());
 }
@@ -155,12 +155,12 @@ fn comments_live_and_document_outline_follow_includes() {
     let o = typhive_core::project::outline_document(r, "main.typ", &HashMap::new());
     let got: Vec<_> = o.iter().map(|h| format!("{}:{}", h.file, h.title)).collect();
     assert_eq!(got, vec!["main.typ:Titre", "chap/a.typ:Chapitre A", "chap/b.typ:Sous B", "main.typ:Fin"]);
-    // texte non enregistré
+    // unsaved text
     let mut ov = HashMap::new();
     ov.insert("chap/a.typ".to_string(), "= Nouveau\n".to_string());
     let o = typhive_core::project::outline_document(r, "main.typ", &ov);
     assert!(o.iter().any(|h| h.title == "Nouveau") && !o.iter().any(|h| h.title == "Sous B"));
-    // commentaire sans espace après //
+    // comment without a space after //
     let c = typhive_core::tools::scan_comments(r).unwrap();
     assert_eq!(c[0].author.as_deref(), Some("amaury"));
     ov.clear();

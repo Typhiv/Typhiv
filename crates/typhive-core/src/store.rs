@@ -1,5 +1,5 @@
-//! Stockage des réglages et des snippets de l'utilisateur (dossier de configuration de l'application),
-//! et repli de stockage du jeton si le trousseau du système n'est pas disponible.
+//! Storage of the user's settings and snippets (application configuration folder),
+//! and fallback storage of the token if the system keyring is not available.
 
 use std::path::{Path, PathBuf};
 
@@ -12,10 +12,10 @@ pub struct Snippet {
     pub id: String,
     pub name: String,
     pub category: String,
-    /// Texte à taper puis Tab pour insérer (ex. « tbl »)
+    /// Text to type then Tab to insert (e.g. "tbl")
     #[serde(default)]
     pub prefix: String,
-    /// Raccourci clavier global, ex. « Ctrl+Alt+1 »
+    /// Global keyboard shortcut, e.g. "Ctrl+Alt+1"
     #[serde(default)]
     pub shortcut: String,
     pub body: String,
@@ -23,17 +23,17 @@ pub struct Snippet {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Settings {
-    /// Client ID public de l'OAuth App GitHub (Device Flow activé)
+    /// Public client ID of the GitHub OAuth App (Device Flow enabled)
     #[serde(default)]
     pub github_client_id: Option<String>,
     #[serde(default)]
     pub recent_projects: Vec<String>,
     #[serde(default = "yes")]
     pub autosave: bool,
-    /// Synchronisation Git automatique (pull puis push) toutes les N minutes ; 0 = désactivée.
+    /// Automatic Git synchronisation (pull then push) every N minutes; 0 = disabled.
     #[serde(default)]
     pub auto_sync_minutes: u32,
-    /// Préférences gérées par l'interface (langue, raccourcis, modèles de code…), conservées telles quelles.
+    /// Preferences managed by the interface (language, shortcuts, code templates…), kept as is.
     #[serde(default)]
     pub prefs: serde_json::Map<String, serde_json::Value>,
 }
@@ -67,11 +67,43 @@ pub struct Store {
     dir: PathBuf,
 }
 
-/// Verrou commun : les enregistrements « lire, modifier, réécrire » des réglages et des comptes ne se chevauchent jamais.
+/// Shared lock: the "read, modify, rewrite" saves of settings and accounts never overlap.
 pub(crate) static WRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(crate) fn lock() -> std::sync::MutexGuard<'static, ()> {
     WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Age from which the spare copy of the settings and snippets is made again.
+const SPARE_AGE: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// "settings.json" → "settings.json.copie": last known good version, used if the file is damaged.
+fn spare(path: &Path) -> PathBuf {
+    path.with_extension("json.copie")
+}
+
+/// Reads a file of ours. `None`: never written, or damaged without a spare copy. An error means that the file exists but
+/// cannot be read right now: nothing must be written over it.
+fn load<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    let Some(text) = crate::fsx::read_kept(path)? else { return Ok(None) };
+    if let Ok(v) = serde_json::from_str(&text) {
+        return Ok(Some(v));
+    }
+    // Damaged: kept aside for whoever would like to look at it.
+    let _ = std::fs::write(path.with_extension("json.abime"), &text);
+    Ok(crate::fsx::read_kept(&spare(path))?.and_then(|t| serde_json::from_str(&t).ok()))
+}
+
+/// Writes a file of ours, after having put the previous good version aside (once an hour at most).
+fn save<T: Serialize + serde::de::DeserializeOwned>(path: &Path, v: &T) -> Result<()> {
+    let copy = spare(path);
+    let recent = std::fs::metadata(&copy).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|age| age < SPARE_AGE));
+    if !recent {
+        if let Some(t) = crate::fsx::read_kept(path)?.filter(|t| serde_json::from_str::<T>(t).is_ok()) {
+            let _ = write_atomic(&copy, &t);
+        }
+    }
+    write_atomic(path, &serde_json::to_string_pretty(v)?)
 }
 
 fn write_atomic(path: &Path, content: &str) -> Result<()> {
@@ -89,23 +121,24 @@ impl Store {
     }
 
     pub fn settings(&self) -> Settings {
-        std::fs::read_to_string(self.dir.join("settings.json"))
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_else(|| Settings { autosave: true, ..Default::default() })
+        self.read_settings().unwrap_or_else(|_| Settings { autosave: true, ..Default::default() })
+    }
+
+    fn read_settings(&self) -> Result<Settings> {
+        Ok(load(&self.dir.join("settings.json"))?.unwrap_or_else(|| Settings { autosave: true, ..Default::default() }))
     }
 
     pub fn save_settings(&self, s: &Settings) -> Result<()> {
         let _g = lock();
-        write_atomic(&self.dir.join("settings.json"), &serde_json::to_string_pretty(s)?)
+        save(&self.dir.join("settings.json"), s)
     }
 
-    /// Lit, modifie puis réécrit les réglages sans qu'une autre écriture puisse s'intercaler.
+    /// Reads, modifies then rewrites the settings without another write being able to slip in.
     pub fn update_settings(&self, f: impl FnOnce(&mut Settings)) -> Result<Settings> {
         let _g = lock();
-        let mut s = self.settings();
+        let mut s = self.read_settings()?;
         f(&mut s);
-        write_atomic(&self.dir.join("settings.json"), &serde_json::to_string_pretty(&s)?)?;
+        save(&self.dir.join("settings.json"), &s)?;
         Ok(s)
     }
 
@@ -118,7 +151,7 @@ impl Store {
         Ok(())
     }
 
-    /// Change la liste des projets récents : chaque dossier est retiré, ou remplacé par sa nouvelle adresse.
+    /// Changes the list of recent projects: each folder is removed, or replaced by its new address.
     pub fn change_recent(&self, changes: &[(String, Option<String>)]) -> Result<Vec<String>> {
         let s = self.update_settings(|s| {
             for (old, new) in changes {
@@ -131,8 +164,8 @@ impl Store {
         Ok(s.recent_projects)
     }
 
-    /// Projets récents, sans ceux dont le dossier a été supprimé. Un disque débranché (clé USB, réseau) n'est pas une
-    /// suppression : ses projets restent dans la liste.
+    /// Recent projects, without those whose folder was deleted. An unplugged disk (USB stick, network) is not a
+    /// deletion: its projects stay in the list.
     pub fn living_recent(&self) -> Result<Vec<String>> {
         let list = self.settings().recent_projects;
         let gone = |p: &str| {
@@ -143,19 +176,17 @@ impl Store {
         if dead.is_empty() { Ok(list) } else { self.change_recent(&dead) }
     }
 
-    /// Premier lancement : les snippets par défaut. Ensuite : ceux de l'utilisateur.
+    /// First launch: the default snippets. Afterwards: the user's own.
     pub fn snippets(&self) -> Vec<Snippet> {
-        match std::fs::read_to_string(self.dir.join("snippets.json")) {
-            Ok(s) => serde_json::from_str(&s).unwrap_or_else(|_| default_snippets()),
-            Err(_) => default_snippets(),
-        }
+        load(&self.dir.join("snippets.json")).ok().flatten().unwrap_or_else(default_snippets)
     }
 
     pub fn save_snippets(&self, list: &[Snippet]) -> Result<()> {
-        write_atomic(&self.dir.join("snippets.json"), &serde_json::to_string_pretty(list)?)
+        let _g = lock();
+        save(&self.dir.join("snippets.json"), &list.to_vec())
     }
 
-    // Repli pour le jeton quand le trousseau n'existe pas (Linux sans service de secrets).
+    // Fallback for the token when there is no keyring (Linux without a secret service).
     pub fn load_token_file(&self) -> Option<String> {
         std::fs::read_to_string(self.dir.join("github.token")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
     }
@@ -165,12 +196,12 @@ impl Store {
         Ok(())
     }
 
-    /// Dernier profil GitHub connu, pour rester « connecté » quand il n'y a pas d'internet.
+    /// Last known GitHub profile, to stay "signed in" when there is no internet.
     pub fn load_user_cache(&self) -> Option<String> {
         std::fs::read_to_string(self.dir.join("github-user.json")).ok().filter(|s| !s.trim().is_empty())
     }
 
-    /// Une chaîne vide efface le cache.
+    /// An empty string clears the cache.
     pub fn save_user_cache(&self, json: &str) {
         let p = self.dir.join("github-user.json");
         if json.is_empty() {
@@ -210,6 +241,37 @@ mod tests {
         assert_eq!(Store::new(d.path()).snippets(), default_snippets());
     }
 
+    /// Damaged settings (power cut, disk error): the last good version comes back, instead of empty settings saved over everything.
+    #[test]
+    fn damaged_settings_come_back_from_the_spare_copy() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Store::new(d.path());
+        s.add_recent("/these").unwrap();
+        s.update_settings(|x| { x.prefs.insert("lang".into(), "de".into()); }).unwrap();
+        for damaged in ["", "{\"recent_projects\": [\"/the", "\0\0\0\0", "{\"autosave\": \"oui\"}"] {
+            std::fs::write(d.path().join("settings.json"), damaged).unwrap();
+            assert_eq!(s.settings().recent_projects, ["/these"], "{damaged:?}");
+            assert_eq!(s.add_recent("/autre").map(|_| s.settings().recent_projects).unwrap(), ["/autre", "/these"], "{damaged:?}");
+        }
+        assert!(d.path().join("settings.json.abime").exists());
+        let mut l = default_snippets();
+        l[0].name = "Le mien".into();
+        s.save_snippets(&l).unwrap();
+        s.save_snippets(&l).unwrap();
+        std::fs::write(d.path().join("snippets.json"), "[{").unwrap();
+        assert_eq!(s.snippets(), l);
+    }
+
+    /// Settings that cannot be read right now (here: a folder in their place): refused, never replaced with empty settings.
+    #[test]
+    fn unreadable_settings_are_never_overwritten() {
+        let d = tempfile::tempdir().unwrap();
+        let at = d.path().join("settings.json");
+        std::fs::create_dir(&at).unwrap();
+        assert!(Store::new(d.path()).add_recent("/p").is_err());
+        assert!(at.is_dir());
+    }
+
     #[test]
     fn recent_projects_are_deduplicated_and_capped() {
         let d = tempfile::tempdir().unwrap();
@@ -236,7 +298,7 @@ mod tests {
         let mut want = vec![name(&here)];
         s.add_recent(&name(&here)).unwrap();
         if cfg!(windows) {
-            // Une lettre de disque qui n'existe pas en ce moment.
+            // A drive letter that does not exist right now.
             let free = ('D'..='Z').rev().find(|c| !Path::new(&format!("{c}:\\")).exists()).unwrap();
             want.insert(0, format!("{free}:\\cle-usb\\these"));
             s.add_recent(&want[0]).unwrap();

@@ -1,17 +1,17 @@
-// Vidéos dans une présentation (fichier ajouté par Typhiv, à garder dans le projet).
-// Un PDF ne contient pas de vidéo : le document montre une image (ou un cadre neutre) avec un bouton lecture, et Typhiv
-// pose un vrai lecteur exactement à cette place pendant la présentation (F5). Marche avec n'importe quel éditeur Typst.
+// Videos in a presentation (file added by Typhiv, to keep in the project).
+// A PDF contains no video: the document shows an image (or a neutral frame) with a play button, and Typhiv
+// puts a real player exactly there during the presentation (F5). Works with any Typst editor.
 //
-//   #video("videos/survol.mp4", apercu: "videos/survol.jpg")      ← dans le projet (chemins depuis sa racine)
-//   #video("bureau:PDGS/survol.mp4")                              ← sur le Bureau, quel que soit l'ordinateur
-//   #video("onedrive:Scouts/survol.mp4", width: 70%)              ← aussi : documents:  videos:  telechargements:
-//   #video("C:/Users/moi/Desktop/survol.mp4")                     ← ailleurs sur l'ordinateur (barres / et non \)
+//   #video("videos/survol.mp4", apercu: "videos/survol.jpg")      ← in the project (paths from its root)
+//   #video("bureau:PDGS/survol.mp4")                              ← on the Desktop, whatever the computer
+//   #video("onedrive:Scouts/survol.mp4", width: 70%)              ← also: documents:  videos:  telechargements:
+//   #video("C:/Users/me/Desktop/survol.mp4")                      ← elsewhere on the computer (/ and not \)
 //
-// apercu       image du projet montrée dans le document (chemin depuis la racine du projet), ou contenu Typst
-// width/height taille ; sans `height`, celle de l'image d'aperçu, sinon 16:9
-// automatique  true : démarre en arrivant sur la diapositive (sinon, vous la lancez)
-// boucle       true : recommence à la fin             muet   true : démarre sans le son
-// debut, fin   en secondes, pour ne montrer qu'un passage
+// apercu       project image shown in the document (path from the project root), or Typst content
+// width/height size; without `height`, that of the preview image, otherwise 16:9
+// automatique  true: starts when reaching the slide (otherwise, you start it)
+// boucle       true: starts again at the end          muet   true: starts without sound
+// debut, fin   start and end in seconds, to show only a passage
 
 #let video(
   source,
@@ -29,7 +29,7 @@
       v.to-absolute()
     }
   }
-  // Page sans largeur ou sans hauteur fixe (`auto`) : une taille raisonnable.
+  // Page without a fixed width or height (`auto`): a reasonable size.
   let place-l = if zone.width == float.inf * 1pt { 16cm } else { zone.width }
   let place-h = if zone.height == float.inf * 1pt { 100cm } else { zone.height }
   let l = absolue(width, place-l)
@@ -37,7 +37,7 @@
   let h = if height != auto { absolue(height, place-h) } else if type(apercu) == str {
     measure(image(apercu, width: l)).height
   } else { l * 9 / 16 }
-  // Trop haute pour la page : réduite en gardant ses proportions.
+  // Too tall for the page: shrunk, keeping its proportions.
   if height == auto and h > place-h {
     l = l * (place-h / h)
     h = place-h
@@ -59,9 +59,9 @@
         (0pt, rayon),
       ))
     }))
-    // Dans une étape pas encore montrée (`apparait`) : aucune marque, donc pas de lecteur.
+    // In a step not shown yet (`apparait`): no mark, hence no player.
     if state("typhiv-cache", 0).get() == 0 {
-      // Les deux coins : la place exacte du lecteur, même si le cadre est agrandi ou réduit par `scale`.
+      // The two corners: the exact place of the player, even if the frame is enlarged or shrunk by `scale`.
       place(top + left, [#metadata((
           source: source,
           automatique: automatique,

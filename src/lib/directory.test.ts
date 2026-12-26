@@ -1,4 +1,4 @@
-// Annuaire des « @ » : seules les personnes connues (carnet d'adresses, équipes, vrais noms Git) peuvent être citées.
+// Directory for "@": only known people (address book, teams, real Git names) can be mentioned.
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
@@ -30,7 +30,7 @@ describe("qui se cache derrière « @nom »", () => {
   it("tout autre mot n'est personne", () => {
     for (const n of ["truc", "param", "le", "", "...", "leandre", "mart"]) expect(dir.find(n), n).toBeNull();
     expect(unknownIn({ author: "truc", message: "voir avec @lea et @machin" }, dir)).toEqual(["truc"]);
-    // Vus chez l'utilisateur : des références Typst expliquées en commentaire, prises pour des personnes.
+    // Seen by the user: Typst references explained in a comment, taken for people.
     for (const message of ["Utilisation dans le texte :  @hei", "Nécessaire pour que les citations @cle soient résolues", "Référence : @ann:reference3", "-> @ca:pl pour le pluriel"])
       expect(unknownIn({ author: null, message }, dir), message).toEqual([]);
   });

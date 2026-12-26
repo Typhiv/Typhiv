@@ -1,4 +1,4 @@
-// L'IA répond comme si le projet était en LaTeX (vu avec NVIDIA) ; largeur du panneau.
+// The AI answers as if the project were in LaTeX (seen with NVIDIA); panel width.
 import { expect, it } from "vitest";
 import { otherModel, pickModel, presetById, siblingModel } from "./ai";
 import { aboutLatex, latexAdvice } from "./latex-check";
@@ -13,7 +13,7 @@ it("conseils LaTeX repérés jusque dans les explications", () => {
 it("le Typst correct n'est pas accusé", () => {
   for (const ok of ['`#pagebreak()`, `#text(red)[a]`, $P_"charge"$, `#figure(image("a.png"))`', "de 5 $ à 10 $, ligne \\ suivante", String.raw`C:\sum\data`, "#sectioning"])
     expect(latexAdvice([], say(ok)), ok).toEqual([]);
-  // Une fonction du projet peut s'appeler « section ».
+  // A project function may be called "section".
   expect(latexAdvice([], say("`#section[Intro]`"), ["section"])).toEqual([]);
 });
 it("l'utilisateur parle de LaTeX : rien à refaire", () => {

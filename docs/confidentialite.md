@@ -11,7 +11,7 @@ Typhiv est un éditeur gratuit et libre. Il n'a **ni compte, ni publicité, ni s
 | Fonction | Ce qui est envoyé | À qui |
 |---|---|---|
 | Connexion et partage GitHub (facultatif) | Votre projet, votre nom et votre e-mail de version Git, vos discussions d'équipe | GitHub |
-| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page ; pour la relecture, le texte du document (la liste des fichiers vous est montrée avant) | Le service d'IA que vous choisissez |
+| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page ; pour la relecture, le texte du document (la liste des fichiers vous est montrée avant) ; si vous activez la suite de vos modifications par l'IA, le passage que vous retouchez, envoyé tout seul après une pause | Le service d'IA que vous choisissez |
 | Recherche internet de l'assistant IA (avec l'IA, peut être coupée) | L'adresse de la page lue ; les mots cherchés restent sur votre ordinateur. Pour un site autre que ceux de Typst, l'adresse vous est montrée et vous décidez | typst.app, forum.typst.app, github.io, ou le site que vous acceptez |
 | Grammaire en ligne (facultatif, désactivé au départ) | Le texte à vérifier | LanguageTool, ou votre propre serveur |
 | Vidéo YouTube ou Vimeo dans une présentation | Typhiv demande votre accord une fois par projet. Rien n'est envoyé avant que vous lanciez la vidéo ; le site voit alors la vidéo regardée et votre adresse IP, comme dans un navigateur, et peut garder ses propres données (lecteur « sans cookies » de YouTube, suivi refusé pour Vimeo) | YouTube (Google) ou Vimeo |
@@ -37,7 +37,7 @@ Typhiv is a free, open-source editor. It has **no account, no ads and no analyti
 | Feature | What is sent | To whom |
 |---|---|---|
 | GitHub sign-in and sharing (optional) | Your project, your Git name and e-mail, your team discussions | GitHub |
-| AI assistant (optional, off by default) | Your question, the texts you allow, the files you attach, sometimes the image of a page | The AI service you choose |
+| AI assistant (optional, off by default) | Your question, the texts you allow, the files you attach, sometimes the image of a page; if you turn on AI suggestions for the rest of your changes, the passage you are editing, sent automatically after a pause | The AI service you choose |
 | AI assistant web lookup (with the AI, can be turned off) | The address of the page read; the search words stay on your computer. For sites other than Typst's, you see the address and decide | typst.app, forum.typst.app, github.io, or the site you accept |
 | Online grammar check (optional, off by default) | The text to check | LanguageTool, or your own server |
 | YouTube or Vimeo video in a presentation | Typhiv asks once per project. Nothing is sent until you start the video; the site then sees which video is watched and your IP address, as in a browser, and may keep its own data (YouTube's “no cookies” player, tracking declined for Vimeo) | YouTube (Google) or Vimeo |

@@ -1,12 +1,12 @@
-//! Zones à vérifier par le correcteur orthographique : seulement le vrai texte du document,
-//! jamais le code Typst, les formules, les chaînes de code, les blocs bruts, les étiquettes ni les commentaires.
+//! Areas to be checked by the spell checker: only the real text of the document,
+//! never Typst code, formulas, code strings, raw blocks, labels or comments.
 
 use serde::Serialize;
 use typst_syntax::{parse, LinkedNode, SyntaxKind};
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct TextRange {
-    /// Positions en unités UTF-16 (celles de CodeMirror / JavaScript).
+    /// Positions in UTF-16 units (those of CodeMirror / JavaScript).
     pub from: usize,
     pub to: usize,
 }
@@ -20,12 +20,12 @@ pub struct LangMark {
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct SpellZones {
     pub ranges: Vec<TextRange>,
-    /// `#set text(lang: "fr")` : la langue vaut à partir de `at`.
+    /// `#set text(lang: "fr")`: the language applies from `at`.
     pub langs: Vec<LangMark>,
 }
 
-/// Table octet → position UTF-16, construite en un seul passage : chaque conversion coûte ensuite O(1)
-/// (l'ancienne version recomptait depuis le début du texte à chaque zone, soit un coût quadratique).
+/// Byte → UTF-16 position table, built in a single pass: each conversion then costs O(1)
+/// (the old version counted again from the start of the text for each area, i.e. a quadratic cost).
 fn utf16_index(text: &str) -> impl Fn(usize) -> usize {
     let mut table: Vec<u32> = Vec::with_capacity(text.len() + 1);
     let mut pos = 0u32;
@@ -60,7 +60,7 @@ pub fn zones(text: &str) -> SpellZones {
                 | SyntaxKind::Link
                 | SyntaxKind::Str
         );
-        // Le code n'est pas du texte, mais un bloc de contenu `[ … ]` en redevient.
+        // Code is not text, but a content block `[ … ]` becomes text again.
         let code = matches!(k, SyntaxKind::Code | SyntaxKind::CodeBlock | SyntaxKind::Args | SyntaxKind::Params | SyntaxKind::SetRule | SyntaxKind::LetBinding | SyntaxKind::ShowRule | SyntaxKind::ModuleImport | SyntaxKind::ModuleInclude);
         let skip_here = if hard { true } else if k == SyntaxKind::ContentBlock { false } else { skip || code };
         if matches!(k, SyntaxKind::FuncCall | SyntaxKind::SetRule) {
@@ -80,7 +80,7 @@ pub fn zones(text: &str) -> SpellZones {
     out
 }
 
-/// Repère `text(lang: "xx")` (typiquement dans `#set text(lang: "fr")`).
+/// Finds `text(lang: "xx")` (typically in `#set text(lang: "fr")`).
 fn lang_of_call(n: &LinkedNode, text: &str, out: &mut SpellZones, to16: &dyn Fn(usize) -> usize) {
     let mut kids = n.children();
     let Some(callee) = kids.find(|c| c.kind() == SyntaxKind::Ident) else { return };

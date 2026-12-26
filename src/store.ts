@@ -3,7 +3,7 @@ import { api } from "./api";
 import type { OutboxItem } from "./lib/outbox";
 import type { News } from "./lib/whats-new";
 import type { Fault, SpellLang } from "./lib/spell";
-import type { CommonFile, LinkedCommon, ProgressStep, Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, JumpChoice, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
+import type { CommonFile, LinkedCommon, ProjectStatus, Suggestion, AppInfo, Commit, Diag, Entry, ExtraAccess, TemplateInfo, GhUser, GitStatus, JumpChoice, People, PreviewHit, Segment, Settings, Snippet, TeamsOut, TypstUpdate } from "./api";
 
 export type View = "both" | "code" | "preview";
 export interface Notice {
@@ -12,37 +12,37 @@ export interface Notice {
   title: string;
   detail: string;
   time: string;
-  /** invitation GitHub reçue */
+  /** GitHub invitation received */
   invitation?: { id: number; repo: string; clone_url: string };
-  /** nouvelles versions ou réservation : dossier concerné */
+  /** new versions or claim: folder concerned */
   root?: string;
-  /** réservation ou commentaire qui vous vise : fichier concerné */
+  /** claim or comment aimed at you: file concerned */
   path?: string;
-  /** commentaire qui vous vise : ligne */
+  /** comment aimed at you: line */
   line?: number;
-  /** rappel ou discussion d'équipe : équipe, sous-équipe (absente = toute l'équipe), rappel */
+  /** team reminder or discussion: team, sub-team (absent = the whole team), reminder */
   org?: string;
   sub?: string | null;
   reminderId?: string;
-  /** demande de relecture : projet de l'équipe et fichier (absent = tout le document) */
+  /** review request: the team's project and file (absent = the whole document) */
   review?: { project: string; file: string | null };
-  /** discussion : numéro du sujet et date d'activité annoncée */
+  /** discussion: topic number and announced activity date */
   topic?: { number: number; updated: string };
 }
 
 export type Panel = "files" | "search" | "git" | "snippets" | "symbols" | "refs" | "comments" | "spell" | "outline" | "share" | "format" | "ai";
 export type CompileMode = "main" | "current";
 
-/** `url` est nul tant que la page n'a pas été dessinée (elle ne l'est que lorsqu'elle devient visible). */
+/** `url` is null as long as the page has not been drawn (it is only drawn when it becomes visible). */
 export interface PageData {
   index: number; width: number; height: number; hash: string;
   url: string | null;
-  /** "svg" (net à tout zoom) ou "png" (pages lourdes en photos : image à la résolution de l'écran) */
+  /** "svg" (sharp at any zoom) or "png" (pages heavy with photos: image at the screen's resolution) */
   kind?: "svg" | "png";
   bytes?: number;
-  /** largeur en pixels pour laquelle l'image « png » a été dessinée */
+  /** width in pixels for which the "png" image was drawn */
   px?: number;
-  /** Notes du présentateur ; étapes d'une même diapositive (même `group`). */
+  /** Presenter notes; steps of a single slide (same `group`). */
   notes?: string;
   group?: number;
   noteAt?: import("./api").NotePlace;
@@ -58,7 +58,7 @@ export interface ConflictState {
   choices: (ChoiceDraft | null)[];
 }
 
-/** Relecture du document par l'IA : partie en cours, remarques trouvées, et celles écartées car leur passage est introuvable. */
+/** Review of the document by the AI: current part, remarks found, and those discarded because their passage was not found. */
 export interface ReviewRun { state: "running" | "done" | "stopped" | "failed"; part: number; total: number; found: number; dropped: number; since: number; error?: string }
 
 export interface Project {
@@ -70,10 +70,10 @@ export interface Project {
   active: string | null;
   buffers: Record<string, string>;
   saved: Record<string, string>;
-  /** Incrémenté quand le texte d'un fichier change hors de l'éditeur (pull, restauration, remplacement…) */
+  /** Incremented when the text of a file changes outside the editor (pull, restoration, replacement…) */
   rev: Record<string, number>;
   compileMode: CompileMode;
-  /** `ms` : calcul de Typst seul ; `waited` : durée réelle de la dernière compilation, attente comprise (celle affichée). */
+  /** `ms`: Typst's computation alone; `waited`: real duration of the last compilation, waiting included (the one displayed). */
   compile: { ok: boolean; busy: boolean; ms: number; waited: number; words: number; diagnostics: Diag[]; pages: PageData[]; done: boolean };
   git: GitStatus | null;
   log: Commit[];
@@ -85,7 +85,7 @@ export interface Project {
 
 export interface Toast {
   id: number; kind: "info" | "error" | "success"; text: string; details?: string; action?: { label: string; run: () => void };
-  /** Reste affiché jusqu'à ce qu'on le ferme (mise à jour proposée, téléchargement en cours…). */
+  /** Stays displayed until it is closed (update offered, download in progress…). */
   sticky?: boolean;
 }
 
@@ -93,17 +93,17 @@ export type Modal =
   | { type: "prompt"; title: string; label: string; initial: string; confirm: string; folders?: string[]; folder?: string; resolve: (v: string | null, folder?: string) => void }
   | { type: "confirm"; title: string; message: string; confirm: string; cancel?: string; danger: boolean; typed?: string; resolve: (v: boolean) => void }
   | { type: "choice"; title: string; message: string; options: ChoiceOption[]; resolve: (v: string | null) => void }
-  /** Clic dans l'aperçu : plusieurs endroits possibles. */
+  /** Click in the preview: several possible places. */
   | { type: "places"; places: JumpChoice[]; resolve: (p: JumpChoice | null) => void }
-  /** Choisir un fichier du projet ; `resolve("")` : « Importer… », `null` : rien. */
+  /** Choose a project file; `resolve("")`: "Import…", `null`: nothing. */
   | { type: "pick-file"; title: string; files: string[]; resolve: (v: string | null) => void }
-  /** thenDelete : dépôt à supprimer juste après la connexion (« owner/nom ») */
-  | { type: "login"; extra?: ExtraAccess; thenDelete?: string; /** revenir à la page d'où l'on vient (corbeille), sans ouvrir « Gérer Git » */ back?: boolean }
-  /** Créer une sous-équipe (`sub` absent) ou la modifier ; `parent` : contenante proposée. */
+  /** thenDelete: repository to delete right after signing in ("owner/name") */
+  | { type: "login"; extra?: ExtraAccess; thenDelete?: string; /** go back to the page one comes from (trash), without opening "Manage Git" */ back?: boolean }
+  /** Create a sub-team (`sub` absent) or edit it; `parent`: suggested parent. */
   | { type: "subteam"; org: string; sub?: string; parent?: string }
-  /** Ajouter un modèle à l'équipe (`tpl` absent) ou changer celui-ci. */
+  /** Add a template to the team (`tpl` absent) or change this one. */
   | { type: "team-template"; org: string; sub: string | null; tpl?: TemplateInfo }
-  /** pendingDelete : rouvre la confirmation de suppression de ce dépôt (après l’autorisation) */
+  /** pendingDelete: reopens the deletion confirmation of this repository (after the permission) */
   | { type: "git-manage"; pendingDelete?: string }
   | { type: "welcome-new"; tpl?: string; team?: string; sub?: string }
   | { type: "clone"; url?: string }
@@ -115,18 +115,25 @@ export type Modal =
   | { type: "tools"; root: string }
   | { type: "table-builder"; root: string; rows?: string[][] }
   | { type: "schema-picker"; root: string }
+  | { type: "text-box"; root: string }
+  | { type: "chart-picker"; root: string }
+  | { type: "access"; root: string }
+  | { type: "ref-map"; root: string }
+  | { type: "merge-run"; root: string }
+  /** Convert a Word, PowerPoint, Excel, PDF or LaTeX document into a project. */
+  | { type: "import-doc"; file: string }
+  | { type: "export-office"; root: string }
   | { type: "math-builder"; root: string }
   | { type: "video-picker"; root: string }
   | { type: "ready"; root: string }
-  | { type: "save-template"; root: string; /** marquer aussi le dossier comme modèle */ mark?: boolean }
+  | { type: "save-template"; root: string; /** also mark the folder as a template */ mark?: boolean }
   | { type: "help" }
   | { type: "guide" }
   | { type: "ai-reply"; text: string }
   | { type: "whats-new"; news: News[] }
   | { type: "my-templates" }
   | { type: "clean-comments"; root: string }
-  /** Avancement des chapitres ; `file` : celui à montrer. */
-  | { type: "progress"; root: string; file?: string }
+  /** Request a review; `file`: the file to review. */
   | { type: "ask-review"; root: string; file: string | null }
   | { type: "commons"; root: string }
   | { type: "suggest"; root: string; file: string; before: string; pre: string; post: string; line: number }
@@ -141,57 +148,60 @@ interface State {
   typstUpdate: TypstUpdate | null;
   settings: Settings;
   snippets: Snippet[];
-  /** Snippets propres à chaque projet (.vscode/typst.code-snippets). */
+  /** Snippets specific to each project (.vscode/typst.code-snippets). */
   projectSnippets: Record<string, Snippet[]>;
-  /** Fautes d'orthographe par fichier (clé : dossier + \0 + chemin). */
+  /** Spelling mistakes by file (key: folder + \0 + path). */
   faults: Record<string, Fault[]>;
-  /** Incrémenté quand le dictionnaire ou les réglages d'orthographe changent : relance la vérification. */
+  /** Incremented when the dictionary or the spelling settings change: starts the check again. */
   spellRev: number;
-  /** Notifications (invitations reçues, nouvelles versions de collaborateurs). */
-  /** Corrections proposées à la relecture, par projet. */
+  /** Notifications (invitations received, new versions from collaborators). */
+  /** Corrections suggested in review, by project. */
   suggestions: Record<string, Suggestion[]>;
-  /** Avancement des chapitres suivis, et copies de fichiers communs de l'équipe, par projet. */
-  progress: Record<string, ProgressStep[]>;
+  /** label of the open projects */
+  status: Record<string, ProjectStatus | null>;
+  /** Copies of the team's shared files, by project. */
   commons: Record<string, LinkedCommon[]>;
-  /** Fichiers communs, par équipe ou sous-équipe (clé : templatesKey). */
+  /** Shared files, by team or sub-team (key: templatesKey). */
   teamCommons: Record<string, CommonFile[]>;
-  /** Relecture du document par l'IA, en cours ou qui vient de finir. */
+  /** Review of the document by the AI, in progress or just finished. */
   aiReview: Record<string, ReviewRun>;
   notices: Notice[];
   noticesOpen: boolean;
-  /** Équipes (organisations GitHub) du compte connecté, avec leurs projets et leurs rappels ; null = pas encore lues. */
+  /** Teams (GitHub organisations) of the signed-in account, with their projects and reminders; null = not read yet. */
   teams: TeamsOut | null;
-  /** Page « Équipes » : ouverte ou non (par-dessus les dossiers, qui restent chargés), et ce qui y est choisi. */
+  /** "Teams" page: open or not (above the folders, which stay loaded), and what is chosen there. */
   teamsPage: { open: boolean; org: string | null; sub: string | null };
-  /** Modèles partagés, par équipe ou sous-équipe (clé : templatesKey). */
+  /** Shared templates, by team or sub-team (key: templatesKey). */
   teamTemplates: Record<string, TemplateInfo[]>;
-  /** Page « Mes contacts » ouverte ? (jamais en même temps que la page « Équipes ») */
+  /** "My contacts" page open? (never at the same time as the "Teams" page) */
   contactsOpen: boolean;
-  /** Page « Corbeille » (accueil, ou projet ouvert dont un fichier a été supprimé). */
+  /** "Trash" page (home page, or open project a file of which was deleted). */
   trashOpen: boolean;
-  /** Nombre d'éléments de chaque projet ouvert encore dans la corbeille de l'ordinateur. */
+  /** Number of items of each open project still in the computer's trash. */
   trashCount: Record<string, number>;
-  /** Augmente quand les couvertures de l'accueil sont à relire. */
+  /** Increases when the home page covers must be read again. */
   coversRev: number;
-  /** Projets en lecture seule : dossier → nom du projet sur GitHub (voir actions/access.ts). */
+  /** Read-only projects: folder → name of the project on GitHub (see actions/access.ts). */
   readOnly: Record<string, string>;
-  /** Membres de chaque organisation (clé : son nom en minuscules). */
+  /** Members of each organisation (key: its name in lower case). */
   teamPeople: Record<string, People>;
-  /** Discussions déjà lues (voir lib/discussions.ts), gardées sur l'ordinateur pour chaque compte. */
+  /** Discussions already read (see lib/discussions.ts), kept on the computer for each account. */
   seenTopics: Record<string, string>;
-  /** Boîte d'envoi de l'équipe (lib/outbox.ts) : écrit hors ligne, envoyé au retour d'internet ; gardée pour chaque compte. */
+  /** Team outbox (lib/outbox.ts): written offline, sent when the internet is back; kept for each account. */
   outbox: OutboxItem[];
-  /** visite guidée : index de l'étape, null = fermée */
+  /** guided tour: index of the step, null = closed */
   tour: number | null;
-  /** Menu de correction ouvert sur un mot souligné. */
+  /** Correction menu open on an underlined word. */
+  /** Rendering of a suggested change, shown beside it. */
+  proposalPeek: { root: string; file: string; key: string; box: { left: number; right: number; top: number; bottom: number }; pinned: boolean } | null;
   spellMenu: { root: string; path: string; from: number; to: number; word: string; lang: SpellLang; x: number; y: number; grammar?: Fault["grammar"] } | null;
-  /** Clic droit sur un passage sélectionné : menu « Demander à l'IA ». */
+  /** Right-click on a selected passage: "Ask the AI" menu. */
   aiMenu: { root: string; file: string; text: string; line1: number; line2: number; x: number; y: number } | null;
   grammarFaults: Record<string, Fault[]>;
-  /** Mots du dictionnaire du projet : dossier → langue → mots. */
+  /** Words of the project dictionary: folder → language → words. */
   projectWords: Record<string, Record<string, string[]>>;
   user: GhUser | null;
-  /** Comptes GitHub connectés sur cet ordinateur (le compte actif est `user`). */
+  /** GitHub accounts signed in on this computer (the active account is `user`). */
   accounts: GhUser[];
   projects: Record<string, Project>;
   panes: string[];
@@ -200,25 +210,25 @@ interface State {
   sidebarOpen: boolean;
   problemsOpen: boolean;
   paletteOpen: boolean;
-  /** « Je travaille sur ce fichier » : dossier → fichier → qui et depuis quand (partagé via .typhive/claims.json). */
-  /** Dossier → nom du modèle si le projet est marqué « modèle ». */
+  /** "I am working on this file": folder → file → who and since when (shared through .typhive/claims.json). */
+  /** Folder → template name if the project is marked "template". */
   templateOf: Record<string, string | null>;
-  /** Vue de démarrage affichée par-dessus les dossiers ouverts (qui restent chargés). */
+  /** Start view displayed above the open folders (which stay loaded). */
   home: boolean;
   claims: Record<string, Record<string, { who: string; since: string; login?: string }>>;
   quickOpen: boolean;
   presenting: boolean;
-  /** Dossier ouvert → modèle personnel qu'il représente (édition d'un modèle « sur place »). */
-  /** `team` : modèle d'une équipe, partagé seulement avec « Enregistrer pour l'équipe ». */
+  /** Open folder → personal template it represents (editing a template "in place"). */
+  /** `team`: template of a team, shared only with "Save for the team". */
   templateEdit: Record<string, { id: string; name: string; team?: { org: string; sub: string | null; description: string } }>;
-  /** Modèles d'équipe en cours d'envoi (clé : templatesKey) : leur nom. */
+  /** Team templates being sent (key: templatesKey): their name. */
   templatesSending: Record<string, string[]>;
   theme: "dark" | "light";
   toasts: Toast[];
   modal: Modal | null;
   dropActive: boolean;
   online: boolean;
-  /** Résultats de la recherche dans l'aperçu (texte rendu), pour le projet `root`. */
+  /** Search results in the preview (rendered text), for the project `root`. */
   previewHits: { root: string; hits: PreviewHit[]; index: number };
 }
 
@@ -245,10 +255,11 @@ export const useStore = create<State>(() => ({
   seenTopics: {},
   outbox: [],
   tour: null,
+  proposalPeek: null,
   spellMenu: null,
   aiMenu: null,
   suggestions: {},
-  progress: {},
+  status: {},
   commons: {},
   teamCommons: {},
   aiReview: {},
@@ -318,18 +329,18 @@ export const isDirty = (p: Project, path: string) => p.buffers[path] !== undefin
 export const dirtyPaths = (p: Project) => Object.keys(p.buffers).filter((f) => isDirty(p, f));
 
 let toastId = 1;
-/** Les messages d'erreur du cœur ont la forme « message clair \n--\n détail technique ». */
+/** The core's error messages have the form "clear message \n--\n technical detail". */
 export function toast(kind: Toast["kind"], raw: string, action?: Toast["action"], opts?: { sticky?: boolean }): number {
   const [text, ...rest] = raw.split("\n--\n");
   const details = rest.join("\n--\n") || undefined;
-  // Une erreur d'identification propose directement de se reconnecter.
+  // An authentication error directly offers to sign in again.
   if (kind === "error" && !action && /reconnectez-vous|ne vous reconna|pas connecté à GitHub|Dépôt introuvable/i.test(text)) {
     action = { label: "Se connecter", run: () => useStore.setState({ modal: { type: "login" } }) };
   }
   if (kind === "error") void api.logEvent("ERREUR", raw);
   const id = toastId++;
   const sticky = opts?.sticky === true;
-  // Au plus 4 messages : les plus anciens partent, sauf ceux qui doivent rester affichés.
+  // At most 4 messages: the oldest leave, except those that must stay displayed.
   useStore.setState((s) => {
     const recent = new Set(s.toasts.slice(-3).map((x) => x.id));
     return { toasts: [...s.toasts.filter((x) => x.sticky || recent.has(x.id)), { id, kind, text, details, action, sticky }] };
@@ -337,11 +348,11 @@ export function toast(kind: Toast["kind"], raw: string, action?: Toast["action"]
   if (!sticky) scheduleToast(id, TOAST_MS);
   return id;
 }
-/** Change le texte d'un message affiché (avancement d'un téléchargement). */
+/** Changes the text of a displayed message (progress of a download). */
 export function setToastText(id: number, text: string) {
   useStore.setState((s) => ({ toasts: s.toasts.map((x) => (x.id === id ? { ...x, text } : x)) }));
 }
-/** Tout message disparaît seul après 5 secondes (il reste dans le journal) ; le survol le garde affiché. */
+/** Every message disappears on its own after 5 seconds (it stays in the log); hovering keeps it displayed. */
 export const TOAST_MS = 5000;
 const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
 function scheduleToast(id: number, ms: number) {
@@ -360,7 +371,7 @@ export const askText = (o: { title: string; label: string; initial?: string; con
     useStore.setState({ modal: { type: "prompt", title: o.title, label: o.label, initial: o.initial ?? "", confirm: o.confirm ?? "Valider", resolve } }),
   );
 
-/** Comme `askText`, avec en plus le dossier où ranger (« » = racine du projet). `folder` : celui proposé au départ. */
+/** Like `askText`, plus the folder where to store ("" = project root). `folder`: the one offered at first. */
 export const askNameIn = (o: { title: string; label: string; confirm: string; folders: string[]; folder: string }) =>
   new Promise<{ name: string; dir: string } | null>((resolve) =>
     useStore.setState({ modal: { type: "prompt", initial: "", ...o, resolve: (v, dir) => resolve(v === null ? null : { name: v, dir: dir ?? o.folder }) } }),
@@ -368,7 +379,7 @@ export const askNameIn = (o: { title: string; label: string; confirm: string; fo
 
 export interface ChoiceOption { id: string; label: string; kind?: "primary" | "plain" | "ghost" | "danger" }
 
-/** Question à plusieurs réponses. `null` si la fenêtre est fermée sans choisir (Échap, clic à côté). */
+/** Question with several answers. `null` if the window is closed without choosing (Esc, click outside). */
 export const askChoice = (o: { title: string; message: string; options: ChoiceOption[] }) =>
   new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "choice", ...o, resolve } }));
 
@@ -378,13 +389,13 @@ export const askPlace = (places: JumpChoice[]) =>
 export const askFile = (o: { title: string; files: string[] }) =>
   new Promise<string | null>((resolve) => useStore.setState({ modal: { type: "pick-file", ...o, resolve } }));
 
-/** `typed` : le bouton ne s'active qu'une fois ce texte recopié (supprimer un projet entier). */
+/** `typed`: the button is only enabled once this text has been copied (deleting a whole project). */
 export const askConfirm =(o: { title: string; message: string; confirm?: string; cancel?: string; danger?: boolean; typed?: string }) =>
   new Promise<boolean>((resolve) =>
     useStore.setState({ modal: { type: "confirm", title: o.title, message: o.message, confirm: o.confirm ?? "Confirmer", cancel: o.cancel, danger: o.danger ?? false, typed: o.typed, resolve } }),
   );
 
-/** Ferme la fenêtre ouverte en répondant « annuler » à une question en attente (sinon l'action qui attend resterait bloquée). */
+/** Closes the open window by answering "cancel" to a pending question (otherwise the waiting action would stay stuck). */
 export function dismissModal() {
   const m = useStore.getState().modal;
   useStore.setState({ modal: null });

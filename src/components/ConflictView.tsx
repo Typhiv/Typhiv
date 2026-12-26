@@ -14,7 +14,7 @@ function resultOf(ours: string, theirs: string, c: ChoiceDraft | null): string |
   }
 }
 
-/** Écran de résolution de conflit : pour chaque zone en conflit, garder la version locale, distante, les deux, ou écrire la sienne. */
+/** Conflict resolution screen: for each conflicting area, keep the local version, the remote one, both, or write one's own. */
 export function ConflictView({ project }: { project: Project }) {
   const c = project.conflict!;
   const root = project.root;

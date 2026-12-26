@@ -1,15 +1,15 @@
-// Espace « Équipe » : petites règles sans effet de bord (dates des rappels, nom d'un projet sur GitHub…), testées seules.
+// "Team" space: small rules without side effects (reminder dates, name of a project on GitHub…), tested alone.
 import type { People, Reminder, SubTeam, Team, TeamRepo } from "../api";
 import { pathKey } from "./pinned";
 import { isInvolved } from "./team-tree";
 
-/** Date du jour « AAAA-MM-JJ », à l'heure de l'ordinateur (pas en UTC : un rappel « pour aujourd'hui » suit l'horloge de l'utilisateur). */
+/** Today's date "YYYY-MM-DD", in the computer's time (not UTC: a reminder "for today" follows the user's clock). */
 export function todayIso(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Ajoute des jours à une date « AAAA-MM-JJ ». */
+/** Adds days to a "YYYY-MM-DD" date. */
 export function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
   return todayIso(new Date(y!, m! - 1, d! + days));
@@ -17,7 +17,7 @@ export function addDays(iso: string, days: number): string {
 
 export type DueState = "late" | "today" | "tomorrow" | "later" | "none";
 
-/** Où en est l'échéance d'un rappel par rapport à aujourd'hui. */
+/** Where the due date of a reminder stands relative to today. */
 export function dueState(due: string | null | undefined, today: string): DueState {
   if (!due) return "none";
   if (due < today) return "late";
@@ -28,12 +28,12 @@ export function dueState(due: string | null | undefined, today: string): DueStat
 
 export interface DueReminder { org: string; sub: string | null; label: string | null; reminder: Reminder; state: DueState }
 
-/** Même identifiant GitHub (il ne distingue pas les majuscules). */
+/** Same GitHub login (it is case-insensitive). */
 export const sameLogin = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 export interface PlacedReminder { org: string; sub: string | null; label: string | null; reminder: Reminder }
 
-/** Tous les rappels des équipes et sous-équipes qui concernent la personne. */
+/** All the reminders of the teams and sub-teams that concern the person. */
 function everyReminder(teams: Team[]): PlacedReminder[] {
   const of = (org: string, sub: string | null, label: string | null, list: Reminder[]) => list.map((reminder) => ({ org, sub, label, reminder }));
   return teams.flatMap((t) => [
@@ -43,8 +43,8 @@ function everyReminder(teams: Team[]): PlacedReminder[] {
 }
 
 /**
- * Rappels à annoncer dans la cloche : pas encore faits, en retard, pour aujourd'hui ou pour demain. Confié à quelqu'un, un
- * rappel n'est annoncé qu'à cette personne ; celle qui l'a confié ne l'apprend que s'il est en retard.
+ * Reminders to announce in the bell: not done yet, late, for today or for tomorrow. Assigned to someone, a
+ * reminder is only announced to that person; the one who assigned it only hears of it if it is late.
  */
 export function dueReminders(teams: Team[], today: string, me: string | null = null): DueReminder[] {
   return everyReminder(teams).flatMap((x) => {
@@ -55,16 +55,16 @@ export function dueReminders(teams: Team[], today: string, me: string | null = n
   });
 }
 
-/** Ce que les autres m'ont confié et qui n'est pas fait. */
+/** What others assigned to me and is not done. */
 export const givenToMe = (teams: Team[], me: string) => everyReminder(teams).filter(({ reminder: r }) => !r.done_by && sameLogin(r.assignee, me) && !sameLogin(r.author, me));
 
-/** Au-delà, une chose faite n'est plus une nouvelle (Typhiv ouvert après de longues vacances, nouvel ordinateur). */
+/** Beyond this, something done is no longer news (Typhiv opened after a long holiday, new computer). */
 const NEWS_DAYS = 7;
-/** Ce que j'ai confié et qu'un autre vient de faire. */
+/** What I assigned and someone else has just done. */
 export const doneForMe = (teams: Team[], me: string, now: number) => everyReminder(teams).filter(({ reminder: r }) =>
   !!r.assignee && !!r.done_by && sameLogin(r.author, me) && !sameLogin(r.done_by, me) && now - Date.parse(r.done_at ?? "") < NEWS_DAYS * 86_400_000);
 
-/** Le projet d'équipe ouvert dans ce dossier, et ses sous-équipes ; `null` : ce n'est pas un projet d'équipe (connu). */
+/** The team project open in this folder, and its sub-teams; `null`: it is not a (known) team project. */
 export function teamProject(teams: Team[] | null | undefined, root: string): { team: Team; repo: TeamRepo; subs: SubTeam[] } | null {
   const key = pathKey(root);
   for (const team of teams ?? []) {
@@ -75,14 +75,14 @@ export function teamProject(teams: Team[] | null | undefined, root: string): { t
 }
 
 /**
- * Où écrire une demande faite à `login` pour ce projet : la sous-équipe du projet si vous en êtes tous les deux (le reste
- * de l'équipe n'a pas à la voir), sinon toute l'équipe.
+ * Where to write a request made to `login` for this project: the project's sub-team if you are both in it (the rest
+ * of the team does not have to see it), otherwise the whole team.
  */
 export function spaceFor(p: { subs: SubTeam[] }, people: People | undefined, login: string): string | null {
   return p.subs.find((s) => isInvolved(s) && people?.subteams[s.slug]?.some((x) => sameLogin(x.login, login)))?.slug ?? null;
 }
 
-/** Le rappel existe-t-il encore, non fait ? (`undefined` = on ne sait pas : équipe ou sous-équipe pas encore lue) */
+/** Does the reminder still exist, not done? (`undefined` = we do not know: team or sub-team not read yet) */
 export function reminderStillOpen(teams: Team[] | null, org: string, id: string, sub: string | null = null): boolean | undefined {
   if (!teams) return undefined;
   const t = teams.find((x) => x.login.toLowerCase() === org.toLowerCase());
@@ -94,8 +94,8 @@ export function reminderStillOpen(teams: Team[] | null, org: string, id: string,
 }
 
 /**
- * Nom de dépôt GitHub tiré du nom d'un projet : GitHub n'accepte que lettres sans accent, chiffres, « - », « _ » et « . ».
- * « Mémoire de fin d'études » → « Memoire-de-fin-d-etudes ».
+ * GitHub repository name derived from a project's name: GitHub only accepts unaccented letters, digits, "-", "_" and ".".
+ * "Mémoire de fin d'études" → "Memoire-de-fin-d-etudes".
  */
 export function repoNameFrom(name: string): string {
   const s = name
@@ -113,7 +113,7 @@ export function repoNameFrom(name: string): string {
   return s || "projet";
 }
 
-/** Date d'une échéance pour l'affichage, dans la langue de l'interface (« ven. 12 déc. »). */
+/** Due date for display, in the interface language ("ven. 12 déc."). */
 export function shortDate(iso: string, locale: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;

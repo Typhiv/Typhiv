@@ -29,7 +29,7 @@ describe("réglages IA", () => {
   it("identifiants valides pour le trousseau, une seule offre hors ligne", () => {
     for (const p of AI_PRESETS) expect(p.id).toMatch(/^[a-z0-9-]{1,32}$/);
     expect(new Set(AI_PRESETS.map((p) => p.id)).size).toBe(AI_PRESETS.length);
-    // NVIDIA (Nemotron) : le service officiel, compatible OpenAI, avec une clé.
+    // NVIDIA (Nemotron): the official service, compatible with OpenAI, with a key.
     expect(AI_PRESETS.find((p) => p.id === "nvidia")).toMatchObject({ kind: "openai", base: "https://integrate.api.nvidia.com/v1", needsKey: true, group: "free" });
     expect(AI_PRESETS.filter((p) => p.offline).map((p) => p.id)).toEqual(["ollama", "lmstudio"]);
     expect(AI_PRESETS.filter((p) => !p.needsKey).map((p) => p.id)).toEqual(["web", "ollama", "lmstudio"]);
@@ -127,7 +127,7 @@ describe("traductions de l'assistant", () => {
     const { translate } = await import("../i18n");
     const fs = await import("fs");
     const rust = fs.readFileSync("crates/typhive-core/src/ai.rs", "utf8");
-    // Phrases affichées : Error::msg("…") et les phrases de explain_status (=> "…").
+    // Displayed sentences: Error::msg("…") and the sentences of explain_status (=> "…").
     const fromRust = [...rust.matchAll(/(?:Error::msg\(|=> )"([^"{]+)"/g)].map((m) => m[1]!).filter((s) => /^[A-ZÉ]/.test(s));
     expect(fromRust.length).toBeGreaterThan(12);
     const keys = [...fromRust, ...AI_PRESETS.map((p) => p.note), ...AI_PRESETS.map((p) => p.label).filter((s) => /[àéèêç«]|Autre|Copier/.test(s)), ...AI_GROUPS.map((g) => g[1])];
@@ -136,7 +136,7 @@ describe("traductions de l'assistant", () => {
       expect(DE[k], `DE manquant : ${k}`).toBeTruthy();
     }
     expect(translate("Gemini a refusé de répondre (SAFETY).", "de")).toBe("Gemini hat die Antwort verweigert (SAFETY).");
-  }, 30_000); // charge les deux gros fichiers de traduction : plus de 5 s sur une machine occupée
+  }, 30_000); // loads the two large translation files: more than 5 s on a busy machine
 });
 
 describe("service par projet et modifications", () => {
@@ -147,10 +147,10 @@ describe("service par projet et modifications", () => {
     expect(aiConfig(prefs, "C:/a")).toMatchObject({ projectChoice: true, model: "claude-opus-5-5" });
     expect(aiConfig(prefs, "C:/b").preset.id).toBe("groq");
     expect(aiConfig(prefs).preset.id).toBe("groq");
-    // Revenir au service par défaut efface le choix propre au projet.
+    // Going back to the default service erases the project's own choice.
     prefs = { ...prefs, aiProjectProvider: withProjectProvider(prefs, "C:/a", "groq") };
     expect(prefs["aiProjectProvider"]).toEqual({});
-    // Choix devenu inconnu (service retiré) : service par défaut.
+    // Choice that became unknown (service removed): default service.
     expect(aiConfig({ aiProvider: "groq", aiProjectProvider: { "C:/a": "disparu" } }, "C:/a").preset.id).toBe("groq");
   });
   it("état des modifications rangé dans le message ; réessayer retire l'erreur", () => {
@@ -223,8 +223,8 @@ describe("économie de jetons et fichiers cités", () => {
     expect(mentionedFiles("modifie dans conclusion.typ stp", files)).toEqual(["chapitres/conclusion.typ"]);
     expect(mentionedFiles("Regarde chapitres/intro.typ et @conclusion", files)).toEqual(["chapitres/conclusion.typ", "chapitres/intro.typ"]);
     expect(mentionedFiles("fais un tableau avec mesures.csv", files)).toEqual(["data/mesures.csv"]);
-    expect(mentionedFiles("La conclusion est trop longue, et l'introduction ?", files)).toEqual([]); // un mot seul ne suffit pas
-    expect(mentionedFiles("mets le logo.png", files)).toEqual([]); // pas une image (non lisible comme texte)
+    expect(mentionedFiles("La conclusion est trop longue, et l'introduction ?", files)).toEqual([]); // a single word is not enough
+    expect(mentionedFiles("mets le logo.png", files)).toEqual([]); // not an image (not readable as text)
     expect(mentionedFiles("voir mymain.typ", files)).toEqual([]);
   });
 
@@ -236,11 +236,11 @@ describe("économie de jetons et fichiers cités", () => {
     expect(pickModel(cfg, "la conclusion est bcp trop longue, raccourcis-la", { auto: true, files: 0 })).toBe("gemini-flash-latest");
     expect(pickModel(cfg, "Lis ce document", { auto: true, files: 1 })).toBe("gemini-flash-latest");
     expect(pickModel(cfg, "Pourquoi ? " + "x".repeat(300), { auto: true, files: 0 })).toBe("gemini-flash-latest");
-    expect(pickModel(cfg, "C'est quoi #set ?", { auto: false, files: 0 })).toBe("gemini-flash-latest"); // réglage coupé
-    // L'utilisateur a choisi le modèle léger comme modèle : le choix auto passe au normal pour les vraies modifications.
+    expect(pickModel(cfg, "C'est quoi #set ?", { auto: false, files: 0 })).toBe("gemini-flash-latest"); // setting off
+    // The user chose the light model as the model: the automatic choice moves to the normal one for real changes.
     expect(pickModel({ preset: gemini, model: "gemini-flash-lite-latest" }, "Corrige l'équation", { auto: true, files: 0 })).toBe("gemini-flash-latest");
     expect(pickModel({ preset: gemini, model: "gemini-2.5-pro" }, "C'est quoi #set ?", { auto: true, files: 0 })).toBe("gemini-2.5-pro");
-    const groq = presetById("groq"); // pas de modèle léger connu : rien ne change
+    const groq = presetById("groq"); // no known light model: nothing changes
     expect(pickModel({ preset: groq, model: groq.model }, "C'est quoi #set ?", { auto: true, files: 0 })).toBe(groq.model);
   });
 
@@ -252,7 +252,7 @@ describe("économie de jetons et fichiers cités", () => {
     const sent = toSend(msgs);
     expect(FULL_MSGS).toBe(2);
     expect(sent[1]!.content).toContain("[Modification proposée de « a.typ » : acceptée]");
-    expect(sent[3]!.content).toBe(old.content); // la dernière réponse reste entière
+    expect(sent[3]!.content).toBe(old.content); // the last answer stays whole
   });
 
   it("une pièce jointe n'est envoyée qu'avec sa question ; ensuite, seulement son nom", () => {
@@ -296,10 +296,10 @@ describe("demande courte sur un texte (une seule réponse)", () => {
   it("tout le document, dans un projet de plusieurs fichiers : pas seulement le fichier ouvert", () => {
     for (const s of ["traduis le rapport en anglais", "corrige les fautes du document", "corrige l'orthographe de mon mémoire", "traduis la thèse", "corrige les fautes partout", "translate the report into French", "proofread my thesis", "übersetze das Dokument ins Englische", "korrigiere die Rechtschreibung im ganzen Bericht"]) {
       expect(quick(s, { several: true }), s).toBe(false);
-      if (!/ganze/.test(s)) expect(quick(s), s).toBe(true); // un seul fichier, ou l'IA n'a droit qu'au fichier ouvert : une réponse suffit
+      if (!/ganze/.test(s)) expect(quick(s), s).toBe(true); // a single file, or the AI only has access to the open file: one answer is enough
     }
     for (const s of ["corrige l'orthographe", "relis ce texte", "traduis l'introduction du rapport", "raccourcis la conclusion du mémoire", "reformule ce paragraphe", "traduis ce fichier en anglais", "corrige les fautes de la page de garde".replace("page de garde", "légende")]) expect(quick(s, { several: true }), s).toBe(true);
-    // Clic droit sur un passage qui parle « du rapport » : toujours une demande courte.
+    // Right-click on a passage mentioning "du rapport": still a short request.
     expect(quick("Traduis en anglais ce passage de « a.typ » (lignes 1–2) :\n```typst\nLe but du rapport.\n```", { several: true })).toBe(true);
   });
   it("clic droit sur un passage : rapide quel que soit son contenu, dans les trois langues", () => {
@@ -307,7 +307,7 @@ describe("demande courte sur un texte (une seule réponse)", () => {
     for (const dict of [{}, EN, DE] as Record<string, string>[]) {
       const tr = (k: string, v: Record<string, string | number> = {}) => Object.entries(v).reduce((a, [n, x]) => a.replaceAll(`{${n}}`, String(x)), dict[k] ?? k);
       for (const [a] of SELECTION_ACTIONS) expect(quick(selectionQuestion(a, s, tr)), `${a} ${dict === EN ? "en" : dict === DE ? "de" : "fr"}`).toBe(a !== "other");
-      // Modifications ratées à refaire : il faut relire les fichiers, donc les outils.
+      // Failed changes to redo: files must be read again, hence the tools.
       expect(quick(fixQuestion([{ file: "a.typ", search: "x", state: "missing" }], tr))).toBe(false);
     }
   });

@@ -1,5 +1,5 @@
-//! L'IA qui consulte le projet elle-même : traduction des outils pour chaque service (faux serveur), documentation de
-//! Typst hors ligne, image d'une page, et fichiers que l'utilisateur n'a pas permis de lire.
+//! The AI consulting the project itself: translation of the tools for each service (fake server), offline Typst
+//! documentation, image of a page, and files the user did not allow to be read.
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -10,7 +10,7 @@ use typhive_core::ai::*;
 use typhive_core::engine::{CompileRequest, Engine};
 use typhive_core::typst_docs::lookup;
 
-/// Faux service : répond dans l'ordre, note le corps de chaque demande.
+/// Fake service: answers in order, records the body of each request.
 fn serve(responses: Vec<(u16, Value)>) -> (String, Arc<Mutex<Vec<Value>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -51,7 +51,8 @@ fn result(id: &str, s: &str) -> AgentMsg {
     AgentMsg { role: "tool".into(), call_id: id.into(), name: "read_file".into(), content: s.into(), ..Default::default() }
 }
 
-/// Deux étapes contre le faux service : l'IA demande deux lectures, reçoit les résultats (dont un échec) et une image.
+/// Two steps against the fake service: the AI requests two reads, receives the results (one of them a failure) and an
+/// image.
 async fn two_steps(kind: Kind, first: Value, second: Value) -> (AgentStep, AgentStep, Vec<Value>) {
     let (url, log) = serve(vec![(200, first), (200, second)]);
     let mut msgs = vec![user("Que dit intro ?")];
@@ -71,7 +72,7 @@ async fn each_step_asks_for_less_thinking_and_works_without_the_setting() {
     let no = json!({ "error": { "code": 400, "message": "Thinking level is not supported for this model." } });
     let (url, log) = serve(vec![(200, ok.clone()), (200, ok.clone()), (400, no), (200, ok)]);
     let msgs = [user("?")];
-    // Réponse rapide insuffisante : l'étape suivante garde la réflexion habituelle du modèle.
+    // Quick answer not enough: the next step keeps the model's usual thinking.
     step_with(Kind::Gemini, Some(&url), "etapes", Some("k"), "S", &msgs, &tools(), &[], true).await.unwrap();
     for _ in 0..2 {
         assert_eq!(step(Kind::Gemini, Some(&url), "etapes", Some("k"), "S", &msgs, &tools(), &[]).await.unwrap().text, "ok");
@@ -90,7 +91,7 @@ async fn gemini_that_refuses_minimal_thinking_gets_low_not_full() {
         assert_eq!(step(Kind::Gemini, Some(&url), m, Some("k"), "S", &msgs, &tools(), &[]).await.unwrap().text, "ok");
     }
     let levels: Vec<Value> = log.lock().unwrap().iter().map(|r| r["generationConfig"]["thinkingConfig"]["thinkingLevel"].clone()).collect();
-    // Retenu pour la suite ; si « low » est refusé aussi, la demande part sans réglage.
+    // Remembered for later; if "low" is refused too, the request leaves without a setting.
     assert_eq!(levels, [json!("minimal"), json!("low"), json!("low"), json!("minimal"), json!("low"), Value::Null]);
 }
 
@@ -208,7 +209,7 @@ async fn empty_answer_is_not_an_error_and_refused_tools_are_reported() {
     assert!(s.text.is_empty() && s.calls.is_empty());
     let e = step(Kind::Ollama, Some(&url), "m", None, "S", &[user("?")], &tools(), &[]).await.unwrap_err().to_string();
     assert!(e.contains("HTTP 400") && e.contains("does not support tools"), "{e}");
-    // Sans clé : refusé avant tout envoi, comme pour une question simple.
+    // Without a key: refused before sending anything, as for a simple question.
     assert!(step(Kind::Claude, Some(&url), "m", None, "S", &[user("?")], &tools(), &[]).await.is_err());
 }
 
@@ -220,7 +221,7 @@ fn documentation_is_available_offline() {
         let d = lookup(q).unwrap_or_else(|| panic!("{q} absent"));
         assert!(d.contains(has), "{q} : {d}");
     }
-    // Recherche par mots : la bonne fonction arrive en tête.
+    // Search by words: the right function comes first.
     let d = lookup("page break").unwrap();
     assert!(d.contains("- pagebreak"), "{d}");
     assert!(lookup("zzzqqqxxx").is_none() && lookup("  ").is_none());
@@ -239,7 +240,7 @@ fn page_image_shows_a_proposal_without_touching_the_files() {
     assert_eq!(total, 2);
     let png = base64::engine::general_purpose::STANDARD.decode(&a).unwrap();
     assert!(png.starts_with(b"\x89PNG"));
-    // Largeur dans l'en-tête PNG : lisible, mais jamais énorme.
+    // Width in the PNG header: readable, but never huge.
     let w = u32::from_be_bytes(png[16..20].try_into().unwrap());
     assert!((600..=1300).contains(&w), "{w}");
     let (b, _) = e.page_image(&req(&[("main.typ", &main.replace("Un", "#rect(width: 100%)"))]), 1).unwrap();
@@ -266,6 +267,6 @@ fn only_allowed_files_are_given_and_the_rest_is_listed() {
     assert!(s.contains("n'a PAS encore permis de lire") && s.contains(": secret.typ"), "{s}");
     assert!(s.contains("logo.png") && s.contains("propose_changes"));
     assert!(!s.contains("<<<<<<<"), "pas l'ancienne façon d'écrire les modifications");
-    // L'ancien mode garde ses blocs.
+    // The old mode keeps its blocks.
     assert!(build_system(Some(d.path()), "fr", Scope::File, &w, &HashMap::new()).contains("<<<<<<<"));
 }

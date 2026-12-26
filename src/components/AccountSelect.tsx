@@ -1,4 +1,4 @@
-// Choix du compte GitHub utilisé (accueil et page « Équipes ») : les comptes déjà connectés, ou en ajouter un autre.
+// Choice of the GitHub account in use (home page and "Teams" page): the accounts already signed in, or add another.
 import { useState } from "react";
 import { switchAccount } from "../actions";
 import { useStore } from "../store";
@@ -13,7 +13,7 @@ export function AccountSelect({ className = "" }: { className?: string }) {
     setBusy(true);
     void switchAccount(v).finally(() => setBusy(false));
   };
-  // Le compte connecté est toujours dans la liste, même si celle-ci n'est pas encore relue.
+  // The signed-in account is always in the list, even if the list was not read again yet.
   const list = accounts.some((a) => a.login === user.login) ? accounts : [user, ...accounts];
   return (
     <select value={user.login} disabled={busy} onChange={(e) => pick(e.target.value)} className={`max-w-[200px] px-1 py-1 text-[12px] ${className}`} aria-label="Changer de compte GitHub" title="Changer de compte GitHub">

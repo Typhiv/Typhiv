@@ -3,7 +3,7 @@ import { VIDEO_URL } from "../lib/guide";
 import { shortcutOf, type ActionId } from "../lib/keymap";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, compileAgain, saveAll, toggleTheme, openExternal, setView, setCompileMode,
+  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, startMerge, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, compileAgain, saveAll, toggleTheme, openExternal, setView, setCompileMode, importDocument,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import type { GitStatus } from "../api";
@@ -44,9 +44,9 @@ export function Toasts() {
 }
 
 /**
- * Petite fenêtre « Git travaille… » (en bas, au centre) pendant un téléchargement, un envoi, une publication… qui dure
- * (« Typhiv travaille… » pour un export, un modèle, une archive).
- * Elle ne bloque rien : on peut continuer à écrire. Elle disparaît d'elle-même à la fin (le résultat arrive en notification).
+ * Small "Git is working…" window (bottom centre) during a download, a push, a publication… that takes time
+ * ("Typhiv is working…" for an export, a template, an archive).
+ * It blocks nothing: one can keep writing. It disappears by itself at the end (the result arrives as a notification).
  */
 export function GitActivity({ at }: { at?: number }) {
   const jobs = useGitJobs();
@@ -80,7 +80,7 @@ export function GitActivity({ at }: { at?: number }) {
 
 const PANELS: [Panel, string][] = [["files", "Fichiers"], ["search", "Recherche"], ["git", "Git"], ["snippets", "Snippets"], ["symbols", "Symboles"], ["refs", "Bibliographie"], ["comments", "Commentaires"], ["spell", "Orthographe"], ["outline", "Plan"], ["format", "Mise en forme"], ["share", "Partage"], ["ai", "Assistant IA"]];
 
-/** Ordre des panneaux choisi par l'utilisateur (préférence `panelOrder`), complété par les nouveaux panneaux. */
+/** Order of the panels chosen by the user (preference `panelOrder`), completed with the new panels. */
 export function orderedPanels(prefs: Record<string, unknown>): [Panel, string][] {
   const saved = Array.isArray(prefs["panelOrder"]) ? (prefs["panelOrder"] as string[]) : [];
   const byKey = new Map(PANELS);
@@ -90,7 +90,7 @@ export function orderedPanels(prefs: Record<string, unknown>): [Panel, string][]
   return out;
 }
 
-/** Boutons de l'accueil que l'on peut déplacer (préférence `homeOrder`) ; « Accueil » reste en haut. */
+/** Home page buttons that can be moved (preference `homeOrder`); "Home" stays at the top. */
 const HOME = ["teams", "contacts", "trash", "snippets"] as const;
 type BarKey = Panel | (typeof HOME)[number];
 export function homeButtons(prefs: Record<string, unknown>): BarKey[] {
@@ -98,7 +98,7 @@ export function homeButtons(prefs: Record<string, unknown>): BarKey[] {
   return [...new Set([...saved.filter((k) => (HOME as readonly string[]).includes(k)), ...HOME])] as BarKey[];
 }
 
-/** Nouvel ordre quand `key` est lâché à la place `to` (comptée dans `visible`). Les boutons cachés en ce moment vont à la fin. */
+/** New order when `key` is dropped at place `to` (counted in `visible`). The buttons hidden right now go to the end. */
 export function movedOrder<K extends string>(visible: K[], all: K[], key: K, to: number): K[] {
   const out = visible.filter((k) => k !== key);
   out.splice(to > visible.indexOf(key) ? to - 1 : to, 0, key);
@@ -164,7 +164,7 @@ export function ActivityBar() {
   const pages: Partial<Record<BarKey, Item | false>> = {
     teams: signedIn && !local && (!hasProject || teamsOpen) && { k: "teams", title: "Équipes : organigramme, projets, rappels et discussions", active: teamsOpen, badge: unread, onClick: page(() => (teamsOpen ? closePages() : openTeams())) },
     contacts: !local && (!hasProject || contactsOpen) && { k: "contacts", title: "Mes contacts : donner un surnom à vos collègues", active: contactsOpen, onClick: page(() => (contactsOpen ? closePages() : openContacts())) },
-    // Demandé par l'utilisateur : dans un projet ouvert, seulement si quelque chose de CE projet a été supprimé.
+    // Requested by the user: in an open project, only if something from THIS project was deleted.
     trash: (!hasProject || trashOpen || (binned > 0 && !readOnly)) && { k: "trash", title: "Corbeille : retrouver un fichier supprimé", active: trashOpen, onClick: page(() => (trashOpen ? closePages() : openTrash())) },
   };
   const tool = ([k, label]: [Panel, string]): Item => ({ k, title: k === "git" ? "Versions et synchronisation (Git)" : label, active: open && panel === k && !pageOpen, badge: k === "git" ? changes : 0, onClick: () => show(k) });
@@ -175,7 +175,7 @@ export function ActivityBar() {
   return (
     <nav className={cx("rail", names && "has-names")}>
       <RailButton k="home" data-tour="home" title="Fermer le projet et revenir à la page de démarrage" active={hasProject ? isHome : !pageOpen && !(open && panel === "snippets")} onClick={() => void goHome()} />
-      {/* Pendant qu'on écrit, la barre ne montre que les outils du projet : équipes et contacts sont sur la page d'accueil. */}
+      {/* While writing, the bar only shows the project's tools: teams and contacts are on the home page. */}
       {hasProject && Object.values(pages).map((x) => x && <RailButton key={x.k} {...x} data-tour={x.k} />)}
       <div className="rail-tools">
         {list.map((x, i) => (
@@ -199,7 +199,7 @@ function NoticeBell() {
   return <RailButton k="bell" small data-tour="bell" title="Notifications" badge={n} onClick={() => useStore.setState((s) => ({ noticesOpen: !s.noticesOpen }))} />;
 }
 
-/** Bouton « Actualiser » : va chercher maintenant les invitations et les nouvelles versions des autres. */
+/** "Refresh" button: fetches invitations and others' new versions now. */
 export function RefreshBtn({ className }: { className?: string }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -256,7 +256,7 @@ export function NoticesPanel() {
 const GIT_LOGO = "M23.546 10.93L13.067.452c-.604-.603-1.582-.603-2.188 0L8.708 2.627l2.76 2.76c.645-.215 1.379-.07 1.889.441.516.515.658 1.258.438 1.9l2.658 2.66c.645-.223 1.387-.078 1.9.435.721.72.721 1.884 0 2.604-.719.719-1.881.719-2.6 0-.539-.541-.674-1.337-.404-1.996L12.86 8.955v6.525c.176.086.342.203.488.348.713.721.713 1.883 0 2.6-.719.721-1.889.721-2.609 0-.719-.719-.719-1.879 0-2.598.182-.18.387-.316.605-.406V8.835c-.217-.091-.424-.222-.6-.401-.545-.545-.676-1.342-.396-2.009L7.636 3.7.45 10.881c-.6.605-.6 1.584 0 2.189l10.48 10.477c.604.604 1.582.604 2.186 0l10.43-10.43c.605-.603.605-1.582 0-2.187";
 const SIGNAL_COLOR = { ok: "text-ok", send: "text-warn", receive: "text-bad", none: "text-dim" } as const;
 
-/** Logo de Git en bas à droite : vert = à jour, orange = à enregistrer ou à envoyer, rouge = à recevoir. Un clic ouvre le panneau Git et revérifie. */
+/** Git logo at the bottom right: green = up to date, orange = to save or send, red = to receive. A click opens the Git panel and checks again. */
 function GitBadge({ git, className }: { git: GitStatus; className?: string }) {
   const readOnly = useStore((s) => !!s.readOnly[s.panes[s.focus] ?? s.panes[0] ?? ""]);
   const sig = gitSignal(git, readOnly);
@@ -315,7 +315,7 @@ export function ProblemsPanel() {
   const open = useStore((s) => s.problemsOpen);
   const aiOn = useStore((s) => s.settings.prefs["aiEnabled"] === true);
   if (!open || !p || !root) return null;
-  // Première correction sûre de chaque erreur, si le texte du fichier est connu (onglet déjà ouvert).
+  // First safe fix of each error, if the file's text is known (tab already open).
   const fixes = p.compile.diagnostics.map((d) => {
     const text = d.file ? p.buffers[d.file] : undefined;
     return d.file && text !== undefined ? fixesFor(root, d.file, text, [d])[0]![0] : undefined;
@@ -390,6 +390,7 @@ export function CommandPalette() {
     const list: Cmd[] = [
       { label: "Nouveau projet", run: () => useStore.setState({ modal: { type: "welcome-new" } }) },
       { label: "Ouvrir un dossier…", run: () => void pickAndOpenProject() },
+      { label: "Importer un document (Word, PowerPoint, Excel, PDF, LaTeX)…", run: () => void importDocument() },
       { label: "Cloner depuis GitHub…", run: () => useStore.setState({ modal: { type: "clone" } }) },
       { label: "Mes modèles (renommer, modifier, dupliquer)…", run: () => useStore.setState({ modal: { type: "my-templates" } }) },
       { label: "Gérer Git et GitHub (nettoyer, débrancher, supprimer)…", run: () => useStore.setState({ modal: { type: "git-manage" } }) },
@@ -422,8 +423,12 @@ export function CommandPalette() {
         { label: "Réinitialiser l'ordre des panneaux", run: () => void setPref("panelOrder", null).then(() => setPref("homeOrder", null)) },
         { label: "Exporter en PDF…", run: () => void exportPdf(root, "ask") },
         { label: "Exporter en PDF/A (archivage)…", run: () => void exportDoc(root, "pdfa", "ask") },
+        { label: "Exporter en PDF accessible (PDF/UA)…", run: () => useStore.setState({ modal: { type: "access", root } }) },
+        ...(readOnly ? [] : [{ label: "Publipostage : un PDF par personne…", run: () => void startMerge(root) }, { label: "Insérer un graphique (Excel, CSV)…", run: () => useStore.setState({ modal: { type: "chart-picker", root } }) }]),
+        { label: "Carte des renvois (qui parle de quelle figure)", run: () => useStore.setState({ modal: { type: "ref-map", root } }) },
         { label: "Prêt à rendre ? (vérifier avant d'envoyer)", run: () => useStore.setState({ modal: { type: "ready", root } }) },
         { label: "Enregistrer le projet comme modèle…", run: () => useStore.setState({ modal: { type: "save-template", root } }) },
+        { label: "Exporter vers PowerPoint, Word ou Excel…", run: () => useStore.setState({ modal: { type: "export-office", root } }) },
         { label: "Exporter en images PNG…", run: () => void exportDoc(root, "png", "ask") },
         { label: "Exporter en images SVG…", run: () => void exportDoc(root, "svg", "ask") },
         { label: "Exporter le polycopié des diapositives (PDF)…", run: () => void exportDoc(root, "handout", "ask") },

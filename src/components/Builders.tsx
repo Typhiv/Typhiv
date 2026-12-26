@@ -1,5 +1,5 @@
-// Fenêtres « Tableau » et « Formule » : remplir une grille (ou y coller depuis Excel) et cliquer sur des boutons,
-// sans connaître le code Typst. Le résultat est dessiné en direct par Typst, avec son code, avant d'être inséré au curseur.
+// "Table" and "Formula" windows: fill in a grid (or paste into it from Excel) and click on buttons,
+// without knowing Typst code. The result is drawn live by Typst, with its code, before being inserted at the cursor.
 import { useMemo, useState } from "react";
 import { editors } from "../lib/bridge";
 import { localPiece, MATH_GROUPS, matrixTypst, wrapMath } from "../lib/math-builder";
@@ -18,7 +18,7 @@ const insert = (root: string, code: string) => {
   setTimeout(() => h.focus(), 0);
 };
 
-/** Hauteur fixe : la fenêtre est centrée, un aperçu qui grandit la ferait bouger sous la souris. Le résultat, dessiné par Typst pendant la saisie. Une erreur laisse la dernière image, pâlie : on voit ce qu'on vient de casser. */
+/** Fixed height: the window is centred, a growing preview would make it move under the mouse. The result, drawn by Typst while typing. An error leaves the last image, faded: one sees what was just broken. */
 function LiveShot({ root, code, empty, className }: { root: string; code: string; empty: string; className: string }) {
   const s = useTypstShot(root, code, currentLang());
   return (
@@ -50,7 +50,7 @@ export function TableBuilder({ root, initial }: { root: string; initial?: string
   const set = (i: number, j: number, v: string) => setRows((rs) => rs.map((r, a) => (a === i ? Array.from({ length: cols }, (_, b) => (b === j ? v : r[b] ?? "")) : r)));
   const addRow = () => setRows((rs) => [...rs, Array(cols).fill("")]);
   const addCol = () => setRows((rs) => rs.map((r) => [...Array.from({ length: cols }, (_, b) => r[b] ?? ""), ""]));
-  // Les couleurs suivent leurs cases quand une ligne ou une colonne disparaît.
+  // Colours follow their cells when a row or column disappears.
   const delRow = (i: number) => {
     if (rows.length < 2) return;
     setRows(rows.filter((_, a) => a !== i));
@@ -64,7 +64,7 @@ export function TableBuilder({ root, initial }: { root: string; initial?: string
     setAt({ r: 0, c: 0 });
   };
   const paint = (color: string | null) => setFills((f) => paintCells(f, { rows: rows.length, cols }, at, what, color));
-  // Coller plusieurs cases d'Excel dans une case : la grille s'agrandit et se remplit à partir de là.
+  // Pasting several Excel cells into a cell: the grid grows and fills from there.
   const paste = (e: React.ClipboardEvent, i: number, j: number) => {
     const text = e.clipboardData.getData("text/plain");
     if (!text.includes("\t") && !text.includes("\n")) return;
@@ -75,7 +75,7 @@ export function TableBuilder({ root, initial }: { root: string; initial?: string
       return Array.from({ length: height }, (_, a) => Array.from({ length: width }, (_, b) => got[a - i]?.[b - j] ?? rs[a]?.[b] ?? ""));
     });
   };
-  // Entrée : case du dessous, comme dans un tableur (une ligne est ajoutée à la fin) ; Maj+Entrée : à la ligne dans la case.
+  // Enter: cell below, as in a spreadsheet (a row is added at the end); Shift+Enter: new line in the cell.
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>, i: number, j: number) => {
     if (e.key !== "Enter" || e.shiftKey || e.altKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
@@ -110,7 +110,7 @@ export function TableBuilder({ root, initial }: { root: string; initial?: string
                     <td key={j} className={cx("border border-line p-0 align-top", at.r === i && at.c === j && "outline-2 -outline-offset-2 outline-acc")} style={fill ? { background: fill } : undefined}>
                       <textarea value={text} rows={Math.min(6, text.split("\n").length)} data-cell={`${i},${j}`} onFocus={() => setAt({ r: i, c: j })}
                         onChange={(e) => set(i, j, e.target.value)} onPaste={(e) => paste(e, i, j)} onKeyDown={(e) => key(e, i, j)} aria-label={t("Case {r}, {c}", { r: i + 1, c: j + 1 })}
-                        style={{ background: "transparent", border: 0, ...(fill && { color: needsWhite(fill) ? "#fff" : "#111" }) }} // en style : le fond des champs (index.css) cacherait la couleur
+                        style={{ background: "transparent", border: 0, ...(fill && { color: needsWhite(fill) ? "#fff" : "#111" }) }} // as a style: the field background (index.css) would hide the colour
                         className={cx("block w-48 resize-none px-2.5 py-2 leading-snug focus-visible:outline-none", center && "text-center", i === 0 && header && "font-semibold")} />
                     </td>
                   );

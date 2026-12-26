@@ -68,3 +68,13 @@ fn abbreviations_are_not_missing_references() {
     assert_eq!(rep.missing.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), vec!["vraiment-absent"]);
     assert_eq!(rep.used_bibs, vec!["settings/refs.bib"]);
 }
+
+/// Old .bib files are often not in UTF-8: adding a reference used to treat them as empty and overwrite the whole bibliography.
+#[test]
+fn a_bibliography_we_cannot_read_is_never_overwritten() {
+    let d = tempfile::tempdir().unwrap();
+    let old = b"@book{k1, title={\xC9tude}, author={A}, year={1998}}\r\n".to_vec();
+    std::fs::write(d.path().join("refs.bib"), &old).unwrap();
+    assert!(append_bibtex(d.path(), "refs.bib", "@misc{a1, title={X}}").is_err());
+    assert_eq!(std::fs::read(d.path().join("refs.bib")).unwrap(), old);
+}

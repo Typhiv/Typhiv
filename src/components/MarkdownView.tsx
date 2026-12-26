@@ -3,7 +3,7 @@ import { openExternal } from "../actions";
 import { renderMarkdown } from "../lib/markdown";
 import { useStore } from "../store";
 
-/** Aperçu d'un fichier .md ouvert (rendu simple, mis à jour à chaque frappe). */
+/** Preview of an open .md file (simple rendering, updated at each keystroke). */
 export function MarkdownView({ root, path }: { root: string; path: string }) {
   const text = useStore((s) => s.projects[root]?.buffers[path] ?? "");
   const html = useMemo(() => renderMarkdown(text), [text]);

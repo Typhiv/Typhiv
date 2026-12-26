@@ -1,0 +1,60 @@
+{
+ "cases": [
+  {
+   "name": "après une liste",
+   "typst": "#pas-a-pas[\n= A\n\n- un\n#apparait(2)[- Point suivant]\n]\n\n= B\ntexte"
+  },
+  {
+   "name": "ligne vide",
+   "typst": "#pas-a-pas[\n= A\n\n- un\n#apparait(2)[- Point suivant]\n]\n\n\n= B"
+  },
+  {
+   "name": "titre seul",
+   "typst": "#pas-a-pas[\n= A\n- Premier point\n#apparait(2)[- Deuxième point]\n]\n\n= B"
+  },
+  {
+   "name": "curseur sur le titre",
+   "typst": "#pas-a-pas[\n= A\n- un\n- deux\n#apparait(2)[- Point suivant]\n]"
+  },
+  {
+   "name": "au milieu",
+   "typst": "#pas-a-pas[\n= A\n- un\n#apparait(2)[- Point suivant]\n- deux\n]\n"
+  },
+  {
+   "name": "encore une étape",
+   "typst": "#pas-a-pas[\n  = A\n\n  - un\n  #apparait(2)[- deux]\n  #apparait(3)[- Point suivant]\n]\n\n= B"
+  },
+  {
+   "name": "après le bloc",
+   "typst": "#pas-a-pas[\n= A\n- un\n#apparait(2)[- deux]\n#apparait(3)[- Point suivant]\n]\n"
+  },
+  {
+   "name": "ancien bloc, titre dehors",
+   "typst": "#pas-a-pas[\n= A\n\n  - un\n  #apparait(2)[- deux]\n  #apparait(3)[- Point suivant]\n]\n\n= B"
+  },
+  {
+   "name": "sélection",
+   "typst": "#pas-a-pas[\n= A\n- un\n#apparait(2)[- deux]\n]\n"
+  },
+  {
+   "name": "mots sélectionnés",
+   "typst": "#pas-a-pas[\n= A\nVoici #apparait(2)[la suite] ici\n]"
+  },
+  {
+   "name": "dans une grille",
+   "typst": "#pas-a-pas[\n= A\n#grid(columns: 2,\n  [un],\n  [deux],\n)\n#apparait(2)[- Point suivant]\nfin\n]"
+  },
+  {
+   "name": "intervalle et signes",
+   "typst": "#pas-a-pas[\n= A\n- $[0, 1[$ et \\[ `]` // ]\n- b\n#apparait(2)[- Point suivant]\n]"
+  },
+  {
+   "name": "après une page à part",
+   "typst": "#page(fill: red)[Titre]\n\n#pas-a-pas[\n= A\n- un\n#apparait(2)[- Point suivant]\n]"
+  },
+  {
+   "name": "pages coupées à la main",
+   "typst": "texte\n#pagebreak()\n#pas-a-pas[\n= A\n- un\n#apparait(2)[- Point suivant]\n= Même page\n]\n#pagebreak()\nC"
+  }
+ ]
+}

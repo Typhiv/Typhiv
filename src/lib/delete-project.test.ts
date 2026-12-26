@@ -1,4 +1,4 @@
-// « Supprimer le dossier… » (accueil) : recopier le nom, puis le dossier entier à la corbeille ; jamais sans accord.
+// "Delete the folder…" (home page): copy the name, then the whole folder to the trash; never without agreement.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +38,7 @@ describe("recopier le nom", () => {
   it("le nom exact, espaces autour permis ; majuscules et accents comptent", () => {
     expect(typedMatches("Thèse", "Thèse")).toBe(true);
     expect(typedMatches("Thèse", "  Thèse ")).toBe(true);
-    expect(typedMatches("Thèse", "The\u0300se")).toBe(true); // même lettre, écrite autrement
+    expect(typedMatches("Thèse", "The\u0300se")).toBe(true); // same letter, written differently
     for (const bad of ["these", "Thèse2", "thèse", "", "Th"]) expect(typedMatches("Thèse", bad), bad).toBe(false);
     expect(typedMatches("", ""), "un nom vide ne confirme jamais").toBe(false);
     expect(typedMatches(undefined, "")).toBe(true);

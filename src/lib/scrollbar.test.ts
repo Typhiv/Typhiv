@@ -1,4 +1,4 @@
-// Barres de défilement : visibles dans les deux thèmes, sur chaque fond où elles apparaissent (contraste WCAG d'au moins 3).
+// Scrollbars: visible in both themes, on each background where they appear (WCAG contrast of at least 3).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

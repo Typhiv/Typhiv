@@ -1,7 +1,7 @@
-//! Outils de l'administrateur d'une équipe (organisation GitHub) : inviter et retirer des membres, créer, renommer,
-//! déplacer et supprimer des sous-équipes, leur confier des projets, et renommer un projet sur GitHub.
-//! GitHub vérifie lui-même les droits à chaque demande ; il faut en plus l'autorisation « admin:org », demandée une
-//! seule fois (voir `scopes_allow_org_admin`).
+//! Tools of a team administrator (GitHub organisation): invite and remove members, create, rename,
+//! move and delete sub-teams, assign projects to them, and rename a project on GitHub.
+//! GitHub itself checks permissions at each request; the "admin:org" permission is also needed, requested only
+//! once (see `scopes_allow_org_admin`).
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
@@ -10,53 +10,54 @@ use crate::github::{check, safe_name, GhTeam, GitHub, Repo};
 use crate::team::{ensure_space, space_repo};
 use crate::team_trash;
 
-/// Un changement demandé par l'administrateur. `sub` = identifiant GitHub d'une sous-équipe.
+/// A change requested by the administrator. `sub` = GitHub identifier of a sub-team.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum OrgOp {
-    /// Inviter quelqu'un (identifiant GitHub ou adresse e-mail), ou changer le rôle d'un membre.
+    /// Invite someone (GitHub login or e-mail address), or change a member's role.
     SetMember { who: String, admin: bool },
     RemoveMember { login: String },
     CancelInvitation { id: u64 },
     CreateTeam { name: String, description: String, parent: Option<String>, secret: bool },
     EditTeam { sub: String, name: String, description: String },
-    /// `parent` absent : la sous-équipe revient au premier niveau.
+    /// No `parent`: the sub-team goes back to the top level.
     MoveTeam { sub: String, parent: Option<String> },
     DeleteTeam { sub: String },
     AddToTeam { sub: String, login: String },
-    /// Nommer (ou non) une personne responsable de la sous-équipe : elle en gère les modèles.
+    /// Make a person a maintainer of the sub-team (or not): they manage its templates.
     SetTeamRole { sub: String, login: String, manager: bool },
     RemoveFromTeam { sub: String, login: String },
-    /// Confier un projet (« proprietaire/depot ») à une sous-équipe ; `write` faux : lecture seule.
+    /// Assign a project ("owner/repo") to a sub-team; `write` false: read only.
     GiveProject { sub: String, repo: String, write: bool },
     TakeProject { sub: String, repo: String },
-    /// Corbeille de l'équipe (`team_trash`) : `repo` = nom du dépôt, sans l'équipe devant.
+    /// Team trash (`team_trash`): `repo` = repository name, without the team in front.
     TrashProject { repo: String },
     RestoreProject { repo: String },
     RestoreTeam { repo: String },
-    /// Effacer pour toujours ; `expired` : seulement si les 30 jours sont passés (ménage automatique).
+    /// Erase forever; `expired`: only if the 30 days are over (automatic cleanup).
     PurgeTrash { repo: String, expired: bool },
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 pub struct OrgDone {
-    /// Une invitation est partie : la personne doit encore l'accepter.
+    /// An invitation was sent: the person must still accept it.
     pub pending: bool,
-    /// Sous-équipe créée ou renommée : son (nouvel) identifiant.
+    /// Sub-team created or renamed: its (new) identifier.
     pub sub: Option<String>,
-    /// Sous-équipe remise : ce qui n'a pas pu l'être, en clair.
+    /// Sub-team restored: what could not be, in plain words.
     pub problems: Vec<String>,
 }
 
-/// Invitation envoyée et pas encore acceptée.
+/// Invitation sent and not accepted yet.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PendingMember {
     pub id: u64,
-    /// Identifiant GitHub, ou adresse e-mail quand l'invitation est partie par e-mail.
+    /// GitHub login, or e-mail address when the invitation was sent by e-mail.
     pub name: String,
 }
 
-/// Droits d'un jeton (en-tête `X-OAuth-Scopes`) → peut-il gérer une organisation ? Sans cet en-tête, GitHub décidera.
+/// Permissions of a token (`X-OAuth-Scopes` header) → can it manage an organisation? Without this header, GitHub will
+/// decide.
 pub fn scopes_allow_org_admin(header: Option<&str>) -> bool {
     header.is_none_or(|h| h.split(',').any(|s| s.trim() == "admin:org"))
 }
@@ -87,7 +88,7 @@ fn team_title(name: &str) -> Result<&str> {
 }
 
 impl GitHub {
-    /// La connexion actuelle a-t-elle déjà l'autorisation de gérer une équipe ?
+    /// Does the current sign-in already have permission to manage a team?
     pub async fn can_manage_orgs(&self) -> Result<bool> {
         Ok(scopes_allow_org_admin(self.scopes().await?.as_deref()))
     }
@@ -109,7 +110,7 @@ impl GitHub {
         }
     }
 
-    /// Administrateurs d'une organisation, et invitations en attente (visibles seulement par eux).
+    /// Administrators of an organisation, and pending invitations (visible only to them).
     pub async fn org_admins(&self, org: &str) -> Result<Vec<String>> {
         org_name(org)?;
         let v: Vec<serde_json::Value> = self.get_all(&format!("/orgs/{org}/members?role=admin")).await?;
@@ -124,8 +125,8 @@ impl GitHub {
             .collect())
     }
 
-    /// Renomme un dépôt. `None` : il n'existe pas (ou n'est pas visible). L'ancienne adresse continue de marcher (GitHub
-    /// redirige) tant qu'aucun nouveau dépôt ne reprend l'ancien nom.
+    /// Renames a repository. `None`: it does not exist (or is not visible). The old address keeps working (GitHub
+    /// redirects) as long as no new repository takes the old name.
     pub async fn rename_repo(&self, owner: &str, repo: &str, name: &str) -> Result<Option<Repo>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -149,7 +150,7 @@ impl GitHub {
         Ok(self.send(Method::PATCH, &format!("/orgs/{org}/teams/{sub}"), Some(body)).await?.json().await?)
     }
 
-    /// Applique un changement. `inside` = sous-équipes contenues dans celle qu'on déplace.
+    /// Applies a change. `inside` = sub-teams contained in the one being moved.
     pub async fn org_admin(&self, org: &str, op: &OrgOp, inside: &[String], now: chrono::DateTime<chrono::Utc>) -> Result<OrgDone> {
         org_name(org)?;
         let mut done = OrgDone::default();
@@ -177,7 +178,7 @@ impl GitHub {
             OrgOp::CreateTeam { name, description, parent, secret } => {
                 let mut body = serde_json::json!({
                     "name": team_title(name)?, "description": description.trim(),
-                    // Une sous-équipe contenue dans une autre ne peut pas être secrète (règle de GitHub).
+                    // A sub-team contained in another cannot be secret (GitHub rule).
                     "privacy": if *secret && parent.is_none() { "secret" } else { "closed" },
                 });
                 if let Some(p) = parent {
@@ -192,10 +193,10 @@ impl GitHub {
                 let before = self.team_info(org, sub).await?;
                 let after = self.patch_team(org, sub, serde_json::json!({ "name": name, "description": description.trim() })).await?;
                 if after.slug != *sub {
-                    // Les rappels et les discussions sont dans un dépôt qui porte l'identifiant de la sous-équipe : il suit.
+                    // Reminders and discussions are in a repository named after the sub-team's identifier: it follows.
                     match self.rename_repo(org, &space_repo(Some(sub)), &space_repo(Some(&after.slug))).await {
                         Ok(Some(_)) => {}
-                        Ok(None) => self.own_space(org, &after.slug).await, // ni rappel ni discussion pour le moment
+                        Ok(None) => self.own_space(org, &after.slug).await, // no reminder or discussion for now
                         Err(e) => {
                             let back = serde_json::json!({ "name": before.name, "description": before.description.unwrap_or_default() });
                             self.patch_team(org, &after.slug, back).await?;
@@ -213,7 +214,7 @@ impl GitHub {
                 };
                 done.sub = Some(self.patch_team(org, sub, body).await?.slug);
             }
-            // Corbeille : membres, projets confiés et rappels sont gardés 30 jours.
+            // Trash: members, assigned projects and reminders are kept for 30 days.
             OrgOp::DeleteTeam { sub } => team_trash::put_team(self, org, sub, now).await?,
             OrgOp::RestoreTeam { repo } => {
                 let (sub, problems) = team_trash::restore_team(self, org, repo).await?;
@@ -251,8 +252,8 @@ impl GitHub {
         Ok(done)
     }
 
-    /// Après un renommage, GitHub redirige l'ancien nom d'un dépôt vers le nouveau. Une sous-équipe qui reprend un nom déjà
-    /// porté verrait donc les rappels d'une autre : on lui crée tout de suite son propre dépôt, ce qui coupe la redirection.
+    /// After a rename, GitHub redirects the old name of a repository to the new one. A sub-team reusing a previous name
+    /// would thus see another one's reminders: its own repository is created at once, which cuts the redirection.
     async fn own_space(&self, org: &str, slug: &str) {
         let name = space_repo(Some(slug));
         if self.get_repo(org, &name).await.is_ok_and(|r| !r.name.eq_ignore_ascii_case(&name)) {
@@ -260,7 +261,7 @@ impl GitHub {
         }
     }
 
-    /// `true` : la personne doit encore accepter l'invitation.
+    /// `true`: the person must still accept the invitation.
     async fn put_membership(&self, path: &str, body: serde_json::Value) -> Result<bool> {
         let v: serde_json::Value = self.send(Method::PUT, path, Some(body)).await?.json().await?;
         Ok(v["state"].as_str() == Some("pending"))

@@ -16,7 +16,7 @@ async function blobUrl(root: string, path: string) {
   return URL.createObjectURL(new Blob([bytes], { type: b.mime }));
 }
 
-/** Aperçu d'un fichier dans la liste : vignette (image, SVG), lecteur (PDF) ou premières lignes (texte). */
+/** Preview of a file in the list: thumbnail (image, SVG), reader (PDF) or first lines (text). */
 function Preview({ root, file, bytes }: { root: string; file: string; bytes: number }) {
   const kind = previewKind(file);
   const [url, setUrl] = useState<string | null>(null);
@@ -42,7 +42,7 @@ function Preview({ root, file, bytes }: { root: string; file: string; bytes: num
   );
 }
 
-/** « Vérifier les fichiers » : références cassées, fichiers probablement utilisés, fichiers jamais utilisés, avec aperçu et suppression. */
+/** "Check the files": broken references, files probably used, files never used, with preview and deletion. */
 export function FileCheck({ root }: { root: string }) {
   const main = useStore((s) => s.projects[root]?.main ?? null);
   const [issues, setIssues] = useState<FileIssue[] | null>(null);

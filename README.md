@@ -12,8 +12,8 @@ Everything stays on your computer; GitHub is there, if you want it, to keep the 
 
 📖 **[The complete guide (PDF)](docs/guide/typhiv-guide-en.pdf)** · [Guide en français (PDF)](docs/guide/guide-typhiv.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Demo video (8 min, 150 MB)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.1/typhiv-demo-8min.mp4)
 
-> **Beta.** Typhiv is used daily on Windows, but it is still young:
-> keep a copy of your important documents and report anything that goes wrong (see below).
+> **Out of beta.** Typhiv is used daily on Windows and thoroughly tested: more than 2,000 automatic checks,
+> plus real trials in the app. It has also been tried on Linux (Ubuntu) and on Mac (Apple silicon) by users of the Typst forum (see below).
 
 ---
 
@@ -59,7 +59,7 @@ Typhiv is made for working **alone or each on your own part**, without depending
   Tags (“version handed in”, “reviewed by the teacher”…) are shared right away.
 - **Get organised as a team**: the “Teams” page shows members, sub-teams and their projects, with reminders,
   discussions, templates and shared files (logo, bibliography…). A reminder or a review can be assigned to
-  someone, and each chapter has a status: the cover shows how far the project has come. Invitations you receive appear in the notifications 🔔.
+  someone, and each project has a label (to write, draft, to review, finished), shown on its cover. Invitations you receive appear in the notifications 🔔.
 - **No nasty surprises**: Typhiv asks for confirmation before saving or sending a version
   whose document does not compile.
 
@@ -149,8 +149,10 @@ Details: [Privacy page](docs/confidentialite.md#english).
 ## Systems
 
 - **Windows 10 and 11**: used daily.
-- **macOS and Linux**: installers are built automatically, but **not tested yet**.
-  Your feedback is welcome.
+- **Linux**: tried by a user on Ubuntu 25.10 (AppImage), full-screen presentation included.
+- **macOS**: a user confirmed that it opens on a recent Mac (Apple silicon). The app is not registered with Apple, so macOS asks for a confirmation the first time.
+
+Linux and macOS are used by fewer people than Windows: if something looks wrong, tell us.
 
 Updates are offered inside the app as soon as a new version is published.
 
@@ -163,8 +165,7 @@ For a crash, Settings → “Show the error log” opens a file to attach
 
 ## For developers
 
-How to build and change Typhiv: see [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (in French;
-Tauri 2, Rust, React / TypeScript, Typst 0.15 embedded).
+How to build and change Typhiv: see [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (Tauri 2, Rust, React / TypeScript, Typst 0.15 embedded).
 Code and images taken from other projects: [docs/licences-tierces.md](docs/licences-tierces.md).
 
 ## Licence

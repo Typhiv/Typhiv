@@ -1,4 +1,4 @@
-//! Bulle des paramètres (« #figure( ») : tous les paramètres, leurs types, celui en cours d'écriture.
+//! Parameter tooltip ("#figure("): all the parameters, their types, the one being written.
 use typhive_core::signature::{first_paragraph, signature_at};
 
 fn at(text: &str) -> Option<typhive_core::signature::Signature> {
@@ -34,12 +34,12 @@ fn the_parameter_being_written_is_found() {
     assert_eq!(active("#figure(image(\"a.png\"), caption: [Une |").as_deref(), Some("caption"));
     assert_eq!(active("#figure(image(\"a.png\"), placement: auto, gap: 1|em)").as_deref(), Some("gap"));
     assert_eq!(active("#figure(|image(\"a.png\"))").as_deref(), Some("body"));
-    // Dans l'appel intérieur, c'est image() qui compte.
+    // In the inner call, image() is what counts.
     assert_eq!(at("#figure(image(\"a|.png\"))").unwrap().name, "image");
     assert_eq!(active("#image(\"a.png\", width: 50|%)").as_deref(), Some("width"));
-    // Second argument positionnel
+    // Second positional argument
     assert_eq!(active("#calc.pow(2, |)").as_deref(), Some("exponent"));
-    // Règle « set »
+    // "set" rule
     assert_eq!(at("#set text(|)").unwrap().name, "text");
 }
 
@@ -48,7 +48,7 @@ fn outside_a_call_there_is_nothing() {
     for t in ["#figure|", "#figure(image(\"a.png\"))|", "Texte |simple", "|", "#let f(x) = x\n#f|", "$ fra|c $"] {
         assert!(at(t).is_none(), "{t:?} → {:?}", at(t).map(|s| s.name));
     }
-    // Fonction inconnue (définie ailleurs, pas encore compilée) : rien, sans planter.
+    // Unknown function (defined elsewhere, not compiled yet): nothing, without crashing.
     assert!(at("#inconnue(|").is_none());
 }
 
@@ -85,7 +85,7 @@ fn project_functions_once_compiled() {
     std::fs::write(d.path().join("main.typ"), text).unwrap();
     let root = d.path().to_string_lossy().to_string();
     let e = Engine::new();
-    // Avant toute compilation : les fonctions de Typst marchent déjà, celles du projet pas encore (sans planter).
+    // Before any compilation: Typst's functions already work, the project's not yet (without crashing).
     assert!(e.signature(&root, "main.typ", text, text.find("[Bonjour]").unwrap()).is_none());
     assert_eq!(e.signature(&root, "main.typ", "#figure(", 8).unwrap().name, "figure");
     assert!(e.compile(&CompileRequest { root: root.clone(), main: "main.typ".into(), overlay: HashMap::new() }).ok);
@@ -115,7 +115,7 @@ fn rename_a_project_function_everywhere_but_never_plain_text() {
         "#import \"layout/lib.typ\": boite\n= encadre\nLe mot encadre reste du texte.\n#boite[Bonjour]\n#boite([x], couleur: red)\n#let y = boite\n$ boite(x) $\n#calc.encadre\n#f(encadre: 1)\n"
     );
     assert_eq!(std::fs::read_to_string(p.join("autre.typ")).unwrap(), "Rien ici.\n");
-    // Refus : nom de Typst (pas défini dans le projet), nom déjà pris, nom invalide. Rien n'est écrit.
+    // Refusals: Typst name (not defined in the project), name already taken, invalid name. Nothing is written.
     assert!(rename_symbol(p, "text", "texte").unwrap_err().to_string().contains("pas défini"));
     assert!(rename_symbol(p, "boite", "y").unwrap_err().to_string().contains("existe déjà"));
     for bad in ["", "1abc", "a b", "let", "x-"] {

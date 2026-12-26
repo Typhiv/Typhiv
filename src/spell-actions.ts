@@ -1,7 +1,7 @@
 import { api, errMsg } from "./api";
 import { t } from "./i18n";
 import { saveSettingsPatch } from "./actions";
-import { findFaults, langAt, normalizeLang, warmSpeller, type Fault, type SpellLang } from "./lib/spell";
+import { findFaults, followFaults, langAt, normalizeLang, warmSpeller, type Fault, type SpellLang } from "./lib/spell";
 import { useStore, toast } from "./store";
 import { isReadOnly } from "./lib/readonly";
 import { isSpellOff, renameInSpellOff, spellOffList, toggleSpellOff, type SpellOff } from "./lib/spell-scope";
@@ -11,10 +11,10 @@ const DICT_FILE = ".typhive-dictionary.json";
 const prefs = () => useStore.getState().settings.prefs;
 
 export const spellEnabled = () => prefs()["spellEnabled"] !== false;
-/** Correction automatique : seulement si l'orthographe elle-même est activée. */
+/** Automatic correction: only if spelling itself is enabled. */
 export const spellAutocorrect = () => spellEnabled() && prefs()["spellAutocorrect"] === true;
 
-/** Orthographe et grammaire coupées pour ce fichier (ou l'un de ses dossiers) de ce projet ? */
+/** Spelling and grammar turned off for this file (or one of its folders) of this project? */
 export const spellOffFor = (root: string, path: string) => isSpellOff(spellOffList(prefs(), root), path);
 
 async function saveSpellOff(root: string, list: string[]) {
@@ -24,7 +24,7 @@ async function saveSpellOff(root: string, list: string[]) {
   useStore.setState((s) => ({ spellRev: s.spellRev + 1 }));
 }
 
-/** Coupe ou rétablit la vérification d'un fichier (`dir = false`) ou d'un dossier entier (`dir = true`). */
+/** Turns off or on the checking of a file (`dir = false`) or a whole folder (`dir = true`). */
 export async function setSpellOff(root: string, path: string, dir: boolean) {
   const key = dir ? path.replace(/\/+$/, "") + "/" : path;
   const next = toggleSpellOff(spellOffList(prefs(), root), path, dir);
@@ -35,14 +35,14 @@ export async function setSpellOff(root: string, path: string, dir: boolean) {
     : (dir ? `Orthographe réactivée pour le dossier « ${path} »` : `Orthographe réactivée pour « ${path} »`));
 }
 
-/** Après un renommage ou un déplacement, le réglage suit le fichier ou le dossier. */
+/** After a renaming or a move, the setting follows the file or folder. */
 export async function followSpellOffRename(root: string, from: string, to: string) {
   const list = spellOffList(prefs(), root);
   const next = renameInSpellOff(list, from, to);
   if (next.join("\n") !== list.join("\n")) await saveSpellOff(root, next);
 }
 
-/** Langue du texte quand rien n'est indiqué par `#set text(lang: …)` : réglage, sinon langue de l'application. */
+/** Language of the text when nothing is given by `#set text(lang: …)`: setting, otherwise the application's language. */
 export function spellDefaultLang(): SpellLang | null {
   const p = prefs()["spellLang"];
   if (typeof p === "string" && p !== "auto") return normalizeLang(p);
@@ -60,24 +60,24 @@ export function projectWordsOf(root: string, lang: string): string[] {
   return useStore.getState().projectWords[root]?.[lang] ?? [];
 }
 
-/** Le mot est-il accepté par le dictionnaire personnel (application ou projet) ? */
+/** Is the word accepted by the personal dictionary (application or project)? */
 export function isKnown(root: string, lang: SpellLang, word: string): boolean {
   const w = norm(word);
   return appWords(lang).some((x) => norm(x) === w) || projectWordsOf(root, lang).some((x) => norm(x) === w);
 }
 
-/** Dictionnaire du projet tel qu'il est sur le disque ; `null` s'il est absent ou illisible. */
+/** Project dictionary as it is on disk; `null` if absent or unreadable. */
 async function readProjectWords(root: string): Promise<Record<string, string[]> | null> {
   try {
     const parsed = JSON.parse(await api.readText(root, DICT_FILE)) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    // Fichier partagé par Git, parfois modifié à la main : on ne garde que des listes de mots.
+    // File shared through Git, sometimes edited by hand: only lists of words are kept.
     const words: Record<string, string[]> = {};
     for (const [lang, list] of Object.entries(parsed as Record<string, unknown>)) {
       if (Array.isArray(list)) words[lang] = list.filter((w): w is string => typeof w === "string");
     }
     return words;
-  } catch { return null; /* pas encore de dictionnaire de projet */ }
+  } catch { return null; /* no project dictionary yet */ }
 }
 
 export async function loadProjectWords(root: string) {
@@ -86,8 +86,8 @@ export async function loadProjectWords(root: string) {
 }
 
 /**
- * Change le dictionnaire du projet en repartant du fichier sur le disque (un collègue a pu y ajouter des mots, reçus
- * par Git) : seul le mot ajouté ou retiré change, les autres restent.
+ * Changes the project dictionary starting from the file on disk (a colleague may have added words, received
+ * through Git): only the word added or removed changes, the others stay.
  */
 async function updateProjectWords(root: string, lang: string, change: (list: string[]) => string[]) {
   const all = { ...((await readProjectWords(root)) ?? useStore.getState().projectWords[root] ?? {}) };
@@ -123,7 +123,7 @@ export async function removeWord(root: string | null, lang: string, word: string
   useStore.setState((s) => ({ spellRev: s.spellRev + 1 }));
 }
 
-/** Vérifie un fichier .typ et mémorise le résultat (utilisé par l'éditeur, la barre d'état et le panneau). */
+/** Checks a .typ file and remembers the result (used by the editor, the status bar and the panel). */
 export async function checkSpelling(root: string, path: string, text: string): Promise<Fault[]> {
   const key = root + "\0" + path;
   if (!spellEnabled() || isReadOnly(root) || !/\.typ$/i.test(path) || spellOffFor(root, path)) {
@@ -133,27 +133,32 @@ export async function checkSpelling(root: string, path: string, text: string): P
   try {
     const zones = await api.spellZones(text);
     const faults = await findFaults(text, zones, spellDefaultLang(), (lang, w) => isKnown(root, lang, w));
-    useStore.setState((s) => ({ faults: { ...s.faults, [key]: faults } }));
+    // Grammar remarks come later (online): in the meantime, the previous ones follow the text.
+    const base = grammarBase.get(key);
+    const grammar = base && followFaults(base.found, base.text, text).filter((g) => !faults.some((f) => f.from < g.to && f.to > g.from));
+    useStore.setState((s) => ({ faults: { ...s.faults, [key]: faults }, ...(grammar ? { grammarFaults: { ...s.grammarFaults, [key]: grammar } } : {}) }));
     return faults;
   } catch {
     return [];
   }
 }
 
-/** Charge à l'avance le dictionnaire de la langue par défaut (le français met quelques secondes la première fois). */
+/** Loads the dictionary of the default language in advance (French takes a few seconds the first time). */
 export function warmSpelling() {
   const l = spellDefaultLang();
   if (l && spellEnabled()) void warmSpeller(l);
 }
 
-// ───────────── grammaire (en ligne, LanguageTool) ─────────────
+// ───────────── grammar (online, LanguageTool) ─────────────
 
-/** Grammaire : coupée elle aussi quand l'orthographe est désactivée. */
+/** Grammar: also turned off when spelling is disabled. */
 export const grammarEnabled = () => spellEnabled() && prefs()["grammarOn"] === true;
 const grammarUrl = () => (typeof prefs()["grammarUrl"] === "string" && (prefs()["grammarUrl"] as string).trim() ? (prefs()["grammarUrl"] as string).trim() : null);
 const ignoredRules = () => (prefs()["grammarIgnored"] as string[] | undefined) ?? [];
 const LT_LANG: Record<string, string> = { fr: "fr", en: "en-US", de: "de-DE" };
 const lastChecked = new Map<string, string>();
+/** Last remarks received, with the exact text where they were found. */
+const grammarBase = new Map<string, { text: string; found: Fault[] }>();
 let notifiedFail = 0;
 
 export async function ignoreGrammarRule(rule: string) {
@@ -162,7 +167,7 @@ export async function ignoreGrammarRule(rule: string) {
   useStore.setState((s) => ({ spellRev: s.spellRev + 1 }));
 }
 
-/** Découpe un texte masqué en blocs d'au plus `max` caractères, aux fins de ligne. */
+/** Splits a masked text into blocks of at most `max` characters, at line ends. */
 export function chunkLines(text: string, max: number): { offset: number; text: string }[] {
   const out: { offset: number; text: string }[] = [];
   let start = 0;
@@ -178,10 +183,10 @@ export function chunkLines(text: string, max: number): { offset: number; text: s
 const GRAMMAR_MAX_CHUNKS = 12;
 const grammarCapWarned = new Set<string>();
 
-/** Remarques de grammaire : seuls les passages de texte sont envoyés (le code est remplacé par des espaces, les positions restent exactes). */
+/** Grammar remarks: only the text passages are sent (the code is replaced with spaces, positions stay exact). */
 export async function checkGrammar(root: string, path: string, text: string): Promise<Fault[]> {
   const key = root + "\0" + path;
-  const set = (f: Fault[]) => useStore.setState((s) => ({ grammarFaults: { ...s.grammarFaults, [key]: f } }));
+  const set = (f: Fault[]) => { grammarBase.set(key, { text, found: f }); useStore.setState((s) => ({ grammarFaults: { ...s.grammarFaults, [key]: f } })); };
   if (!grammarEnabled() || isReadOnly(root) || !/\.typ$/i.test(path) || !useStore.getState().online || spellOffFor(root, path)) { if (useStore.getState().grammarFaults[key]?.length) set([]); return []; }
   if (lastChecked.get(key) === text) return useStore.getState().grammarFaults[key] ?? [];
   try {
@@ -195,7 +200,8 @@ export async function checkGrammar(root: string, path: string, text: string): Pr
     const spell = useStore.getState().faults[key] ?? [];
     const ignored = new Set(ignoredRules());
     const found: Fault[] = [];
-    // Tout le document est vérifié, bloc par bloc (le service public limite le débit : on espace les envois et on plafonne).
+    // The whole document is checked, block by block (the public service limits the rate: requests are spaced out and
+    // capped).
     const chunks = chunkLines(maskedText, 15000).filter((c) => c.text.trim());
     if (chunks.length > GRAMMAR_MAX_CHUNKS && !grammarCapWarned.has(key)) {
       grammarCapWarned.add(key);

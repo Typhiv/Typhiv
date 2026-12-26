@@ -1,5 +1,5 @@
-// Liste les textes français affichés par l'interface, pour préparer/vérifier les traductions (src/i18n/*.ts).
-// Utilisation : node scripts/extract-i18n.mjs [sortie.json]
+// Lists the French texts displayed by the interface, to prepare/check the translations (src/i18n/*.ts).
+// Usage: node scripts/extract-i18n.mjs [output.json]
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";

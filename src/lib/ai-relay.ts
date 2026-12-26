@@ -1,15 +1,15 @@
-// Deux modèles pour une même demande : si le premier tarde, l'autre part en parallèle et le premier qui répond est gardé.
-// Aucune durée limite : un modèle lent continue tant que personne n'a répondu.
+// Two models for one request: if the first is slow, the other starts in parallel and the first to answer is kept.
+// No time limit: a slow model goes on as long as nobody has answered.
 
-/** Durées (ms). Modifiables par les tests. */
+/** Durations (ms). Can be changed by the tests. */
 export const RELAY = {
-  /** Silence après lequel l'autre modèle est lancé aussi. */
+  /** Silence after which the other model is started too. */
   after: 10_000,
-  /** Même chose pour un modèle qui vient d'être trop lent ou surchargé (souvent le cas pendant un moment). */
+  /** Same thing for a model that was just too slow or overloaded (often the case for a while). */
   soon: 1_500,
-  /** Pendant combien de temps on s'en souvient. */
+  /** For how long we remember it. */
   remember: 10 * 60_000,
-  /** Tous les modèles surchargés : pauses avant de redemander. */
+  /** All models overloaded: pauses before asking again. */
   pauses: [3_000, 8_000],
 };
 const slow = new Map<string, number>();
@@ -18,25 +18,25 @@ const wasSlow = (model: string) => Date.now() - (slow.get(model) ?? -Infinity) <
 
 export interface RaceInput<T> {
   model: string;
-  /** L'autre modèle du même service (null : il n'y en a pas). */
+  /** The same service's other model (null: there is none). */
   other: string | null;
-  /** Le lancer aussi quand le premier tarde ? (sinon : seulement si le premier échoue) */
+  /** Also start it when the first one is slow? (otherwise: only if the first one fails) */
   early: boolean;
   alive: () => boolean;
   call: (model: string, id: string) => Promise<T>;
-  /** Numéro d'un nouvel appel, et arrêt d'un appel. */
+  /** Number of a new call, and stopping a call. */
   newId: () => string;
   stop: (id: string) => void;
-  /** L'autre modèle peut-il aider après cette erreur ? */
+  /** Can the other model help after this error? */
   helps: (e: unknown) => boolean;
-  /** L'autre modèle est lancé en parallèle. */
+  /** The other model is started in parallel. */
   onBoth?: () => void;
 }
 export interface Race<T> {
   result: Promise<{ value: T; model: string }>;
-  /** Un modèle a commencé à répondre : il est gardé, l'autre est arrêté. false : ce morceau vient du perdant. */
+  /** A model started answering: it is kept, the other is stopped. false: this piece comes from the loser. */
   heard: (id: string) => boolean;
-  /** Lancer l'autre modèle tout de suite. */
+  /** Start the other model at once. */
   now: () => void;
 }
 
@@ -71,7 +71,7 @@ export function race<T>(x: RaceInput<T>): Race<T> {
       if (first) return;
       if (s === main) {
         mainError = { e };
-        if (spare && !spare.over) return; // l'autre travaille encore
+        if (spare && !spare.over) return; // the other one is still working
         if (!spare && x.helps(e) && launch()) return;
         end(() => no(e));
       } else if (mainError) end(() => no(mainError!.e));

@@ -15,7 +15,7 @@ describe("zoom de la présentation", () => {
   });
   it("garde le point visé sous le curseur", () => {
     const r = zoomAt(1, { x: 0, y: 0 }, 2, 750, 400, 1000, 800);
-    // le point (750, 400) est à +250 px du centre ; après ×2 il faut décaler de -250 pour qu'il reste en place
+    // the point (750, 400) is +250 px from the centre; after ×2 it must be shifted by -250 to stay in place
     expect(r.zoom).toBe(2);
     expect(r.pan).toEqual({ x: -250, y: 0 });
   });
@@ -34,10 +34,10 @@ describe("zoom à deux doigts et Ctrl + molette", () => {
     expect(pinchFactor(10)).toBeLessThan(1);
     expect(pinchFactor(0)).toBe(1);
     expect(pinchFactor(NaN)).toBe(1);
-    // Un cran de molette (deltaY ±100) est borné : au plus ~22 % par cran.
+    // A wheel notch (deltaY ±100) is bounded: at most ~22 % per notch.
     expect(pinchFactor(-100)).toBeCloseTo(pinchFactor(-40));
     expect(pinchFactor(-100)).toBeLessThan(1.25);
-    // Aller-retour : on revient à la même taille.
+    // Round trip: we come back to the same size.
     expect(pinchFactor(-7) * pinchFactor(7)).toBeCloseTo(1);
   });
   it("le zoom de l'aperçu reste entre 40 et 250 %", () => {
@@ -49,9 +49,9 @@ describe("zoom à deux doigts et Ctrl + molette", () => {
     expect(z).toBe(40);
   });
   it("garde sous les doigts le même point de la page", () => {
-    // Point à 100 px dans la fenêtre, défilement 300 : point du document à 400. Zoom ×2 → 800, toujours à 100 px.
+    // Point at 100 px in the window, scrolling 300: point of the document at 400. Zoom ×2 → 800, still at 100 px.
     expect(keepUnder(300, 100, 2)).toBe(700);
-    expect(keepUnder(0, 50, 0.5)).toBe(0); // jamais de défilement négatif
+    expect(keepUnder(0, 50, 0.5)).toBe(0); // never negative scrolling
   });
   it("taille du code entre 9 et 32 px ; une valeur enregistrée invalide redonne la taille normale", () => {
     let s = 13;
@@ -73,9 +73,9 @@ describe("raccourcis clavier du zoom", () => {
     expect(k("+", "Equal")).toBe("in");
     expect(k("=", "Equal")).toBe("in");
     expect(k("+", "NumpadAdd")).toBe("in");
-    expect(k("-", "Digit6")).toBe("out"); // AZERTY : le - est sur la touche 6
+    expect(k("-", "Digit6")).toBe("out"); // AZERTY: the - is on the 6 key
     expect(k("-", "NumpadSubtract")).toBe("out");
-    expect(k("à", "Digit0")).toBe("reset"); // AZERTY : Ctrl + 0 donne « à »
+    expect(k("à", "Digit0")).toBe("reset"); // AZERTY: Ctrl + 0 gives "à"
     expect(k("0", "Numpad0")).toBe("reset");
     expect(k("+", "Equal", { ctrlKey: false, metaKey: true })).toBe("in"); // Mac
   });

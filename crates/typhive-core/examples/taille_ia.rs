@@ -1,4 +1,4 @@
-//! Taille des consignes envoyées à l'IA, partie par partie : `cargo run --release -p typhive-core --example taille_ia -- <dossier> <fichier>`.
+//! Size of the instructions sent to the AI, part by part: `cargo run --release -p typhive-core --example taille_ia -- <folder> <file>`.
 use std::collections::HashMap;
 use typhive_core::ai;
 

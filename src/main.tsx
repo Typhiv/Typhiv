@@ -6,7 +6,7 @@ import { windowParams } from "./lib/second-window";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./index.css";
 
-// Deuxième fenêtre (aperçu seul, écran du présentateur) : un autre affichage, sans le reste de l'application.
+// Second window (preview alone, presenter screen): another display, without the rest of the application.
 const second = windowParams(window.location.search);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

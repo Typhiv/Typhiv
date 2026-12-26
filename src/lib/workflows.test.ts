@@ -1,12 +1,12 @@
-// Fichiers de publication GitHub (.github/workflows) : garde-fous contre les avertissements vus sur GitHub
-// (« Node.js 20 is deprecated », « Unexpected input(s) 'uploadUpdaterJson' »).
+// GitHub release files (.github/workflows): safeguards against the warnings seen on GitHub
+// ("Node.js 20 is deprecated", "Unexpected input(s) 'uploadUpdaterJson'").
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (f: string) => readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8");
 const FILES = ["release.yml", "watch-upstream.yml"];
 
-/** Version minimale (majeure) qui tourne sous Node 24 pour chaque action utilisée. */
+/** Minimum (major) version running on Node 24 for each action used. */
 const NODE24: Record<string, number> = {
   "actions/checkout": 5,
   "actions/setup-node": 5,
@@ -33,9 +33,9 @@ describe("fichiers de publication GitHub", () => {
     const y = read("release.yml");
     const start = y.indexOf("tauri-apps/tauri-action@");
     expect(start).toBeGreaterThan(0);
-    const withBlock = y.slice(y.indexOf("with:", start)).split(/^ {6}(?:- |#)/m)[0]!; // sans les étapes suivantes
+    const withBlock = y.slice(y.indexOf("with:", start)).split(/^ {6}(?:- |#)/m)[0]!; // without the following steps
     const keys = [...withBlock.matchAll(/^ {10}([A-Za-z]+):/gm)].map((m) => m[1]);
-    // Réglages de tauri-action v0 (action.yml officiel, vérifié le 6 décembre 2026).
+    // Settings of tauri-action v0 (official action.yml, checked on 6 December 2026).
     const known = ["releaseId", "tagName", "releaseName", "releaseBody", "releaseDraft", "prerelease", "releaseCommitish", "projectPath",
       "distPath", "iconPath", "appName", "appVersion", "includeDebug", "includeRelease", "includeUpdaterJson", "updaterJsonPreferNsis",
       "updaterJsonKeepUniversal", "tauriScript", "args", "retryAttempts", "bundleIdentifier", "owner", "repo", "githubBaseUrl", "isGitea",

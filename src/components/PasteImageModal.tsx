@@ -31,7 +31,7 @@ export function PasteImageModal({ m, onClose }: { m: M; onClose: () => void }) {
 
   const ok = async () => {
     if (remember) await saveSettingsPatch({ prefs: { ...useStore.getState().settings.prefs, imageTemplate: tpl } });
-    // `{path}` est remplacé côté Rust par le nom réellement utilisé (si le nom existait déjà)
+    // `{path}` is replaced on the Rust side by the name really used (if the name already existed)
     const done = await commitPastedImage(m.root, rel, m.base64, tpl);
     if (done) onClose();
   };

@@ -1,9 +1,9 @@
-/** Fichier où l'utilisateur écrit ses consignes pour l'IA (même nom par défaut que le cœur Rust). */
+/** File where the user writes their instructions for the AI (same default name as the Rust core). */
 export const INSTRUCTIONS_FILE = "settings/consignes-ia.md";
 
 /**
- * Ce nom de fichier est-il celui des consignes de l'IA ? `consignes-ia.md`, `consigne-ia.md`, `Consignes_IA.md`,
- * `consigne.ia.md`… : la casse, les tirets, soulignés, espaces et points du nom sont ignorés.
+ * Is this file name that of the AI instructions? `consignes-ia.md`, `consigne-ia.md`, `Consignes_IA.md`,
+ * `consigne.ia.md`…: the case, hyphens, underscores, spaces and dots of the name are ignored.
  */
 export function isInstructionsFile(path: string): boolean {
   const name = (path.split("/").pop() ?? "").toLowerCase();
@@ -13,8 +13,8 @@ export function isInstructionsFile(path: string): boolean {
 }
 
 /**
- * Le fichier de consignes du projet, où qu'il soit (même règle que le cœur Rust, `find_instructions`) :
- * s'il y en a plusieurs, celui de `settings/`, puis celui de la racine, puis le plus proche de la racine.
+ * The project's instructions file, wherever it is (same rule as the Rust core, `find_instructions`):
+ * if there are several, the one in `settings/`, then the one at the root, then the closest to the root.
  */
 export function findInstructions(paths: string[]): string | null {
   const rank = (p: string): [number, number, number] => {
@@ -26,8 +26,8 @@ export function findInstructions(paths: string[]): string | null {
 }
 
 /**
- * Supprimer `path` ferait-il disparaître le fichier des consignes ? Vrai si c'est ce fichier lui-même,
- * ou un dossier qui le contient. Le déplacer ou le renommer reste permis : l'IA le retrouve partout.
+ * Would deleting `path` make the instructions file disappear? True if it is that very file,
+ * or a folder containing it. Moving or renaming it is still allowed: the AI finds it anywhere.
  */
 export function deletesInstructions(path: string, files: string[]): boolean {
   if (isInstructionsFile(path)) return true;
@@ -36,8 +36,8 @@ export function deletesInstructions(path: string, files: string[]): boolean {
 }
 
 /**
- * Renommer `path` en `target` ferait-il perdre le fichier des consignes à l'IA ? Vrai si c'est ce fichier et que le nouveau
- * nom n'est plus reconnu (ex. « notes.md »). Le déplacer dans un autre dossier, ou changer la casse, reste permis.
+ * Would renaming `path` to `target` make the AI lose the instructions file? True if it is that file and the new
+ * name is no longer recognised (e.g. "notes.md"). Moving it to another folder, or changing the case, is still allowed.
  */
 export function renameLosesInstructions(path: string, target: string): boolean {
   return isInstructionsFile(path) && !isInstructionsFile(target);

@@ -1,11 +1,37 @@
-// « Quoi de neuf » : après une mise à jour, une petite fenêtre résume les nouveautés en quelques phrases simples.
-// À CHAQUE PUBLICATION : ajouter en tête de NEWS une entrée avec le numéro de l'étiquette (vX.Y.Z → "X.Y.Z"),
-// et la traduction de chaque phrase dans src/i18n/en.ts et de.ts (un test le vérifie).
+// "What's new": after an update, a small window sums up the news in a few simple sentences.
+// AT EACH RELEASE: add at the top of NEWS an entry with the tag's number (vX.Y.Z → "X.Y.Z"),
+// and the translation of each sentence in src/i18n/en.ts and de.ts (a test checks it).
 
 export interface News { version: string; items: string[] }
 
-/** Du plus récent au plus ancien. */
+/** From the most recent to the oldest. */
 export const NEWS: News[] = [
+  { version: "0.6.3", items: [
+    "Graphiques : courbes, barres, points ou secteurs à partir d'un tableau Excel ou CSV, sans écrire de code (menu « / », « Graphique »). Quand le tableau change, un clic met les graphiques à jour.",
+    "Publipostage : un document et un tableau Excel donnent un PDF par personne (menu « Exporter »). Cliquez sur une colonne pour la poser dans le texte, regardez le résultat ligne par ligne, puis créez tous les PDF.",
+    "PDF accessible (norme PDF/UA), lisible par un lecteur d'écran : Typhiv montre chaque image sans description, vous écrivez une phrase à côté, et c'est prêt (menu « Exporter »).",
+    "Carte des renvois : quelle partie du texte parle de quelle figure, les figures jamais citées et les renvois qui n'existent pas (panneau « Biblio »).",
+    "Importer un document (page d'accueil) : Word, PowerPoint, Excel, PDF ou LaTeX devient un projet Typst, comme l'original ou avec une mise en page propre. Un bilan dit ce qu'il faut vérifier.",
+    "Exporter vers PowerPoint, Word ou Excel (menu « Exporter ») : textes, tableaux et formules restent modifiables dans Word, les textes, les tableaux, les formes et les vidéos dans PowerPoint.",
+    "Assistant IA : laissez la souris sur une proposition pour voir la page telle qu'elle serait, avant d'accepter.",
+    "Assistant IA : un panneau plus clair. Les messages sont courts, et le reste (modèle, durée, étapes, erreurs) est rangé dans « Détails ». La liste des services montre d'abord ceux qui ont été essayés et les vôtres.",
+    "Assistant IA : plus rapide sur les longues demandes. Il reçoit tout de suite les fichiers utiles et ne refait que ce qui était faux. Si votre demande n'est pas précise, il pose d'abord une question, avec des réponses à cliquer.",
+    "Suite de vos modifications : faites la même retouche sur deux lignes (un « / » à la fin, du gras, un mot remplacé…), et Typhiv propose les suivantes en vert. Tab accepte, Alt+Entrée les accepte toutes, Échap refuse. L'IA peut aussi aider, si vous l'activez dans ses réglages.",
+    "Étiquette de projet : à écrire, brouillon, à relire ou fini. Tout le monde peut la changer, depuis l'accueil ou le projet ouvert. Elle remplace l'avancement par chapitre.",
+    "Accueil : le nom de l'équipe s'affiche sur ses projets, et la recherche du haut cherche aussi dans vos équipes.",
+    "Panneau « Format » : la section « Insérer » contient maintenant tout le menu « / » (vidéo, schéma, formules, encadré, table des matières…), et « Présentation » ajoute une diapositive, une note ou une apparition pas à pas. Plus rien à connaître par cœur.",
+    "Sur une ligne vide, un texte gris rappelle le menu « / » (à désactiver dans les Réglages).",
+    "Correcteur : une correction remplace toujours le mot entier. Avant, des lettres en trop pouvaient rester derrière. Une lettre restée enfoncée (« composéeeee ») a maintenant une vraie proposition.",
+    "Nouveau modèle « Présentation de démonstration » : neuf diapositives qui montrent chaque fonction, avec une vraie vidéo. Vous n'avez plus qu'à écrire votre texte à la place.",
+    "Accueil : glissez un fichier Word, PowerPoint, Excel, PDF ou LaTeX dans la fenêtre, et Typhiv propose de le convertir. Un dossier ou un fichier .typ s'ouvre.",
+    "Export Word : choisissez un fichier Word de votre école ou de votre entreprise, et le document prend ses polices, ses couleurs, ses titres, ses marges, son logo et ses en-têtes.",
+    "Export Word : les fonds de couleur sont gardés (cadres, cartes côte à côte, bandeaux des titres, papier), et le texte dedans reste modifiable. Un Word importé garde aussi les siens.",
+    "Apparition pas à pas : le nouveau point se place à la suite, dans la même diapositive. Le titre et le texte restent à chaque étape ; avant, ils disparaissaient à la deuxième.",
+    "Bloc de texte (« Insérer » ou menu « / ») : taille, position, fond, bordure et dimensions sont déjà remplis. Tirez le bloc sur la page pour le placer ; dans le code, chaque réglage a sa ligne et son nom.",
+    "Schémas : le fichier qui dessine chaque schéma est maintenant dans un dossier « schema » du projet, avec ses couleurs tout en haut. Changez une couleur, une taille ou un détail : tous les schémas de ce genre suivent.",
+    "Apparition pas à pas : la puce d'un point pas encore montré ne s'affiche plus toute seule.",
+    "Plus solide : vos réglages, vos modèles et votre bibliographie ne peuvent plus être effacés par un fichier abîmé ou bloqué, et un document très imbriqué ne ferme plus Typhiv. Si un collègue supprime le fichier où vous tapez, votre texte est gardé à part.",
+  ] },
   { version: "0.6.2", items: [
     "Écran du présentateur : il reste dans Typhiv, avec vos notes et le temps. Les diapositives sont dans une fenêtre à glisser vers l'écran du public (double-clic : plein écran). Quand vous quittez, le public voit le fond d'écran, jamais votre code.",
     "Travail à plusieurs : si vous continuez à taper pendant que Typhiv récupère le travail d'un collègue, vos mots et les siens sont réunis. Avant, les derniers mots tapés pouvaient disparaître de l'écran.",
@@ -180,10 +206,10 @@ export const NEWS: News[] = [
   ] },
 ];
 
-/** Préférence qui retient la dernière version dont on a montré les nouveautés. */
+/** Preference that remembers the last version whose news was shown. */
 export const SEEN_PREF = "newsSeen";
 
-/** Compare deux numéros « 1.2.3 » (les parties absentes valent 0). */
+/** Compares two "1.2.3" numbers (missing parts are 0). */
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map((x) => parseInt(x, 10) || 0), pb = b.split(".").map((x) => parseInt(x, 10) || 0);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -194,10 +220,10 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /**
- * Nouveautés à montrer au démarrage de la version `current`.
- * - `seen` : dernière version déjà présentée (null : jamais) ;
- * - `existing` : Typhiv était déjà utilisé avant (projets récents, réglages…). Une toute première installation ne montre rien ;
- *   un ancien utilisateur qui reçoit cette fenêtre pour la première fois voit seulement les nouveautés de cette version.
+ * News to show when version `current` starts.
+ * - `seen`: last version already presented (null: never);
+ * - `existing`: Typhiv was already used before (recent projects, settings…). A very first installation shows nothing;
+ *   an existing user who gets this window for the first time only sees the news of this version.
  */
 export function newsToShow(seen: string | null, current: string, existing: boolean, news: News[] = NEWS): News[] {
   if (seen === null) return existing ? news.filter((n) => compareVersions(n.version, current) === 0) : [];

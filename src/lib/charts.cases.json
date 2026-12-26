@@ -1,0 +1,65 @@
+{
+ "$comment": "Écrit par src/lib/charts.test.ts (WRITE_CASES=1) : code de la fenêtre « Graphique », compilé par tests/graphiques.rs.",
+ "cases": [
+  {
+   "name": "villes / barres",
+   "csv": "Ville,2024,2025\nParis,12.5,14\nLyon,8,\nGenève,6,7\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"barres\", y: (2, 3), couleurs: \"chaud\", titre-x: [Ville], titre-y: [°C \\*], valeurs: true),\n  caption: [Prix de 5 \\$ \\[été\\] \\#1],\n  alt: \"Graphique (barres) : 2024 (de 6 à 12,5), 2025 (de 7 à 14), selon Ville.\",\n) <fig:x>"
+  },
+  {
+   "name": "signes / barres",
+   "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"barres\", titre-y: [\\#V \\$1], valeurs: true),\n  alt: \"Graphique (barres) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  },
+  {
+   "name": "villes / barres-couchees",
+   "csv": "Ville,2024,2025\nParis,12.5,14\nLyon,8,\nGenève,6,7\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"barres-couchees\", y: (2, 3), couleurs: \"chaud\", titre-x: [°C \\*], titre-y: [Ville], valeurs: true),\n  caption: [Prix de 5 \\$ \\[été\\] \\#1],\n  alt: \"Graphique (barres couchées) : 2024 (de 6 à 12,5), 2025 (de 7 à 14), selon Ville.\",\n) <fig:x>"
+  },
+  {
+   "name": "signes / barres-couchees",
+   "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"barres-couchees\", titre-x: [\\#V \\$1], valeurs: true),\n  alt: \"Graphique (barres couchées) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  },
+  {
+   "name": "villes / empilees",
+   "csv": "Ville,2024,2025\nParis,12.5,14\nLyon,8,\nGenève,6,7\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"empilees\", y: (2, 3), couleurs: \"chaud\", titre-x: [Ville], titre-y: [°C \\*], valeurs: true),\n  caption: [Prix de 5 \\$ \\[été\\] \\#1],\n  alt: \"Graphique (barres empilées) : 2024 (de 6 à 12,5), 2025 (de 7 à 14), selon Ville.\",\n) <fig:x>"
+  },
+  {
+   "name": "signes / empilees",
+   "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"empilees\", titre-y: [\\#V \\$1], valeurs: true),\n  alt: \"Graphique (barres empilées) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  },
+  {
+   "name": "villes / courbes",
+   "csv": "Ville,2024,2025\nParis,12.5,14\nLyon,8,\nGenève,6,7\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"courbes\", y: (2, 3), couleurs: \"chaud\", titre-x: [Ville], titre-y: [°C \\*], valeurs: true),\n  caption: [Prix de 5 \\$ \\[été\\] \\#1],\n  alt: \"Graphique (courbes) : 2024 (de 6 à 12,5), 2025 (de 7 à 14), selon Ville.\",\n) <fig:x>"
+  },
+  {
+   "name": "signes / courbes",
+   "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"courbes\", titre-y: [\\#V \\$1], valeurs: true),\n  alt: \"Graphique (courbes) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  },
+  {
+   "name": "villes / points",
+   "csv": "Ville,2024,2025\nParis,12.5,14\nLyon,8,\nGenève,6,7\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"points\", y: (2, 3), couleurs: \"chaud\", titre-x: [Ville], titre-y: [°C \\*], valeurs: true),\n  caption: [Prix de 5 \\$ \\[été\\] \\#1],\n  alt: \"Graphique (points) : 2024 (de 6 à 12,5), 2025 (de 7 à 14), selon Ville.\",\n) <fig:x>"
+  },
+  {
+   "name": "signes / points",
+   "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"points\", titre-y: [\\#V \\$1], valeurs: true),\n  alt: \"Graphique (points) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  },
+  {
+   "name": "villes / secteurs",
+   "csv": "Ville,2024,2025\nParis,12.5,14\nLyon,8,\nGenève,6,7\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"secteurs\", couleurs: \"chaud\", valeurs: true),\n  caption: [Prix de 5 \\$ \\[été\\] \\#1],\n  alt: \"Graphique (secteurs) : 2024 (de 6 à 12,5), selon Ville.\",\n) <fig:x>"
+  },
+  {
+   "name": "signes / secteurs",
+   "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"secteurs\", valeurs: true),\n  alt: \"Graphique (secteurs) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  }
+ ]
+}

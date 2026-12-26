@@ -1,10 +1,10 @@
-//! Protège l'ordinateur d'un document qui dévore la mémoire (tableau doublé quarante fois : 100 Go vus le 24.12.2026).
-//! Un surveillant lit la mémoire de Typhiv pendant les compilations seulement :
-//! 1. au-delà d'une part de la mémoire de l'ordinateur, la compilation s'arrête et devient une erreur claire
-//!    (`typst_eval::STOP`, ajouté à notre copie de typst-eval, voir vendor/typst-eval/TYPHIV.md) ;
-//! 2. si cela ne suffit pas (une seule opération démesurée), Typhiv note le projet et se relance ; le document n'est
-//!    recompilé qu'après une modification, sinon il recommencerait aussitôt ;
-//! 3. une seule demande plus grande que ce qui reste (`"a" * 100000000000`) est refusée avant d'être faite (`Careful`).
+//! Protects the computer from a document that eats up the memory (array doubled forty times: 100 GB seen on 24 Dec
+//! 2026). A watcher reads Typhiv's memory during compilations only:
+//! 1. beyond a share of the computer's memory, the compilation stops and becomes a clear error
+//!    (`typst_eval::STOP`, added to our copy of typst-eval, see vendor/typst-eval/TYPHIV.md);
+//! 2. if that is not enough (a single oversized operation), Typhiv notes the project and restarts; the document is only
+//!    recompiled after a change, otherwise it would start again at once;
+//! 3. a single request larger than what is left (`"a" * 100000000000`) is refused before being made (`Careful`).
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::collections::HashMap;
@@ -14,7 +14,16 @@ use std::sync::atomic::Ordering;
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
-/// Messages du moteur, traduits par `typst-errors.ts`.
+/// Working threads get 16 MB of stack instead of 2: a very nested document (250 square roots inside one another) overflowed
+/// it, which closes the application without any message. Only reserved, not used, by ordinary documents. To be called
+/// first thing: Rust reads this value when the first thread starts.
+pub fn roomy_stacks() {
+    if std::env::var_os("RUST_MIN_STACK").is_none() {
+        std::env::set_var("RUST_MIN_STACK", (16 << 20).to_string());
+    }
+}
+
+/// Engine messages, translated by `typst-errors.ts`.
 pub const TOO_MUCH: &str = "document stopped: it was using too much memory (a table, a text or a function that keeps growing)";
 pub const PAUSED: &str = "document not compiled: last time, it filled the memory and Typhiv had to restart. Change the passage at fault to try again";
 
@@ -23,13 +32,13 @@ const EVERY: Duration = Duration::from_millis(40);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
-    /// La compilation est en train d'être arrêtée : c'est le moment d'enregistrer les textes, par prudence.
+    /// The compilation is being stopped: time to save the texts, as a precaution.
     Stopping,
-    /// Rien n'y fait : le programme doit se relancer.
+    /// Nothing works: the program must restart.
     Restart,
 }
 
-/// Mémoire en octets : celle de Typhiv, celle de l'ordinateur, celle qui reste libre.
+/// Memory in bytes: Typhiv's, the computer's, and what is left free.
 #[derive(Debug, Clone, Copy)]
 pub struct Memory {
     pub ours: u64,
@@ -37,7 +46,8 @@ pub struct Memory {
     pub free: u64,
 }
 
-/// Ce qu'il faut faire. `limit` : seuil imposé (tests), sinon 30 % de la mémoire de l'ordinateur, entre 2,5 et 8 Go.
+/// What must be done. `limit`: imposed threshold (tests), otherwise 30 % of the computer's memory, between 2.5 and 8
+/// GB.
 pub fn decide(m: Memory, limit: Option<u64>) -> Option<Stage> {
     let soft = limit.unwrap_or_else(|| (m.total / 10 * 3).clamp(5 * GB / 2, 8 * GB));
     let hard = limit.map_or(m.total / 10 * 7, |l| l * 2).max(soft);
@@ -57,14 +67,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 type Hook = Box<dyn Fn(Stage) + Send + Sync>;
 static HOOK: OnceLock<Hook> = OnceLock::new();
 static MARK: OnceLock<PathBuf> = OnceLock::new();
-/// Projets en cours de compilation (vide : le surveillant dort).
+/// Projects being compiled (empty: the watcher sleeps).
 static ACTIVE: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static WAKE: Condvar = Condvar::new();
-/// Projet arrêté au lancement précédent, et l'état de ses fichiers à sa première demande.
+/// Project stopped at the previous launch, and the state of its files at its first request.
 static ASLEEP: Mutex<Option<(String, Option<u64>)>> = Mutex::new(None);
 
-/// Au démarrage : dossier des réglages, et ce qu'il faut faire à chaque étape (enregistrer, se relancer).
-/// Renvoie le projet à rouvrir si Typhiv vient de se relancer à cause de lui.
+/// At startup: settings folder, and what to do at each stage (save, restart).
+/// Returns the project to reopen if Typhiv just restarted because of it.
 pub fn init(dir: &Path, hook: impl Fn(Stage) + Send + Sync + 'static) -> Option<String> {
     let file = dir.join("document-arrete.txt");
     let root = std::fs::read_to_string(&file).ok();
@@ -77,13 +87,13 @@ pub fn init(dir: &Path, hook: impl Fn(Stage) + Send + Sync + 'static) -> Option<
     root.filter(|_| just_now)
 }
 
-/// Une seule demande qui dépasserait à elle seule la part de Typhiv.
+/// A single request that would by itself exceed Typhiv's share.
 pub fn refuses(size: u64, m: Memory) -> bool {
     m.ours.saturating_add(size) > (m.total / 10 * 7).max(5 * GB / 2)
 }
 
-/// Mémoire du programme. Les demandes ordinaires passent sans rien changer ; une demande énorme pendant une compilation, que
-/// l'ordinateur ne peut pas satisfaire, ferait disparaître Typhiv d'un coup : elle est mise en attente, le temps de se relancer.
+/// The program's memory. Ordinary requests go through unchanged; a huge request during a compilation, which the
+/// computer cannot satisfy, would make Typhiv vanish at once: it is put on hold, the time to restart.
 pub struct Careful;
 
 const HUGE: usize = 256 * 1024 * 1024;
@@ -104,7 +114,7 @@ fn too_big(size: usize) -> bool {
     }
 }
 
-// SAFETY : tout est confié à l'allocateur du système, avec les mêmes paramètres.
+// SAFETY: everything is handed to the system allocator, with the same parameters.
 unsafe impl GlobalAlloc for Careful {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         if l.size() >= HUGE {
@@ -129,7 +139,7 @@ unsafe impl GlobalAlloc for Careful {
     }
 }
 
-/// Tant que cette valeur existe, une compilation est surveillée.
+/// As long as this value exists, a compilation is being watched.
 pub struct Watch(String);
 
 pub fn watch(root: &Path) -> Watch {
@@ -176,7 +186,7 @@ fn patrol() {
         }
         std::thread::sleep(EVERY);
         let Some(stage) = memory().and_then(|m| decide(m, limit)) else { continue };
-        // Vérifié sous le verrou : la compilation a pu se terminer à l'instant.
+        // Checked under the lock: the compilation may have just finished.
         let first = {
             let a = lock(&ACTIVE);
             let Some(root) = a.last() else { continue };
@@ -207,7 +217,7 @@ fn tell(s: Stage) {
     }
 }
 
-/// Le document de ce projet a fait relancer Typhiv et rien n'a changé depuis : ne pas le recompiler.
+/// This project's document made Typhiv restart and nothing has changed since: do not recompile it.
 pub fn asleep(root: &str, overlay: &HashMap<String, String>) -> bool {
     let mut z = lock(&ASLEEP);
     let Some((who, seen)) = z.as_mut() else { return false };
@@ -225,7 +235,7 @@ pub fn asleep(root: &str, overlay: &HashMap<String, String>) -> bool {
     false
 }
 
-/// « Réessayer » : l'utilisateur redemande lui-même la compilation (il a pu corriger un fichier de données).
+/// "Try again": the user asks for the compilation themselves (they may have fixed a data file).
 pub fn retry(root: &str) {
     let mut z = lock(&ASLEEP);
     if z.as_ref().is_some_and(|(who, _)| who == root) {
@@ -238,7 +248,7 @@ pub fn retry(root: &str) {
 
 fn fingerprint(root: &Path, overlay: &HashMap<String, String>) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    // Un onglet ouvert mais pas modifié n'est pas un changement.
+    // An open but unmodified tab is not a change.
     let same = |f: &str, text: &str| std::fs::read_to_string(root.join(f)).is_ok_and(|d| d.replace("\r\n", "\n") == text.replace("\r\n", "\n"));
     let mut open: Vec<_> = overlay.iter().filter(|(f, text)| !same(f, text)).collect();
     open.sort();
@@ -263,7 +273,7 @@ pub fn memory() -> Option<Memory> {
     struct Counters {
         cb: u32,
         faults: u32,
-        /// Pics, mémoire présente, quotas, fichier d'échange, puis mémoire privée (le dernier).
+        /// Peaks, resident memory, quotas, page file, then private memory (the last one).
         sizes: [usize; 9],
     }
     #[repr(C)]
@@ -283,7 +293,7 @@ pub fn memory() -> Option<Memory> {
     }
     let mut c = Counters { cb: std::mem::size_of::<Counters>() as u32, ..Default::default() };
     let mut s = Status { length: std::mem::size_of::<Status>() as u32, ..Default::default() };
-    // SAFETY : les deux structures ont la forme demandée par Windows (PROCESS_MEMORY_COUNTERS_EX, MEMORYSTATUSEX) et leur taille est donnée.
+    // SAFETY: both structures have the shape Windows requires (PROCESS_MEMORY_COUNTERS_EX, MEMORYSTATUSEX) and their size is given.
     let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) != 0 && GlobalMemoryStatusEx(&mut s) != 0 };
     ok.then(|| Memory { ours: c.sizes[8] as u64, total: s.total, free: s.free })
 }
@@ -298,7 +308,7 @@ pub fn memory() -> Option<Memory> {
     Some(Memory { ours: read("/proc/self/status", &["VmRSS", "VmSwap"])?, total: read("/proc/meminfo", &["MemTotal"])?, free: read("/proc/meminfo", &["MemAvailable"])? })
 }
 
-/// Mac : la mémoire libre n'y a pas de sens simple (tout est mis en cache) ; seule compte la part prise par Typhiv.
+/// Mac: free memory has no simple meaning there (everything is cached); only the share taken by Typhiv counts.
 #[cfg(target_os = "macos")]
 pub fn memory() -> Option<Memory> {
     use std::ffi::{c_char, c_int, c_void};
@@ -307,10 +317,10 @@ pub fn memory() -> Option<Memory> {
         fn sysctlbyname(name: *const c_char, old: *mut c_void, len: *mut usize, new: *mut c_void, newlen: usize) -> c_int;
     }
     const PROC_PIDTASKINFO: c_int = 4;
-    let mut task = [0u64; 12]; // struct proc_taskinfo : 96 octets, mémoire présente en deuxième
+    let mut task = [0u64; 12]; // struct proc_taskinfo: 96 bytes, resident memory in second place
     let mut total = 0u64;
     let mut len = std::mem::size_of::<u64>();
-    // SAFETY : tampons à nous, avec leur vraie taille ; le nom se termine par un zéro.
+    // SAFETY: our own buffers, with their real size; the name ends with a zero.
     let ok = unsafe {
         proc_pidinfo(std::process::id() as c_int, PROC_PIDTASKINFO, 0, task.as_mut_ptr().cast(), 96) == 96
             && sysctlbyname(b"hw.memsize\0".as_ptr().cast(), (&mut total as *mut u64).cast(), &mut len, std::ptr::null_mut(), 0) == 0

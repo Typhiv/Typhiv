@@ -1,5 +1,5 @@
-// Aides à l'écriture : images collées, bibliographie et étiquettes, mise en forme du code.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Writing aids: pasted images, bibliography and labels, code formatting.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, errMsg, type SearchOptions } from "../api";
 import { editors, refsCache } from "../lib/bridge";
 import { figSlug, renderImageTemplate, uniqueLabel } from "../lib/fig-label";
@@ -13,20 +13,20 @@ import { guard } from "./base";
 import { refreshTree } from "./projects";
 import { saveAll, reloadAll } from "./files";
 
-// ───────────────────────── collage d'image (Ctrl+V) ─────────────────────────
+// ───────────────────────── pasting an image (Ctrl+V) ─────────────────────────
 
 export const DEFAULT_IMAGE_TEMPLATE = `#figure(\n  image("{path}", width: 80%),\n  caption: [Légende],\n) <{label}>`;
 
-/** Étiquettes déjà utilisées dans le projet (dernière analyse). */
+/** Labels already used in the project (last analysis). */
 const usedLabels = (root: string) => (refsCache[root]?.labels ?? []).map((l) => l[0]);
 
-/** Code Typst d'une image : figure + étiquette <fig:nom> unique, pour pouvoir écrire @fig:nom. `path` = null garde `{path}` à remplir plus tard. */
+/** Typst code of an image: figure + unique label <fig:name>, to be able to write @fig:name. `path` = null keeps `{path}` to fill in later. */
 export function imageCode(root: string, fileName: string, path: string | null, tpl: string = imageTemplate()): string {
   const label = uniqueLabel(figSlug(fileName), usedLabels(root));
   return renderImageTemplate(tpl, { name: fileName.replace(/\.[^.]+$/, ""), path: path === null ? null : pathFromActive(root, path), label });
 }
 
-/** Chemin d'un fichier du projet tel qu'il doit être écrit dans le fichier ouvert (Typst part du dossier de ce fichier). */
+/** Path of a project file as it must be written in the open file (Typst starts from that file's folder). */
 export function pathFromActive(root: string, target: string): string {
   const active = getProject(root)?.active;
   return pathFrom(active && isTypst(active) ? active : null, target);
@@ -37,7 +37,7 @@ export function imageTemplate(): string {
   return typeof t === "string" && t.trim() ? t : DEFAULT_IMAGE_TEMPLATE;
 }
 
-/** Appelé par l'éditeur quand une image est collée : ouvre la fenêtre de nommage. */
+/** Called by the editor when an image is pasted: opens the naming window. */
 export async function pasteImageFromClipboard(root: string, file: File) {
   if (refuseIfReadOnly(root)) return;
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -53,7 +53,7 @@ export async function pasteImageFromClipboard(root: string, file: File) {
   useStore.setState({ modal: { type: "paste-image", root, file: file.name, mime: file.type, base64: btoa(bin), url, dims } });
 }
 
-/** Enregistre l'image dans le projet et insère le code Typst au curseur. Ne remplace jamais un fichier existant. */
+/** Saves the image in the project and inserts the Typst code at the cursor. Never replaces an existing file. */
 export async function commitPastedImage(root: string, rel: string, base64: string, tpl: string) {
   const saved = await guard(() => api.savePastedImage(root, rel, base64));
   if (saved === undefined) return false;
@@ -64,11 +64,11 @@ export async function commitPastedImage(root: string, rel: string, base64: strin
   return true;
 }
 
-// ───────────────────────── références ─────────────────────────
+// ───────────────────────── references ─────────────────────────
 
-/** Dernière analyse de la bibliographie, par projet (deux dossiers ouverts côte à côte ont chacun leur délai). */
+/** Last analysis of the bibliography, by project (two folders open side by side each have their own delay). */
 const refsAt = new Map<string, number>();
-/** Relit la bibliographie et les étiquettes du projet (au plus une fois toutes les 3 s sauf `force`). */
+/** Reads the project's bibliography and labels again (at most once every 3 s unless `force`). */
 export async function loadRefs(root: string, force = false) {
   if (!force && Date.now() - (refsAt.get(root) ?? 0) < 3000 && refsCache[root]) return refsCache[root];
   refsAt.set(root, Date.now());
@@ -81,7 +81,7 @@ export async function loadRefs(root: string, force = false) {
   }
 }
 
-/** Met en forme le fichier Typst ouvert (typstyle) en gardant le curseur ; Ctrl+Alt+L. */
+/** Formats the open Typst file (typstyle) while keeping the cursor; Ctrl+Alt+L. */
 export async function formatCurrent() {
   const root = focusedRoot();
   if (refuseIfReadOnly(root)) return;
@@ -92,7 +92,7 @@ export async function formatCurrent() {
     const before = h.getText();
     const after = await api.formatTypst(before);
     if (after === before) return toast("info", "Le code était déjà bien présenté.");
-    // Texte modifié pendant la mise en forme : la remplacer effacerait ce qui vient d'être tapé.
+    // Text modified during formatting: replacing it would erase what was just typed.
     if (h.getText() !== before) return toast("info", "Le texte a changé pendant la mise en forme : rien n'a été modifié, relancez-la.");
     h.replaceAll(after);
     toast("success", "Code mis en forme (Ctrl+Z pour annuler)");
@@ -101,7 +101,7 @@ export async function formatCurrent() {
   }
 }
 
-/** « Tout remplacer » (panneau Rechercher). La frappe est enregistrée d'abord : les fichiers modifiés sont relus ensuite. */
+/** "Replace all" (Search panel). Typing is saved first: modified files are read again afterwards. */
 export async function replaceInProject(root: string, options: SearchOptions, withText: string): Promise<boolean> {
   if (!(await saveAll(root))) { toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été remplacé."); return false; }
   const done = await guard(() => api.replaceProject(root, options, withText));
@@ -111,7 +111,7 @@ export async function replaceInProject(root: string, options: SearchOptions, wit
   return true;
 }
 
-/** Renomme une fonction ou une variable du projet (`#let nom`) dans tous les fichiers. */
+/** Renames a function or variable of the project (`#let name`) in all files. */
 export async function renameSymbol(root: string, old: string) {
   if (refuseIfReadOnly(root)) return;
   const to = await askText({ title: t("Renommer « {old} » partout", { old }), label: "Nouveau nom (chaque utilisation dans le projet sera mise à jour)", initial: old, confirm: "Renommer" });
@@ -124,7 +124,7 @@ export async function renameSymbol(root: string, old: string) {
   toast("success", t("« {old} » renommé en « {name} » dans {n} fichier(s) (Ctrl+Z ne l'annule pas : renommez de nouveau si besoin)", { old, name, n: files.length }));
 }
 
-/** F2 : renomme ce qui est sous le curseur, étiquette (`<x>`, `@x`) ou nom défini dans le projet (`#let`). */
+/** F2: renames what is under the cursor, label (`<x>`, `@x`) or name defined in the project (`#let`). */
 export async function renameAt(root: string, line: string, col: number) {
   const label = labelAt(line, col) ?? definedLabelAt(line, col);
   if (label) return renameLabel(root, label);
@@ -133,13 +133,13 @@ export async function renameAt(root: string, line: string, col: number) {
   toast("info", "Placez le curseur sur une étiquette (@fig…) ou sur le nom d'une de vos fonctions pour la renommer partout.");
 }
 
-/** Renomme une étiquette <nom> et toutes les références @nom du projet. */
+/** Renames a label <name> and all the project's @name references. */
 export async function renameLabel(root: string, old: string) {
   if (refuseIfReadOnly(root)) return;
   const to = await askText({ title: `Renommer l'étiquette <${old}>`, label: "Nouveau nom (toutes les références @" + old + " seront mises à jour)", initial: old, confirm: "Renommer" });
   const name = to?.trim().replace(/^[<@]|>$/g, "");
   if (!name || name === old) return;
-  // Les fichiers sont réécrits sur le disque puis relus : une frappe pas encore enregistrée serait écrasée.
+  // The files are rewritten on disk then read again: a keystroke not saved yet would be overwritten.
   if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés : l'étiquette n'a pas été renommée.");
   const files = await guard(() => api.renameLabel(root, old, name));
   if (!files) return;

@@ -1,5 +1,5 @@
-// Brouillon de l'assistant IA : la question en cours d'écriture survit quand on passe à un autre panneau
-// (Snippets…), à un autre projet, ou qu'on ferme Typhiv.
+// Draft of the AI assistant: the question being written survives switching to another panel
+// (Snippets…), to another project, or closing Typhiv.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ const A = "C:/Projets/these", B = "C:/Projets/article";
 const init = useStore.getInitialState() as unknown as Record<string, unknown>;
 const initialSettings = useStore.getState().settings;
 
-/** Rendu du panneau tel qu'il réapparaît quand on revient sur l'assistant (il repart de zéro à chaque retour). */
+/** Rendering of the panel as it reappears when returning to the assistant (it starts from scratch each time). */
 function panel(root: string) {
   const project = { root, name: root.split("/").pop(), tree: [], tabs: [], buffers: {}, saved: {}, active: null, main: "main.typ", compile: { diagnostics: [] } } as unknown as Project;
   const saved = init["settings"];
@@ -36,15 +36,15 @@ describe("brouillon de l'assistant IA", () => {
     expect(loadDraft(B)).toBe("Autre projet");
     saveDraft(A, "");
     expect(loadDraft(A)).toBe("");
-    expect(localStorage.length).toBe(1); // plus rien ne traîne pour le projet A
+    expect(localStorage.length).toBe(1); // nothing lingers any more for project A
   });
 
   it("revenir sur l'assistant après être allé dans Snippets : le début du texte est toujours là", () => {
-    expect(textarea(panel(A))).toBe(""); // première ouverture : vide
+    expect(textarea(panel(A))).toBe(""); // first opening: empty
     saveDraft(A, "Début de ma question : peux-tu");
-    // … l'utilisateur ouvre Snippets (le panneau de l'assistant disparaît), puis revient :
+    // … the user opens Snippets (the assistant's panel disappears), then comes back:
     expect(textarea(panel(A))).toBe("Début de ma question : peux-tu");
-    expect(textarea(panel(B))).toBe(""); // un autre projet a son propre brouillon
+    expect(textarea(panel(B))).toBe(""); // another project has its own draft
   });
 
   it("Entrée envoie la question ; Maj+Entrée va à la ligne ; un accent en cours de saisie n'envoie rien", () => {

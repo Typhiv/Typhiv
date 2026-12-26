@@ -1,6 +1,6 @@
-// Traduction de l'interface (français ↔ anglais ↔ allemand).
-// Principe : le texte français écrit dans le code sert de clé. Un observateur du DOM remplace chaque texte
-// reconnu par sa traduction ; les textes inconnus restent en français. Cela couvre aussi les messages envoyés par le moteur Rust.
+// Interface translation (French ↔ English ↔ German).
+// Principle: the French text written in the code is the key. A DOM observer replaces each recognised
+// text with its translation; unknown texts stay in French. This also covers the messages sent by the Rust engine.
 import { DE } from "./de";
 import { EN } from "./en";
 
@@ -14,7 +14,7 @@ const listeners = new Set<() => void>();
 export const currentLang = () => lang;
 export const onLangChange = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 
-/** Langue de départ : celle du système si elle est gérée, sinon le français. */
+/** Initial language: the system's if it is supported, otherwise French. */
 export function detectLang(): UiLang {
   const n = (typeof navigator !== "undefined" ? navigator.language : "fr").toLowerCase();
   return n.startsWith("en") ? "en" : n.startsWith("de") ? "de" : "fr";
@@ -43,7 +43,7 @@ function patternsFor(l: UiLang): Pattern[] {
 
 const norm = (s: string) => s.replace(/\s+/g, " ");
 
-/** Traduit un texte français (les espaces autour sont conservés). */
+/** Translates a French text (surrounding spaces are kept). */
 export function translate(text: string, to: UiLang = lang): string {
   if (to === "fr" || !text) return text;
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
@@ -59,7 +59,7 @@ export function translate(text: string, to: UiLang = lang): string {
   return text;
 }
 
-/** À utiliser dans le code pour les textes qui ne passent pas par l'écran (titres de boîtes de dialogue…). */
+/** To be used in the code for texts that do not go through the screen (dialog titles…). */
 export const t = (fr: string, vars?: Record<string, string | number>): string => {
   let s = translate(fr);
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
@@ -74,7 +74,7 @@ export function setLang(l: UiLang) {
   listeners.forEach((f) => f());
 }
 
-// ───────────────────────── observateur du DOM ─────────────────────────
+// ───────────────────────── DOM observer ─────────────────────────
 
 const SKIP = ".cm-editor, [data-no-i18n], .md, textarea, script, style, pre, code, svg";
 const ATTRS = ["title", "placeholder", "aria-label", "alt"];
@@ -91,7 +91,7 @@ function skipped(n: Node): boolean {
 function doText(n: Text) {
   if (skipped(n)) return;
   const cur = n.data;
-  if (lastText.get(n) !== cur) origText.set(n, cur); // modifié par React : nouveau texte d'origine
+  if (lastText.get(n) !== cur) origText.set(n, cur); // modified by React: new original text
   const src = origText.get(n) ?? cur;
   const out = translate(src);
   if (out !== cur) n.data = out;

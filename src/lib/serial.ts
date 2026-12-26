@@ -1,13 +1,13 @@
 /**
- * File d'attente par clé : les tâches qui partagent une clé s'exécutent l'une après l'autre, dans l'ordre d'appel.
- * Sert aux enregistrements d'un même fichier : deux écritures rapprochées (enregistrement automatique puis Ctrl+S)
- * ne peuvent plus se croiser sur le disque, la plus récente arrive toujours en dernier.
+ * Queue by key: tasks sharing a key run one after the other, in call order.
+ * Used for saves of one file: two close writes (automatic save then Ctrl+S)
+ * can no longer cross on disk, the most recent always arrives last.
  */
 export function makeSerial() {
   const tails = new Map<string, Promise<unknown>>();
   return function serial<T>(key: string, task: () => Promise<T>): Promise<T> {
     const prev = tails.get(key) ?? Promise.resolve();
-    // La tâche suivante attend la précédente, qu'elle ait réussi ou échoué.
+    // The next task waits for the previous one, whether it succeeded or failed.
     const run = prev.then(task, task);
     const tail = run.catch(() => undefined);
     tails.set(key, tail);

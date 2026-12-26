@@ -1,14 +1,14 @@
-//! Connexion GitHub qui dure : renouvellement automatique.
+//! Long-lasting GitHub sign-in: automatic renewal.
 //!
-//! Selon le réglage de l'application OAuth sur github.com, GitHub donne un jeton qui expire au bout de 8 heures, avec
-//! une « clé de renouvellement » (refresh token, valable 6 mois sans utilisation). Avant chaque action GitHub, l'application
-//! demande le jeton ici : s'il arrive à sa fin, il est échangé contre un neuf, sans rien demander à l'utilisateur.
+//! Depending on the settings of the OAuth application on github.com, GitHub gives a token that expires after 8 hours, with
+//! a "refresh token" (valid 6 months without use). Before each GitHub action, the application asks
+//! for the token here: if it is about to end, it is exchanged for a new one, without asking the user anything.
 //!
-//! Points délicats, tous testés dans `tests/session.rs` :
-//! - une clé ne sert qu'**une fois** : deux actions en même temps (ou deux fenêtres de Typhiv) ne doivent pas l'utiliser
-//!   deux fois, d'où le verrou dans le programme, le verrou de fichier entre programmes, et la relecture après attente ;
-//! - sans internet, on ne perd rien : la clé est gardée et on réessaiera ;
-//! - un jeton sans date de fin (ancienne connexion, jeton personnel) marche comme avant.
+//! Delicate points, all tested in `tests/session.rs`:
+//! - a refresh token works only **once**: two simultaneous actions (or two Typhiv windows) must not use it
+//!   twice, hence the lock in the program, the file lock between programs, and reading again after waiting;
+//! - offline, nothing is lost: the refresh token is kept and we will retry;
+//! - a token without an end date (old sign-in, personal token) works as before.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -18,25 +18,25 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::journal::log;
 
-/// On renouvelle un peu avant la fin, pour qu'une action commencée ne soit pas coupée.
+/// We renew a little before the end, so that a started action is not cut off.
 const MARGIN_SECS: i64 = 5 * 60;
-/// Après un échec, on attend un peu avant de redemander à GitHub (plusieurs actions échouent souvent ensemble).
+/// After a failure, wait a little before asking GitHub again (several actions often fail together).
 const COOLDOWN: Duration = Duration::from_secs(20);
 
-/// De quoi renouveler un jeton d'accès. Secret : rangé au même endroit que le jeton.
+/// What is needed to renew an access token. Secret: stored in the same place as the token.
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Renewal {
     pub refresh_token: String,
-    /// Application OAuth qui a donné le jeton (elle seule peut le renouveler).
+    /// OAuth application that gave the token (only it can renew it).
     pub client_id: String,
-    /// Fin du jeton d'accès (secondes Unix, horloge de cet ordinateur).
+    /// End of the access token (Unix seconds, this computer's clock).
     pub expires_at: i64,
-    /// Derniers caractères du jeton d'accès auquel cette clé correspond : si une ancienne version de Typhiv a enregistré un autre jeton
-    /// entre-temps, la clé ne le concerne pas.
+    /// Last characters of the access token this refresh token matches: if an older Typhiv saved another token
+    /// in the meantime, the refresh token does not concern it.
     pub access_tail: String,
 }
 
-/// Les secrets ne s'affichent jamais (journal, messages d'erreur, tests).
+/// Secrets are never displayed (log, error messages, tests).
 impl std::fmt::Debug for Renewal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Renewal {{ expires_at: {}, secrets masqués }}", self.expires_at)
@@ -54,7 +54,7 @@ impl Renewal {
     }
 }
 
-/// Lit une réponse de GitHub contenant un jeton. Sans clé de renouvellement, le jeton est utilisé tel quel, comme avant.
+/// Reads a GitHub answer containing a token. Without a refresh token, the token is used as is, as before.
 pub fn read_grant(v: &serde_json::Value, client_id: &str, now: i64) -> Option<(String, Option<Renewal>)> {
     let access = v["access_token"].as_str().filter(|t| !t.is_empty())?.to_string();
     let seconds = v["expires_in"].as_i64().or_else(|| v["expires_in"].as_str().and_then(|s| s.parse().ok()));
@@ -67,23 +67,24 @@ pub fn read_grant(v: &serde_json::Value, client_id: &str, now: i64) -> Option<(S
     Some((access, renewal))
 }
 
-/// Endroit où sont rangés les secrets (trousseau du système dans l'application, mémoire dans les tests).
+/// Place where secrets are stored (system keyring in the application, memory in tests).
 pub trait Vault: Send + Sync {
     fn access(&self, login: &str) -> Option<String>;
     fn renewal(&self, login: &str) -> Option<Renewal>;
-    /// `renewal` absent : efface la clé de renouvellement éventuelle.
+    /// No `renewal`: erases the refresh token, if any.
     fn save(&self, login: &str, access: &str, renewal: Option<&Renewal>) -> Result<()>;
 }
 
 enum Exchange {
     Done(String, Option<Renewal>),
-    /// La clé ne vaut plus rien (déjà utilisée, périmée, autorisation retirée) : il faudra se reconnecter.
+    /// The refresh token is worthless (already used, expired, permission withdrawn): the user will have to sign in
+    /// again.
     Dead,
 }
 
 async fn exchange(web: &str, r: &Renewal, now: i64) -> Result<Exchange> {
-    // Connexion rapide ou rien ; mais une fois la demande partie, on laisse le temps de répondre : la clé est peut-être
-    // déjà consommée, et la réponse contient la suivante.
+    // Quick connection or nothing; but once the request has left, we allow time to answer: the refresh token may
+    // already be consumed, and the answer contains the next one.
     let http = reqwest::Client::builder()
         .user_agent(concat!("typhive/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(8))
@@ -100,8 +101,8 @@ async fn exchange(web: &str, r: &Renewal, now: i64) -> Result<Exchange> {
     if let Some((access, renewal)) = read_grant(&v, &r.client_id, now) {
         return Ok(Exchange::Done(access, renewal));
     }
-    // Un refus clair de GitHub (« bad_refresh_token »…) est définitif. Une panne ou une page étrangère (portail d'un Wi-Fi
-    // public, proxy) ne l'est pas : la clé est gardée.
+    // A clear refusal by GitHub ("bad_refresh_token"…) is final. A failure or a foreign page (public Wi-Fi
+    // portal, proxy) is not: the refresh token is kept.
     match v["error"].as_str() {
         Some(code) if !status.is_server_error() && status.as_u16() != 429 => {
             log("ERREUR", &format!("Renouvellement refusé par GitHub : {code}"));
@@ -111,13 +112,13 @@ async fn exchange(web: &str, r: &Renewal, now: i64) -> Result<Exchange> {
     }
 }
 
-/// Verrou entre plusieurs Typhiv ouverts. Impossible à poser (disque, droits) : on continue sans.
+/// Lock between several open Typhivs. Cannot be set (disk, permissions): go on without it.
 async fn file_lock(dir: &Path) -> Option<std::fs::File> {
     let _ = std::fs::create_dir_all(dir);
     let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("github-refresh.lock")).ok()?;
     for _ in 0..400 {
         match f.try_lock() {
-            Ok(()) => return Some(f), // rendu à la fermeture du fichier, même si le programme plante
+            Ok(()) => return Some(f), // released when the file closes, even if the program crashes
             Err(std::fs::TryLockError::WouldBlock) => tokio::time::sleep(Duration::from_millis(100)).await,
             Err(std::fs::TryLockError::Error(_)) => return None,
         }
@@ -131,7 +132,7 @@ struct Failure {
     message: String,
 }
 
-/// Donne un jeton utilisable, renouvelé si besoin. Un seul par application.
+/// Gives a usable token, renewed if needed. One per application.
 pub struct Renewer {
     web: String,
     gate: tokio::sync::Mutex<Option<Failure>>,
@@ -142,13 +143,13 @@ impl Renewer {
         Self { web: web.into(), gate: tokio::sync::Mutex::new(None) }
     }
 
-    /// Jeton du compte `login`, prêt à servir (`None` : pas connecté). `refused` : un jeton que GitHub vient de refuser,
-    /// à remplacer même s'il ne semblait pas terminé (horloge déréglée…).
+    /// Token of the account `login`, ready to use (`None`: not signed in). `refused`: a token GitHub just refused,
+    /// to be replaced even if it did not seem finished (wrong clock…).
     ///
-    /// Erreur seulement si le jeton est terminé **et** que GitHub est injoignable : rien n'est perdu, on réessaiera.
+    /// Error only if the token is finished **and** GitHub cannot be reached: nothing is lost, we will retry.
     pub async fn token(&self, vault: &dyn Vault, dir: &Path, login: &str, refused: Option<&str>) -> Result<Option<String>> {
         let now = || chrono::Utc::now().timestamp();
-        // Ce qui est rangé : (jeton, clé à utiliser maintenant s'il faut le renouveler).
+        // What is stored: (token, refresh token to use now if it must be renewed).
         let read = || {
             let access = vault.access(login)?;
             let due = vault
@@ -161,7 +162,7 @@ impl Renewer {
             Some((access, None)) => return Ok(Some(access)),
             Some(_) => {}
         }
-        // Une seule demande à la fois ; après l'attente on relit : quelqu'un d'autre a peut-être déjà renouvelé.
+        // One request at a time; after waiting we read again: someone else may already have renewed it.
         let mut last = self.gate.lock().await;
         let _between_apps = file_lock(dir).await;
         let (access, due) = match read() {
@@ -175,7 +176,7 @@ impl Renewer {
             Some(m) => Err(Error::Msg(m)),
             None => exchange(&self.web, &due, now()).await,
         };
-        // Pendant la demande, l'utilisateur a pu se déconnecter ou se reconnecter : son choix passe avant.
+        // During the request, the user may have signed out or in again: their choice comes first.
         let current = vault.access(login);
         if current.as_deref() != Some(access.as_str()) {
             return Ok(current);
@@ -183,7 +184,7 @@ impl Renewer {
         match outcome {
             Ok(Exchange::Done(fresh, renewal)) => {
                 *last = None;
-                // L'ancien jeton ne vaut déjà plus rien : même si le rangement échoue, le neuf sert au moins à cette action.
+                // The old token is already worthless: even if storing fails, the new one is at least used for this action.
                 if let Err(e) = vault.save(login, &fresh, renewal.as_ref()) {
                     log("ERREUR", &format!("Connexion renouvelée de {login} impossible à ranger : {e}"));
                 }

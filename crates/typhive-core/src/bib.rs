@@ -1,4 +1,4 @@
-//! Bibliographie et références : lecture des fichiers .bib / Hayagriva (.yml), clés citées, étiquettes.
+//! Bibliography and references: reading .bib / Hayagriva (.yml) files, cited keys, labels.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -19,7 +19,7 @@ pub struct BibEntry {
     pub line: usize,
 }
 
-/// Lit un fichier BibTeX / BibLaTeX.
+/// Reads a BibTeX / BibLaTeX file.
 pub fn parse_bibtex(text: &str, file: &str) -> Vec<BibEntry> {
     let b = text.as_bytes();
     let mut out = vec![];
@@ -55,7 +55,7 @@ pub fn parse_bibtex(text: &str, file: &str) -> Vec<BibEntry> {
             }
             i += 1;
         }
-        // Entrée non refermée (fichier tronqué) : le corps va jusqu'à la fin ; on ne tranche jamais au milieu d'un caractère.
+        // Unclosed entry (truncated file): the body goes to the end; never slice in the middle of a character.
         let body = &text[body_start..if depth == 0 { i - 1 } else { text.len() }];
         if matches!(kind.as_str(), "comment" | "string" | "preamble") {
             continue;
@@ -137,7 +137,7 @@ fn bibtex_fields(s: &str) -> BTreeMap<String, String> {
     m
 }
 
-/// Lit un fichier Hayagriva (YAML simple : `clé:` puis champs indentés).
+/// Reads a Hayagriva file (simple YAML: `key:` then indented fields).
 pub fn parse_hayagriva(text: &str, file: &str) -> Vec<BibEntry> {
     let mut out: Vec<BibEntry> = vec![];
     let mut cur: Option<BibEntry> = None;
@@ -223,16 +223,16 @@ pub fn list_entries(root: &Path) -> Result<Vec<BibEntry>> {
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct RefReport {
     pub entries: Vec<BibEntry>,
-    /// Étiquettes `<nom>` définies dans les fichiers .typ : (nom, fichier, ligne).
+    /// `<name>` labels defined in .typ files: (name, file, line).
     pub labels: Vec<(String, String, usize)>,
-    /// Clés citées (`@clé`) introuvables : (clé, fichier, ligne).
+    /// Cited keys (`@key`) not found: (key, file, line).
     pub missing: Vec<(String, String, usize)>,
-    /// Entrées de la bibliographie jamais citées.
+    /// Bibliography entries never cited.
     pub unused: Vec<String>,
-    /// `@clé` qui ne sont ni des références ni des étiquettes mais apparaissent comme texte entre guillemets ailleurs
-    /// (abréviations, glossaire, acronymes…) : elles ne sont pas des erreurs.
+    /// `@key`s that are neither references nor labels but appear as quoted text elsewhere
+    /// (abbreviations, glossary, acronyms…): they are not errors.
     pub glossary: Vec<String>,
-    /// Fichiers de bibliographie réellement utilisés par `#bibliography(...)`.
+    /// Bibliography files really used by `#bibliography(...)`.
     pub used_bibs: Vec<String>,
 }
 
@@ -267,7 +267,7 @@ pub fn analyze(root: &Path) -> Result<RefReport> {
                 }
                 SyntaxKind::Label => {
                     let t = text[n.range()].trim_start_matches('<').trim_end_matches('>').to_string();
-                    // `<clé>` dans `#cite(<clé>)` est une citation, pas une définition ; on la détecte par le parent Args.
+                    // `<key>` in `#cite(<key>)` is a citation, not a definition; it is detected through its Args parent.
                     let is_arg = n.parent().map(|p| p.kind() == SyntaxKind::Args).unwrap_or(false);
                     if is_arg {
                         used.push((t, rel.to_string(), line(n.offset())));
@@ -295,12 +295,13 @@ pub fn analyze(root: &Path) -> Result<RefReport> {
     Ok(RefReport { entries, labels, missing, unused, glossary, used_bibs })
 }
 
-/// Ajoute une entrée BibTeX à la fin d'un fichier .bib (créé si besoin). Refuse une clé déjà présente.
+/// Adds a BibTeX entry at the end of a .bib file (created if needed). Refuses a key already present.
 pub fn append_bibtex(root: &Path, file: &str, entry: &str) -> Result<String> {
     let parsed = parse_bibtex(entry, file);
     let key = parsed.first().map(|e| e.key.clone()).ok_or_else(|| Error::msg("Entrée BibTeX invalide : elle doit ressembler à @book{cle, title = {…}, …}"))?;
     let path = crate::project::resolve(root, file)?;
-    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    // An unreadable file (old encoding, locked for a moment) must never pass for an empty one: it would be overwritten.
+    let existing = if path.exists() { crate::project::read_text(root, file)? } else { String::new() };
     if parse_bibtex(&existing, file).iter().any(|e| e.key == key) {
         return Err(Error::msg(format!("La clé « {key} » existe déjà dans {file}.")));
     }
@@ -317,7 +318,7 @@ pub fn append_bibtex(root: &Path, file: &str, entry: &str) -> Result<String> {
     Ok(key)
 }
 
-/// Récupère l'entrée BibTeX d'un DOI (nécessite internet).
+/// Fetches the BibTeX entry of a DOI (needs the internet).
 pub async fn fetch_doi(doi: &str) -> Result<String> {
     let doi = doi.trim().trim_start_matches("https://doi.org/").trim_start_matches("http://doi.org/").trim_start_matches("doi:");
     if doi.is_empty() || doi.contains(char::is_whitespace) {

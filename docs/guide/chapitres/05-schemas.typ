@@ -20,8 +20,13 @@ Tapez *`/schema`* dans l'éditeur (ou `/smartart`, `/diagramme`, `/organigramme`
   [#bouton[Insérer le schéma] (ou double-clic sur le schéma).],
 )
 
-Typhiv ajoute le code au curseur, et le fichier `schemas.typ` au projet (c'est lui qui dessine les schémas ; vous pouvez le modifier,
-il n'est jamais écrasé). Les signes spéciaux de Typst (`#`, `$`, `*`…) dans votre texte sont protégés automatiquement.
+Typhiv ajoute le code au curseur, et un dossier `schema` au projet. Les signes spéciaux de Typst (`#`, `$`, `*`…) dans votre texte sont protégés automatiquement.
+
+== Changer les couleurs ou un détail
+
+Le dossier `schema` contient un fichier par sorte de schéma utilisée : `cycle.typ`, `pyramide.typ`… Ouvrez-le : ses *couleurs* sont tout en haut,
+le *dessin* et ses tailles juste en dessous. Tous les schémas de cette sorte suivent dans le document. `commun.typ` contient ce qu'ils partagent
+(boîtes, texte, autres jeux de couleurs). Ces fichiers sont à vous : Typhiv ne les écrase jamais. Pour retrouver l'original, supprimez le fichier et insérez le schéma de nouveau.
 
 == Les 14 schémas
 

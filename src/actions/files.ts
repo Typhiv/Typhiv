@@ -1,5 +1,5 @@
-// Fichiers et onglets : ouvrir, modifier, enregistrer (dans l'ordre), renommer, supprimer, importer.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Files and tabs: open, modify, save (in order), rename, delete, import.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { open as openDialog } from "../lib/dialog";
 import { api, errMsg, type Trashed } from "../api";
 import { editors, received } from "../lib/bridge";
@@ -22,10 +22,10 @@ import { loadClaims } from "./claims";
 import { followPinnedRename, forgetPinnedEntry } from "./pinned";
 import { checkMentions } from "./mentions";
 import { loadSuggestions, moveAiRemarks } from "./suggestions";
-import { loadCommons, loadProgress } from "./team-work";
+import { loadCommons, loadStatus } from "./team-work";
 import { loadProjectSnippets } from "./snippets";
 
-// ───────────────────────── fichiers et onglets ─────────────────────────
+// ───────────────────────── files and tabs ─────────────────────────
 
 const kindOf = (p: Project, path: string) => p.tree.find((e) => e.path === path)?.kind;
 export const isTextKind = (k: string | undefined) => k === "typst" || k === "text" || k === "bib" || k === "other";
@@ -39,7 +39,7 @@ export async function openFile(root: string, path: string) {
     if (text === undefined) return;
     updateProject(root, (q) => ({ buffers: { ...q.buffers, [path]: text }, saved: { ...q.saved, [path]: text } }));
   }
-  else if (p.buffers[path] !== undefined) await checkTabs(root, [path]); // déjà ouvert : a-t-il changé dans le dossier ?
+  else if (p.buffers[path] !== undefined) await checkTabs(root, [path]); // already open: did it change in the folder?
   updateProject(root, (q) => ({ tabs: q.tabs.includes(path) ? q.tabs : [...q.tabs, path], active: path }));
   const q = getProject(root)!;
   if (q.compileMode === "current" && isTypst(path)) requestCompile(root);
@@ -87,7 +87,7 @@ function scheduleSave(root: string, path: string) {
   saveTimers.set(key, setTimeout(() => void saveFile(root, path), 800));
 }
 
-/** Remplace un passage : dans l'éditeur si le fichier y est affiché (Ctrl+Z l'annule), sinon dans son onglet. */
+/** Replaces a passage: in the editor if the file is displayed there (Ctrl+Z undoes it), otherwise in its tab. */
 export async function writeRange(root: string, file: string, text: string, at: { from: number; to: number; insert: string }) {
   const h = editors[root];
   if (getProject(root)?.active === file && h && h.getText() === text) { h.replaceRange(at.from, at.to, at.insert); return; }
@@ -98,25 +98,25 @@ export async function writeRange(root: string, file: string, text: string, at: {
   setBuffer(root, file, text.slice(0, at.from) + at.insert + text.slice(at.to));
 }
 
-/** Les écritures d'un même fichier passent l'une après l'autre (jamais une ancienne version écrite en dernier). */
+/** Writes of one file go one after the other (never an old version written last). */
 export const fileQueue = makeSerial();
 
-/** Projets dont Git change les fichiers en ce moment : les enregistrements attendent que ce soit fini. */
+/** Projects whose files Git is changing right now: saves wait until it is finished. */
 const held = new Map<string, Promise<void>>();
 export const heldUntil = (root: string) => held.get(root);
-/** Derniers enregistrements d'un projet qu'on ferme. */
+/** Last saves of a project being closed. */
 const closing = new Map<string, Promise<unknown>>();
 
 /**
- * Pendant `work`, rien n'est écrit dans le dossier par l'éditeur : un enregistrement automatique tombé au mauvais moment
- * remplaçait la version reçue d'un collègue. Ce qui est tapé reste à l'écran et s'enregistre juste après.
+ * During `work`, nothing is written into the folder by the editor: an automatic save falling at the wrong moment
+ * replaced the version received from a colleague. What is typed stays on screen and is saved right after.
  */
 export async function whileHeld<T>(root: string, work: () => Promise<T>): Promise<T> {
   while (held.get(root)) await held.get(root);
   let free = () => {};
   held.set(root, new Promise<void>((r) => { free = r; }));
   try {
-    // Les écritures déjà commencées se terminent d'abord.
+    // Writes already started finish first.
     await Promise.all([closing.get(root), ...Object.keys(getProject(root)?.buffers ?? {}).map((f) => fileQueue(root + "\0" + f, async () => {}))]);
     return await work();
   } finally {
@@ -125,7 +125,7 @@ export async function whileHeld<T>(root: string, work: () => Promise<T>): Promis
   }
 }
 
-/** Écrit le fichier sur le disque. Renvoie `false` si l'écriture a échoué (l'erreur est affichée). */
+/** Writes the file to disk. Returns `false` if the write failed (the error is displayed). */
 export function saveFile(root: string, path: string): Promise<boolean> {
   const wait = held.get(root);
   if (wait) return wait.then(() => saveFile(root, path));
@@ -133,13 +133,13 @@ export function saveFile(root: string, path: string): Promise<boolean> {
     const before = getProject(root);
     const typed = before?.buffers[path];
     if (typed === undefined || typed === before?.saved[path]) return true;
-    // Changé ailleurs depuis la dernière lecture : ne jamais écrire par-dessus, demander.
+    // Changed elsewhere since the last read: never write over it, ask.
     if ((await outsideText(root, path, before?.saved[path], typed)) !== null) { void settleClash(root, path); return false; }
-    // Le texte est lu au moment d'écrire : c'est toujours la version la plus récente qui part sur le disque.
+    // The text is read at the moment of writing: it is always the most recent version that goes to disk.
     const text = getProject(root)?.buffers[path] ?? typed;
     const ok = await guard(async () => {
       await api.writeText(root, path, text).catch((e) => {
-        // Fichier en lecture seule ou dossier protégé : « os error 5 » (Windows), 13 ou 30 (Mac, Linux) ne dit rien à personne.
+        // Read-only file or protected folder: "os error 5" (Windows), 13 or 30 (Mac, Linux) means nothing to anyone.
         throw /os error (?:5|13|30)\)/.test(errMsg(e)) ? new Error(`${t("« {f} » est protégé : l'ordinateur refuse de l'enregistrer. Votre texte reste à l'écran : copiez-le dans un autre fichier, ou enlevez la protection du fichier.", { f: path })}\n--\n${errMsg(e)}`) : e;
       });
       return true;
@@ -152,7 +152,7 @@ export function saveFile(root: string, path: string): Promise<boolean> {
   });
 }
 
-/** Enregistre tous les fichiers modifiés. Renvoie `true` si tout est bien sur le disque. */
+/** Saves all modified files. Returns `true` if everything is on disk. */
 export async function saveAll(root: string): Promise<boolean> {
   const p = getProject(root);
   if (!p) return true;
@@ -161,9 +161,9 @@ export async function saveAll(root: string): Promise<boolean> {
 }
 
 /**
- * Projet qu'on ferme : le texte de chaque fichier modifié est pris tout de suite (le projet quitte la mémoire juste
- * après) puis écrit, dans la file d'écriture du fichier, après une éventuelle écriture en cours. Sans cela, fermer le
- * dossier moins d'une seconde après la frappe la perdait.
+ * Project being closed: the text of each modified file is taken at once (the project leaves memory right
+ * after) then written, in the file's write queue, after any write in progress. Without this, closing the
+ * folder less than a second after typing lost it.
  */
 export function saveBeforeClosing(root: string): Promise<boolean> {
   const p = getProject(root);
@@ -177,10 +177,10 @@ export function saveBeforeClosing(root: string): Promise<boolean> {
     const saved = p.saved[path];
     const write = () => fileQueue(key, async () => !!(await guard(async () => {
       const disk = await outsideText(root, path, saved, text);
-      // Travail d'un collègue arrivé juste à ce moment : les deux sont réunis si possible.
+      // A colleague's work arrived at that very moment: both are merged if possible.
       const both = wait && disk !== null ? merge3(saved!, text, disk) : null;
       if (both !== null) await api.writeText(root, path, both);
-      // Changé ailleurs, et plus personne pour répondre : les deux versions sont gardées.
+      // Changed elsewhere, and nobody left to answer: both versions are kept.
       else if (disk !== null) toast("info", t("« {f} » avait aussi changé en dehors de Typhiv : votre version est gardée dans « {g} ».", { f: path, g: await keepCopy(root, path, text) }));
       else await api.writeText(root, path, text);
       return true;
@@ -188,7 +188,7 @@ export function saveBeforeClosing(root: string): Promise<boolean> {
     return wait ? wait.then(write) : write();
   });
   const all = Promise.all(jobs).then((r) => r.every(Boolean));
-  if (!wait) { // une récupération qui commence maintenant attendra ces écritures
+  if (!wait) { // a pull starting now will wait for these writes
     closing.set(root, all);
     void all.finally(() => { if (closing.get(root) === all) closing.delete(root); });
   }
@@ -201,17 +201,17 @@ export function scheduleGitRefresh(root: string) {
 }
 
 /**
- * Relit le disque : arbre, onglets ouverts, état Git, puis recompile.
- * `from` : le travail d'un collègue vient d'arriver ; `conflicts` : fichiers où il faut encore choisir entre deux textes.
+ * Reads the disk again: tree, open tabs, Git status, then recompiles.
+ * `from`: a colleague's work just arrived; `conflicts`: files where one still has to choose between two texts.
  */
 export async function reloadAll(root: string, from?: { conflicts: string[] }) {
-  await refreshTree(root, false, false); // les fichiers ouverts sont relus ci-dessous
+  await refreshTree(root, false, false); // the open files are read again below
   void loadClaims(root);
-  void checkMentions(root); // un collègue a pu vous viser dans un commentaire
+  void checkMentions(root); // a colleague may have mentioned you in a comment
   void loadSuggestions(root);
-  void loadProgress(root);
+  void loadStatus(root);
   void loadCommons(root, false);
-  // Dictionnaire et snippets du projet : partagés par Git, un collègue a pu en ajouter.
+  // Project dictionary and snippets: shared through Git, a colleague may have added some.
   void loadProjectWords(root);
   void loadProjectSnippets(root);
   const p = getProject(root);
@@ -221,23 +221,25 @@ export async function reloadAll(root: string, from?: { conflicts: string[] }) {
   const loaded = await Promise.all(
     open.filter((t) => isTextKind(kindOf(p, t))).map(async (t) => [t, await api.readText(root, t).catch(() => null)] as const),
   );
-  /** Fichiers changés sur le disque (récupération, retour en arrière…) alors qu'une frappe n'y était pas encore enregistrée. */
+  /** Files changed on disk (pull, going back…) while a keystroke was not saved there yet. */
   const overwritten: [string, string][] = [];
   const merged: string[] = [];
+  /** Deleted by a colleague while we were typing in it: the text only exists here. */
+  const orphans: [string, string][] = [];
   updateProject(root, (q) => {
     const buffers = { ...q.buffers };
     const saved = { ...q.saved };
     const rev = { ...q.rev };
     for (const [t, text] of loaded) {
       if (text === null) continue;
-      // Fichier inchangé sur le disque depuis sa dernière lecture ou écriture : le texte tapé mais pas encore
-      // enregistré (enregistrement automatique 0,8 s après la frappe) reste. Sans cela, supprimer ou renommer un
-      // autre fichier juste après avoir tapé effaçait les derniers mots.
+      // File unchanged on disk since its last read or write: the text typed but not saved
+      // yet (automatic save 0.8 s after typing) stays. Without this, deleting or renaming
+      // another file right after typing erased the last words.
       if (q.saved[t] !== undefined && sameText(q.saved[t], text)) continue;
       const typed = buffers[t];
       let shown = text;
       if (typed !== undefined && typed !== q.saved[t] && !sameText(typed, text)) {
-        // On tapait pendant que le fichier changeait : la frappe et la nouvelle version sont réunies.
+        // Typing was going on while the file changed: the typing and the new version are merged.
         const both = q.saved[t] === undefined ? null : merge3(q.saved[t]!, typed, text);
         if (both === null) overwritten.push([t, typed]);
         else if (!sameText(both, text)) { shown = both; merged.push(t); }
@@ -247,14 +249,25 @@ export async function reloadAll(root: string, from?: { conflicts: string[] }) {
       buffers[t] = shown;
       saved[t] = text;
     }
-    for (const t of Object.keys(buffers)) if (!exists.has(t)) { delete buffers[t]; delete saved[t]; }
+    for (const t of Object.keys(buffers)) if (!exists.has(t)) {
+      if (from && buffers[t] !== saved[t]) orphans.push([t, buffers[t]]);
+      delete buffers[t]; delete saved[t];
+    }
     return { buffers, saved, rev, tabs: open, active: q.active && exists.has(q.active) ? q.active : open[0] ?? null };
   });
   for (const f of merged) scheduleSave(root, f);
-  // Le même passage a changé des deux côtés. La version du disque l'emporte (sinon l'enregistrement automatique effacerait celle d'un collègue), mais la frappe
-  // n'est pas perdue sans prévenir : un bouton la remet.
+  for (const [f, typed] of orphans) {
+    const copy = await keepCopy(root, f, typed).catch(() => null);
+    if (copy) { toast("info", t("Votre version est gardée dans « {f} ».", { f: copy }), undefined, { sticky: true }); continue; }
+    // The disk refuses the copy: the tab comes back with the text rather than losing it.
+    updateProject(root, (q) => ({ buffers: { ...q.buffers, [f]: typed }, tabs: q.tabs.includes(f) ? q.tabs : [...q.tabs, f] }));
+    toast("error", t("Votre version de « {f} » n'a pas pu être gardée à part : rien n'a été changé.", { f }));
+  }
+  if (orphans.length) await refreshTree(root, false, false);
+  // The same passage changed on both sides. The disk version wins (otherwise the automatic save would erase a colleague's), but the typing
+  // is not lost without warning: a button puts it back.
   for (const [f, typed] of overwritten) {
-    // Conflit Git en attente : remettre la frappe effacerait les deux textes entre lesquels il faut choisir.
+    // Git conflict pending: putting the typing back would erase the two texts to choose between.
     const copy = from?.conflicts.includes(f) ? await keepCopy(root, f, typed).catch(() => null) : null;
     if (copy) { toast("info", t("Votre version est gardée dans « {f} ».", { f: copy }), undefined, { sticky: true }); continue; }
     toast("info", t("« {f} » a changé sur le disque pendant que vous tapiez : la nouvelle version est affichée.", { f }), {
@@ -268,15 +281,15 @@ export async function reloadAll(root: string, from?: { conflicts: string[] }) {
 
 const foldersOf = (root: string) => (getProject(root)?.tree ?? []).filter((e) => e.is_dir).map((e) => e.path).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-/** Ouvre les dossiers qui contiennent `path`, pour qu'un fichier qu'on vient de créer se voie dans la liste. */
+/** Opens the folders containing `path`, so that a newly created file is visible in the list. */
 function reveal(root: string, path: string) {
   updateProject(root, (p) => ({ collapsed: p.collapsed.filter((d) => !path.startsWith(d + "/")) }));
 }
 
-/** `dir` : dossier proposé au départ (« » = racine) ; la fenêtre permet d'en choisir un autre. */
+/** `dir`: folder offered at first ("" = root); the window allows choosing another. */
 export async function newFile(root: string, dir: string) {
   if (refuseIfReadOnly(root)) return;
-  await refreshTree(root, true); // un dossier tout juste créé ailleurs est proposé aussi
+  await refreshTree(root, true); // a folder just created elsewhere is offered too
   const a = await askNameIn({ title: "Nouveau fichier", label: "Nom du fichier", confirm: "Créer", folders: foldersOf(root), folder: dir });
   if (!a?.name.trim()) return;
   let rel = (a.dir ? a.dir + "/" : "") + a.name.trim().replace(/^\/+/, "");
@@ -321,7 +334,7 @@ export async function renameEntry(root: string, path: string) {
   await doRename(root, path, target);
 }
 
-/** Déplace un fichier ou dossier (glisser-déposer) : `dir` = dossier de destination, "" = racine. */
+/** Moves a file or folder (drag and drop): `dir` = destination folder, "" = root. */
 export async function moveEntry(root: string, path: string, dir: string) {
   const name = path.split("/").pop()!;
   const target = dir ? `${dir}/${name}` : name;
@@ -331,7 +344,7 @@ export async function moveEntry(root: string, path: string, dir: string) {
 
 async function doRename(root: string, path: string, target: string, undo = true) {
   if (refuseIfReadOnly(root)) return;
-  // Les références sont réécrites sur le disque puis relues : une frappe pas encore enregistrée serait écrasée.
+  // References are rewritten on disk then read again: a keystroke not saved yet would be overwritten.
   if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été déplacé.");
   const changed = await guard(() => api.renameEntry(root, path, target));
   if (!changed) return;
@@ -342,7 +355,7 @@ async function doRename(root: string, path: string, target: string, undo = true)
   else toast("success", "Remis comme avant");
 }
 
-/** Onglets, fichiers épinglés… suivent un chemin qui vient de changer sur le disque. */
+/** Tabs, pinned files… follow a path that just changed on disk. */
 export async function followRename(root: string, path: string, target: string) {
   const map = (x: string) => (x === path ? target : x.startsWith(path + "/") ? target + x.slice(path.length) : x);
   updateProject(root, (p) => {
@@ -356,12 +369,12 @@ export async function followRename(root: string, path: string, target: string) {
 
 const PICTURES = ["png", "jpg", "jpeg", "svg", "pdf", "gif", "webp"];
 
-/** Bouton « Remplacer » d'une image ou d'un PDF : le fichier choisi prend son nom et sa place, l'ancien va à la corbeille. */
+/** "Replace" button of an image or PDF: the chosen file takes its name and place, the old one goes to the trash. */
 export async function replacePicture(root: string, path: string) {
   if (refuseIfReadOnly(root)) return;
   const source = await openDialog({ title: t("Choisir le fichier qui prend la place de « {f} »", { f: basename(path) }), filters: [{ name: t("Images et PDF"), extensions: PICTURES }] });
   if (!source) return;
-  // Si le format change, les références sont réécrites sur le disque : une frappe pas encore enregistrée serait écrasée.
+  // If the format changes, references are rewritten on disk: a keystroke not saved yet would be overwritten.
   if (!(await saveAll(root))) return toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été remplacé.");
   const done = await guard(async () => {
     try {
@@ -374,7 +387,7 @@ export async function replacePicture(root: string, path: string) {
   if (!done) return;
   if (done.path !== path) await followRename(root, path, done.path);
   await reloadAll(root);
-  // L'image ouverte est relue, et le document recalculé même si la liste des fichiers n'a pas changé.
+  // The open image is read again, and the document recomputed even if the file list has not changed.
   updateProject(root, (p) => ({ rev: { ...p.rev, [done.path]: (p.rev[done.path] ?? 0) + 1 } }));
   requestCompile(root, true);
   scheduleGitRefresh(root);
@@ -383,7 +396,7 @@ export async function replacePicture(root: string, path: string) {
     : t("Remplacé. Le format a changé : le fichier s'appelle maintenant « {f} », et le code a été mis à jour.", { f: basename(done.path) }));
 }
 
-/** Retire des onglets et des tampons tout ce qui se trouve sous `path` (après suppression sur le disque). */
+/** Removes from the tabs and buffers everything under `path` (after deletion on disk). */
 function forgetEntry(root: string, path: string) {
   updateProject(root, (q) => {
     const inside = (x: string) => x === path || x.startsWith(path + "/");
@@ -414,13 +427,13 @@ export async function deleteEntry(root: string, path: string) {
   void countTrash(root);
 }
 
-/** Compte ce qui a été supprimé du projet et se trouve encore dans la corbeille : le bouton n'apparaît que s'il y a quelque chose. */
+/** Counts what was deleted from the project and is still in the trash: the button only appears if there is something. */
 export async function countTrash(root: string) {
-  const n = (await api.trashLists([root]).catch(() => null))?.[0]?.length ?? 0; // Mac : la corbeille ne se lit pas, pas de bouton
+  const n = (await api.trashLists([root]).catch(() => null))?.[0]?.length ?? 0; // Mac: the trash cannot be read, no button
   if (getProject(root) && (useStore.getState().trashCount[root] ?? 0) !== n) useStore.setState((s) => ({ trashCount: { ...s.trashCount, [root]: n } }));
 }
 
-/** Page Corbeille : remet un fichier à sa place. */
+/** Trash page: puts a file back in place. */
 export async function restoreTrash(root: string, x: Trashed) {
   if (refuseIfReadOnly(root)) return;
   const rel = await guard(() => api.trashRestore(root, x.id));
@@ -429,14 +442,14 @@ export async function restoreTrash(root: string, x: Trashed) {
   toast("success", t("« {f} » est revenu dans le projet", { f: rel }));
 }
 
-/** Efface pour toujours des éléments de la corbeille (la confirmation a eu lieu sur le bouton). */
+/** Erases items of the trash forever (the confirmation took place on the button). */
 export async function purgeTrash(root: string, ids: string[]) {
   if (refuseIfReadOnly(root)) return;
   await guard(() => api.trashPurge(root, ids));
   void countTrash(root);
 }
 
-/** Page Corbeille : remet un dossier de projet entier à sa place ; il revient sur l'accueil. */
+/** Trash page: puts a whole project folder back in place; it returns to the home page. */
 export async function restoreProject(x: Trashed) {
   const path = await guard(() => api.trashProjectRestore(x.id));
   if (!path) return;
@@ -444,15 +457,15 @@ export async function restoreProject(x: Trashed) {
   toast("success", t("« {name} » est revenu à sa place et sur l'accueil.", { name: basename(path.replace(/\\/g, "/")) }));
 }
 
-/** Efface pour toujours un dossier de projet de la corbeille (la confirmation a eu lieu sur le bouton). */
+/** Erases a project folder of the trash forever (the confirmation took place on the button). */
 export const purgeProject = (x: Trashed) => guard(() => api.trashProjectPurge(x.id));
 
-/** Message du moteur quand la corbeille de l'ordinateur refuse (disque réseau, clé USB, Linux sans corbeille…). */
+/** Engine message when the system trash refuses (network drive, USB stick, Linux without a trash…). */
 const TRASH_REFUSED = "La corbeille de l'ordinateur n'a pas accepté";
 
 /**
- * Met `path` à la corbeille de l'ordinateur. Si la corbeille refuse, demande (une seule fois par appel de `ask`)
- * s'il faut le supprimer définitivement. Renvoie `true` si l'entrée a disparu ; les autres erreurs remontent.
+ * Sends `path` to the system trash. If the trash refuses, asks (once per call of `ask`)
+ * whether to delete it permanently. Returns `true` if the entry is gone; other errors are passed on.
  */
 async function trashEntry(root: string, path: string, ask: (reason: string) => Promise<boolean> = askPermanent(path)): Promise<boolean> {
   try {
@@ -473,12 +486,12 @@ const askPermanent = (what: string) => (reason: string) => askConfirm({
   danger: true,
 });
 
-/** Met plusieurs fichiers à la corbeille sans nouvelle boîte de confirmation (la confirmation a eu lieu dans la fenêtre appelante). Renvoie ceux qui ont disparu. */
+/** Sends several files to the trash without a new confirmation box (the confirmation took place in the calling window). Returns those that are gone. */
 export async function removeEntries(root: string, paths: string[]): Promise<string[]> {
   const main = getProject(root)?.main;
   const files = (getProject(root)?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path);
   const done: string[] = [];
-  // Corbeille refusée : une seule question pour toute la sélection.
+  // Trash refused: a single question for the whole selection.
   let permanent: Promise<boolean> | null = null;
   const ask = (reason: string) => (permanent ??= askPermanent(paths.length === 1 ? paths[0] : t("{0} fichiers", { 0: paths.length }))(reason));
   for (const path of paths) {
@@ -530,7 +543,7 @@ async function importInto(root: string, paths: string[]) {
   toast(
     "success",
     `${created.length} fichier(s) importé(s)${dest ? ` dans ${dest}/` : ""}`,
-    // Typst lit le chemin depuis le dossier du fichier ouvert (au moment du clic).
+    // Typst reads the path from the open file's folder (at the time of the click).
     insertable ? { label: "Insérer dans le code", run: () => {
       const active = getProject(root)?.active;
       editors[root]?.insert(`#image("${pathFrom(active && isTypst(active) ? active : null, first)}", width: 80%)\n`);

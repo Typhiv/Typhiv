@@ -1,12 +1,12 @@
-// Paquet du Microsoft Store (MSIX), à partir de l'application déjà construite (`npm run build:fast`).
-// Le paquet n'est pas signé : c'est Microsoft qui le signe après l'envoi dans Partner Center.
-// Usage : node scripts/store-msix.mjs            → target/release/bundle/msix/Typhiv_X.Y.Z_store.msix
+// Microsoft Store package (MSIX), from the already built application (`npm run build:fast`).
+// The package is not signed: Microsoft signs it after the upload to Partner Center.
+// Usage: node scripts/store-msix.mjs            → target/release/bundle/msix/Typhiv_X.Y.Z_store.msix
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Numéro pour le Store : il refuse un numéro qui commence par 0 et garde le 4e pour lui. 0.4.0 → 1.4.0.0, 1.0.0 → 2.0.0.0. */
+/** Number for the Store: it refuses a number starting with 0 and keeps the 4th for itself. 0.4.0 → 1.4.0.0, 1.0.0 → 2.0.0.0. */
 export function storeVersion(version) {
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   if (!m) throw new Error(`Numéro de version invalide : ${version}`);
@@ -36,16 +36,16 @@ function build() {
   const manifest = readFileSync(join(root, "src-tauri/windows/store/AppxManifest.xml"), "utf8");
   writeFileSync(join(stage, "AppxManifest.xml"), manifest.replace('"@VERSION@"', `"${storeVersion(version)}"`));
 
-  // Index des icônes : sans lui, Windows met l'icône de la barre des tâches sur un carré de couleur.
+  // Icon index: without it, Windows puts the taskbar icon on a coloured square.
   const pri = sdkTool("makepri.exe");
   const config = join(out, "priconfig.xml");
   const quiet = { stdio: ["ignore", "ignore", "inherit"] };
   execFileSync(pri, ["createconfig", "/cf", config, "/dq", "en-US", "/o"], quiet);
-  // Un seul index : sinon makepri en crée un par langue et par taille d'écran, que seul un « bundle » sait lire.
+  // A single index: otherwise makepri creates one per language and screen size, which only a "bundle" can read.
   writeFileSync(config, readFileSync(config, "utf8").replace(/<packaging>[\s\S]*?<\/packaging>/, ""));
   execFileSync(pri, ["new", "/pr", stage, "/cf", config, "/mn", join(stage, "AppxManifest.xml"), "/of", join(stage, "resources.pri"), "/o"], quiet);
 
-  // Copiés après l'index : il ne doit contenir que les icônes.
+  // Copied after the index: it must only contain the icons.
   cpSync(exe, join(stage, "typhiv.exe"));
   cpSync(git, join(stage, "resources/mingit"), { recursive: true });
   cpSync(join(root, "LICENSE"), join(stage, "LICENSE.txt"));

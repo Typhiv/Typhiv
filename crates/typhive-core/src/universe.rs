@@ -1,9 +1,9 @@
-//! Catalogue des modèles officiels de Typst (Typst Universe, https://typst.app/universe).
+//! Catalogue of Typst's official templates (Typst Universe, https://typst.app/universe).
 //!
-//! Le site publie un index JSON de tous les paquets ; ceux qui ont une clé `template` sont des modèles de projet.
-//! On en garde la dernière version de chacun dans un cache local (la recherche marche donc hors ligne après un
-//! premier chargement), on télécharge à la demande leur vignette (première page) et, pour créer un projet,
-//! l'archive du paquet dont on extrait seulement le dossier du modèle — comme le fait `typst init`.
+//! The site publishes a JSON index of all packages; those with a `template` key are project templates.
+//! The latest version of each is kept in a local cache (so the search works offline after a
+//! first load), their thumbnail (first page) is downloaded on demand and, to create a project,
+//! the package archive, from which only the template folder is extracted — as `typst init` does.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ const MAX_THUMB: usize = 3_000_000;
 const MAX_ARCHIVE: usize = 60_000_000;
 const MAX_UNPACKED: u64 = 120_000_000;
 const MAX_ENTRIES: usize = 5_000;
-/// Au-delà, l'index mis en cache est considéré comme à rafraîchir.
+/// Beyond this, the cached index is considered due for a refresh.
 pub const STALE_SECS: i64 = 24 * 3600;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -37,9 +37,9 @@ pub struct UniTemplate {
     pub keywords: Vec<String>,
     #[serde(default)]
     pub authors: Vec<String>,
-    /// Dossier du modèle dans l'archive du paquet (« template » en général).
+    /// Template folder in the package archive ("template" in general).
     pub template_path: String,
-    /// Fichier principal du modèle, relatif à `template_path`.
+    /// Main file of the template, relative to `template_path`.
     pub entrypoint: String,
     #[serde(default)]
     pub updated_at: i64,
@@ -51,11 +51,11 @@ struct Cache {
     items: Vec<UniTemplate>,
 }
 
-/// Contenu du catalogue tel que le voit l'interface.
+/// Content of the catalogue as the interface sees it.
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct Catalog {
     pub items: Vec<UniTemplate>,
-    /// Date (secondes Unix) du dernier téléchargement, ou `None` si le catalogue n'a jamais été chargé.
+    /// Date (Unix seconds) of the last download, or `None` if the catalogue was never loaded.
     pub fetched: Option<i64>,
     pub stale: bool,
 }
@@ -87,7 +87,7 @@ fn strings(v: &serde_json::Value, key: &str) -> Vec<String> {
     v.get(key).and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|s| s.as_str().map(|s| s.to_string())).collect()).unwrap_or_default()
 }
 
-/// Ne garde de l'index que les modèles, dans leur dernière version, triés par nom.
+/// Keeps only the templates of the index, in their latest version, sorted by name.
 pub fn parse_index(json: &str) -> Result<Vec<UniTemplate>> {
     let all: Vec<serde_json::Value> = serde_json::from_str(json).map_err(|e| Error::msg(format!("Catalogue Typst illisible : {e}")))?;
     let mut best: std::collections::BTreeMap<String, ((u64, u64, u64), UniTemplate)> = Default::default();
@@ -124,7 +124,7 @@ pub fn parse_index(json: &str) -> Result<Vec<UniTemplate>> {
     Ok(best.into_values().map(|(_, t)| t).collect())
 }
 
-/// Chemin relatif sans `..`, sans lettre de lecteur ni racine ; vide accepté (= racine de l'archive).
+/// Relative path without `..`, drive letter or root; empty accepted (= archive root).
 fn safe_rel(p: &str) -> bool {
     !p.contains(':')
         && !p.starts_with(['/', '\\'])
@@ -135,7 +135,7 @@ fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-/// Catalogue en cache (aucun accès réseau).
+/// Cached catalogue (no network access).
 pub fn load(data: &Path) -> Catalog {
     let cache: Cache = std::fs::read_to_string(universe_dir(data).join("index.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let fetched = (cache.fetched > 0).then_some(cache.fetched);
@@ -165,7 +165,7 @@ async fn get(url: &str, max: usize) -> Result<Vec<u8>> {
     Ok(bytes.to_vec())
 }
 
-/// Télécharge l'index et remplace le cache. Renvoie le nombre de modèles.
+/// Downloads the index and replaces the cache. Returns the number of templates.
 pub async fn refresh(data: &Path, base: &str) -> Result<usize> {
     let bytes = get(&format!("{base}/index.json"), MAX_INDEX).await?;
     let items = parse_index(&String::from_utf8_lossy(&bytes))?;
@@ -194,8 +194,8 @@ fn data_url(b: &[u8]) -> Option<String> {
     image_mime(b).map(|m| format!("data:{m};base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
 }
 
-/// Adresse de l'aperçu (première page) d'un modèle sur Typst Universe : petite image (~15 Ko) pour la liste,
-/// grande (jusqu'à ~500 Ko) quand on agrandit. Vérifié en décembre 2026 sur plusieurs modèles.
+/// Address of a template's preview (first page) on Typst Universe: small image (~15 kB) for the list,
+/// large (up to ~500 kB) when enlarged. Checked in December 2026 on several templates.
 pub fn thumb_url(base: &str, name: &str, version: &str, large: bool) -> String {
     let base = base.trim_end_matches('/');
     if large {
@@ -205,13 +205,13 @@ pub fn thumb_url(base: &str, name: &str, version: &str, large: bool) -> String {
     }
 }
 
-/// Aperçu d'un modèle, en data URL. Rien n'est gardé sur le disque (l'interface le garde en mémoire le temps de la
-/// session) : parcourir des centaines de modèles ne remplit pas l'ordinateur. Hors ligne : pas d'aperçu.
+/// Preview of a template, as a data URL. Nothing is kept on disk (the interface keeps it in memory for the
+/// session): browsing hundreds of templates does not fill the computer. Offline: no preview.
 pub async fn thumb(data: &Path, base: &str, name: &str, version: &str, large: bool) -> Result<String> {
     if !valid_name(name) || !valid_version(version) {
         return Err(Error::msg("Modèle inconnu."));
     }
-    // Anciennes versions : vignettes rangées sur le disque. On fait le ménage une fois.
+    // Old versions: thumbnails stored on disk. Cleaned up once.
     let old = universe_dir(data).join("thumbs");
     if old.is_dir() {
         let _ = std::fs::remove_dir_all(&old);
@@ -220,8 +220,8 @@ pub async fn thumb(data: &Path, base: &str, name: &str, version: &str, large: bo
     data_url(&bytes).ok_or_else(|| Error::msg("Aperçu illisible."))
 }
 
-/// Extrait le dossier `template_path` d'une archive `.tar.gz` de paquet dans `dest` (créé au besoin).
-/// Renvoie le nombre de fichiers écrits.
+/// Extracts the folder `template_path` of a package `.tar.gz` archive into `dest` (created if needed).
+/// Returns the number of files written.
 pub fn extract_template(archive: &Path, template_path: &str, dest: &Path) -> Result<usize> {
     let prefix = template_path.trim_matches('/');
     if !safe_rel(prefix) {
@@ -238,7 +238,7 @@ pub fn extract_template(archive: &Path, template_path: &str, dest: &Path) -> Res
         let mut entry = entry.map_err(|e| Error::msg(format!("Archive de modèle illisible : {e}")))?;
         let kind = entry.header().entry_type();
         if !(kind.is_file() || kind.is_dir()) {
-            continue; // liens symboliques et fichiers spéciaux ignorés
+            continue; // symbolic links and special files ignored
         }
         let raw = entry.path().map_err(|e| Error::msg(e.to_string()))?.to_string_lossy().replace('\\', "/");
         let path = raw.trim_start_matches("./");
@@ -272,7 +272,7 @@ pub fn extract_template(archive: &Path, template_path: &str, dest: &Path) -> Res
     Ok(count)
 }
 
-/// Télécharge (ou retrouve en cache) l'archive d'un paquet.
+/// Downloads (or finds in cache) a package's archive.
 async fn archive(data: &Path, base: &str, name: &str, version: &str) -> Result<PathBuf> {
     let file = universe_dir(data).join("pkgs").join(format!("{name}-{version}.tar.gz"));
     if file.is_file() {
@@ -286,7 +286,7 @@ async fn archive(data: &Path, base: &str, name: &str, version: &str) -> Result<P
     Ok(file)
 }
 
-/// Crée `parent/project_name` à partir d'un modèle du catalogue.
+/// Creates `parent/project_name` from a catalogue template.
 pub async fn instantiate(data: &Path, base: &str, name: &str, version: &str, parent: &Path, project_name: &str) -> Result<PathBuf> {
     let project_name = project_name.trim();
     crate::project::folder_name(project_name)?;
@@ -310,7 +310,7 @@ pub async fn instantiate(data: &Path, base: &str, name: &str, version: &str, par
             if !root.join(".gitignore").exists() {
                 std::fs::write(root.join(".gitignore"), "build/\n.typhive/cache/\n")?;
             }
-            // Le fichier principal du modèle n'est pas toujours `main.typ`.
+            // The template's main file is not always `main.typ`.
             if info.entrypoint != "main.typ" && safe_rel(&info.entrypoint) && root.join(&info.entrypoint).is_file() {
                 let _ = crate::project::set_main_file(&root, &info.entrypoint);
             }
@@ -361,7 +361,7 @@ mod tests {
             h.set_size(bytes.len() as u64);
             h.set_mode(0o644);
             h.set_entry_type(tar::EntryType::Regular);
-            // `set_path` refuse « .. » : on écrit le nom brut pour tester la défense.
+            // `set_path` refuses "..": the raw name is written to test the defence.
             let name: &mut [u8] = &mut h.as_old_mut().name[..];
             name.fill(0);
             name[..path.len()].copy_from_slice(path.as_bytes());

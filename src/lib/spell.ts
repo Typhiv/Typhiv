@@ -4,7 +4,7 @@ import type { SpellRequest } from "./spell.worker";
 export const SPELL_LANGS = ["fr", "en", "de"] as const;
 export type SpellLang = (typeof SPELL_LANGS)[number];
 
-/** `fr-FR` → `fr`. Renvoie null si la langue n'a pas de dictionnaire : on ne vérifie alors rien plutôt que tout souligner. */
+/** `fr-FR` → `fr`. Returns null if the language has no dictionary: nothing is then checked rather than underlining everything. */
 export function normalizeLang(code: string | null | undefined): SpellLang | null {
   const c = (code ?? "").toLowerCase().split(/[-_]/)[0];
   return (SPELL_LANGS as readonly string[]).includes(c!) ? (c as SpellLang) : null;
@@ -35,9 +35,26 @@ function call<T>(req: Req): Promise<T> {
 
 export const WORD_RE = /[\p{L}][\p{L}\p{M}'’-]*[\p{L}\p{M}]|\p{L}/gu;
 
-export interface Fault { from: number; to: number; word: string; lang: SpellLang; /** présent pour une remarque de grammaire (et non une faute d'orthographe) */ grammar?: { message: string; replacements: string[]; rule: string } }
+export interface Fault { from: number; to: number; word: string; lang: SpellLang; /** present for a grammar remark (and not a spelling mistake) */ grammar?: { message: string; replacements: string[]; rule: string } }
 
-/** Mots à ne jamais signaler : sigles (CAPITALES), mélanges majuscules/minuscules (noms de variables, marques), très courts. */
+/**
+ * Remarks found in `was`, put back in place in `now`: shifted if the text changed before them, removed if their
+ * passage was edited or something was written right next to it. Without this, a correction replaced the start of the word
+ * and left extra letters.
+ */
+export function followFaults(faults: Fault[], was: string, now: string): Fault[] {
+  if (was === now || !faults.length) return faults;
+  const max = Math.min(was.length, now.length);
+  let a = 0;
+  while (a < max && was[a] === now[a]) a++;
+  let b = 0;
+  while (b < max - a && was[was.length - 1 - b] === now[now.length - 1 - b]) b++;
+  const end = was.length - b, shift = now.length - was.length;
+  return faults.flatMap((f) => (f.to < a ? [f] : f.from > end ? [{ ...f, from: f.from + shift, to: f.to + shift }] : []))
+    .filter((f) => now.slice(f.from, f.to) === f.word);
+}
+
+/** Words never to report: acronyms (CAPITALS), mixed capitals/lower case (variable names, brands), very short ones. */
 export function skipWord(w: string): boolean {
   if (w.length < 2) return true;
   if (w === w.toUpperCase() && w.length <= 6) return true;
@@ -45,7 +62,7 @@ export function skipWord(w: string): boolean {
   return false;
 }
 
-/** Langue en vigueur à une position, d'après les `#set text(lang: …)` rencontrés avant elle. */
+/** Language in force at a position, according to the `#set text(lang: …)` met before it. */
 export function langAt(z: SpellZones, pos: number, fallback: SpellLang | null): SpellLang | null {
   let cur: SpellLang | null = fallback;
   let found = false;
@@ -57,7 +74,7 @@ export function langAt(z: SpellZones, pos: number, fallback: SpellLang | null): 
   return found ? cur : fallback;
 }
 
-/** Fautes d'un texte : `zones` (venant du moteur) dit où se trouve le vrai texte. `known` = mots personnels déjà acceptés. */
+/** Mistakes of a text: `zones` (coming from the engine) says where the real text is. `known` = personal words already accepted. */
 export async function findFaults(text: string, zones: SpellZones, fallback: SpellLang | null, known: (lang: SpellLang, w: string) => boolean): Promise<Fault[]> {
   const cand: Fault[] = [];
   for (const r of zones.ranges) {
@@ -80,5 +97,5 @@ export async function findFaults(text: string, zones: SpellZones, fallback: Spel
 
 export const suggest = (lang: SpellLang, word: string) => call<string[]>({ op: "suggest", lang, word });
 export const addToSpeller = (lang: SpellLang, word: string) => call<boolean>({ op: "add", lang, word });
-/** Charge un dictionnaire à l'avance (au lancement), pour que la première vérification soit rapide. */
+/** Loads a dictionary in advance (at launch), so that the first check is fast. */
 export const warmSpeller = (lang: SpellLang) => call<boolean>({ op: "ready", lang }).catch(() => false);

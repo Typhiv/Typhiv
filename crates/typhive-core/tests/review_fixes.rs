@@ -1,4 +1,4 @@
-//! Tests de non-régression de la revue de code du 3 décembre 2026 (un test, ou plus, par point du rapport).
+//! Regression tests of the code review of 3 December 2026 (one test, or more, per point of the report).
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -16,7 +16,7 @@ fn compile_ok(root: &Path, main: &str) -> Result<usize, String> {
     }
 }
 
-// ───────────────────────── 2.1 sauvegardes ─────────────────────────
+// ───────────────────────── 2.1 backups ─────────────────────────
 
 #[test]
 fn restoring_the_oldest_of_twenty_backups_works() {
@@ -30,12 +30,12 @@ fn restoring_the_oldest_of_twenty_backups_works() {
     let list = backup::list(data.path(), r);
     assert_eq!(list.len(), backup::KEEP);
     let oldest = list.last().unwrap().id.clone();
-    // Avant la correction : la sauvegarde de sécurité supprimait justement ce zip, le projet était vidé puis l'extraction échouait.
+    // Before the fix: the safety backup deleted precisely this zip, the project was emptied, then the extraction failed.
     let n = backup::restore(data.path(), r, &oldest).expect("la restauration de la plus ancienne doit réussir");
     assert_eq!(n, 1);
     assert_eq!(std::fs::read_to_string(r.join("main.typ")).unwrap(), "version 0");
     assert!(backup::list(data.path(), r).len() <= backup::KEEP);
-    // L'état d'avant la restauration est bien gardé (on peut revenir en arrière).
+    // The state before the restore really is kept (one can go back).
     let newest = backup::list(data.path(), r).first().unwrap().id.clone();
     backup::restore(data.path(), r, &newest).unwrap();
     assert!(std::fs::read_to_string(r.join("main.typ")).unwrap().starts_with(&format!("version {}", backup::KEEP - 1)));
@@ -50,7 +50,7 @@ fn restoring_an_unreadable_backup_leaves_the_project_untouched() {
     std::fs::create_dir_all(r.join("chap")).unwrap();
     std::fs::write(r.join("chap/a.typ"), "autre").unwrap();
     let b = backup::create(data.path(), r).unwrap().unwrap();
-    // On abîme le zip : la restauration doit échouer sans rien effacer.
+    // The zip is damaged: the restore must fail without erasing anything.
     let dir = std::fs::read_dir(data.path().join("backups")).unwrap().next().unwrap().unwrap().path();
     std::fs::write(dir.join(&b.id), b"ceci n'est pas un zip").unwrap();
     let e = backup::restore(data.path(), r, &b.id).unwrap_err().to_string();
@@ -60,7 +60,7 @@ fn restoring_an_unreadable_backup_leaves_the_project_untouched() {
     assert!(!r.join(".typhive/restauration").exists(), "le dossier de préparation est nettoyé");
 }
 
-// ───────────────────────── 3.6 restauration d'un projet à un seul dossier ─────────────────────────
+// ───────────────────────── 3.6 restoring a project with a single folder ─────────────────────────
 
 #[test]
 fn restoring_keeps_a_single_root_folder() {
@@ -76,7 +76,7 @@ fn restoring_keeps_a_single_root_folder() {
     assert!(!r.join("main.typ").exists(), "src/main.typ ne doit pas remonter à la racine");
 }
 
-// ───────────────────────── 3.5 zip créé sous macOS ─────────────────────────
+// ───────────────────────── 3.5 zip created on macOS ─────────────────────────
 
 #[test]
 fn zip_made_on_macos_still_unwraps_the_single_folder() {
@@ -96,7 +96,7 @@ fn zip_made_on_macos_still_unwraps_the_single_folder() {
     assert!(!dest.join("__MACOSX").exists() && !dest.join("Projet").exists() && !dest.join(".DS_Store").exists());
 }
 
-// ───────────────────────── §4 .git piégé ─────────────────────────
+// ───────────────────────── §4 booby-trapped .git ─────────────────────────
 
 #[test]
 fn hostile_git_config_is_reduced_to_harmless_settings() {
@@ -137,7 +137,7 @@ fn importing_a_zip_with_history_sanitizes_the_git_folder() {
     assert!(!dest.join(".git/info/attributes").exists());
 }
 
-// ───────────────────────── 2.2 fichier principal renommé ─────────────────────────
+// ───────────────────────── 2.2 main file renamed ─────────────────────────
 
 fn proj_with_chapters() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
@@ -166,12 +166,12 @@ fn moving_the_folder_of_the_main_file_updates_it_too() {
     project::set_main_file(r, "src/principal.typ").unwrap();
     project::rename(r, "src", "sources").unwrap();
     assert_eq!(project::main_file(r).as_deref(), Some("sources/principal.typ"));
-    // Un autre renommage ne touche pas au fichier principal
+    // Another renaming does not touch the main file
     project::rename(r, "autre.typ", "zzz.typ").unwrap();
     assert_eq!(project::main_file(r).as_deref(), Some("sources/principal.typ"));
 }
 
-// ───────────────────────── 3.2 références "./chemin" ─────────────────────────
+// ───────────────────────── 3.2 "./path" references ─────────────────────────
 
 #[test]
 fn dot_slash_references_follow_a_rename() {
@@ -183,18 +183,18 @@ fn dot_slash_references_follow_a_rename() {
     project::rename(r, "assets/a.png", "assets/b.png").unwrap();
     let t = std::fs::read_to_string(r.join("main.typ")).unwrap();
     assert_eq!(t, "#image(\"./assets/b.png\")\n#image(\"assets/b.png\")\n#image(\"/assets/b.png\")\n");
-    // Dossier entier
+    // Whole folder
     project::rename(r, "assets", "images").unwrap();
     let t = std::fs::read_to_string(r.join("main.typ")).unwrap();
     assert!(t.contains("\"./images/b.png\"") && t.contains("\"images/b.png\"") && t.contains("\"/images/b.png\""), "{t}");
 }
 
-// ───────────────────────── §5.1 changement de casse ─────────────────────────
+// ───────────────────────── §5.1 change of case ─────────────────────────
 
 #[cfg(unix)]
 #[test]
 fn case_only_rename_is_allowed_when_both_names_are_the_same_entry() {
-    // Sous Windows et macOS, « Logo.png » et « logo.png » sont la même entrée : simulée ici par un lien symbolique.
+    // On Windows and macOS, "Logo.png" and "logo.png" are the same entry: simulated here by a symbolic link.
     let d = tempfile::tempdir().unwrap();
     let r = d.path();
     std::fs::write(r.join("Logo.png"), "png").unwrap();
@@ -216,7 +216,7 @@ fn rename_onto_a_different_existing_file_is_still_refused() {
     assert_eq!(std::fs::read_to_string(r.join("b.typ")).unwrap(), "3");
 }
 
-// ───────────────────────── §4 suppression ─────────────────────────
+// ───────────────────────── §4 deletion ─────────────────────────
 
 #[test]
 fn delete_guard_is_not_fooled_by_path_tricks() {
@@ -245,7 +245,7 @@ fn deletable_applies_the_same_refusals_without_deleting_anything() {
     for bad in [".git", "./.git", ".git/", "./.git/HEAD", ".", "./", "", "/", "a/./..", "../ailleurs.typ"] {
         assert!(project::deletable(r, bad).is_err(), "« {bad} » aurait dû être refusé");
     }
-    // l'entrée qui partira à la corbeille est bien celle du projet, et rien n'est encore supprimé
+    // the entry that will go to the trash really is the project's, and nothing is deleted yet
     assert_eq!(project::deletable(r, "./main.typ").unwrap(), r.join("main.typ"));
     assert_eq!(project::deletable(r, "images").unwrap(), r.join("images"));
     assert!(r.join("main.typ").exists() && r.join("images/a.png").exists());
@@ -253,7 +253,7 @@ fn deletable_applies_the_same_refusals_without_deleting_anything() {
     assert!(missing.contains("« absent.typ » n'existe pas"), "{missing}");
 }
 
-// ───────────────────────── 3.1 noms de projet dans le code Typst ─────────────────────────
+// ───────────────────────── 3.1 project names in Typst code ─────────────────────────
 
 const NASTY_NAMES: &[&str] = &["Prix $5", "Cours @maths", "A_B *c* #d", "<lab> [x] ~ `y`", "Dit \"oui\" ; non", "100% = fini", "Été 2026 — l'ouvrage"];
 
@@ -289,25 +289,26 @@ fn fill_name_depends_on_where_the_name_goes() {
     assert_eq!(f("[{{name}}]", "Prix $5"), "[Prix \\$5]");
     assert_eq!(f("// Titre — {{name}}\n= x", "Prix $5"), "// Titre — Prix $5\n= x");
     assert_eq!(f("rien", "x"), "rien");
-    // plusieurs occurrences sur la même ligne, dans deux contextes
+    // several occurrences on the same line, in two contexts
     assert_eq!(f("#set document(title: \"{{name}}\") [{{name}}]", "a@b"), "#set document(title: \"a@b\") [a\\@b]");
 }
 
-// ───────────────────────── 3.3 recherche et remplacement Unicode ─────────────────────────
+// ───────────────────────── 3.3 Unicode search and replace ─────────────────────────
 
 #[test]
 fn case_insensitive_replace_survives_characters_that_change_length() {
-    // Å (U+212B, ANGSTROM SIGN) et K (U+212A, KELVIN SIGN) : leur minuscule n'a pas la même longueur en octets.
+    // Å (U+212B, ANGSTROM SIGN) and K (U+212A, KELVIN SIGN): their lowercase does not have the same length in
+    // bytes.
     let text = "\u{212B}ngström test \u{212A}elvin Test\n";
     let (out, n) = project::replace_in(text, "test", "X", false);
     assert_eq!(n, 2, "avant la correction : 0 remplacement");
     assert_eq!(out, "\u{212B}ngström X \u{212A}elvin X\n");
-    // La requête elle-même peut contenir ces caractères
+    // The query itself may contain these characters
     let (out, n) = project::replace_in("\u{212B} å Å", "å", "-", false);
     assert_eq!((out.as_str(), n), ("- - -", 3));
     let (out, n) = project::replace_in("\u{212A}elvin kelvin", "KELVIN", "K", false);
     assert_eq!((out.as_str(), n), ("K K", 2));
-    // sensible à la casse : inchangé
+    // case-sensitive: unchanged
     assert_eq!(project::replace_in("Test test", "test", "X", true), ("Test X".to_string(), 1));
 }
 
@@ -325,13 +326,13 @@ fn search_and_replace_find_the_same_occurrences() {
 
 #[test]
 fn find_ci_never_splits_a_character() {
-    // « İ » (U+0130) se met en minuscule en deux caractères « i̇ » : « i » seul ne doit pas en couper la moitié.
+    // "İ" (U+0130) becomes two characters "i̇" in lowercase: "i" alone must not cut it in half.
     assert_eq!(project::find_ci("İ", "i"), vec![]);
     assert_eq!(project::find_ci("aİb", "b"), vec![(3, 4)]);
     assert_eq!(project::find_ci("abc", ""), vec![]);
 }
 
-// ───────────────────────── 3.10 écriture de fichier ─────────────────────────
+// ───────────────────────── 3.10 writing files ─────────────────────────
 
 #[test]
 fn writing_a_file_never_leaves_it_half_written_nor_leaves_temp_files() {
@@ -359,27 +360,27 @@ fn crlf_files_stay_crlf_and_lf_files_stay_lf() {
     assert_eq!(std::fs::read(r.join("neuf.typ")).unwrap(), b"a\nb\n");
 }
 
-// ───────────────────────── 2.6 correcteur orthographique ─────────────────────────
+// ───────────────────────── 2.6 spell checker ─────────────────────────
 
 #[test]
 fn spell_zones_scale_linearly_on_long_documents() {
     let para = "Un paragraphe avec des *mots en gras*, des accents éèàù, un émoji 😀 et $x^2$ puis #strong[du contenu] ici.\n\n";
-    let big = para.repeat(4000); // ≈ 440 Ko
+    let big = para.repeat(4000); // ≈ 440 KB
     assert!(big.len() > 400_000);
     let t = std::time::Instant::now();
     let z = typhive_core::spell::zones(&big);
     let dt = t.elapsed();
     assert!(z.ranges.len() > 8000);
-    // L'ancienne version (coût quadratique) prenait plus de 10 s pour 540 Ko ; ici quelques centaines de ms au plus, même en mode debug.
+    // The old version (quadratic cost) took more than 10 s for 540 kB; here a few hundred ms at most, even in debug mode.
     assert!(dt.as_secs_f64() < 5.0, "trop lent : {dt:?}");
-    // Les positions restent exactes : on relit les mots à partir des positions UTF-16.
+    // Positions stay exact: the words are read back from the UTF-16 positions.
     let u: Vec<u16> = big.encode_utf16().collect();
     let last = z.ranges.last().unwrap();
     assert!(last.to <= u.len());
     assert!(String::from_utf16(&u[z.ranges[0].from..z.ranges[0].to]).unwrap().starts_with("Un paragraphe"));
 }
 
-// ───────────────────────── 3.4 BibTeX tronqué ─────────────────────────
+// ───────────────────────── 3.4 truncated BibTeX ─────────────────────────
 
 #[test]
 fn truncated_bibtex_never_panics_wherever_it_is_cut() {
@@ -390,12 +391,12 @@ fn truncated_bibtex_never_panics_wherever_it_is_cut() {
         }
         let _ = typhive_core::bib::parse_bibtex(&bib[..cut], "refs.bib");
     }
-    // et une entrée jamais refermée qui se termine par une lettre accentuée
+    // and an entry never closed that ends with an accented letter
     let e = typhive_core::bib::parse_bibtex("@book{k, title = {Où vont les mœurs é", "refs.bib");
     assert!(e.len() <= 1);
 }
 
-// ───────────────────────── 3.9 réglages concurrents ─────────────────────────
+// ───────────────────────── 3.9 concurrent settings ─────────────────────────
 
 #[test]
 fn concurrent_settings_updates_never_fail_nor_lose_the_file() {
@@ -430,7 +431,7 @@ fn concurrent_settings_updates_never_fail_nor_lose_the_file() {
     assert!(temp.is_empty(), "{temp:?}");
 }
 
-// ───────────────────────── 3.13 place occupée par les sauvegardes ─────────────────────────
+// ───────────────────────── 3.13 space taken by backups ─────────────────────────
 
 #[test]
 fn backups_are_pruned_by_total_size_but_the_last_two_always_stay() {
@@ -438,7 +439,7 @@ fn backups_are_pruned_by_total_size_but_the_last_two_always_stay() {
     let proj = tempfile::tempdir().unwrap();
     let r = proj.path();
     for i in 0..6 {
-        // contenu peu compressible : taille de zip ≈ taille du fichier
+        // poorly compressible content: zip size ≈ file size
         let noise: Vec<u8> = (0..20_000u32).map(|k| (k.wrapping_mul(2654435761).wrapping_add(i * 7919) >> 13) as u8).collect();
         std::fs::write(r.join("data.bin"), &noise).unwrap();
         std::fs::write(r.join("main.typ"), format!("v{i}{}", "x".repeat(i as usize))).unwrap();
@@ -447,12 +448,12 @@ fn backups_are_pruned_by_total_size_but_the_last_two_always_stay() {
     let before = backup::list(data.path(), r);
     assert_eq!(before.len(), 6);
     let one = before[0].bytes;
-    // budget de 3 zips : on n'en garde que 3
+    // budget of 3 zips: only 3 are kept
     backup::prune_with(data.path(), r, 20, one * 3 + 100);
     let after = backup::list(data.path(), r);
     assert!((2..=4).contains(&after.len()), "{} sauvegardes restantes", after.len());
     assert_eq!(after[0].id, before[0].id, "la plus récente reste");
-    // budget ridicule : les deux dernières restent quand même
+    // ridiculous budget: the last two stay anyway
     backup::prune_with(data.path(), r, 20, 1);
     assert_eq!(backup::list(data.path(), r).len(), 2);
 }
@@ -463,16 +464,69 @@ fn project_folder_names_are_valid_on_windows() {
     assert_eq!(project::folder_name("Rapport: v2?").unwrap(), "Rapport- v2-");
     assert_eq!(project::folder_name("fin. ").unwrap(), "fin");
     assert_eq!(project::folder_name("con").unwrap(), "con_");
-    // « COM1.txt_ » resterait réservé sous Windows (seul le début avant le point compte) : le « _ » va avant le point.
+    // "COM1.txt_" would stay reserved on Windows (only the part before the dot counts): the "_" goes before the dot.
     assert_eq!(project::folder_name("COM1.txt").unwrap(), "COM1_.txt");
     assert_eq!(project::folder_name("Console").unwrap(), "Console");
     assert_eq!(project::folder_name("Été 2026 — l'ouvrage").unwrap(), "Été 2026 — l'ouvrage");
     assert!(project::folder_name("  ").is_err());
     assert!(project::folder_name("..").is_err());
     assert!(project::folder_name("a/b").is_err() && project::folder_name("a\\b").is_err(), "pas de sous-dossier caché dans le nom");
-    // Le titre du document garde le nom complet, avec ses caractères spéciaux.
+    // The document title keeps the full name, with its special characters.
     let d = tempfile::tempdir().unwrap();
     let root = project::create_project(d.path(), "Notes *importantes*").unwrap();
     assert!(root.ends_with("Notes -importantes-"));
     assert!(std::fs::read_to_string(root.join("main.typ")).unwrap().contains(r"Notes \*importantes\*"));
+}
+
+/// Rendering of a suggested change before accepting it (hover in the editor, requested on 25 Dec 2026).
+mod rendu_propose {
+    use std::collections::HashMap;
+    use typhive_core::engine::{CompileRequest, Engine};
+
+    const DOC: &str = "#set page(width: 200pt, height: 100pt, footer: context counter(page).display(\"1 / 1\", both: true))\n#let diapo(t, c) = { pagebreak(weak: true); [= #t]; c }\n#diapo[Un][Été]\n#diapo[Deux][Texte]\n#diapo[Trois][Fin]\n";
+    fn req(root: &std::path::Path, text: &str) -> CompileRequest {
+        CompileRequest { root: root.to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::from([("main.typ".to_string(), text.to_string())]) }
+    }
+    fn utf16(s: &str) -> usize { s.encode_utf16().count() }
+
+    #[test]
+    fn montre_la_page_du_texte_nouveau_sans_toucher_l_apercu() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("main.typ"), DOC).unwrap();
+        let e = Engine::new();
+        let seen = e.compile(&req(d.path(), DOC));
+        let view = |new: &str, bit: &str, page| {
+            let a = new.find(bit).unwrap();
+            e.proposal_view(&req(d.path(), new), "main.typ", utf16(&new[..a]), utf16(&new[..a + bit.len()]), page, 800).unwrap()
+        };
+        // A word changed in the second slide: a single page changes, and it is the one shown.
+        let v = view(&DOC.replace("[Texte]", "[Un mot « neuf »]"), "[Un mot « neuf »]", None);
+        assert_eq!((v.page, v.total, v.changed.clone()), (2, 3, vec![2]));
+        assert!(v.error.is_none() && v.image.unwrap().data.starts_with("<svg"));
+        // One more slide: the "1 / 4" changes all the pages, but the new one is shown.
+        let extra = "#diapo[Neuve][Texte neuf]\n";
+        let v = view(&DOC.replace("#diapo[Trois]", &format!("{extra}#diapo[Trois]")), extra, None);
+        assert_eq!((v.page, v.total, v.changed.len()), (3, 4, 4));
+        assert_eq!(view(&DOC.replace("[Texte]", "[X]"), "[X]", Some(3)).page, 3);
+        // A setting is written nowhere on the page: the first page that changes.
+        let set = "#set text(red)\n";
+        assert_eq!(view(&DOC.replace("#diapo[Deux]", &format!("{set}#diapo[Deux]")), set, None).page, 2);
+        // Error: reported, with its line, and no image.
+        let bad = view(&DOC.replace("[Texte]", "[#inconnu]"), "[#inconnu]", None);
+        assert!(bad.image.is_none() && bad.error.unwrap().line == 4);
+        // The preview did not move.
+        for p in &seen.pages {
+            assert!(e.render_page(&d.path().to_string_lossy(), p.index, u64::from_str_radix(&p.hash, 16).unwrap(), 800).is_some());
+        }
+    }
+
+    #[test]
+    fn marche_sans_apercu_et_avec_un_fichier_inclus() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("main.typ"), "= Livre\n#pagebreak()\n#include \"ch.typ\"\n").unwrap();
+        std::fs::write(d.path().join("ch.typ"), "Ancien").unwrap();
+        let r = CompileRequest { root: d.path().to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::from([("ch.typ".to_string(), "Nouveau".to_string())]) };
+        let v = Engine::new().proposal_view(&r, "ch.typ", 0, 7, None, 800).unwrap();
+        assert_eq!((v.page, v.total, v.changed.len()), (2, 2, 0));
+    }
 }

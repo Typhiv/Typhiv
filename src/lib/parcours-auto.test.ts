@@ -1,6 +1,6 @@
-// Ce que Typhiv fait tout seul pendant qu'on travaille : mode simple (version + envoi toutes les N minutes),
-// versions automatiques, sauvegardes locales. Règle d'or : une tâche automatique ne fait jamais surgir de fenêtre, ne
-// perd rien, n'affiche pas d'erreur pour une simple coupure de réseau, et ne publie jamais la vraie adresse e-mail.
+// What Typhiv does on its own while one works: simple mode (version + push every N minutes),
+// automatic versions, local backups. Golden rule: an automatic task never makes a window pop up, loses
+// nothing, shows no error for a mere network cut, and never publishes the real e-mail address.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { autoVersionTick, backupTick, openProjectAt, setBuffer, simpleTick, AUTO_VERSION_SUBJECT, SIMPLE_SUBJECT } from "../actions";
@@ -13,7 +13,7 @@ const p = () => getProject(ROOT)!;
 const toasts = () => useStore.getState().toasts.map((t) => `${t.kind}: ${t.text}`);
 const realNow = Date.now.bind(Date);
 let shift = 0;
-/** Avance l'horloge de l'application (les délais des tâches automatiques se comptent en minutes). */
+/** Moves the application's clock forward (the delays of automatic tasks are counted in minutes). */
 const advance = (minutes: number) => { shift += minutes * 60_000; };
 const user = { login: "camille", id: 42, name: "Camille", avatar_url: "", noreply_email: "42+camille@users.noreply.github.com" };
 
@@ -31,10 +31,10 @@ async function setup(prefs: Record<string, unknown>) {
   });
   await openProjectAt(ROOT, 0, { remember: false });
   await until(() => !!p().git, "état Git chargé");
-  advance(60); // délais écoulés
+  advance(60); // delays elapsed
 }
 
-beforeEach(() => { shift += 24 * 3600_000; }); // chaque test part loin du précédent (horloges internes par projet)
+beforeEach(() => { shift += 24 * 3600_000; }); // each test starts far from the previous one (internal clocks per project)
 afterEach(async () => {
   await sleep(30);
   vi.restoreAllMocks();
@@ -52,13 +52,13 @@ describe("mode simple : version et envoi automatiques", () => {
     expect(calls("gitPush")).toBe(1);
     expect(useStore.getState().modal).toBeNull();
     expect(toasts()).toEqual([]);
-    // Pas de nouvelle synchronisation avant le délai choisi
+    // No new synchronisation before the chosen delay
     await simpleTick();
     expect(calls("gitPull")).toBe(1);
     advance(11);
     await simpleTick();
     expect(calls("gitPull")).toBe(2);
-    expect(calls("gitCommit")).toBe(1); // rien de nouveau : pas de version vide
+    expect(calls("gitCommit")).toBe(1); // nothing new: no empty version
   });
 
   it("hors ligne : la version est créée sur l'ordinateur, rien n'est tenté sur GitHub, aucun message", async () => {
@@ -93,7 +93,7 @@ describe("mode simple : version et envoi automatiques", () => {
     advance(11);
     setBuffer(ROOT, "main.typ", "= Rapport\nSuite");
     await simpleTick();
-    expect(calls("gitCommit")).toBe(1); // le reste est bien enregistré
+    expect(calls("gitCommit")).toBe(1); // the rest is properly saved
     expect(toasts()).toEqual([]);
   });
 
@@ -107,7 +107,7 @@ describe("mode simple : version et envoi automatiques", () => {
     expect(action?.label).toBe("Réparer l'envoi");
     const before = calls("gitPush");
     action!.run();
-    expect(vi.mocked(api.gitRepairPush)).not.toHaveBeenCalled(); // jamais sans accord
+    expect(vi.mocked(api.gitRepairPush)).not.toHaveBeenCalled(); // never without agreement
     await answerModal(true);
     await until(() => calls("gitPush") === before + 1, "renvoyé après la réparation");
     expect(vi.mocked(api.gitRepairPush)).toHaveBeenCalledTimes(1);
@@ -186,7 +186,7 @@ describe("mode simple : version et envoi automatiques", () => {
     advance(11);
     await simpleTick();
     expect(useStore.getState().modal).toBeNull();
-    expect(toasts().length).toBe(n); // pas répété toutes les 10 minutes
+    expect(toasts().length).toBe(n); // not repeated every 10 minutes
   });
 
   it("pas connecté à GitHub : la version est gardée sur l'ordinateur, le message n'est dit qu'une fois", async () => {
@@ -219,14 +219,14 @@ describe("versions automatiques (sans envoi)", () => {
   it("une version seulement s'il y a des changements, jamais pendant une fusion ni sans identité", async () => {
     await setup({ autoVersionMin: 5 });
     await autoVersionTick();
-    expect(calls("gitCommit")).toBe(0); // rien de changé
+    expect(calls("gitCommit")).toBe(0); // nothing changed
     setBuffer(ROOT, "main.typ", "nouveau texte");
     await until(() => disk.files.get("main.typ") === "nouveau texte", "enregistré");
     await autoVersionTick();
     expect(vi.mocked(api.gitCommit).mock.calls.map((c) => c[1])).toEqual([AUTO_VERSION_SUBJECT]);
     disk.files.set("main.typ", "encore");
     await autoVersionTick();
-    expect(calls("gitCommit")).toBe(1); // délai de 5 minutes pas écoulé
+    expect(calls("gitCommit")).toBe(1); // 5-minute delay not elapsed
     advance(6);
     git.inMerge = true;
     await autoVersionTick();
@@ -258,7 +258,7 @@ describe("sauvegardes locales automatiques", () => {
     expect(vi.mocked(api.backupNow)).toHaveBeenCalledTimes(2);
     advance(1);
     await backupTick();
-    expect(vi.mocked(api.backupNow)).toHaveBeenCalledTimes(2); // réussie il y a 1 minute
+    expect(vi.mocked(api.backupNow)).toHaveBeenCalledTimes(2); // succeeded 1 minute ago
     advance(10);
     await backupTick();
     expect(vi.mocked(api.backupNow)).toHaveBeenCalledTimes(3);

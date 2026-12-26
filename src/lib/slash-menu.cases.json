@@ -1,0 +1,244 @@
+{
+ "cases": [
+  {
+   "name": "h1 1",
+   "typst": "= Titre"
+  },
+  {
+   "name": "h1 2",
+   "typst": "Avant = Titre après"
+  },
+  {
+   "name": "h1 3",
+   "typst": "Avant Mon texte = Titre après"
+  },
+  {
+   "name": "h2 1",
+   "typst": "== Sous-titre"
+  },
+  {
+   "name": "h2 2",
+   "typst": "Avant == Sous-titre après"
+  },
+  {
+   "name": "h2 3",
+   "typst": "Avant Mon texte == Sous-titre après"
+  },
+  {
+   "name": "h3 1",
+   "typst": "=== Titre"
+  },
+  {
+   "name": "h3 2",
+   "typst": "Avant === Titre après"
+  },
+  {
+   "name": "h3 3",
+   "typst": "Avant Mon texte === Titre après"
+  },
+  {
+   "name": "ul 1",
+   "typst": "- "
+  },
+  {
+   "name": "ul 2",
+   "typst": "Avant -  après"
+  },
+  {
+   "name": "ul 3",
+   "typst": "Avant Mon texte -  après"
+  },
+  {
+   "name": "ol 1",
+   "typst": "+ "
+  },
+  {
+   "name": "ol 2",
+   "typst": "Avant +  après"
+  },
+  {
+   "name": "ol 3",
+   "typst": "Avant Mon texte +  après"
+  },
+  {
+   "name": "image 1",
+   "typst": "#figure(\n  image(\"chemin\", width: 80%),\n  caption: [Légende],\n) <fig:nom>"
+  },
+  {
+   "name": "image 2",
+   "typst": "Avant \n\n#figure(\n  image(\"chemin\", width: 80%),\n  caption: [Légende],\n) <fig:nom>\n\n après"
+  },
+  {
+   "name": "image 3",
+   "typst": "Avant Mon texte\n\n#figure(\n  image(\"chemin\", width: 80%),\n  caption: [Légende],\n) <fig:nom>\n\n après"
+  },
+  {
+   "name": "inline 1",
+   "typst": "$x$"
+  },
+  {
+   "name": "inline 2",
+   "typst": "Avant $x$ après"
+  },
+  {
+   "name": "inline 3",
+   "typst": "Avant Mon texte $x$ après"
+  },
+  {
+   "name": "block 1",
+   "typst": "$ x $"
+  },
+  {
+   "name": "block 2",
+   "typst": "Avant \n\n$ x $\n\n après"
+  },
+  {
+   "name": "block 3",
+   "typst": "Avant Mon texte\n\n$ x $\n\n après"
+  },
+  {
+   "name": "note 1",
+   "typst": "#footnote[]"
+  },
+  {
+   "name": "note 2",
+   "typst": "Avant #footnote[] après"
+  },
+  {
+   "name": "note 3",
+   "typst": "Avant Mon texte #footnote[] après"
+  },
+  {
+   "name": "quote 1",
+   "typst": "#quote(block: true)[]"
+  },
+  {
+   "name": "quote 2",
+   "typst": "Avant #quote(block: true)[] après"
+  },
+  {
+   "name": "quote 3",
+   "typst": "Avant Mon texte #quote(block: true)[] après"
+  },
+  {
+   "name": "code 1",
+   "typst": "```python\n\n```"
+  },
+  {
+   "name": "code 2",
+   "typst": "Avant \n\n```python\n\n```\n\n après"
+  },
+  {
+   "name": "code 3",
+   "typst": "Avant Mon texte\n\n```python\n\n```\n\n après"
+  },
+  {
+   "name": "link 1",
+   "typst": "#link(\"https://\")[texte]"
+  },
+  {
+   "name": "link 2",
+   "typst": "Avant #link(\"https://\")[texte] après"
+  },
+  {
+   "name": "link 3",
+   "typst": "Avant Mon texte #link(\"https://\")[texte] après"
+  },
+  {
+   "name": "ref 1",
+   "typst": "@"
+  },
+  {
+   "name": "ref 2",
+   "typst": "Avant @ après"
+  },
+  {
+   "name": "ref 3",
+   "typst": "Avant Mon texte @ après"
+  },
+  {
+   "name": "box 1",
+   "typst": "#rect(inset: 8pt, radius: 4pt, stroke: 0.5pt)[]"
+  },
+  {
+   "name": "box 2",
+   "typst": "Avant \n\n#rect(inset: 8pt, radius: 4pt, stroke: 0.5pt)[]\n\n après"
+  },
+  {
+   "name": "box 3",
+   "typst": "Avant \n\n#rect(inset: 8pt, radius: 4pt, stroke: 0.5pt)[Mon texte]\n\n après"
+  },
+  {
+   "name": "cols 1",
+   "typst": "#columns(2)[\n  \n  #colbreak()\n  \n]"
+  },
+  {
+   "name": "cols 2",
+   "typst": "Avant \n\n#columns(2)[\n  \n  #colbreak()\n  \n]\n\n après"
+  },
+  {
+   "name": "cols 3",
+   "typst": "Avant \n\n#columns(2)[\n  Mon texte\n  #colbreak()\n  \n]\n\n après"
+  },
+  {
+   "name": "page 1",
+   "typst": "#pagebreak()\n"
+  },
+  {
+   "name": "page 2",
+   "typst": "Avant #pagebreak()\n après"
+  },
+  {
+   "name": "page 3",
+   "typst": "Avant Mon texte #pagebreak()\n après"
+  },
+  {
+   "name": "slide 1",
+   "typst": "#pagebreak(weak: true)\n= Titre\n\n- Premier point"
+  },
+  {
+   "name": "slide 2",
+   "typst": "Avant \n\n#pagebreak(weak: true)\n= Titre\n\n- Premier point\n\n après"
+  },
+  {
+   "name": "slide 3",
+   "typst": "Avant Mon texte\n\n#pagebreak(weak: true)\n= Titre\n\n- Premier point\n\n après"
+  },
+  {
+   "name": "notes 1",
+   "typst": "#notes[]"
+  },
+  {
+   "name": "notes 2",
+   "typst": "Avant #notes[] après"
+  },
+  {
+   "name": "notes 3",
+   "typst": "Avant #notes[Mon texte] après"
+  },
+  {
+   "name": "steps 1",
+   "typst": "#pas-a-pas[\n  Premier point\n\n  #apparait(2)[Deuxième point]\n]"
+  },
+  {
+   "name": "steps 2",
+   "typst": "Avant \n\n#pas-a-pas[\n  Premier point\n\n  #apparait(2)[Deuxième point]\n]\n\n après"
+  },
+  {
+   "name": "steps 3",
+   "typst": "Avant \n\n#pas-a-pas[\n  Mon texte\n\n  #apparait(2)[Deuxième point]\n]\n\n après"
+  },
+  {
+   "name": "toc 1",
+   "typst": "#outline()\n"
+  },
+  {
+   "name": "toc 2",
+   "typst": "Avant \n\n#outline()\n\n\n après"
+  },
+  {
+   "name": "toc 3",
+   "typst": "Avant Mon texte\n\n#outline()\n\n\n après"
+  }
+ ]
+}

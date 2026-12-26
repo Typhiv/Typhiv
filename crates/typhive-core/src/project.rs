@@ -1,5 +1,5 @@
-//! Opérations sur le dossier d'un projet : arborescence, création, renommage (avec mise à jour
-//! des références dans le code Typst), import de fichiers depuis le bureau, recherche/remplacement.
+//! Operations on a project's folder: file tree, creation, renaming (updating
+//! references in the Typst code), importing files from the desktop, search/replace.
 
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
@@ -11,18 +11,18 @@ use crate::error::{Error, Result};
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Entry {
-    /// Chemin relatif avec des `/`.
+    /// Relative path with `/`.
     pub path: String,
     pub is_dir: bool,
-    /// "typst", "image", "pdf", "bib", "text" ou "other"
+    /// "typst", "image", "pdf", "bib", "text" or "other"
     pub kind: &'static str,
     pub size: u64,
-    /// Dernière modification, en millisecondes depuis 1970 (0 : dossier, ou date inconnue) : un fichier changé par un autre
-    /// programme est ainsi reconnu, même si sa taille est la même.
+    /// Last modification, in milliseconds since 1970 (0: folder, or unknown date): a file changed by another
+    /// program is thus recognised, even if its size is the same.
     pub modified: u64,
 }
 
-/// Taille et date de modification (en millisecondes).
+/// Size and modification date (in milliseconds).
 fn size_and_time(e: &walkdir::DirEntry) -> (u64, u64) {
     let Ok(m) = e.metadata() else { return (0, 0) };
     let time = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
@@ -32,7 +32,7 @@ fn size_and_time(e: &walkdir::DirEntry) -> (u64, u64) {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ProjectConfig {
     pub main: Option<String>,
-    /// Nom du modèle si ce dossier est marqué « modèle ».
+    /// Template name if this folder is marked as a "template".
     #[serde(default)]
     pub template: Option<String>,
 }
@@ -51,32 +51,32 @@ pub fn kind_of(path: &str) -> &'static str {
     }
 }
 
-/// Transforme un chemin relatif utilisateur en chemin absolu sûr (jamais en dehors de la racine).
+/// Turns a relative user path into a safe absolute path (never outside the root).
 pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf> {
-    // « \ » sépare les dossiers sous Windows : on le lit pareil partout, pour que « ..\x » soit refusé aussi sous Mac et Linux
-    // (et qu'un projet se comporte de la même façon sur tous les ordinateurs).
+    // "\" separates folders on Windows: it is read the same way everywhere, so that "..\x" is also refused on Mac and Linux
+    // (and a project behaves the same way on all computers).
     let rel = rel.replace('\\', "/");
     let rel = rel.trim_start_matches('/');
     let p = Path::new(rel);
     if p.components().any(|c| matches!(c, Component::ParentDir | Component::Prefix(_) | Component::RootDir)) {
         return Err(Error::msg(format!("Chemin non autorisé : {rel}")));
     }
-    // Sous Windows, « notes.typ:secret » n'est pas un nom de fichier : c'est un « flux caché » attaché à notes.typ, invisible
-    // dans l'explorateur et ignoré par Git (le texte écrit là serait perdu de vue), et « dossier/c: » désigne un lecteur.
+    // On Windows, "notes.typ:secret" is not a file name: it is a "hidden stream" attached to notes.typ, invisible
+    // in Explorer and ignored by Git (the text written there would be lost from sight), and "folder/c:" designates a drive.
     if cfg!(windows) && rel.contains(':') {
         return Err(Error::msg(format!("Les deux-points (:) ne sont pas permis dans un nom de fichier sous Windows : {rel}")));
     }
     Ok(root.join(p))
 }
 
-/// Le chemin désigne-t-il le dossier de l'historique `.git` (ou son contenu) ? Windows ignore la casse et les points
-/// ou espaces finaux : « .GIT », « .git. » et « .git » sont le même dossier.
+/// Does the path designate the `.git` history folder (or its content)? Windows ignores case and trailing dots
+/// or spaces: ".GIT", ".git." and ".git" are the same folder.
 pub fn is_history_path(rel: &str) -> bool {
     let norm = normalize(&rel.replace('\\', "/"));
     norm.split('/').next().map(|first| first.trim_end_matches(['.', ' ']).eq_ignore_ascii_case(".git")).unwrap_or(false)
 }
 
-/// Chemin qu'un utilisateur peut modifier : dans le projet, et jamais dans l'historique Git.
+/// Path a user may modify: in the project, and never in the Git history.
 fn user_path(root: &Path, rel: &str) -> Result<PathBuf> {
     if is_history_path(rel) {
         return Err(Error::msg("Le dossier .git contient l'historique du projet : Typhiv ne le modifie jamais directement."));
@@ -102,7 +102,7 @@ pub fn list_tree(root: &Path) -> Result<Vec<Entry>> {
     for e in walker {
         let e = match e {
             Ok(e) => e,
-            // Un seul dossier illisible (droits, effacé pendant la lecture) ne doit pas cacher tous les autres.
+            // A single unreadable folder (permissions, deleted while reading) must not hide all the others.
             Err(e) if e.depth() > 0 => continue,
             Err(e) => return Err(Error::msg(e.to_string())),
         };
@@ -111,15 +111,15 @@ pub fn list_tree(root: &Path) -> Result<Vec<Entry>> {
         let (size, modified) = if is_dir { (0, 0) } else { size_and_time(&e) };
         out.push(Entry { kind: if is_dir { "dir" } else { kind_of(&path) }, size, modified, path, is_dir });
     }
-    // Dossiers d'abord à chaque niveau n'est pas nécessaire : le frontend construit l'arbre.
+    // Folders first at each level is not necessary: the frontend builds the tree.
     Ok(out)
 }
 
-/// Éléments de `build/` montrés au plus : ce dossier peut être celui d'un autre outil, avec des milliers de fichiers.
+/// Maximum items of `build/` shown: this folder may belong to another tool, with thousands of files.
 const BUILD_SHOWN: usize = 500;
 
-/// Liste du panneau Fichiers : le projet, et le dossier `build/` où vont les PDF exportés (le reste de Typhiv l'ignore :
-/// recherche, IA, archives, fichier principal).
+/// List of the Files panel: the project, and the `build/` folder where exported PDFs go (the rest of Typhiv ignores it:
+/// search, AI, archives, main file).
 pub fn list_shown(root: &Path) -> Result<Vec<Entry>> {
     let mut out = list_tree(root)?;
     for e in WalkDir::new(root.join("build")).sort_by_file_name().into_iter().flatten().take(BUILD_SHOWN) {
@@ -130,8 +130,8 @@ pub fn list_shown(root: &Path) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
-/// Dernier changement d'un fichier du projet, en secondes depuis 1970 (0 : dossier vide ou disparu). Un très gros dossier
-/// n'est pas lu en entier : la date est alors approximative.
+/// Last change of a project file, in seconds since 1970 (0: empty or missing folder). A very large folder
+/// is not read in full: the date is then approximate.
 pub fn last_change(root: &Path) -> i64 {
     WalkDir::new(root)
         .min_depth(1)
@@ -146,15 +146,15 @@ pub fn last_change(root: &Path) -> i64 {
         .unwrap_or(0)
 }
 
-/// Dossiers trop généraux pour servir de projet : y ouvrir un fichier ferait lire tout ce qu'ils contiennent.
+/// Folders too general to be a project: opening a file there would read everything they contain.
 pub fn too_wide(dir: &Path, wide: &[PathBuf]) -> bool {
     dir.parent().is_none() || wide.iter().any(|w| w == dir)
 }
 
-/// Fichier ouvert depuis l'explorateur (double-clic) : dossier du projet et chemin du fichier dedans. Le projet est, dans
-/// l'ordre : un projet connu qui contient le fichier (le plus proche), le premier dossier au-dessus qui a l'air d'un projet
-/// (`.git`, `.typhive` ou `typst.toml`), sinon le dossier du fichier. `wide` : dossiers jamais choisis par la
-/// deuxième règle (dossier personnel, Documents, Bureau…).
+/// File opened from Explorer (double-click): project folder and path of the file inside. The project is, in
+/// order: a known project containing the file (the closest), the first folder above that looks like a project
+/// (`.git`, `.typhive` or `typst.toml`), otherwise the file's folder. `wide`: folders never chosen by the
+/// second rule (home folder, Documents, Desktop…).
 pub fn project_of(file: &Path, known: &[PathBuf], wide: &[PathBuf]) -> Option<(PathBuf, String)> {
     if !file.is_file() {
         return None;
@@ -185,7 +185,7 @@ pub fn read_bytes(root: &Path, rel: &str) -> Result<Vec<u8>> {
     Ok(std::fs::read(resolve(root, rel)?)?)
 }
 
-/// Le fichier actuel utilise-t-il des fins de ligne Windows (CRLF) ? On regarde le début seulement.
+/// Does the current file use Windows line endings (CRLF)? Only the start is examined.
 fn uses_crlf(p: &Path) -> bool {
     use std::io::Read;
     let mut buf = [0u8; 8192];
@@ -194,8 +194,8 @@ fn uses_crlf(p: &Path) -> bool {
     buf[..n].windows(2).any(|w| w == b"\r\n")
 }
 
-/// Enregistre un fichier texte sans jamais le laisser à moitié écrit. Si le fichier d'origine utilisait des fins de
-/// ligne CRLF (l'éditeur les normalise en LF), elles sont conservées : pas de faux changement ligne par ligne dans Git.
+/// Saves a text file without ever leaving it half written. If the original file used CRLF line
+/// endings (the editor normalises them to LF), they are kept: no false line-by-line change in Git.
 pub fn write_text(root: &Path, rel: &str, content: &str) -> Result<()> {
     let p = user_path(root, rel)?;
     if let Some(parent) = p.parent() {
@@ -209,8 +209,8 @@ pub fn write_text(root: &Path, rel: &str, content: &str) -> Result<()> {
     Ok(())
 }
 
-/// Enregistre un fichier binaire sans jamais en écraser un autre : si le nom existe, `-2`, `-3`… est ajouté.
-/// Renvoie le chemin relatif finalement utilisé.
+/// Saves a binary file without ever overwriting another: if the name exists, `-2`, `-3`… is added.
+/// Returns the relative path finally used.
 pub fn save_new_bytes(root: &Path, rel: &str, bytes: &[u8]) -> Result<String> {
     let rel = rel.trim_start_matches('/');
     let (stem, ext) = match rel.rsplit_once('.') {
@@ -227,7 +227,7 @@ pub fn save_new_bytes(root: &Path, rel: &str, bytes: &[u8]) -> Result<String> {
     if let Some(parent) = p.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    // Écrit à côté puis renommé : une coupure de courant ne laisse jamais une image à moitié écrite.
+    // Written next to it then renamed: a power cut never leaves a half-written image.
     crate::fsx::write_atomic(&p, bytes)?;
     Ok(candidate)
 }
@@ -249,11 +249,11 @@ pub fn create_dir(root: &Path, rel: &str) -> Result<()> {
     Ok(())
 }
 
-/// Chemin réel de `rel` s'il peut être supprimé (mêmes refus que `delete`), sans rien supprimer :
-/// l'application s'en sert pour envoyer l'entrée à la corbeille de l'ordinateur.
+/// Real path of `rel` if it can be deleted (same refusals as `delete`), without deleting anything:
+/// the application uses it to send the entry to the system trash.
 pub fn deletable(root: &Path, rel: &str) -> Result<PathBuf> {
     let p = resolve(root, rel)?;
-    // On raisonne sur le chemin normalisé : « ./.git », « . », « a/.. » ou « .git/ » ne contournent rien.
+    // We reason on the normalised path: "./.git", ".", "a/.." or ".git/" bypass nothing.
     let norm = normalize(&rel.replace('\\', "/"));
     if norm.trim_end_matches(['.', ' ']).is_empty() || is_history_path(&norm) {
         return Err(Error::msg("Suppression refusée : le projet lui-même et son historique (.git) ne se suppriment pas d'ici."));
@@ -264,7 +264,7 @@ pub fn deletable(root: &Path, rel: &str) -> Result<PathBuf> {
     Ok(p)
 }
 
-/// Suppression définitive (sans corbeille).
+/// Permanent deletion (no trash).
 pub fn delete(root: &Path, rel: &str) -> Result<()> {
     let p = deletable(root, rel)?;
     if p.is_dir() {
@@ -275,7 +275,7 @@ pub fn delete(root: &Path, rel: &str) -> Result<()> {
     Ok(())
 }
 
-/// `a` et `b` désignent-ils la même entrée du disque alors que leurs noms ne diffèrent que par la casse ?
+/// Do `a` and `b` designate the same disk entry while their names differ only by case?
 fn same_entry(a: &Path, b: &Path) -> bool {
     let (Some(an), Some(bn)) = (a.file_name(), b.file_name()) else { return false };
     let (an, bn) = (an.to_string_lossy(), bn.to_string_lossy());
@@ -288,7 +288,7 @@ fn same_entry(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Chemin de `target` vu depuis le dossier de `from_file` (les deux relatifs à la racine).
+/// Path of `target` seen from the folder of `from_file` (both relative to the root).
 fn relative_from(from_file: &str, target: &str) -> String {
     let from_dir: Vec<&str> = from_file.split('/').collect::<Vec<_>>();
     let from_dir = &from_dir[..from_dir.len().saturating_sub(1)];
@@ -299,20 +299,20 @@ fn relative_from(from_file: &str, target: &str) -> String {
     parts.join("/")
 }
 
-/// Remplace dans `text` toute chaîne entre guillemets qui désigne `old` (en absolu ou relatif au
-/// fichier `file`) par la forme équivalente pour `new`. Gère aussi le renommage d'un dossier.
+/// Replaces in `text` any quoted string that designates `old` (absolute or relative to the
+/// file `file`) with the equivalent form for `new`. Also handles renaming a folder.
 pub fn rewrite_references(text: &str, file: &str, old: &str, new: &str) -> String {
     rewrite_after_rename(text, file, file, None, old, new)
 }
 
-/// Chemins entre guillemets d'un fichier `.typ` après le renommage de `old` en `new`. `origin` : où était ce fichier
-/// avant le renommage ; `now` : où il est maintenant (ailleurs s'il a été déplacé avec son dossier).
+/// Quoted paths of a `.typ` file after renaming `old` to `new`. `origin`: where this file was
+/// before the renaming; `now`: where it is now (elsewhere if it was moved with its folder).
 ///
-/// Chaque chemin est **résolu** (où pointe-t-il vraiment ?) puis réécrit sous la même forme (depuis la racine
-/// « /… », relatif, ou « ./… »). Un simple remplacement de texte se trompait sur les chemins qui remontent :
-/// « ../../images/x.png » dans un dossier déplacé devenait « ../../nouveau/../images/x.png ».
-/// Quand le fichier lui-même a bougé, ses chemins relatifs vers des fichiers existants sont recalculés depuis sa
-/// nouvelle place (`root` sert à vérifier qu'ils existent : une phrase entre guillemets n'est pas un chemin).
+/// Each path is **resolved** (where does it really point?) then rewritten in the same form (from the root
+/// "/…", relative, or "./…"). A simple text replacement got paths that go up wrong:
+/// "../../images/x.png" in a moved folder became "../../nouveau/../images/x.png".
+/// When the file itself moved, its relative paths to existing files are recomputed from its
+/// new place (`root` is used to check that they exist: a quoted sentence is not a path).
 fn rewrite_after_rename(text: &str, origin: &str, now: &str, root: Option<&Path>, old: &str, new: &str) -> String {
     let (old, new) = (old.trim_matches('/'), new.trim_matches('/'));
     let origin_dir = origin.rsplit_once('/').map(|x| x.0).unwrap_or("");
@@ -345,8 +345,8 @@ fn rewrite_after_rename(text: &str, origin: &str, now: &str, root: Option<&Path>
         let dotted = lit.starts_with("./") && !r.starts_with("..");
         Some(format!("{}{r}{slash}", if dotted { "./" } else { "" }))
     };
-    // Chaque morceau entre deux guillemets d'une même ligne est un candidat (les morceaux ne se chevauchent pas :
-    // un guillemet isolé dans une phrase ne décale rien).
+    // Each piece between two quotes on the same line is a candidate (pieces do not overlap:
+    // a lone quote in a sentence shifts nothing).
     let mut out = String::with_capacity(text.len());
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 {
@@ -367,7 +367,7 @@ fn rewrite_after_rename(text: &str, origin: &str, now: &str, root: Option<&Path>
     out
 }
 
-/// Comme `normalize`, mais `None` si le chemin sort du projet (plus de « .. » que de dossiers).
+/// Like `normalize`, but `None` if the path leaves the project (more ".." than folders).
 fn normalize_inside(path: &str) -> Option<String> {
     let mut parts: Vec<&str> = vec![];
     for p in path.split('/') {
@@ -382,8 +382,8 @@ fn normalize_inside(path: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// Renomme/déplace un fichier ou un dossier et met à jour les références dans tous les `.typ`.
-/// Retourne la liste des fichiers dont le contenu a été réécrit.
+/// Renames/moves a file or folder and updates the references in all `.typ` files.
+/// Returns the list of files whose content was rewritten.
 pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     let new = new.trim_matches('/');
     if new.is_empty() {
@@ -404,10 +404,10 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     if let Some(parent) = to.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    // Fichier principal avant le renommage : celui choisi par l'utilisateur, ou « main.typ » par défaut.
+    // Main file before the renaming: the one chosen by the user, or "main.typ" by default.
     let main_before = main_file(root);
     if case_only {
-        // Windows et macOS : « Logo.png » → « logo.png » désigne le même fichier ; on passe par un nom intermédiaire.
+        // Windows and macOS: "Logo.png" → "logo.png" designates the same file; we go through an intermediate name.
         let tmp = from.with_file_name(format!(".typhive-renommage-{}", std::process::id()));
         std::fs::rename(&from, &tmp)?;
         if let Err(e) = std::fs::rename(&tmp, &to) {
@@ -417,8 +417,8 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     } else {
         std::fs::rename(&from, &to)?;
     }
-    // Le fichier principal suit son renommage (ou celui de son dossier) : renommer « main.typ » en « these.typ »
-    // ne doit pas faire compiler un autre fichier à sa place.
+    // The main file follows its renaming (or that of its folder): renaming "main.typ" to "these.typ"
+    // must not cause another file to be compiled instead.
     let cfg = load_config(root);
     if let Some(m) = main_before.as_deref() {
         let moved = if m == old.trim_matches('/') {
@@ -431,7 +431,6 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
         }
     }
     crate::suggestions::moved(root, old, new);
-    crate::progress::moved(root, old, new);
     crate::commons::moved(root, old, new);
     let mut changed = vec![];
     for e in list_tree(root)? {
@@ -439,7 +438,7 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
             continue;
         }
         let Ok(text) = read_text(root, &e.path) else { continue };
-        // Le fichier a pu lui-même être déplacé : ses références relatives partent de son ancien emplacement.
+        // The file may itself have been moved: its relative references start from its former location.
         let origin = if e.path == new {
             old.to_string()
         } else if let Some(rest) = e.path.strip_prefix(&format!("{new}/")) {
@@ -456,7 +455,7 @@ pub fn rename(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     Ok(changed)
 }
 
-fn normalize(path: &str) -> String {
+pub(crate) fn normalize(path: &str) -> String {
     let mut parts: Vec<&str> = vec![];
     for p in path.split('/') {
         match p {
@@ -470,17 +469,17 @@ fn normalize(path: &str) -> String {
     parts.join("/")
 }
 
-/// Copie des fichiers ou dossiers externes (bureau, etc.) dans le projet, sans écraser l'existant.
-/// Image ou PDF remplacé : son chemin (l'extension suit le nouveau fichier) et les fichiers Typst mis à jour.
+/// Copies external files or folders (desktop, etc.) into the project, without overwriting anything.
+/// Replaced image or PDF: its path (the extension follows the new file) and the Typst files updated.
 #[derive(Debug, Serialize)]
 pub struct Replaced {
     pub path: String,
     pub changed: Vec<String>,
 }
 
-/// Met le contenu de `source` à la place de l'image ou du PDF `rel` : même dossier, même nom. Si le format change
-/// (png → jpg), l'extension suit et les références du code aussi : Typst lit le format dans l'extension.
-/// `discard` fait disparaître l'ancien fichier (corbeille) ; s'il refuse, rien n'est changé.
+/// Puts the content of `source` in place of the image or PDF `rel`: same folder, same name. If the format changes
+/// (png → jpg), the extension follows and so do the references in the code: Typst reads the format from the
+/// extension. `discard` makes the old file disappear (trash); if it refuses, nothing is changed.
 pub fn replace_file(root: &Path, rel: &str, source: &Path, discard: impl FnOnce(&Path) -> Result<()>) -> Result<Replaced> {
     let rel = normalize(&rel.replace('\\', "/"));
     let old = user_path(root, &rel)?;
@@ -501,7 +500,7 @@ pub fn replace_file(root: &Path, rel: &str, source: &Path, discard: impl FnOnce(
     if path != rel && user_path(root, &path)?.exists() {
         return Err(Error::msg(format!("« {path} » existe déjà")));
     }
-    // Le nouveau contenu est lu et écrit à côté avant de toucher à l'ancien : fichier illisible ou disque plein, rien n'est perdu.
+    // The new content is read and written alongside before touching the old one: unreadable file or full disk, nothing is lost.
     let bytes = std::fs::read(source)?;
     if bytes.is_empty() {
         return Err(Error::msg("Ce fichier est vide : choisissez-en un autre."));
@@ -526,7 +525,7 @@ pub fn import_paths(root: &Path, dest_dir: &str, sources: &[PathBuf]) -> Result<
     let dest_real = std::fs::canonicalize(&dest).unwrap_or_else(|_| dest.clone());
     for src in sources {
         let name = src.file_name().ok_or_else(|| Error::msg("Nom de fichier invalide"))?;
-        // Copier « chapitres » dans « chapitres » (ou plus bas) recopierait sans fin ce qu'on vient de copier.
+        // Copying "chapitres" into "chapitres" (or deeper) would endlessly copy what was just copied.
         if src.is_dir() && std::fs::canonicalize(src).map(|s| dest_real.starts_with(&s)).unwrap_or(false) {
             return Err(Error::msg(format!(
                 "Impossible de copier le dossier « {} » dans lui-même : choisissez un autre dossier de destination.",
@@ -581,11 +580,11 @@ pub fn load_config(root: &Path) -> ProjectConfig {
 
 pub fn save_config(root: &Path, cfg: &ProjectConfig) -> Result<()> {
     std::fs::create_dir_all(root.join(".typhive"))?;
-    std::fs::write(root.join(".typhive/project.json"), serde_json::to_string_pretty(cfg)?)?;
+    crate::fsx::write_atomic(&root.join(".typhive/project.json"), serde_json::to_string_pretty(cfg)?.as_bytes())?;
     Ok(())
 }
 
-/// Fichier principal : celui choisi par l'utilisateur, sinon `main.typ`, sinon le premier `.typ`.
+/// Main file: the one chosen by the user, otherwise `main.typ`, otherwise the first `.typ`.
 pub fn main_file(root: &Path) -> Option<String> {
     let cfg = load_config(root);
     if let Some(m) = cfg.main {
@@ -610,12 +609,12 @@ pub fn set_main_file(root: &Path, rel: &str) -> Result<()> {
     save_config(root, &ProjectConfig { main: Some(rel.to_string()), ..load_config(root) })
 }
 
-/// Nom de dossier valable sur tous les systèmes à partir du nom de projet choisi.
-/// Windows refuse `< > : " / \ | ? *`, les noms finissant par un point ou une espace et les noms réservés (`CON`, `NUL`,
-/// `COM1`…) : ces caractères deviennent `-`. Le nom complet reste utilisé tel quel dans le document (titre).
-/// La règle est la même partout, pour qu'un projet créé sur Mac ou Linux puisse être cloné sous Windows.
+/// Folder name valid on all systems from the chosen project name.
+/// Windows refuses `< > : " / \ | ? *`, names ending with a dot or a space and reserved names (`CON`, `NUL`,
+/// `COM1`…): these characters become `-`. The full name is still used as is in the document (title).
+/// The rule is the same everywhere, so that a project created on Mac or Linux can be cloned on Windows.
 pub fn folder_name(name: &str) -> Result<String> {
-    // Une barre oblique désignerait un sous-dossier : c'est refusé plutôt que deviné.
+    // A slash would designate a subfolder: refused rather than guessed.
     if name.contains(['/', '\\']) {
         return Err(Error::msg("Nom de projet invalide : pas de / ni de \\ dans le nom."));
     }
@@ -634,7 +633,7 @@ pub fn folder_name(name: &str) -> Result<String> {
     Ok(cleaned)
 }
 
-/// Dossier du nouveau projet `name` dans `parent` : nom rendu sûr, et refus s'il existe déjà.
+/// Folder of the new project `name` in `parent`: name made safe, and refusal if it already exists.
 pub fn new_project_dir(parent: &Path, name: &str) -> Result<PathBuf> {
     let folder = folder_name(name)?;
     let root = parent.join(&folder);
@@ -644,12 +643,12 @@ pub fn new_project_dir(parent: &Path, name: &str) -> Result<PathBuf> {
     Ok(root)
 }
 
-/// Crée un nouveau projet prêt à l'emploi (dossier, main.typ, .gitignore), en français.
+/// Creates a new ready-to-use project (folder, main.typ, .gitignore), in French.
 pub fn create_project(parent: &Path, name: &str) -> Result<PathBuf> {
     create_project_in(parent, name, "fr")
 }
 
-/// Le même, avec sa première phrase et la langue du document dans la langue de l'interface.
+/// The same, with its first sentence and document language in the interface language.
 pub fn create_project_in(parent: &Path, name: &str, lang: &str) -> Result<PathBuf> {
     let (lang, start) = match lang {
         "en" => ("en", "Start writing here."),
@@ -670,8 +669,8 @@ pub fn create_project_in(parent: &Path, name: &str, lang: &str) -> Result<PathBu
     Ok(root)
 }
 
-/// Nouveau projet dans `parent` à partir d'un fichier Typst : il y est copié sous le nom `main.typ`, l'original ne bouge pas.
-/// Le nom est déjà pris : « Lettre 2 », « Lettre 3 »…
+/// New project in `parent` from a Typst file: it is copied there as `main.typ`, the original does not move.
+/// The name is already taken: "Lettre 2", "Lettre 3"…
 pub fn project_from_file(parent: &Path, file: &Path) -> Result<PathBuf> {
     let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let text = std::fs::read(file)?;
@@ -688,11 +687,11 @@ pub fn project_from_file(parent: &Path, file: &Path) -> Result<PathBuf> {
     Ok(root)
 }
 
-/// Texte sûr à placer tel quel dans du contenu Typst : « Prix $5 » ou « Cours @maths » ne doivent pas être lus comme du code.
+/// Text safe to place as is in Typst content: "Prix $5" or "Cours @maths" must not be read as code.
 pub fn typst_markup_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 4);
-    // Début du texte (espaces mis à part) : un modèle peut placer le nom seul sur sa ligne, où « = », « - », « + »
-    // et « 1. » feraient un titre ou une liste. Ailleurs ils restent tels quels (« Jean-Pierre », « v1.2 »).
+    // Start of the text (spaces aside): a template may place the name alone on its line, where "=", "-", "+"
+    // and "1." would make a heading or list. Elsewhere they stay as they are ("Jean-Pierre", "v1.2").
     let mut start = true;
     let mut digits = false;
     for c in text.chars() {
@@ -710,7 +709,7 @@ pub fn typst_markup_escape(text: &str) -> String {
     out
 }
 
-/// Texte sûr à placer entre guillemets dans du code Typst : `"…"`.
+/// Text safe to place between quotes in Typst code: `"…"`.
 pub fn typst_string_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     for c in text.chars() {
@@ -724,10 +723,10 @@ pub fn typst_string_escape(text: &str) -> String {
     out
 }
 
-// ───────────────────────── Recherche / remplacement ─────────────────────────
+// ───────────────────────── Search / replace ─────────────────────────
 
-/// Minuscules caractère par caractère, avec pour chaque octet du résultat l'octet de départ du caractère d'origine.
-/// Ainsi `Å` (U+212B), `K` (U+212A), `İ`… dont la minuscule n'a pas la même longueur ne faussent plus les positions.
+/// Lowercase character by character, with for each byte of the result the starting byte of the original character.
+/// Thus `Å` (U+212B), `K` (U+212A), `İ`… whose lowercase has a different length no longer distort positions.
 fn fold(text: &str) -> (String, Vec<usize>) {
     let mut s = String::with_capacity(text.len());
     let mut map = Vec::with_capacity(text.len());
@@ -741,7 +740,7 @@ fn fold(text: &str) -> (String, Vec<usize>) {
     (s, map)
 }
 
-/// Positions (en octets du texte d'origine) de toutes les occurrences de `query`, sans tenir compte de la casse.
+/// Positions (in bytes of the original text) of all occurrences of `query`, ignoring case.
 pub fn find_ci(text: &str, query: &str) -> Vec<(usize, usize)> {
     if query.is_empty() {
         return vec![];
@@ -756,7 +755,7 @@ pub fn find_ci(text: &str, query: &str) -> Vec<(usize, usize)> {
     while let Some(f) = hay[from..].find(&q) {
         let s = from + f;
         let e = s + q.len();
-        // Une occurrence ne peut ni commencer ni finir au milieu de la minuscule d'un même caractère.
+        // An occurrence can neither start nor end in the middle of the lowercase form of a single character.
         let ok_start = s == 0 || map[s] != map[s - 1];
         let ok_end = e >= hay.len() || map[e] != map[e - 1];
         if ok_start && ok_end {
@@ -773,7 +772,7 @@ pub fn find_ci(text: &str, query: &str) -> Vec<(usize, usize)> {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Hit {
     pub path: String,
-    /// À partir de 1
+    /// From 1
     pub line: usize,
     pub column: usize,
     pub text: String,
@@ -784,7 +783,7 @@ pub struct SearchOptions {
     pub query: String,
     #[serde(default)]
     pub case_sensitive: bool,
-    /// Restreint à ces fichiers (chemins relatifs) ; vide = tout le projet.
+    /// Restricted to these files (relative paths); empty = the whole project.
     #[serde(default)]
     pub only: Vec<String>,
 }
@@ -797,6 +796,13 @@ fn text_files(root: &Path, only: &[String]) -> Result<Vec<String>> {
         .filter(|e| set.is_empty() || set.contains(&e.path))
         .map(|e| e.path)
         .collect())
+}
+
+/// `.typ` files of the project (without those Typhiv ignores), plus those that are only in the editor so far.
+pub(crate) fn typst_files(root: &Path, overlay: &std::collections::HashMap<String, String>) -> Result<Vec<String>> {
+    let mut out: BTreeSet<String> = list_tree(root)?.into_iter().filter(|e| !e.is_dir && e.kind == "typst" && e.size < 2_000_000).map(|e| e.path).collect();
+    out.extend(overlay.keys().filter(|k| k.to_lowercase().ends_with(".typ")).cloned());
+    Ok(out.into_iter().collect())
 }
 
 pub fn search(root: &Path, opts: &SearchOptions) -> Result<Vec<Hit>> {
@@ -825,7 +831,7 @@ pub fn search(root: &Path, opts: &SearchOptions) -> Result<Vec<Hit>> {
     Ok(hits)
 }
 
-/// Remplace toutes les occurrences. Retourne le nombre de remplacements par fichier modifié.
+/// Replaces all occurrences. Returns the number of replacements per modified file.
 pub fn replace_all(root: &Path, opts: &SearchOptions, with: &str) -> Result<Vec<(String, usize)>> {
     if opts.query.is_empty() {
         return Ok(vec![]);
@@ -862,7 +868,7 @@ pub fn replace_in(text: &str, query: &str, with: &str, case_sensitive: bool) -> 
     (out, found.len())
 }
 
-// ───────────────────────── Plan du document ─────────────────────────
+// ───────────────────────── Document outline ─────────────────────────
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Heading {
@@ -871,7 +877,7 @@ pub struct Heading {
     pub line: usize,
 }
 
-/// Titre du plan d'un document complet : il indique de quel fichier il vient.
+/// Heading of the outline of a complete document: it tells which file it comes from.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct DocHeading {
     pub file: String,
@@ -880,8 +886,8 @@ pub struct DocHeading {
     pub line: usize,
 }
 
-/// Plan du document entier : les titres de `main`, et à l'endroit de chaque `#include "x.typ"` ceux du fichier inclus.
-/// `overrides` : textes non enregistrés (fichier → contenu).
+/// Outline of the whole document: the headings of `main`, and at the place of each `#include "x.typ"` those of the
+/// included file. `overrides`: unsaved texts (file → content).
 pub fn outline_document(root: &Path, main: &str, overrides: &std::collections::HashMap<String, String>) -> Vec<DocHeading> {
     use typst_syntax::{parse, LinkedNode, SyntaxKind};
     fn walk(root: &Path, file: &str, ov: &std::collections::HashMap<String, String>, depth: usize, seen: &mut Vec<String>, out: &mut Vec<DocHeading>) {
@@ -968,7 +974,7 @@ mod tests {
         let read = |p: &str| std::fs::read_to_string(r.join(p)).unwrap();
         let x = replace_file(r, "figures/a.png", &src.path().join("x.PNG"), gone).unwrap();
         assert_eq!((x.path.as_str(), x.changed.len(), read("figures/a.png").as_str()), ("figures/a.png", 0, "png"));
-        // Refus : l'ancien reste, aucun fichier temporaire ne traîne.
+        // Refusal: the old one stays, no temporary file is left around.
         assert!(replace_file(r, "figures/a.png", &src.path().join("x.pdf"), |_| Err(Error::msg("non"))).is_err());
         for bad in ["vide.png", "x.txt", "absent.png"] {
             assert!(replace_file(r, "figures/a.png", &src.path().join(bad), gone).is_err(), "{bad}");
@@ -978,12 +984,12 @@ mod tests {
         assert!(replace_file(r, "../a.png", &src.path().join("x.PNG"), gone).is_err());
         assert_eq!(read("figures/a.png"), "png");
         assert_eq!(std::fs::read_dir(r.join("figures")).unwrap().count(), 1);
-        // Autre format : l'extension suit, dans le code aussi ; jpg et jpeg sont le même format.
+        // Other format: the extension follows, in the code too; jpg and jpeg are the same format.
         let x = replace_file(r, "figures/a.png", &src.path().join("x.jpg"), gone).unwrap();
         assert_eq!((x.path.as_str(), x.changed), ("figures/a.jpg", vec!["main.typ".to_string()]));
         assert_eq!(read("main.typ"), "#image(\"figures/a.jpg\")");
         assert_eq!(replace_file(r, "figures/a.jpg", &src.path().join("x.JPEG"), gone).unwrap().path, "figures/a.jpg");
-        // Le nouveau nom est déjà pris : refusé, rien ne change.
+        // The new name is already taken: refused, nothing changes.
         std::fs::write(r.join("figures/a.pdf"), "autre").unwrap();
         assert!(replace_file(r, "figures/a.jpg", &src.path().join("x.pdf"), gone).is_err());
         assert_eq!((read("figures/a.jpg").as_str(), read("figures/a.pdf").as_str()), ("jpeg", "autre"));
@@ -1085,7 +1091,7 @@ mod tests {
         for p in ["nouveau", "nouveau/vide"] {
             assert!(t.iter().any(|e| e.path == p && e.is_dir), "{p}");
         }
-        // Projet disparu (clé USB retirée) : une erreur, jamais une liste vide.
+        // Project gone (USB stick removed): an error, never an empty list.
         assert!(list_tree(&d.path().join("absent")).is_err());
     }
 
@@ -1154,12 +1160,12 @@ mod tests {
     }
 }
 
-/// Renomme une étiquette `<ancien>` et toutes ses références `@ancien` dans les fichiers .typ du projet.
-/// Renvoie les fichiers modifiés. Refuse un nom invalide ou déjà utilisé.
+/// Renames a label `<old>` and all its `@old` references in the project's .typ files.
+/// Returns the modified files. Refuses an invalid or already used name.
 pub fn rename_label(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     use typst_syntax::{parse, LinkedNode, SyntaxKind};
-    // Une lettre ou _ au début (« @:a » ou « @-a » ne sont pas des références) ; un point ou deux-points final n'appartient
-    // pas à la référence : « @fin. » se lit « @fin » suivi d'un point.
+    // A letter or _ at the start ("@:a" or "@-a" are not references); a final dot or colon does not belong
+    // to the reference: "@fin." reads as "@fin" followed by a dot.
     let valid = |n: &str| {
         !n.is_empty()
             && n.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ':' | '.'))
@@ -1224,9 +1230,9 @@ pub fn rename_label(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     Ok(files)
 }
 
-/// Renomme une fonction ou une variable du projet (`#let nom…`) partout : chaque utilisation dans le code, l'écriture
-/// `#nom` dans le texte et `nom` dans les formules. Le texte ordinaire qui contient le même mot n'est jamais touché
-/// (on suit l'analyseur de Typst). Refusé si `old` n'est défini nulle part dans le projet ou si `new` y existe déjà.
+/// Renames a function or variable of the project (`#let name…`) everywhere: each use in the code, the form
+/// `#name` in the text and `name` in formulas. Ordinary text containing the same word is never touched
+/// (we follow Typst's parser). Refused if `old` is defined nowhere in the project or if `new` already exists there.
 pub fn rename_symbol(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     use typst_syntax::{ast, parse, LinkedNode, SyntaxKind};
     let ident = |n: &str| {
@@ -1240,7 +1246,7 @@ pub fn rename_symbol(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     if old == new {
         return Ok(vec![]);
     }
-    /// Noms définis par `#let` (fonctions et variables) dans un fichier.
+    /// Names defined by `#let` (functions and variables) in a file.
     fn defined(node: &LinkedNode, out: &mut Vec<String>) {
         if let Some(b) = node.cast::<ast::LetBinding>() {
             match b.kind() {
@@ -1256,7 +1262,7 @@ pub fn rename_symbol(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
     fn uses(node: &LinkedNode, old: &str, out: &mut Vec<std::ops::Range<usize>>) {
         let name = node.cast::<ast::Ident>().map(|i| i.get().clone()).or_else(|| node.cast::<ast::MathIdent>().map(|i| i.get().clone()));
         if name.as_deref() == Some(old) {
-            // `x.old` : un champ d'autre chose (ex. `calc.old`), pas notre nom. `(old: 1)` : un nom d'argument.
+            // `x.old`: a field of something else (e.g. `calc.old`), not our name. `(old: 1)`: an argument name.
             let field = node.parent().is_some_and(|p| p.kind() == SyntaxKind::FieldAccess && node.index() > 0);
             let named_arg = node.parent().is_some_and(|p| p.kind() == SyntaxKind::Named && node.index() == 0);
             if !field && !named_arg {
@@ -1306,7 +1312,7 @@ pub fn rename_symbol(root: &Path, old: &str, new: &str) -> Result<Vec<String>> {
 }
 
 
-/// Nom du modèle si le dossier est marqué comme modèle.
+/// Template name if the folder is marked as a template.
 pub fn template_flag(root: &Path) -> Option<String> {
     load_config(root).template
 }
@@ -1315,15 +1321,15 @@ pub fn set_template_flag(root: &Path, name: Option<String>) -> Result<()> {
     save_config(root, &ProjectConfig { template: name.filter(|n| !n.trim().is_empty()), ..load_config(root) })
 }
 
-/// Résultat d'un renommage ou d'un déplacement de projet.
+/// Result of renaming or moving a project.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Moved {
     pub path: PathBuf,
-    /// Déplacé vers un autre disque, mais l'ancien dossier n'a pas pu être entièrement supprimé (fichier ouvert ailleurs).
+    /// Moved to another disk, but the old folder could not be fully deleted (file open elsewhere).
     pub left_behind: bool,
 }
 
-/// Renomme ou déplace le dossier d'un projet vers `parent/name`. Tout ou rien : en cas d'échec, l'ancien dossier est intact.
+/// Renames or moves a project's folder to `parent/name`. All or nothing: on failure, the old folder is intact.
 pub fn relocate(root: &Path, parent: &Path, name: &str) -> Result<Moved> {
     if !root.is_dir() {
         return Err(Error::msg(format!("Dossier introuvable : {}", root.display())));
@@ -1334,7 +1340,7 @@ pub fn relocate(root: &Path, parent: &Path, name: &str) -> Result<Moved> {
     if dest == root {
         return done(dest, false);
     }
-    // Sous Windows et Mac, « Thèse » et « thèse » sont le même dossier : changer seulement la casse est permis.
+    // On Windows and Mac, "Thèse" and "thèse" are the same folder: changing only the case is allowed.
     let same_folder = dest.exists() && matches!((dest.canonicalize(), root.canonicalize()), (Ok(a), Ok(b)) if a == b);
     if dest.exists() && !same_folder {
         return Err(Error::msg(format!("Le dossier « {folder} » existe déjà à cet endroit.")));
@@ -1343,8 +1349,8 @@ pub fn relocate(root: &Path, parent: &Path, name: &str) -> Result<Moved> {
         return Err(Error::msg("Choisissez un dossier en dehors du projet."));
     }
     std::fs::create_dir_all(parent)?;
-    // Windows refuse de renommer un dossier dont un fichier est ouvert : la compilation ou l'antivirus en lâchent un
-    // vite, on réessaie donc un peu avant d'abandonner.
+    // Windows refuses to rename a folder one of whose files is open: compilation or the antivirus release them
+    // quickly, so we retry a little before giving up.
     let mut last = None;
     for i in 0..12 {
         match std::fs::rename(root, &dest) {
@@ -1358,7 +1364,7 @@ pub fn relocate(root: &Path, parent: &Path, name: &str) -> Result<Moved> {
     Err(Error::msg(format!("Le dossier n'a pas pu être changé : un de ses fichiers est sans doute ouvert dans un autre programme (PDF, explorateur, antivirus). Fermez-le puis réessayez. ({why})")))
 }
 
-/// Déplacement vers un autre disque : copie complète, vérifiée fichier par fichier, puis suppression de l'original.
+/// Move to another disk: full copy, checked file by file, then deletion of the original.
 pub fn move_by_copy(root: &Path, dest: &Path) -> Result<Moved> {
     let copy = || -> Result<()> {
         for e in WalkDir::new(root) {
@@ -1386,7 +1392,7 @@ pub fn move_by_copy(root: &Path, dest: &Path) -> Result<Moved> {
     Ok(Moved { path: dest.to_path_buf(), left_behind })
 }
 
-/// Supprime un dossier, y compris les fichiers protégés (ceux de Git le sont sous Windows).
+/// Deletes a folder, including protected files (Git's are, on Windows).
 fn remove_tree(dir: &Path) -> std::io::Result<()> {
     for e in WalkDir::new(dir).into_iter().flatten().filter(|e| e.file_type().is_file()) {
         if let Ok(m) = e.metadata() {
@@ -1401,8 +1407,8 @@ fn remove_tree(dir: &Path) -> std::io::Result<()> {
     std::fs::remove_dir_all(dir)
 }
 
-/// Copie le projet dans `parent/name` (sans `build/` ni `node_modules`) ; l'historique Git n'est copié que si `with_git`.
-/// La copie n'est jamais marquée « modèle ».
+/// Copies the project to `parent/name` (without `build/` or `node_modules`); the Git history is only copied if
+/// `with_git`. The copy is never marked as a "template".
 pub fn duplicate(src: &Path, parent: &Path, name: &str, with_git: bool) -> Result<PathBuf> {
     let dest = new_project_dir(parent, name)?;
     if dest.starts_with(src) {
@@ -1421,7 +1427,7 @@ pub fn duplicate(src: &Path, parent: &Path, name: &str, with_git: bool) -> Resul
             std::fs::copy(e.path(), &out)?;
         }
     }
-    // `.typhive/` est ignoré par la copie : on ne reprend que la configuration (fichier principal).
+    // `.typhive/` is ignored by the copy: only the configuration is carried over (main file).
     if src.join(".typhive/project.json").is_file() {
         std::fs::create_dir_all(dest.join(".typhive"))?;
         std::fs::copy(src.join(".typhive/project.json"), dest.join(".typhive/project.json"))?;

@@ -1,6 +1,6 @@
-Copie de `typst-eval` 0.15.1 (https://github.com/typst/typst, licence Apache 2.0, The Typst Project Developers).
+Copy of `typst-eval` 0.15.1 (https://github.com/typst/typst, Apache 2.0 licence, The Typst Project Developers).
 
-Un seul ajout, marqué « Typhiv » dans `src/lib.rs` et `src/code.rs` : l'interrupteur `STOP`, lu avant chaque expression, pour pouvoir
-arrêter un document qui dévore la mémoire (voir `crates/typhive-core/src/guard.rs`). Rien d'autre n'est changé.
+A single addition, marked "Typhiv" in `src/lib.rs` and `src/code.rs`: the `STOP` switch, read before each expression, to be able to
+stop a document that eats up the memory (see `crates/typhive-core/src/guard.rs`). Nothing else is changed.
 
-Quand Typst est mis à jour : recopier la nouvelle version du même nom et remettre ces deux ajouts (le test `memoire` le vérifie).
+When Typst is updated: copy the new version of the same name and put these two additions back (the `memoire` test checks it).

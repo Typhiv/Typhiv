@@ -1,9 +1,9 @@
-// Ctrl+B / Ctrl+I. Chaque résultat est aussi compilé par Typst : crates/typhive-core/tests/marks.rs.
+// Ctrl+B / Ctrl+I. Each result is also compiled by Typst: crates/typhive-core/tests/marks.rs.
 import { describe, expect, it } from "vitest";
 import cases from "./marks.cases.json";
 import { applyMark, toggleMark, type Mark } from "./marks";
 
-/** « | » : curseur ; « [ » et « ] » les plus à l'intérieur : sélection. */
+/** "|": cursor; innermost "[" and "]": selection. */
 function read(s: string): { text: string; from: number; to: number } {
   if (s.includes("|")) { const i = s.indexOf("|"); return { text: s.replace("|", ""), from: i, to: i }; }
   const a = s.lastIndexOf("["), b = s.indexOf("]", a);

@@ -1,4 +1,4 @@
-// Compilation pendant la frappe, côté interface : départ rapide, erreurs montrées seulement après une pause.
+// Compilation while typing, on the interface side: fast start, errors shown only after a pause.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openProjectAt, requestCompile } from "../actions";
 import { api } from "../api";
@@ -37,7 +37,7 @@ it("formule à moitié écrite : l'erreur attend une pause ; si la phrase est fi
   await until(() => vi.mocked(api.compile).mock.calls.length === 1, "compilation");
   await sleep(60);
   expect(errors()).toBe(0);
-  requestCompile(ROOT); // la parenthèse est refermée
+  requestCompile(ROOT); // the bracket is closed again
   await sleep(500);
   expect(errors()).toBe(0);
   vi.mocked(api.compile).mockResolvedValue(bad as never);

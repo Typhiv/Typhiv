@@ -1,5 +1,5 @@
-//! API GitHub : connexion (device flow), dépôts, collaborateurs, et vérification de la
-//! dernière version de Typst.
+//! GitHub API: sign-in (device flow), repositories, collaborators, and checking the
+//! latest Typst version.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -26,7 +26,7 @@ pub struct GhUser {
 }
 
 impl GhUser {
-    /// Adresse « noreply » GitHub : permet de signer ses commits sans publier son e-mail.
+    /// GitHub "noreply" address: allows signing commits without publishing one's e-mail.
     pub fn noreply_email(&self) -> String {
         format!("{}+{}@users.noreply.github.com", self.id, self.login)
     }
@@ -46,19 +46,19 @@ pub struct Repo {
     pub description: Option<String>,
     #[serde(default)]
     pub default_branch: Option<String>,
-    /// Propriétaire (personne ou organisation), tel que GitHub le décrit.
+    /// Owner (person or organisation), as GitHub describes it.
     #[serde(default)]
     pub owner: Option<RepoOwner>,
-    /// Dernier envoi de versions (date ISO), pour trier les projets d'une équipe.
+    /// Last push of versions (ISO date), to sort a team's projects.
     #[serde(default)]
     pub pushed_at: Option<String>,
-    /// Droits de la personne connectée sur ce dépôt.
+    /// Permissions of the signed-in person on this repository.
     #[serde(default)]
     pub permissions: Option<RepoPermissions>,
-    /// Dépôt archivé sur GitHub : plus personne ne peut y envoyer de version.
+    /// Repository archived on GitHub: nobody can push versions to it any more.
     #[serde(default)]
     pub archived: bool,
-    /// Étiquettes du dépôt (« topics ») : celle de la corbeille d'équipe y est rangée (`team_trash`).
+    /// Repository tags ("topics"): the team trash one is stored there (`team_trash`).
     #[serde(default)]
     pub topics: Vec<String>,
 }
@@ -73,7 +73,7 @@ pub struct RepoPermissions {
     pub pull: bool,
 }
 
-/// Organisation GitHub (une « équipe » dans Typhiv).
+/// GitHub organisation (a "team" in Typhiv).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Org {
     pub login: String,
@@ -81,7 +81,7 @@ pub struct Org {
     pub avatar_url: String,
 }
 
-/// Sous-équipe GitHub (« team » d'une organisation), telle que GitHub la décrit.
+/// GitHub sub-team (an organisation's "team"), as GitHub describes it.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct GhTeam {
     pub id: u64,
@@ -93,32 +93,32 @@ pub struct GhTeam {
     pub parent: Option<GhTeamParent>,
     #[serde(default)]
     pub organization: Option<Org>,
-    /// « secret » (seuls ses membres la voient) ou « closed » (visible de toute l'organisation).
+    /// "secret" (only its members see it) or "closed" (visible to the whole organisation).
     #[serde(default)]
     pub privacy: Option<String>,
     #[serde(default)]
     pub html_url: Option<String>,
 }
 
-/// Place de la personne connectée dans une organisation.
+/// Role of the signed-in person in an organisation.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct OrgMembership {
-    /// « admin » (propriétaire), « member »…
+    /// "admin" (owner), "member"…
     pub role: String,
     #[serde(default)]
     pub state: String,
     pub organization: Org,
 }
 
-/// Invitation à entrer dans une organisation.
+/// Invitation to join an organisation.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct OrgInvitation {
     pub org: String,
-    /// « admin » ou « member »
+    /// "admin" or "member"
     pub role: String,
 }
 
-/// Membre d'une équipe ou d'une sous-équipe.
+/// Member of a team or sub-team.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Person {
     pub login: String,
@@ -133,25 +133,25 @@ pub struct GhTeamParent {
     pub name: String,
 }
 
-/// Sujet de discussion (une « issue » GitHub).
+/// Discussion topic (a GitHub "issue").
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Topic {
     pub number: u64,
     pub title: String,
-    /// Premier message du sujet.
+    /// First message of the topic.
     #[serde(default)]
     pub body: String,
     pub author: String,
     pub created: String,
-    /// Dernière activité (nouvelle réponse, clôture…).
+    /// Last activity (new reply, closing…).
     pub updated: String,
-    /// Nombre de réponses.
+    /// Number of replies.
     #[serde(default)]
     pub replies: u64,
     pub open: bool,
 }
 
-/// Réponse dans un sujet de discussion.
+/// Reply in a discussion topic.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Message {
     pub id: u64,
@@ -182,13 +182,13 @@ fn message_from(c: &serde_json::Value) -> Option<Message> {
     })
 }
 
-/// Résultat d'une écriture de fichier par l'API GitHub.
+/// Result of writing a file through the GitHub API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PutOutcome {
     Written,
-    /// Quelqu'un a modifié le fichier entre la lecture et l'écriture : relire puis recommencer.
+    /// Someone modified the file between reading and writing: read again, then retry.
     Conflict,
-    /// Le dépôt n'existe pas (encore).
+    /// The repository does not exist (yet).
     NoRepo,
 }
 
@@ -196,19 +196,19 @@ pub enum PutOutcome {
 pub struct RepoOwner {
     #[serde(default)]
     pub login: String,
-    /// « User » (compte personnel) ou « Organization ».
+    /// "User" (personal account) or "Organization".
     #[serde(rename = "type", default)]
     pub kind: String,
 }
 
 impl Repo {
-    /// Dépôt d'un compte personnel : GitHub n'y connaît qu'un seul rôle pour les collaborateurs
-    /// (lecture + écriture) ; « lecture seule » et « admin » n'existent que dans les organisations.
+    /// Repository of a personal account: GitHub knows only one role for collaborators there
+    /// (read + write); "read only" and "admin" only exist in organisations.
     pub fn is_personal(&self) -> bool {
         self.owner.as_ref().is_some_and(|o| o.kind == "User")
     }
 
-    /// La personne connectée peut-elle envoyer des versions ? `None` si GitHub ne dit rien de ses droits.
+    /// Can the signed-in person push versions? `None` if GitHub says nothing about their permissions.
     pub fn can_write(&self) -> Option<bool> {
         if self.archived {
             return Some(false);
@@ -217,16 +217,16 @@ impl Repo {
     }
 }
 
-/// Message affiché quand GitHub refuse un rôle sur un dépôt personnel.
+/// Message shown when GitHub refuses a role on a personal repository.
 pub const PERSONAL_ROLES: &str = "Ce dépôt appartient à un compte personnel : GitHub n'y permet qu'un seul rôle pour les collaborateurs (lecture et écriture). Les rôles « Lecture » et « Admin » n'existent que pour les dépôts d'une organisation GitHub.";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Collaborator {
     pub login: String,
     pub avatar_url: String,
-    /// "read", "write" ou "admin"
+    /// "read", "write" or "admin"
     pub role: String,
-    /// Invitation envoyée mais pas encore acceptée
+    /// Invitation sent but not accepted yet
     pub pending: bool,
     pub invitation_id: Option<u64>,
 }
@@ -245,7 +245,7 @@ pub struct DeviceCode {
 pub enum PollResult {
     Pending,
     SlowDown,
-    /// `renewal` : de quoi renouveler le jeton quand GitHub en limite la durée (voir session.rs).
+    /// `renewal`: what is needed to renew the token when GitHub limits its lifetime (see session.rs).
     Done { token: String, #[serde(skip)] renewal: Option<Renewal> },
     Expired,
     Denied,
@@ -259,8 +259,8 @@ pub struct TypstUpdate {
     pub url: String,
 }
 
-/// Les noms GitHub ne contiennent que des lettres, chiffres, `-`, `_` et `.` : on refuse tout le
-/// reste avant de construire une URL.
+/// GitHub names only contain letters, digits, `-`, `_` and `.`: anything else is refused
+/// before building a URL.
 pub(crate) fn safe_name(s: &str, what: &str) -> Result<()> {
     let ok = !s.is_empty()
         && s.len() <= 100
@@ -274,8 +274,8 @@ pub(crate) fn safe_name(s: &str, what: &str) -> Result<()> {
     }
 }
 
-/// Droits d'un jeton (`X-OAuth-Scopes`, ex. « repo, delete_repo, read:user ») → la suppression de dépôts est-elle permise ?
-/// Sans cet en-tête (jeton « fine-grained »), GitHub ne dit rien : on laisse GitHub décider au moment de supprimer.
+/// Permissions of a token (`X-OAuth-Scopes`, e.g. "repo, delete_repo, read:user") → is deleting repositories allowed?
+/// Without this header ("fine-grained" token), GitHub says nothing: we let GitHub decide when deleting.
 pub fn scopes_allow_delete(header: Option<&str>) -> bool {
     match header {
         None => true,
@@ -283,8 +283,8 @@ pub fn scopes_allow_delete(header: Option<&str>) -> bool {
     }
 }
 
-/// Plusieurs comptes connectés : lequel utiliser pour ce dépôt ? Le premier de la liste qui peut le modifier, sinon le
-/// premier qui peut le lire, sinon `None` (on ne change rien).
+/// Several signed-in accounts: which one to use for this repository? The first in the list that can modify it,
+/// otherwise the first that can read it, otherwise `None` (nothing changes).
 pub async fn best_account(candidates: Vec<(String, GitHub)>, owner: &str, repo: &str) -> Result<Option<String>> {
     let mut reader = None;
     for (login, gh) in candidates {
@@ -297,9 +297,9 @@ pub async fn best_account(candidates: Vec<(String, GitHub)>, owner: &str, repo: 
     Ok(reader)
 }
 
-/// Renommer un projet est réservé à son administrateur. Renvoie le compte qui l'est et le nom du dépôt
-/// (« propriétaire/nom »). Le propriétaire du dépôt l'est toujours, même hors ligne ; pour les autres, GitHub répond.
-/// `known` : tous les comptes connectés ; `candidates` : ceux dont la connexion est utilisable en ce moment.
+/// Renaming a project is reserved for its administrator. Returns the account that is one and the repository name
+/// ("owner/name"). The repository owner always is, even offline; for the others, GitHub answers.
+/// `known`: all signed-in accounts; `candidates`: those whose sign-in is usable right now.
 pub async fn rename_account(known: &[String], candidates: Vec<(String, GitHub)>, owner: &str, repo: &str) -> Result<(String, String)> {
     let full = format!("{owner}/{repo}");
     if let Some(login) = known.iter().find(|l| l.eq_ignore_ascii_case(owner)) {
@@ -321,7 +321,8 @@ pub async fn rename_account(known: &[String], candidates: Vec<(String, GitHub)>,
     Err(Error::GitHub(format!("Seul un administrateur du projet « {full} » peut le renommer.")))
 }
 
-/// Ordre d'essai des comptes : celui déjà associé au projet, le propriétaire du dépôt, le compte actif, puis les autres.
+/// Order in which accounts are tried: the one already associated with the project, the repository owner, the active
+/// account, then the others.
 pub fn account_order(known: &[String], prefer: Option<&str>, owner: &str, active: Option<&str>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for want in [prefer, Some(owner), active].into_iter().flatten().map(str::to_string).chain(known.iter().cloned()) {
@@ -400,7 +401,7 @@ impl GitHub {
         Ok(check(r).await?.json().await?)
     }
 
-    /// Lit toutes les pages d'une liste GitHub (100 éléments par page, 30 pages au plus).
+    /// Reads all pages of a GitHub list (100 items per page, 30 pages at most).
     pub(crate) async fn get_all<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<Vec<T>> {
         let sep = if path.contains('?') { '&' } else { '?' };
         let mut all: Vec<T> = vec![];
@@ -420,21 +421,22 @@ impl GitHub {
         self.get_all("/user/repos?sort=updated&affiliation=owner,collaborator,organization_member").await
     }
 
-    /// Organisations dont la personne connectée est membre.
+    /// Organisations of which the signed-in person is a member.
     pub async fn list_orgs(&self) -> Result<Vec<Org>> {
         self.get_all("/user/orgs").await
     }
 
-    /// Dépôts accessibles parce qu'on est membre d'une organisation (avec nos droits sur chacun).
+    /// Repositories accessible through membership of an organisation (with our permissions on each).
     pub async fn org_member_repos(&self) -> Result<Vec<Repo>> {
         self.get_all("/user/repos?sort=pushed&affiliation=organization_member").await
     }
 
-    /// Crée un dépôt appartenant à une organisation (une équipe).
+    /// Creates a repository belonging to an organisation (a team).
     pub async fn create_org_repo(&self, org: &str, name: &str, private: bool, description: &str, auto_init: bool) -> Result<Repo> {
         safe_name(org, "Équipe")?;
         safe_name(name, "Nom de dépôt")?;
-        // Pas de `team_id` ici : GitHub le refuse à qui n'administre pas la sous-équipe. L'accès se donne ensuite (`grant_team`).
+        // No `team_id` here: GitHub refuses it to anyone who does not administer the sub-team. Access is given afterwards
+        // (`grant_team`).
         let body = serde_json::json!({ "name": name, "private": private, "description": description, "auto_init": auto_init, "has_issues": true });
         let r = self.req(reqwest::Method::POST, &format!("/orgs/{org}/repos")).json(&body).send().await?;
         if r.status().as_u16() == 403 {
@@ -445,8 +447,8 @@ impl GitHub {
         Ok(check(r).await?.json().await?)
     }
 
-    /// Lit un fichier texte d'un dépôt : `None` si le fichier (ou le dépôt) n'existe pas. Renvoie aussi son empreinte (`sha`),
-    /// nécessaire pour le réécrire sans écraser une modification faite entre-temps par quelqu'un d'autre.
+    /// Reads a text file of a repository: `None` if the file (or the repository) does not exist. Also returns its fingerprint
+    /// (`sha`), needed to rewrite it without overwriting a change made in the meantime by someone else.
     pub async fn get_file(&self, owner: &str, repo: &str, path: &str) -> Result<Option<(String, String)>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -466,8 +468,8 @@ impl GitHub {
         Ok(Some((text, sha)))
     }
 
-    /// Écrit (crée ou remplace) un fichier texte d'un dépôt, en une version. `sha` = empreinte lue juste avant
-    /// (`None` pour un nouveau fichier) : si le fichier a changé depuis, rien n'est écrit et on obtient `Conflict`.
+    /// Writes (creates or replaces) a text file of a repository, in one version. `sha` = fingerprint read just
+    /// before (`None` for a new file): if the file has changed since, nothing is written and we get `Conflict`.
     pub async fn put_file(&self, owner: &str, repo: &str, path: &str, text: &str, sha: Option<&str>, message: &str) -> Result<PutOutcome> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -482,7 +484,7 @@ impl GitHub {
             404 => return Ok(PutOutcome::NoRepo),
             409 => return Ok(PutOutcome::Conflict),
             422 => {
-                // « sha wasn't supplied » / « does not match » : le fichier a été créé ou modifié entre-temps.
+                // "sha wasn't supplied" / "does not match": the file was created or modified in the meantime.
                 let body = r.text().await.unwrap_or_default();
                 if body.to_lowercase().contains("sha") {
                     return Ok(PutOutcome::Conflict);
@@ -496,33 +498,33 @@ impl GitHub {
         Ok(PutOutcome::Written)
     }
 
-    // ───────────── sous-équipes (« teams » GitHub d'une organisation) ─────────────
+    // ───────────── sub-teams (GitHub "teams" of an organisation) ─────────────
 
-    /// Sous-équipes dont la personne connectée est membre, toutes organisations confondues (droit « read:org »).
+    /// Sub-teams of which the signed-in person is a member, across all organisations ("read:org" permission).
     pub async fn user_teams(&self) -> Result<Vec<GhTeam>> {
         self.get_all("/user/teams").await
     }
 
-    /// Toutes les sous-équipes d'une organisation que la personne connectée a le droit de voir, même celles dont elle
-    /// n'est pas membre (GitHub tait les sous-équipes secrètes des autres).
+    /// All sub-teams of an organisation that the signed-in person may see, even those they are not
+    /// a member of (GitHub keeps quiet about other people's secret sub-teams).
     pub async fn org_teams(&self, org: &str) -> Result<Vec<GhTeam>> {
         safe_name(org, "Équipe")?;
         self.get_all(&format!("/orgs/{org}/teams")).await
     }
 
-    /// Place de la personne connectée dans chacune de ses organisations (propriétaire ou simple membre).
+    /// Role of the signed-in person in each of their organisations (owner or plain member).
     pub async fn org_memberships(&self) -> Result<Vec<OrgMembership>> {
         self.get_all("/user/memberships/orgs?state=active").await
     }
 
-    /// Organisations qui invitent la personne connectée et qu'elle n'a pas encore rejointes. (L'accord se donne sur la page
-    /// de GitHub : l'accepter d'ici demanderait une autorisation de plus, que GitHub refuse souvent aux applications.)
+    /// Organisations inviting the signed-in person that they have not joined yet. (Acceptance happens on GitHub's
+    /// page: accepting from here would need one more permission, which GitHub often refuses to applications.)
     pub async fn org_invitations_received(&self) -> Result<Vec<OrgInvitation>> {
         let v: Vec<OrgMembership> = self.get_all("/user/memberships/orgs?state=pending").await?;
         Ok(v.into_iter().filter(|m| m.state == "pending").map(|m| OrgInvitation { org: m.organization.login, role: m.role }).collect())
     }
 
-    /// Membres d'une organisation (`slug` = `None`) ou d'une de ses sous-équipes (sous-équipes contenues comprises).
+    /// Members of an organisation (`slug` = `None`) or of one of its sub-teams (nested sub-teams included).
     pub async fn org_people(&self, org: &str, slug: Option<&str>) -> Result<Vec<Person>> {
         safe_name(org, "Équipe")?;
         match slug {
@@ -534,7 +536,7 @@ impl GitHub {
         }
     }
 
-    /// Responsables d'une sous-équipe (« maintainer » sur GitHub).
+    /// Maintainers of a sub-team ("maintainer" on GitHub).
     pub async fn team_maintainers(&self, org: &str, slug: &str) -> Result<Vec<String>> {
         safe_name(org, "Équipe")?;
         safe_name(slug, "Sous-équipe")?;
@@ -542,7 +544,7 @@ impl GitHub {
         Ok(v.into_iter().map(|p| p.login).collect())
     }
 
-    /// Cette personne est-elle responsable de la sous-équipe ? (GitHub répond 404 si elle n'en est pas membre.)
+    /// Is this person a maintainer of the sub-team? (GitHub answers 404 if they are not a member.)
     pub async fn is_team_maintainer(&self, org: &str, slug: &str, login: &str) -> Result<bool> {
         safe_name(org, "Équipe")?;
         safe_name(slug, "Sous-équipe")?;
@@ -555,15 +557,15 @@ impl GitHub {
         Ok(v["role"] == "maintainer" && v["state"] == "active")
     }
 
-    /// Projets auxquels une sous-équipe a accès.
+    /// Projects a sub-team has access to.
     pub async fn team_repos(&self, org: &str, slug: &str) -> Result<Vec<Repo>> {
         safe_name(org, "Équipe")?;
         safe_name(slug, "Sous-équipe")?;
         self.get_all(&format!("/orgs/{org}/teams/{slug}/repos")).await
     }
 
-    /// Donne à une sous-équipe un droit sur un dépôt (`permission` : "pull", "push"…). Il faut être administrateur du dépôt
-    /// (c'est le cas de qui vient de le créer).
+    /// Gives a sub-team a permission on a repository (`permission`: "pull", "push"…). One must administer the repository
+    /// (which is the case of whoever just created it).
     pub async fn grant_team(&self, org: &str, slug: &str, owner: &str, repo: &str, permission: &str) -> Result<()> {
         safe_name(org, "Équipe")?;
         safe_name(slug, "Sous-équipe")?;
@@ -577,8 +579,8 @@ impl GitHub {
         check(r).await.map(|_| ())
     }
 
-    /// Droit de base des membres sur tous les dépôts de l'organisation (« read », « write », « admin » ou « none »).
-    /// GitHub ne le montre qu'à certains comptes : `None` = inconnu.
+    /// Base permission of members on all the organisation's repositories ("read", "write", "admin" or "none").
+    /// GitHub only shows it to some accounts: `None` = unknown.
     pub async fn org_base_permission(&self, org: &str) -> Result<Option<String>> {
         safe_name(org, "Équipe")?;
         let r = self.req(reqwest::Method::GET, &format!("/orgs/{org}")).send().await?;
@@ -586,10 +588,10 @@ impl GitHub {
         Ok(v["default_repository_permission"].as_str().map(String::from))
     }
 
-    // ───────────── discussions (« issues » GitHub d'un dépôt privé de l'équipe) ─────────────
+    // ───────────── discussions (GitHub "issues" of a private team repository) ─────────────
 
-    /// Sujets de discussion d'un dépôt, les plus récemment actifs en premier (ouverts et clos, 100 au plus).
-    /// `None` : le dépôt n'existe pas encore (aucun sujet).
+    /// Discussion topics of a repository, most recently active first (open and closed, 100 at most).
+    /// `None`: the repository does not exist yet (no topic).
     pub async fn list_topics(&self, owner: &str, repo: &str) -> Result<Option<Vec<Topic>>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -604,7 +606,7 @@ impl GitHub {
         Ok(Some(v.iter().filter(|i| i.get("pull_request").is_none()).filter_map(topic_from).collect()))
     }
 
-    /// Un sujet (pour connaître sa date de dernière activité après une réponse).
+    /// A topic (to know its last activity date after a reply).
     pub async fn get_topic(&self, owner: &str, repo: &str, number: u64) -> Result<Topic> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -613,7 +615,7 @@ impl GitHub {
         topic_from(&v).ok_or_else(|| Error::GitHub("Réponse GitHub inattendue.".into()))
     }
 
-    /// Réponses d'un sujet, dans l'ordre.
+    /// Replies of a topic, in order.
     pub async fn topic_replies(&self, owner: &str, repo: &str, number: u64) -> Result<Vec<Message>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -621,7 +623,7 @@ impl GitHub {
         Ok(v.iter().filter_map(message_from).collect())
     }
 
-    /// Ouvre un sujet. `None` : le dépôt n'existe pas encore.
+    /// Opens a topic. `None`: the repository does not exist yet.
     pub async fn create_topic(&self, owner: &str, repo: &str, title: &str, body: &str) -> Result<Option<Topic>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -649,7 +651,7 @@ impl GitHub {
         message_from(&v).ok_or_else(|| Error::GitHub("Réponse GitHub inattendue.".into()))
     }
 
-    /// Clôt (ou rouvre) un sujet.
+    /// Closes (or reopens) a topic.
     pub async fn set_topic_open(&self, owner: &str, repo: &str, number: u64, open: bool) -> Result<Topic> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -662,9 +664,9 @@ impl GitHub {
         topic_from(&v).ok_or_else(|| Error::GitHub("Réponse GitHub inattendue.".into()))
     }
 
-    // ───────────── plusieurs fichiers en une seule version (API « Git » de GitHub) ─────────────
+    // ───────────── several files in a single version (GitHub's "Git" API) ─────────────
 
-    /// Branche principale d'un dépôt ; `None` : il n'existe pas, ou ce compte ne le voit pas.
+    /// Main branch of a repository; `None`: it does not exist, or this account cannot see it.
     async fn main_branch(&self, owner: &str, repo: &str) -> Result<Option<String>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -678,7 +680,7 @@ impl GitHub {
         Ok(Some(branch))
     }
 
-    /// Contenu d'un arbre Git : (chemin, type, empreinte). Vide si le dépôt n'a encore aucune version.
+    /// Content of a Git tree: (path, type, fingerprint). Empty if the repository has no version yet.
     async fn tree(&self, owner: &str, repo: &str, at: &str, recursive: bool) -> Result<Vec<(String, String, String)>> {
         safe_name(at, "Version")?;
         let more = if recursive { "?recursive=1" } else { "" };
@@ -694,27 +696,27 @@ impl GitHub {
         Ok(v["tree"].as_array().map(|a| a.iter().map(|e| (text(e, "path"), text(e, "type"), text(e, "sha"))).collect()).unwrap_or_default())
     }
 
-    /// Branche principale, et nom et empreinte de ce qui est à la racine du dépôt (l'empreinte d'un dossier change dès que
-    /// son contenu change). `at` : une version précise. `None` : le dépôt n'existe pas (ou pas d'accès).
+    /// Main branch, and name and fingerprint of what is at the root of the repository (a folder's fingerprint changes as
+    /// soon as its content does). `at`: a given version. `None`: the repository does not exist (or no access).
     pub async fn root_entries(&self, owner: &str, repo: &str, at: Option<&str>) -> Result<Option<(String, Vec<(String, String)>)>> {
         let Some(branch) = self.main_branch(owner, repo).await? else { return Ok(None) };
         let list = self.tree(owner, repo, at.unwrap_or(&branch), false).await?;
         Ok(Some((branch, list.into_iter().map(|(path, _, sha)| (path, sha)).collect())))
     }
 
-    /// Empreinte du dossier `dir` (à la racine) dans une version précise ; `None` : il n'y est pas.
+    /// Fingerprint of the folder `dir` (at the root) in a given version; `None`: it is not there.
     pub(crate) async fn dir_version(&self, owner: &str, repo: &str, at: &str, dir: &str) -> Result<Option<String>> {
         Ok(self.tree(owner, repo, at, false).await?.into_iter().find(|(path, _, _)| path == dir).map(|(_, _, sha)| sha))
     }
 
-    /// Branche principale et liste de tous les fichiers d'un dépôt. `None` : le dépôt n'existe pas (ou pas d'accès).
+    /// Main branch and list of all the files of a repository. `None`: the repository does not exist (or no access).
     pub async fn repo_files(&self, owner: &str, repo: &str) -> Result<Option<(String, Vec<String>)>> {
         let Some(branch) = self.main_branch(owner, repo).await? else { return Ok(None) };
         let list = self.tree(owner, repo, &branch, true).await?;
         Ok(Some((branch, list.into_iter().filter(|(_, kind, _)| kind == "blob").map(|(path, _, _)| path).collect())))
     }
 
-    /// Archive zip d'un dépôt, à une version donnée (60 Mo au plus).
+    /// Zip archive of a repository, at a given version (60 MB at most).
     pub async fn archive(&self, owner: &str, repo: &str, at: &str) -> Result<Vec<u8>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -727,14 +729,14 @@ impl GitHub {
         Ok(bytes.to_vec())
     }
 
-    /// Enregistre en une seule version des fichiers ajoutés ou remplacés (`Some(contenu)`) et supprimés (`None`), sur la
-    /// branche `branch`. Si quelqu'un a envoyé une version entre-temps, on repart de la sienne (3 essais) : rien n'est
-    /// écrasé. Renvoie l'identifiant de la nouvelle version. En cas d'échec, rien n'a changé dans le dépôt.
+    /// Saves in a single version files added or replaced (`Some(content)`) and deleted (`None`), on the branch
+    /// `branch`. If someone pushed a version in the meantime, we start again from theirs (3 attempts): nothing is
+    /// overwritten. Returns the identifier of the new version. On failure, nothing changed in the repository.
     pub async fn commit_files(&self, owner: &str, repo: &str, branch: &str, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Result<String> {
         Ok(self.commit_files_on(owner, repo, branch, changes, message).await?.0)
     }
 
-    /// Comme `commit_files` ; renvoie aussi la version sur laquelle les changements ont été posés.
+    /// Like `commit_files`; also returns the version the changes were applied on.
     pub async fn commit_files_on(&self, owner: &str, repo: &str, branch: &str, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Result<(String, String)> {
         use base64::Engine;
         safe_name(owner, "Propriétaire")?;
@@ -742,7 +744,7 @@ impl GitHub {
         safe_name(branch, "Branche")?;
         let sha_of = |v: &serde_json::Value| v.as_str().map(String::from).ok_or_else(|| Error::GitHub("Réponse GitHub inattendue.".into()));
         let mut entries = vec![];
-        // Images et polices : envoyées plusieurs à la fois (une par une, un modèle avec ses polices prenait très longtemps).
+        // Images and fonts: sent several at a time (one by one, a template with its fonts took very long).
         const AT_ONCE: usize = 5;
         let mut sending: tokio::task::JoinSet<(usize, Result<serde_json::Value>)> = tokio::task::JoinSet::new();
         let mut sent: Vec<(usize, serde_json::Value)> = vec![];
@@ -750,7 +752,7 @@ impl GitHub {
             let mut e = serde_json::json!({ "path": path, "mode": "100644", "type": "blob" });
             match content {
                 None => e["sha"] = serde_json::Value::Null,
-                // Un texte part avec la liste ; une image ou une police est envoyée d'abord, à part.
+                // Text leaves with the list; an image or font is sent first, separately.
                 Some(b) if b.len() <= 500_000 && std::str::from_utf8(b).is_ok() => e["content"] = serde_json::json!(String::from_utf8_lossy(b)),
                 Some(b) => {
                     let blob = serde_json::json!({ "content": base64::engine::general_purpose::STANDARD.encode(b), "encoding": "base64" });
@@ -790,7 +792,7 @@ impl GitHub {
             let commit = sha_of(&check(r).await?.json::<serde_json::Value>().await?["sha"])?;
             let body = serde_json::json!({ "sha": commit, "force": false });
             let r = self.req(reqwest::Method::PATCH, &format!("/repos/{owner}/{repo}/git/refs/heads/{branch}")).json(&body).send().await?;
-            // La branche a avancé entre-temps : on recommence depuis la nouvelle version.
+            // The branch moved in the meantime: start again from the new version.
             if matches!(r.status().as_u16(), 409 | 422) {
                 continue;
             }
@@ -807,8 +809,8 @@ impl GitHub {
         Ok(check(r).await?.json().await?)
     }
 
-    /// Le dépôt tel que ce compte le voit ; `None` s'il ne le voit pas (dépôt invisible, connexion expirée).
-    /// Une panne de réseau ou de GitHub est une erreur : on ne conclut rien.
+    /// The repository as this account sees it; `None` if it does not (invisible repository, expired sign-in).
+    /// A network or GitHub failure is an error: nothing is concluded.
     async fn visible_repo(&self, owner: &str, repo: &str) -> Result<Option<Repo>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -819,35 +821,36 @@ impl GitHub {
         Ok(Some(check(r).await?.json().await?))
     }
 
-    /// Ce que ce compte peut faire d'un dépôt : `Some(true)` le modifier, `Some(false)` seulement le lire, `None` rien.
+    /// What this account can do with a repository: `Some(true)` modify it, `Some(false)` only read it, `None` nothing.
     pub async fn reach(&self, owner: &str, repo: &str) -> Result<Option<bool>> {
         Ok(self.visible_repo(owner, repo).await?.map(|r| r.can_write().unwrap_or(false)))
     }
 
-    /// La connexion actuelle a-t-elle déjà le droit de supprimer des dépôts ? Lu dans l'en-tête `X-OAuth-Scopes`
-    /// que GitHub renvoie avec chaque réponse : ainsi on ne redemande la connexion que si ce droit manque vraiment.
+    /// Does the current sign-in already have the right to delete repositories? Read from the `X-OAuth-Scopes`
+    /// header that GitHub returns with each answer: the sign-in is thus asked again only if this right is really
+    /// missing.
     pub async fn can_delete_repos(&self) -> Result<bool> {
         Ok(scopes_allow_delete(self.scopes().await?.as_deref()))
     }
 
-    /// Autorisations de la connexion actuelle, telles que GitHub les annonce (`None` : il ne les dit pas).
+    /// Permissions of the current sign-in, as announced by GitHub (`None`: it does not say).
     pub(crate) async fn scopes(&self) -> Result<Option<String>> {
         let r = check(self.req(reqwest::Method::GET, "/user").send().await?).await?;
         Ok(r.headers().get("x-oauth-scopes").and_then(|v| v.to_str().ok()).map(str::to_string))
     }
 
-    /// Autorisations facultatives déjà accordées (voir `EXTRA_SCOPES`) : à redemander avec la suivante, sinon la nouvelle
-    /// connexion les ferait perdre.
+    /// Optional permissions already granted (see `EXTRA_SCOPES`): to be requested again with the next one, otherwise the
+    /// new sign-in would lose them.
     pub async fn granted_extras(&self) -> Result<Vec<&'static str>> {
         let have = self.scopes().await?.unwrap_or_default();
         Ok(EXTRA_SCOPES.into_iter().filter(|x| have.split(',').any(|s| s.trim() == *x)).collect())
     }
 
-    /// Supprime définitivement un dépôt sur GitHub (demande le droit « delete_repo »).
+    /// Permanently deletes a repository on GitHub (requires the "delete_repo" permission).
     pub async fn delete_repo(&self, owner: &str, repo: &str) -> Result<()> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
-        // Garde-fou côté moteur (et pas seulement dans l'interface) : seuls les dépôts du compte connecté peuvent être supprimés.
+        // Safeguard on the engine side (not only in the interface): only repositories of the signed-in account can be deleted.
         let me = self.user().await?;
         if !me.login.eq_ignore_ascii_case(owner) {
             return Err(Error::GitHub(format!("Seuls vos propres dépôts peuvent être supprimés depuis Typhiv : « {owner}/{repo} » appartient à un autre compte.")));
@@ -870,7 +873,7 @@ impl GitHub {
         Ok(check(r).await?.json().await?)
     }
 
-    /// Collaborateurs actifs, puis invitations en attente.
+    /// Active collaborators, then pending invitations.
     pub async fn collaborators(&self, owner: &str, repo: &str) -> Result<Vec<Collaborator>> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -885,8 +888,8 @@ impl GitHub {
                 invitation_id: None,
             })
             .collect();
-        // Les invitations en attente sont visibles seulement par les administrateurs.
-        // Les invitations ne sont visibles que des administrateurs : une réponse d'erreur n'est pas un échec ici.
+        // Pending invitations are only visible to administrators.
+        // Invitations are only visible to administrators: an error answer is not a failure here.
         if let Ok(inv) = self.get_all::<serde_json::Value>(&format!("/repos/{owner}/{repo}/invitations")).await {
             out.extend(inv.iter().map(|i| Collaborator {
                 login: i["invitee"]["login"].as_str().unwrap_or("").into(),
@@ -899,7 +902,7 @@ impl GitHub {
         Ok(out)
     }
 
-    /// `role` : "read", "write" ou "admin". Fonctionne aussi pour changer le rôle d'un collaborateur.
+    /// `role`: "read", "write" or "admin". Also works to change a collaborator's role.
     pub async fn invite(&self, owner: &str, repo: &str, username: &str, role: &str) -> Result<bool> {
         safe_name(owner, "Propriétaire")?;
         safe_name(repo, "Dépôt")?;
@@ -918,8 +921,8 @@ impl GitHub {
             .await?;
         let status = r.status();
         if status.as_u16() == 422 && role != "write" {
-            // Dépôt d'un compte personnel : GitHub refuse tout autre rôle que « écriture » par un simple « Validation Failed »,
-            // sans autre précision. S'il donne une raison précise (personne déjà invitée…), c'est elle qu'on affiche.
+            // Repository of a personal account: GitHub refuses any role other than "write" with a mere "Validation Failed",
+            // without further detail. If it gives a precise reason (person already invited…), that is what is displayed.
             let body = r.text().await.unwrap_or_default();
             let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
             let reason = v["errors"]
@@ -934,7 +937,7 @@ impl GitHub {
             return Err(Error::GitHub(format!("{detail} {reason}").trim().to_string()));
         }
         check(r).await?;
-        // 201 = invitation envoyée ; 204 = déjà collaborateur (rôle mis à jour)
+        // 201 = invitation sent; 204 = already a collaborator (role updated)
         Ok(status.as_u16() == 201)
     }
 
@@ -950,7 +953,7 @@ impl GitHub {
         Ok(())
     }
 
-    /// Invitations à collaborer reçues par l'utilisateur connecté.
+    /// Collaboration invitations received by the signed-in user.
     pub async fn received_invitations(&self) -> Result<Vec<ReceivedInvitation>> {
         let v: Vec<serde_json::Value> = self.get_all("/user/repository_invitations").await?;
         Ok(v.iter()
@@ -993,7 +996,7 @@ impl GitHub {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ReceivedInvitation {
     pub id: u64,
-    /// « proprietaire/depot »
+    /// "owner/repo"
     pub repo: String,
     pub html_url: String,
     pub clone_url: String,
@@ -1020,14 +1023,14 @@ fn role_from(name: Option<&str>, perms: &serde_json::Value) -> String {
     }
 }
 
-// ───────────── Connexion par code (device flow) ─────────────
-// Pas de secret embarqué dans l'application : seul le `client_id` (public) d'une « OAuth App »
-// avec le « Device Flow » activé est nécessaire.
+// ───────────── Sign-in with a code (device flow) ─────────────
+// No secret embedded in the application: only the (public) `client_id` of an "OAuth App"
+// with "Device Flow" enabled is needed.
 
-/// Autorisations demandées seulement quand on en a besoin : supprimer un dépôt, gérer une équipe.
+/// Permissions requested only when needed: deleting a repository, managing a team.
 pub const EXTRA_SCOPES: [&str; 2] = ["delete_repo", "admin:org"];
 
-/// `extra` : autorisations facultatives à demander en plus (voir `EXTRA_SCOPES`).
+/// `extra`: optional permissions to request in addition (see `EXTRA_SCOPES`).
 pub async fn device_start(client_id: &str, web: &str, extra: &[&str]) -> Result<DeviceCode> {
     if client_id.trim().is_empty() {
         return Err(Error::GitHub("Aucun Client ID GitHub configuré (voir Réglages).".into()));
@@ -1076,7 +1079,7 @@ pub async fn device_poll(client_id: &str, device_code: &str, web: &str) -> Resul
     })
 }
 
-/// Erreur qui a toutes les chances de passer toute seule : réseau, délai dépassé, panne de GitHub (5xx), limite temporaire.
+/// Error very likely to go away on its own: network, timeout, GitHub failure (5xx), temporary limit.
 pub fn is_transient(e: &Error) -> bool {
     match e {
         Error::Http(_) => true,
@@ -1085,7 +1088,7 @@ pub fn is_transient(e: &Error) -> bool {
     }
 }
 
-/// Attend que l'utilisateur ait saisi le code sur github.com. S'arrête si `cancel` passe à vrai.
+/// Waits for the user to enter the code on github.com. Stops if `cancel` becomes true.
 pub async fn device_wait(
     client_id: &str,
     dc: &DeviceCode,
@@ -1106,15 +1109,15 @@ pub async fn device_wait(
             Ok(PollResult::Pending) => {}
             Ok(PollResult::SlowDown) => interval += 5,
             Ok(other) => return Ok(other),
-            // Coupure de réseau ou panne passagère de GitHub pendant l'attente : on réessaie jusqu'à l'échéance du code
-            // (l'utilisateur est peut-être en train de saisir le code sur son téléphone).
+            // Network cut or temporary GitHub failure while waiting: we retry until the code expires
+            // (the user may be entering the code on their phone).
             Err(e) if is_transient(&e) => {}
             Err(e) => return Err(e),
         }
     }
 }
 
-// ───────────── Version de Typst ─────────────
+// ───────────── Typst version ─────────────
 
 fn parse_ver(v: &str) -> Vec<u64> {
     v.trim_start_matches('v').split('.').filter_map(|p| p.parse().ok()).collect()

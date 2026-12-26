@@ -1,4 +1,4 @@
-// Guide complet de Typhiv (PDF) : lu dans l'application, sans internet, et téléchargeable. Les PDF sont dans le programme (cmd_app::guide_pdf).
+// Typhiv's complete guide (PDF): read in the application, without internet, and downloadable. The PDFs are in the program (cmd_app::guide_pdf).
 import { useEffect, useState } from "react";
 import { saveGuide } from "../actions";
 import { api, errMsg } from "../api";
@@ -12,7 +12,7 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // Linux : la fenêtre de l'application ne sait pas afficher un PDF.
+  // Linux: the application window cannot display a PDF.
   const linux = useStore((s) => s.info?.os === "linux");
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();

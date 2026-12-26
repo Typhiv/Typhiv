@@ -1,24 +1,24 @@
-//! Relecture : corrections proposées par un collègue, acceptées ou refusées une par une.
-//! Une correction = un petit fichier dans `.typhive/relecture/` : elle voyage avec les versions Git comme le reste du projet,
-//! marche hors ligne, et deux relecteurs ne peuvent pas se gêner (jamais deux personnes dans le même fichier).
+//! Review: corrections suggested by a colleague, accepted or rejected one by one.
+//! A correction = a small file in `.typhive/relecture/`: it travels with Git versions like the rest of the project,
+//! works offline, and two reviewers cannot get in each other's way (never two people in the same file).
 use crate::project::resolve;
 use crate::{fsx, Error, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 const DIR: &str = ".typhive/relecture";
-/// Un fichier plus gros n'est pas une correction de texte.
+/// A larger file is not a text correction.
 const MAX_BYTES: u64 = 512 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Suggestion {
     pub id: String,
-    /// Fichier concerné, chemin dans le projet.
+    /// File concerned, path in the project.
     pub file: String,
-    /// Texte d'aujourd'hui et texte proposé.
+    /// Today's text and suggested text.
     pub before: String,
     pub after: String,
-    /// Quelques caractères autour, pour retrouver l'endroit quand le texte a bougé.
+    /// A few characters around, to find the place when the text has moved.
     #[serde(default)]
     pub pre: String,
     #[serde(default)]
@@ -29,12 +29,12 @@ pub struct Suggestion {
     pub author: String,
     #[serde(default)]
     pub login: String,
-    /// Date ISO.
+    /// ISO date.
     #[serde(default)]
     pub date: String,
 }
 
-/// L'identifiant sert de nom de fichier : lettres, chiffres et tirets seulement.
+/// The identifier is used as a file name: letters, digits and hyphens only.
 fn path_of(root: &Path, id: &str) -> Result<PathBuf> {
     if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err(Error::msg("Correction inconnue"));
@@ -42,7 +42,7 @@ fn path_of(root: &Path, id: &str) -> Result<PathBuf> {
     Ok(root.join(DIR).join(format!("{id}.json")))
 }
 
-/// Corrections en attente, de la plus ancienne à la plus récente. Un fichier abîmé est ignoré : il ne cache pas les autres.
+/// Pending corrections, from oldest to most recent. A damaged file is ignored: it does not hide the others.
 pub fn list(root: &Path) -> Vec<Suggestion> {
     let Ok(dir) = std::fs::read_dir(root.join(DIR)) else { return vec![] };
     let mut out: Vec<Suggestion> = dir
@@ -75,7 +75,7 @@ pub fn save(root: &Path, s: &Suggestion) -> Result<()> {
     Ok(())
 }
 
-/// Correction acceptée ou refusée. Déjà retirée (par un collègue, par exemple) : rien à faire.
+/// Correction accepted or rejected. Already removed (by a colleague, for example): nothing to do.
 pub fn remove(root: &Path, id: &str) -> Result<()> {
     match std::fs::remove_file(path_of(root, id)?) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
@@ -83,7 +83,7 @@ pub fn remove(root: &Path, id: &str) -> Result<()> {
     }
 }
 
-/// Un fichier ou un dossier a été renommé : ses corrections le suivent.
+/// A file or folder was renamed: its corrections follow.
 pub fn moved(root: &Path, old: &str, new: &str) {
     let (old, new) = (old.trim_matches('/'), new.trim_matches('/'));
     for s in list(root) {
@@ -122,7 +122,7 @@ mod tests {
         save(d.path(), &b).unwrap();
         assert_eq!(list(d.path()), vec![b.clone(), a]);
         remove(d.path(), "a1").unwrap();
-        remove(d.path(), "a1").unwrap(); // déjà retirée par un collègue
+        remove(d.path(), "a1").unwrap(); // already removed by a colleague
         assert_eq!(list(d.path()), vec![b]);
     }
 

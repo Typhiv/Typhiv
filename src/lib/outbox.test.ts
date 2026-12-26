@@ -1,5 +1,5 @@
-// Boîte d'envoi de l'équipe (logique pure) : fusion des changements, erreurs passagères ou refus, lecture du stockage,
-// et ce que l'utilisateur voit en attendant l'envoi.
+// Team outbox (pure logic): merging changes, temporary errors or refusals, reading the storage,
+// and what the user sees while waiting for the sending.
 import { describe, expect, it } from "vitest";
 import type { Reminder, Topic } from "../api";
 import {
@@ -49,7 +49,7 @@ describe("mettre dans la boîte (fusion)", () => {
     const c = done("r1", true, { org: "asso" });
     const l = enqueue(enqueue(enqueue([], a), b), c);
     expect(enqueue(l, done("r2", true))).toHaveLength(4);
-    expect(enqueue(l, done("r1", false), false)).toEqual([b, c]); // même espace (« Labo » = « labo »)
+    expect(enqueue(l, done("r1", false), false)).toEqual([b, c]); // same space ("Labo" = "labo")
     expect(enqueue(l, done("r1", false, { org: "LABO" }), false)).toEqual([b, c]);
   });
 

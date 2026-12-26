@@ -1,11 +1,11 @@
 export type Row = { kind: "same" | "add" | "del" | "mod"; left?: string; right?: string; ln?: number; rn?: number };
 
-/** Différence ligne à ligne (LCS), présentée en deux colonnes : les suppressions et ajouts voisins sont mis en face l'un de l'autre. */
+/** Line-by-line difference (LCS), presented in two columns: neighbouring deletions and additions are put opposite each other. */
 export function sideBySide(a: string, b: string): Row[] {
-  // Fins de ligne Windows (CRLF) ou non : même contenu, pas de fausse différence sur chaque ligne.
+  // Windows line endings (CRLF) or not: same content, no false difference on each line.
   const x = a === "" ? [] : a.split(/\r?\n/);
   const y = b === "" ? [] : b.split(/\r?\n/);
-  // On retire le préfixe et le suffixe communs pour garder la table LCS petite.
+  // The common prefix and suffix are removed to keep the LCS table small.
   let s = 0;
   while (s < x.length && s < y.length && x[s] === y[s]) s++;
   let e = 0;
@@ -15,7 +15,7 @@ export function sideBySide(a: string, b: string): Row[] {
   for (let i = 0; i < s; i++) rows.push({ kind: "same", left: x[i], right: y[i], ln: i + 1, rn: i + 1 });
   const n = mx.length, m = my.length;
   if (n * m > 4_000_000) {
-    // trop gros pour une comparaison fine : on montre tout le bloc comme remplacé
+    // too large for a fine comparison: the whole block is shown as replaced
     for (let i = 0; i < Math.max(n, m); i++) rows.push({ kind: i < n && i < m ? "mod" : i < n ? "del" : "add", left: mx[i], right: my[i], ln: i < n ? s + i + 1 : undefined, rn: i < m ? s + i + 1 : undefined });
   } else {
     const t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));

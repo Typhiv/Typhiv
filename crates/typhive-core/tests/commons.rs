@@ -1,4 +1,4 @@
-// Fichiers communs d'une équipe, contre un GitHub imité (jamais contre le vrai), et leurs copies dans de vrais dossiers.
+// Shared files of a team, against an imitation GitHub (never the real one), and their copies in real folders.
 mod hub;
 
 use hub::{start, Tree};
@@ -84,7 +84,7 @@ async fn a_copy_changed_in_the_project_is_never_lost() {
     let (lea, p) = (Pc::new(&url, "lea"), project());
     lea.add(None, &[("couleurs.typ", b"#let bleu = blue\n")]).await.unwrap();
     lea.take(p.path(), &["couleurs.typ"]).unwrap();
-    // Git sous Windows change les fins de ligne : ce n'est pas une retouche.
+    // Git on Windows changes line endings: this is not an edit.
     std::fs::write(p.path().join("communs/couleurs.typ"), "#let bleu = blue\r\n").unwrap();
     assert_eq!(lea.states(p.path())[0].1, LinkState::Same);
     std::fs::write(p.path().join("communs/couleurs.typ"), "#let bleu = navy\n").unwrap();
@@ -94,7 +94,7 @@ async fn a_copy_changed_in_the_project_is_never_lost() {
     commons::update(lea.data.path(), p.path(), &["communs/couleurs.typ".into()]).unwrap();
     assert_eq!(read(p.path(), "communs/couleurs.typ"), b"#let bleu = aqua\n");
     assert_eq!(read(p.path(), "communs/couleurs (ma version).typ"), b"#let bleu = navy\n");
-    // Un collègue avait déjà mis la même chose à la main : rien à garder à côté.
+    // A colleague had already put the same thing by hand: nothing to keep alongside.
     std::fs::write(p.path().join("communs/couleurs.typ"), "#let bleu = teal\n").unwrap();
     lea.add(None, &[("couleurs.typ", b"#let bleu = teal\n")]).await.unwrap();
     assert_eq!(lea.states(p.path())[0].1, LinkState::Same);
@@ -124,7 +124,7 @@ async fn copies_follow_renames_can_be_released_and_are_not_doubled() {
     assert_eq!(lea.states(p.path()), [("images/logo.png".into(), LinkState::Same)]);
     assert_eq!(lea.take(p.path(), &["logo.png"]).unwrap(), ["images/logo.png"]);
     assert!(!p.path().join("communs").exists());
-    // Supprimée du projet : elle n'est plus suivie, et peut être remise.
+    // Deleted from the project: it is no longer followed, and can be put back.
     std::fs::remove_file(p.path().join("images/logo.png")).unwrap();
     assert!(lea.states(p.path()).is_empty());
     assert_eq!(lea.take(p.path(), &["logo.png"]).unwrap(), ["communs/logo.png"]);
@@ -184,7 +184,7 @@ async fn bad_files_are_refused_before_anything_is_sent_and_offline_keeps_the_las
     let offline = GitHub::new("lea").with_api("http://127.0.0.1:9");
     assert!(commons::refresh(&offline, lea.data.path(), "labo", None, None).await.is_err());
     assert_eq!(lea.take(p.path(), &["logo.png"]).unwrap().len(), 1, "utilisable hors ligne");
-    // Un collègue sans accès à l'équipe : rien d'alarmant.
+    // A colleague without access to the team: nothing alarming.
     let other = Pc::new(&url, "zoe");
     assert_eq!(other.states(p.path())[0].1, LinkState::Unknown);
 }

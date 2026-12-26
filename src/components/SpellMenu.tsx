@@ -4,10 +4,10 @@ import { suggest } from "../lib/spell";
 import { addWord, ignoreGrammarRule } from "../spell-actions";
 import { useStore } from "../store";
 
-/** Ferme le petit menu (bouton ✕, Échap, clic à côté). */
+/** Closes the small menu (✕ button, Esc, click beside it). */
 export const closeSpellMenu = () => useStore.setState({ spellMenu: null });
 
-/** Le clic (ou la touche) doit-il fermer le menu ? Clic en dehors du menu ou touche Échap. */
+/** Must the click (or key) close the menu? Click outside the menu or Esc key. */
 export function shouldCloseSpellMenu(e: { type: string; key?: string; target?: unknown }): boolean {
   if (e.type === "keydown") return e.key === "Escape";
   const t = e.target as { closest?: (s: string) => unknown } | null | undefined;
@@ -15,8 +15,8 @@ export function shouldCloseSpellMenu(e: { type: string; key?: string; target?: u
 }
 
 /**
- * Ferme le menu sur Échap ou clic à côté, quel qu'il soit (orthographe ou grammaire : avant, la remarque de grammaire
- * ne se fermait jamais). Renvoie la fonction qui retire l'écoute.
+ * Closes the menu on Esc or a click beside it, whichever it is (spelling or grammar: before, the grammar remark
+ * never closed). Returns the function that removes the listener.
  */
 export function watchSpellMenuClose(target: Pick<EventTarget, "addEventListener" | "removeEventListener">): () => void {
   const onEvent = (e: Event) => { if (shouldCloseSpellMenu(e as KeyboardEvent)) closeSpellMenu(); };
@@ -25,20 +25,20 @@ export function watchSpellMenuClose(target: Pick<EventTarget, "addEventListener"
   return () => { target.removeEventListener("mousedown", onEvent); target.removeEventListener("keydown", onEvent); };
 }
 
-/** Bouton ✕ en haut à droite du menu. */
+/** ✕ button at the top right of the menu. */
 function CloseButton() {
   return (
     <button title="Fermer (Échap)" aria-label="Fermer" className="ml-auto shrink-0 rounded px-1.5 leading-5 text-dim hover:bg-line hover:text-fg" onClick={closeSpellMenu}>✕</button>
   );
 }
 
-/** Petit menu flottant sur un mot souligné : suggestions, ajout au dictionnaire, remarque de grammaire. */
+/** Small floating menu on an underlined word: suggestions, adding to the dictionary, grammar remark. */
 export function SpellMenu() {
   const m = useStore((s) => s.spellMenu);
   const [list, setList] = useState<string[] | null>(null);
-  // Fermeture par Échap ou clic à côté : pour l'orthographe ET pour la grammaire.
+  // Closing with Esc or a click beside it: for spelling AND grammar.
   useEffect(() => (m ? watchSpellMenuClose(window) : undefined), [m]);
-  // Suggestions d'orthographe
+  // Spelling suggestions
   useEffect(() => {
     setList(null);
     if (!m || m.grammar) return;
@@ -58,7 +58,7 @@ export function SpellMenu() {
           <CloseButton />
         </div>
         {g.replacements.map((r) => (
-          <button key={r} className={item + " font-medium text-acc"} data-no-i18n onClick={() => { editors[m.root]?.replaceRange(m.from, m.to, r); done(); }}>{r}</button>
+          <button key={r} className={item + " font-medium text-acc"} data-no-i18n onClick={() => { editors[m.root]?.replaceRange(m.from, m.to, r, m.word); done(); }}>{r}</button>
         ))}
         <div className="my-1 border-t border-line" />
         <button className={item} onClick={() => { void ignoreGrammarRule(g.rule); done(); }}>Ne plus signaler ce type de remarque</button>
@@ -74,7 +74,7 @@ export function SpellMenu() {
       {list === null && <div className="px-2 py-1 text-[12px] text-dim">Recherche…</div>}
       {list?.length === 0 && <div className="px-2 py-1 text-[12px] text-dim">Aucune suggestion</div>}
       {list?.map((s) => (
-        <button key={s} className={item + " font-medium text-acc"} onClick={() => { editors[m.root]?.replaceRange(m.from, m.to, s); done(); }}>{s}</button>
+        <button key={s} className={item + " font-medium text-acc"} onClick={() => { editors[m.root]?.replaceRange(m.from, m.to, s, m.word); done(); }}>{s}</button>
       ))}
       <div className="my-1 border-t border-line" />
       <button className={item} onClick={() => { void addWord(m.root, m.lang, m.word, "app"); done(); }}>Ajouter au dictionnaire (tous mes projets)</button>

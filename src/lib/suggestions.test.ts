@@ -1,5 +1,5 @@
-// Relecture : où se place une correction proposée, qui l'a écrite, et le parcours complet (proposer, annoncer, accepter, refuser).
-// Faux moteur : src/lib/fake-api.ts. Rangement sur le disque et passage par Git : testés dans suggestions.rs.
+// Review: where a suggested correction goes, who wrote it, and the full path (suggest, announce, accept, reject).
+// Fake engine: src/lib/fake-api.ts. Storage on disk and passing through Git: tested in suggestions.rs.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,7 @@ import { isMine, isSuggestionFile, passageAt, placeSuggestion, suggestionKey } f
 
 const sug = (x: Partial<Suggestion>): Suggestion => ({ id: "s1", file: "main.typ", before: "", after: "", pre: "", post: "", note: "", author: "Zoé", login: "zoe", date: "2026-12-20T10:00:00Z", ...x });
 const TEXT = "= Intro\n\nLe chat dort sur le tapis.\n\nLe chien dort dehors.\n\n= Fin\nMerci.\n";
-/** Correction faite sur `word` (n-ième fois) dans `text`. */
+/** Correction made on `word` (n-th time) in `text`. */
 const on = (text: string, word: string, after: string, nth = 0) => {
   let from = -1;
   for (let i = 0; i <= nth; i++) from = text.indexOf(word, from + 1);
@@ -127,7 +127,7 @@ describe("parcours de relecture", () => {
     await decideSuggestion(ROOT, b, false);
     await until(() => !kept.length, "correction refusée retirée");
     expect(getProject(ROOT)!.buffers["main.typ"]).toBe(after);
-    // « Annuler » après un refus : elle revient.
+    // "Undo" after a rejection: it comes back.
     await until(() => useStore.getState().toasts.some((x) => x.action?.label === "Annuler"), "message avec Annuler");
     useStore.getState().toasts.find((x) => x.action?.label === "Annuler")!.action!.run();
     await until(() => kept.length === 1 && useStore.getState().suggestions[ROOT]?.length === 1, "correction remise");
@@ -136,7 +136,7 @@ describe("parcours de relecture", () => {
   it("décidée dans l'éditeur (✓ / ✗ sur place) : même résultat", async () => {
     kept = [{ ...on(TEXT, "chat", "lynx"), id: "a" }];
     await loadSuggestions(ROOT);
-    decide(ROOT, suggestionKey("a"), "missing"); // introuvable pour l'instant : jamais perdue
+    decide(ROOT, suggestionKey("a"), "missing"); // not found for now: never lost
     expect(kept).toHaveLength(1);
     expect(useStore.getState().suggestions[ROOT]).toHaveLength(1);
     decide(ROOT, suggestionKey("a"), "ok");

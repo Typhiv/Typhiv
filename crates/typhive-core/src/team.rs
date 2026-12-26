@@ -1,8 +1,8 @@
-//! Espace « Équipe » : une équipe Typhiv est une organisation GitHub (gratuite). On y retrouve tous les projets de
-//! l'équipe, et des rappels internes (« rendre le chapitre 2 vendredi ») que seuls les membres voient.
+//! "Team" space: a Typhiv team is a (free) GitHub organisation. It gathers all the team's projects,
+//! and internal reminders ("hand in chapter 2 on Friday") that only members see.
 //!
-//! Les rappels sont rangés dans un fichier `rappels.json` d'un petit dépôt privé de l'équipe, `typhive-equipe`, créé
-//! automatiquement au premier rappel. Une copie est gardée sur l'ordinateur : hors ligne, on les voit toujours.
+//! Reminders are stored in a `rappels.json` file of a small private repository of the team, `typhive-equipe`,
+//! created automatically with the first reminder. A copy is kept on the computer: offline, they are still visible.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,43 +14,43 @@ use crate::error::{Error, Result};
 use crate::org_admin::PendingMember;
 use crate::github::{GhTeam, GitHub, Message, Org, Person, PutOutcome, Repo, Topic};
 
-/// Dépôt technique de l'équipe qui contient les rappels (jamais montré comme un projet).
+/// Technical repository of the team containing the reminders (never shown as a project).
 pub const TEAM_REPO: &str = "typhive-equipe";
 pub const REMINDERS_FILE: &str = "rappels.json";
-/// Longueur maximale d'un rappel (en caractères).
+/// Maximum length of a reminder (in characters).
 pub const MAX_TEXT: usize = 500;
-/// Nombre maximal de rappels non faits dans une équipe (garde-fou contre un fichier démesuré).
+/// Maximum number of reminders not done in a team (safeguard against an oversized file).
 pub const MAX_OPEN: usize = 300;
-/// Les rappels faits disparaissent tout seuls après ce nombre de jours.
+/// Done reminders disappear on their own after this number of days.
 pub const KEEP_DONE_DAYS: i64 = 90;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Reminder {
     pub id: String,
     pub text: String,
-    /// Échéance « AAAA-MM-JJ », facultative.
+    /// Due date "YYYY-MM-DD", optional.
     #[serde(default)]
     pub due: Option<String>,
-    /// Projet de l'équipe concerné (nom du dépôt), facultatif.
+    /// Team project concerned (repository name), optional.
     #[serde(default)]
     pub project: Option<String>,
-    /// Identifiant GitHub de la personne qui l'a écrit.
+    /// GitHub login of the person who wrote it.
     #[serde(default)]
     pub author: String,
-    /// Date de création (ISO 8601).
+    /// Creation date (ISO 8601).
     #[serde(default)]
     pub created: String,
     #[serde(default)]
     pub done_by: Option<String>,
     #[serde(default)]
     pub done_at: Option<String>,
-    /// Personne à qui il est confié (identifiant GitHub) ; absent : pour tout le monde.
+    /// Person it is assigned to (GitHub login); absent: for everyone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assignee: Option<String>,
-    /// Fichier du projet concerné, facultatif.
+    /// Project file concerned, optional.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
-    /// Demande de relecture de ce projet (et de `file`).
+    /// Review request for this project (and for `file`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub review: bool,
 }
@@ -63,8 +63,8 @@ struct RemindersFile {
     reminders: Vec<Reminder>,
 }
 
-/// Changement demandé sur les rappels. Il est ré-appliqué sur la dernière version du fichier si quelqu'un d'autre
-/// l'a modifié en même temps : deux personnes qui ajoutent chacune un rappel gardent toutes les deux le leur.
+/// Requested change to the reminders. It is applied again on the latest version of the file if someone else
+/// modified it at the same time: two people each adding a reminder both keep theirs.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ReminderOp {
@@ -90,7 +90,7 @@ pub enum ReminderOp {
     },
 }
 
-/// Lit le fichier des rappels. Vide = aucun rappel ; illisible = erreur (on n'écrira alors jamais par-dessus).
+/// Reads the reminders file. Empty = no reminder; unreadable = error (we will then never write over it).
 pub fn parse_reminders(text: &str) -> Result<Vec<Reminder>> {
     if text.trim().is_empty() {
         return Ok(vec![]);
@@ -114,7 +114,7 @@ fn valid_project(p: &str) -> bool {
     !p.is_empty() && p.len() <= 100 && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
-/// Identifiant GitHub possible (lettres, chiffres, tirets ; « _ » pour les comptes gérés par une entreprise).
+/// Possible GitHub login (letters, digits, hyphens; "_" for accounts managed by a company).
 fn valid_login(l: &str) -> bool {
     !l.is_empty() && l.len() <= 60 && l.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
@@ -123,8 +123,8 @@ fn valid_file(f: &str) -> bool {
     f.chars().count() <= 400 && !f.starts_with('/') && !f.contains(['\\', ':']) && f.split('/').all(|p| !p.is_empty() && p != "." && p != "..") && !f.chars().any(char::is_control)
 }
 
-/// Ordre d'affichage : d'abord les rappels à faire (échéance la plus proche en premier, sans échéance à la fin),
-/// puis ceux qui sont faits (le plus récent en premier).
+/// Display order: first the reminders to do (closest due date first, without a due date at the end),
+/// then the done ones (most recent first).
 pub fn sort_reminders(list: &mut [Reminder]) {
     list.sort_by(|a, b| {
         let (da, db) = (a.done_by.is_some(), b.done_by.is_some());
@@ -139,8 +139,8 @@ pub fn sort_reminders(list: &mut [Reminder]) {
     });
 }
 
-/// Applique un changement sur la liste. `who` = la personne connectée, `now` = l'heure actuelle, `new_id` = identifiant
-/// du rappel ajouté. Un rappel introuvable (déjà supprimé par un collègue) : rien ne change, sans erreur.
+/// Applies a change to the list. `who` = the signed-in person, `now` = the current time, `new_id` = identifier
+/// of the added reminder. A reminder not found (already deleted by a colleague): nothing changes, no error.
 pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<Utc>, new_id: &str) -> Result<Vec<Reminder>> {
     let stamp = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     match op {
@@ -211,7 +211,7 @@ pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<
         }
         ReminderOp::Delete { id } => list.retain(|r| &r.id != id),
     }
-    // Les rappels faits depuis longtemps disparaissent.
+    // Reminders done long ago disappear.
     let limit = now - chrono::Duration::days(KEEP_DONE_DAYS);
     list.retain(|r| match r.done_at.as_deref().map(DateTime::parse_from_rfc3339) {
         Some(Ok(at)) => at.with_timezone(&Utc) >= limit,
@@ -221,7 +221,7 @@ pub fn apply(mut list: Vec<Reminder>, op: &ReminderOp, who: &str, now: DateTime<
     Ok(list)
 }
 
-/// Message de la version enregistrée sur GitHub pour un changement.
+/// Message of the version saved on GitHub for a change.
 pub fn commit_message(op: &ReminderOp) -> String {
     match op {
         ReminderOp::Add { text, review, .. } => {
@@ -237,12 +237,12 @@ pub fn commit_message(op: &ReminderOp) -> String {
     }
 }
 
-/// Identifiant d'un nouveau rappel : unique en pratique (personne + instant à la milliseconde près).
+/// Identifier of a new reminder: unique in practice (person + instant to the millisecond).
 pub fn new_id(who: &str, now: DateTime<Utc>) -> String {
     format!("{}-{:x}", who.to_lowercase(), now.timestamp_millis())
 }
 
-// ───────────────────────── projets de l'équipe ─────────────────────────
+// ───────────────────────── team projects ─────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct TeamRepo {
@@ -255,16 +255,16 @@ pub struct TeamRepo {
     pub description: Option<String>,
     #[serde(default)]
     pub pushed_at: Option<String>,
-    /// La personne connectée peut-elle envoyer des versions (sinon : lecture seule) ?
+    /// Can the signed-in person push versions (otherwise: read only)?
     #[serde(default)]
     pub can_write: bool,
-    /// Est-elle administratrice du projet (elle peut alors le renommer ou le confier à une sous-équipe) ?
+    /// Are they an administrator of the project (they can then rename it or assign it to a sub-team)?
     #[serde(default)]
     pub can_admin: bool,
-    /// Copie déjà présente sur cet ordinateur (calculée à chaque affichage, jamais lue dans le cache).
+    /// Copy already present on this computer (computed at each display, never read from the cache).
     #[serde(default)]
     pub local_path: Option<String>,
-    /// Dans la corbeille de l'équipe depuis ce jour (AAAA-MM-JJ).
+    /// In the team trash since this day (YYYY-MM-DD).
     #[serde(default)]
     pub trashed: Option<String>,
 }
@@ -276,83 +276,83 @@ pub struct Team {
     pub avatar_url: String,
     #[serde(default)]
     pub repos: Vec<TeamRepo>,
-    /// Projets mis à la corbeille par un administrateur (`team_trash`) : jamais dans `repos`.
+    /// Projects sent to the trash by an administrator (`team_trash`): never in `repos`.
     #[serde(default)]
     pub trash: Vec<TeamRepo>,
-    /// Sous-équipes supprimées, qu'un administrateur peut encore remettre.
+    /// Deleted sub-teams, which an administrator can still restore.
     #[serde(default)]
     pub trash_teams: Vec<crate::team_trash::TrashedTeam>,
     #[serde(default)]
     pub reminders: Vec<Reminder>,
-    /// Les rappels n'ont pas pu être lus (le reste de l'équipe s'affiche quand même).
+    /// The reminders could not be read (the rest of the team is displayed anyway).
     #[serde(default)]
     pub reminders_error: Option<String>,
-    /// Sujets de discussion de toute l'équipe.
+    /// Discussion topics of the whole team.
     #[serde(default)]
     pub topics: Vec<Topic>,
     #[serde(default)]
     pub topics_error: Option<String>,
-    /// Toutes les sous-équipes que GitHub montre à la personne connectée, y compris celles où elle ne peut pas entrer
-    /// (voir `SubTeam::access`).
+    /// All the sub-teams GitHub shows to the signed-in person, including those they cannot enter
+    /// (see `SubTeam::access`).
     #[serde(default)]
     pub subteams: Vec<SubTeam>,
-    /// La liste ci-dessus est-elle complète ? `false` : GitHub n'a donné que les sous-équipes de la personne.
+    /// Is the list above complete? `false`: GitHub only gave the person's own sub-teams.
     #[serde(default)]
     pub all_subteams: bool,
-    /// La personne connectée est-elle propriétaire de l'organisation (elle peut alors tout voir) ?
+    /// Is the signed-in person an owner of the organisation (they can then see everything)?
     #[serde(default)]
     pub owner: bool,
-    /// Tous les membres voient-ils tous les projets (réglage « Base permissions » autre que « No permission ») ?
-    /// `None` : GitHub ne le dit pas à ce compte.
+    /// Do all members see all projects ("Base permissions" setting other than "No permission")?
+    /// `None`: GitHub does not tell this account.
     #[serde(default)]
     pub everyone_sees_all: Option<bool>,
 }
 
-/// Pourquoi (ou si) la personne connectée peut entrer dans une sous-équipe.
+/// Why (or whether) the signed-in person can enter a sub-team.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Access {
-    /// Elle en est membre.
+    /// They are a member of it.
     #[default]
     Member,
-    /// Elle est membre d'une sous-équipe contenue dans celle-ci : GitHub lui donne les mêmes accès.
+    /// They are a member of a sub-team contained in this one: GitHub gives them the same access.
     Inherited,
-    /// Elle n'en est pas membre, mais elle est propriétaire de l'organisation.
+    /// They are not a member, but they are an owner of the organisation.
     Owner,
-    /// Elle voit que la sous-équipe existe, sans pouvoir y entrer.
+    /// They see that the sub-team exists, without being able to enter it.
     None,
 }
 
 impl Access {
-    /// La sous-équipe la concerne : contenu lu à chaque vérification, rappels et messages annoncés.
+    /// The sub-team concerns them: content read at each check, reminders and messages announced.
     pub fn involved(self) -> bool {
         matches!(self, Access::Member | Access::Inherited)
     }
 }
 
-/// Sous-équipe (« team » GitHub) : ses projets, ses rappels et ses discussions, rangés dans son propre dépôt privé
-/// `typhive-equipe-<nom>`, auquel seule la sous-équipe a accès.
+/// Sub-team (GitHub "team"): its projects, reminders and discussions, stored in its own private repository
+/// `typhive-equipe-<name>`, to which only the sub-team has access.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SubTeam {
     pub slug: String,
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
-    /// Nom de la sous-équipe qui la contient, s'il y en a une.
+    /// Name of the sub-team containing it, if any.
     #[serde(default)]
     pub parent: Option<String>,
-    /// Identifiant GitHub de cette sous-équipe contenante (pour dessiner l'arbre).
+    /// GitHub identifier of that parent sub-team (to draw the tree).
     #[serde(default)]
     pub parent_slug: Option<String>,
     #[serde(default)]
     pub access: Access,
-    /// Sous-équipe secrète : seuls ses membres et les propriétaires savent qu'elle existe.
+    /// Secret sub-team: only its members and the owners know it exists.
     #[serde(default)]
     pub secret: bool,
-    /// Page de la sous-équipe sur GitHub (pour demander à la rejoindre).
+    /// Page of the sub-team on GitHub (to ask to join it).
     #[serde(default)]
     pub html_url: Option<String>,
-    /// Projets de la sous-équipe (« proprietaire/depot »).
+    /// Projects of the sub-team ("owner/repo").
     #[serde(default)]
     pub repos: Vec<String>,
     #[serde(default)]
@@ -365,7 +365,7 @@ pub struct SubTeam {
     pub topics_error: Option<String>,
 }
 
-/// Dépôt technique d'un espace : toute l'équipe (`None`) ou une sous-équipe.
+/// Technical repository of a space: the whole team (`None`) or a sub-team.
 pub fn space_repo(sub: Option<&str>) -> String {
     match sub {
         None => TEAM_REPO.to_string(),
@@ -377,7 +377,7 @@ pub fn space_repo(sub: Option<&str>) -> String {
     }
 }
 
-/// Dépôt technique de Typhiv (rappels, discussions) : jamais présenté comme un projet.
+/// Technical Typhiv repository (reminders, discussions): never presented as a project.
 pub fn is_space_repo(name: &str) -> bool {
     let n = name.to_lowercase();
     n == TEAM_REPO || n.starts_with(&format!("{TEAM_REPO}-"))
@@ -417,8 +417,8 @@ fn empty_team(login: &str, avatar: &str) -> Team {
     }
 }
 
-/// Regroupe par équipe : organisations connues + propriétaires (organisations) des dépôts accessibles comme membre.
-/// Le dépôt technique des rappels n'est jamais présenté comme un projet. Projets les plus récents en premier.
+/// Groups by team: known organisations + owners (organisations) of the repositories accessible as a member.
+/// The technical reminders repository is never presented as a project. Most recent projects first.
 pub fn group_teams(orgs: &[Org], repos: &[Repo]) -> Vec<Team> {
     let mut teams: Vec<Team> = vec![];
     let find = |teams: &mut Vec<Team>, login: &str, avatar: &str| -> usize {
@@ -451,7 +451,7 @@ pub fn group_teams(orgs: &[Org], repos: &[Repo]) -> Vec<Team> {
     teams
 }
 
-/// Fabrique une sous-équipe (encore vide) à partir de la description GitHub.
+/// Builds a sub-team (still empty) from GitHub's description.
 pub fn subteam_from(t: &GhTeam, access: Access) -> SubTeam {
     SubTeam {
         slug: t.slug.clone(),
@@ -470,9 +470,9 @@ pub fn subteam_from(t: &GhTeam, access: Access) -> SubTeam {
     }
 }
 
-/// Sous-équipes d'une organisation, rangées comme un arbre lu de haut en bas : chaque sous-équipe juste après celle qui
-/// la contient, par ordre alphabétique à chaque niveau. `visible` = toutes celles que GitHub montre, `mine` = celles dont
-/// la personne est membre (une sous-équipe peut n'être que dans l'une des deux listes).
+/// Sub-teams of an organisation, arranged like a tree read from top to bottom: each sub-team right after the one
+/// containing it, in alphabetical order at each level. `visible` = all those GitHub shows, `mine` = those of which
+/// the person is a member (a sub-team may be in only one of the two lists).
 pub fn build_subteams(visible: &[GhTeam], mine: &[GhTeam], owner: bool) -> Vec<SubTeam> {
     let mut all: Vec<&GhTeam> = vec![];
     for t in visible.iter().chain(mine) {
@@ -481,7 +481,7 @@ pub fn build_subteams(visible: &[GhTeam], mine: &[GhTeam], owner: bool) -> Vec<S
         }
     }
     let parent_of = |slug: &str| all.iter().find(|t| t.slug == slug).and_then(|t| t.parent.as_ref()).map(|p| p.slug.clone());
-    // Les accès remontent : membre d'une sous-équipe = mêmes accès que la sous-équipe qui la contient, et ainsi de suite.
+    // Access goes up: member of a sub-team = same access as the sub-team containing it, and so on.
     let mut inherited: Vec<String> = vec![];
     for m in mine {
         let mut up = parent_of(&m.slug);
@@ -504,7 +504,7 @@ pub fn build_subteams(visible: &[GhTeam], mine: &[GhTeam], owner: bool) -> Vec<S
     };
     all.sort_by_key(|t| t.name.to_lowercase());
     let mut out: Vec<SubTeam> = vec![];
-    // Parcours en profondeur ; une sous-équipe dont on ne voit pas la contenante est mise au premier niveau.
+    // Depth-first traversal; a sub-team whose parent cannot be seen is put at the top level.
     let mut todo: Vec<&GhTeam> = all.iter().rev().filter(|t| t.parent.as_ref().is_none_or(|p| !all.iter().any(|x| x.slug == p.slug))).copied().collect();
     while let Some(t) = todo.pop() {
         if out.iter().any(|x| x.slug == t.slug) {
@@ -516,7 +516,7 @@ pub fn build_subteams(visible: &[GhTeam], mine: &[GhTeam], owner: bool) -> Vec<S
     out
 }
 
-/// Sous-équipes contenues dans `slug`, à tous les niveaux.
+/// Sub-teams contained in `slug`, at all levels.
 pub fn inside(list: &[SubTeam], slug: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![slug.to_string()];
     let mut i = 0;
@@ -546,8 +546,8 @@ async fn read_topics(gh: &GitHub, org: &str, sub: Option<&str>) -> (Vec<Topic>, 
     }
 }
 
-/// Remplit une sous-équipe : ses projets, ses rappels et ses discussions. Une lecture refusée laisse la case vide
-/// (ou son message d'erreur), sans empêcher le reste.
+/// Fills in a sub-team: its projects, reminders and discussions. A refused read leaves the field empty
+/// (or its error message), without preventing the rest.
 async fn fill_subteam(gh: &GitHub, org: &str, s: &mut SubTeam) {
     s.repos = gh
         .team_repos(org, &s.slug)
@@ -558,13 +558,13 @@ async fn fill_subteam(gh: &GitHub, org: &str, s: &mut SubTeam) {
     (s.topics, s.topics_error) = read_topics(gh, org, Some(&s.slug)).await;
 }
 
-/// Lit les équipes, leurs sous-équipes, leurs projets, leurs rappels et leurs sujets de discussion sur GitHub.
-/// Les sous-équipes où la personne ne peut pas entrer sont seulement nommées ; celles qu'elle ne voit que parce qu'elle
-/// est propriétaire sont lues à la demande (`read_subteam`), pour ne pas multiplier les échanges avec GitHub.
+/// Reads the teams, their sub-teams, projects, reminders and discussion topics on GitHub.
+/// Sub-teams the person cannot enter are only named; those they only see because they are an
+/// owner are read on demand (`read_subteam`), to avoid multiplying exchanges with GitHub.
 pub async fn fetch_teams(gh: &GitHub) -> Result<Vec<Team>> {
-    // Une ancienne connexion (sans le droit « read:org ») peut se voir refuser la liste des organisations et des
-    // sous-équipes : on retrouve alors les équipes par leurs projets. Une vraie panne (réseau, session expirée) fera
-    // échouer la lecture suivante.
+    // An old sign-in (without the "read:org" permission) may be refused the list of organisations and
+    // sub-teams: teams are then found through their projects. A real failure (network, expired session) will make
+    // the next read fail.
     let orgs = gh.list_orgs().await.unwrap_or_default();
     let repos = gh.org_member_repos().await?;
     let mut teams = group_teams(&orgs, &repos);
@@ -593,8 +593,8 @@ pub async fn fetch_teams(gh: &GitHub) -> Result<Vec<Team>> {
     Ok(teams)
 }
 
-/// Contenu d'une sous-équipe que le propriétaire de l'organisation vient d'ouvrir (il n'en est pas membre).
-/// `known` = la sous-équipe telle qu'elle est dans la dernière liste.
+/// Content of a sub-team that the organisation owner just opened (they are not a member of it).
+/// `known` = the sub-team as it is in the last list.
 pub async fn read_subteam(gh: &GitHub, org: &str, known: &SubTeam) -> Result<SubTeam> {
     if known.access == Access::None {
         return Err(Error::msg(format!("Vous n'êtes pas membre de la sous-équipe « {} » : GitHub n'en montre que le nom.", known.name)));
@@ -604,7 +604,7 @@ pub async fn read_subteam(gh: &GitHub, org: &str, known: &SubTeam) -> Result<Sub
     Ok(s)
 }
 
-/// Nouvelle liste : les sous-équipes lues seulement à la demande gardent le contenu déjà connu.
+/// New list: sub-teams read only on demand keep the content already known.
 pub fn keep_on_demand(old: &[Team], new: &mut [Team]) {
     for t in new {
         let Some(o) = old.iter().find(|o| o.login.eq_ignore_ascii_case(&t.login)) else { continue };
@@ -619,31 +619,31 @@ pub fn keep_on_demand(old: &[Team], new: &mut [Team]) {
     }
 }
 
-// ───────────────────────── membres (portraits de l'organigramme) ─────────────────────────
+// ───────────────────────── members (portraits of the organisation chart) ─────────────────────────
 
-/// Sous-équipes dont on lit les membres, au plus (un échange avec GitHub par sous-équipe).
+/// Maximum number of sub-teams whose members are read (one exchange with GitHub per sub-team).
 pub const MAX_PEOPLE_TEAMS: usize = 40;
 
-/// Membres d'une équipe : tout le monde, et par sous-équipe (absente = GitHub ne l'a pas dit).
+/// Members of a team: everyone, and by sub-team (absent = GitHub did not say).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct People {
     #[serde(default)]
     pub everyone: Vec<Person>,
     #[serde(default)]
     pub subteams: HashMap<String, Vec<Person>>,
-    /// Administrateurs de l'équipe (lus seulement pour un administrateur, comme la suite).
+    /// Team administrators (read only for an administrator, like what follows).
     #[serde(default)]
     pub admins: Vec<String>,
-    /// Responsables de chaque sous-équipe.
+    /// Maintainers of each sub-team.
     #[serde(default)]
     pub managers: HashMap<String, Vec<String>>,
-    /// Invitations envoyées, pas encore acceptées.
+    /// Invitations sent, not accepted yet.
     #[serde(default)]
     pub invited: Vec<PendingMember>,
 }
 
-/// Lit les membres d'une équipe et de ses sous-équipes. Seule la liste générale est indispensable : une sous-équipe
-/// refusée est simplement absente.
+/// Reads the members of a team and its sub-teams. Only the general list is essential: a refused
+/// sub-team is simply absent.
 pub async fn fetch_people(gh: &GitHub, org: &str, slugs: &[String], owner: bool) -> Result<People> {
     let mut out = People { everyone: gh.org_people(org, None).await?, ..People::default() };
     for slug in slugs.iter().take(MAX_PEOPLE_TEAMS) {
@@ -663,11 +663,11 @@ pub async fn fetch_people(gh: &GitHub, org: &str, slugs: &[String], owner: bool)
     Ok(out)
 }
 
-/// Crée le dépôt technique privé d'un espace (toute l'équipe, ou une sous-équipe à qui on donne le droit d'écrire).
-/// Un autre membre peut le créer au même moment : « existe déjà » n'est pas un échec.
+/// Creates the private technical repository of a space (the whole team, or a sub-team given write access).
+/// Another member may create it at the same moment: "already exists" is not a failure.
 ///
-/// Deux temps, et non un seul (`team_id` à la création) : GitHub réserve ce raccourci aux administrateurs de la sous-équipe,
-/// alors qu'un simple membre peut ouvrir à sa sous-équipe un dépôt qu'il vient de créer (il en est administrateur).
+/// Two steps, not one (`team_id` at creation): GitHub reserves this shortcut to the sub-team's administrators,
+/// whereas a plain member can open to their sub-team a repository they just created (they administer it).
 pub async fn ensure_space(gh: &GitHub, org: &str, sub: Option<&str>) -> Result<()> {
     let repo = space_repo(sub);
     let desc = match sub {
@@ -683,12 +683,12 @@ pub async fn ensure_space(gh: &GitHub, org: &str, sub: Option<&str>) -> Result<(
         Err(e) if e.to_string().to_lowercase().contains("already exists") => {}
         Err(e) => return Err(e),
     }
-    // GitHub met parfois un instant à rendre un nouveau dépôt disponible.
+    // GitHub sometimes takes a moment to make a new repository available.
     tokio::time::sleep(std::time::Duration::from_millis(800)).await;
     Ok(())
 }
 
-/// Ouvre un dépôt tout neuf à sa sous-équipe. GitHub met parfois un instant à le connaître : trois essais.
+/// Opens a brand new repository to its sub-team. GitHub sometimes takes a moment to know it: three attempts.
 async fn open_to_team(gh: &GitHub, org: &str, slug: &str, repo: &str) -> Result<()> {
     let mut last = None;
     for wait in [0, 600, 1500] {
@@ -702,8 +702,8 @@ async fn open_to_team(gh: &GitHub, org: &str, slug: &str, repo: &str) -> Result<
     Err(Error::msg(format!("L'espace de la sous-équipe « {slug} » est créé, mais ses autres membres n'y ont pas accès : un administrateur peut leur donner l'accès au dépôt « {org}/{repo} » sur GitHub. {why}")))
 }
 
-/// Applique un changement aux rappels d'un espace sur GitHub : lit la dernière version, applique, écrit. Si un collègue
-/// a écrit entre-temps, on relit et on recommence (5 essais). Le dépôt de l'espace est créé au premier rappel.
+/// Applies a change to a space's reminders on GitHub: reads the latest version, applies, writes. If a colleague
+/// wrote in the meantime, read again and retry (5 attempts). The space's repository is created with the first reminder.
 pub async fn change_reminders(gh: &GitHub, org: &str, sub: Option<&str>, who: &str, op: &ReminderOp, now: DateTime<Utc>) -> Result<Vec<Reminder>> {
     let id = new_id(who, now);
     let repo = space_repo(sub);
@@ -731,7 +731,7 @@ pub async fn change_reminders(gh: &GitHub, org: &str, sub: Option<&str>, who: &s
 
 // ───────────────────────── discussions ─────────────────────────
 
-/// Longueur maximale du titre d'un sujet et d'un message (en caractères).
+/// Maximum length of a topic title and of a message (in characters).
 pub const MAX_TITLE: usize = 200;
 pub const MAX_BODY: usize = 20_000;
 
@@ -757,7 +757,7 @@ fn check_body(body: &str, allow_empty: bool) -> Result<String> {
     Ok(b.to_string())
 }
 
-/// Ouvre un sujet de discussion dans un espace (le dépôt de l'espace est créé au premier sujet).
+/// Opens a discussion topic in a space (the space's repository is created with the first topic).
 pub async fn start_topic(gh: &GitHub, org: &str, sub: Option<&str>, title: &str, body: &str) -> Result<Topic> {
     let (title, body) = (check_title(title)?, check_body(body, true)?);
     let repo = space_repo(sub);
@@ -770,7 +770,7 @@ pub async fn start_topic(gh: &GitHub, org: &str, sub: Option<&str>, title: &str,
         .ok_or_else(|| Error::msg(format!("Impossible d'ouvrir la discussion : le dépôt « {org}/{repo} » est introuvable ou vous n'y avez pas accès.")))
 }
 
-/// Répond dans un sujet. Renvoie le message et le sujet à jour (sa date de dernière activité).
+/// Replies in a topic. Returns the message and the updated topic (its last activity date).
 pub async fn post_reply(gh: &GitHub, org: &str, sub: Option<&str>, number: u64, body: &str) -> Result<(Message, Topic)> {
     let body = check_body(body, false)?;
     let repo = space_repo(sub);
@@ -779,19 +779,19 @@ pub async fn post_reply(gh: &GitHub, org: &str, sub: Option<&str>, number: u64, 
     Ok((m, t))
 }
 
-/// Réponses d'un sujet.
+/// Replies of a topic.
 pub async fn read_replies(gh: &GitHub, org: &str, sub: Option<&str>, number: u64) -> Result<Vec<Message>> {
     gh.topic_replies(org, &space_repo(sub), number).await
 }
 
-/// Clé d'un sujet dans la copie locale et pour « déjà lu » : « equipe/depot#numero » en minuscules.
+/// Key of a topic in the local copy and for "already read": "team/repo#number" in lowercase.
 pub fn topic_key(org: &str, sub: Option<&str>, number: u64) -> String {
     format!("{}/{}#{number}", org.to_lowercase(), space_repo(sub))
 }
 
-// ───────────────────────── copie gardée sur l'ordinateur ─────────────────────────
+// ───────────────────────── copy kept on the computer ─────────────────────────
 
-/// Nombre maximal de sujets dont les messages sont gardés hors ligne.
+/// Maximum number of topics whose messages are kept offline.
 pub const MAX_CACHED_TOPICS: usize = 200;
 
 #[derive(Serialize, Deserialize, Default)]
@@ -800,10 +800,10 @@ pub struct TeamCache {
     pub fetched_at: Option<String>,
     #[serde(default)]
     pub teams: Vec<Team>,
-    /// Messages des sujets déjà ouverts (clé : `topic_key`), pour les relire hors ligne.
+    /// Messages of topics already opened (key: `topic_key`), to read them again offline.
     #[serde(default)]
     pub messages: HashMap<String, Vec<Message>>,
-    /// Membres de chaque équipe (clé : son nom en minuscules).
+    /// Members of each team (key: its name in lowercase).
     #[serde(default)]
     pub people: HashMap<String, People>,
 }
@@ -813,7 +813,7 @@ fn cache_file(dir: &Path, login: &str) -> PathBuf {
     dir.join("teams").join(format!("{}.json", safe.to_lowercase()))
 }
 
-/// Dernière liste connue des équipes de ce compte (vide si jamais lue ou illisible).
+/// Last known list of this account's teams (empty if never read or unreadable).
 pub fn load_cache(dir: &Path, login: &str) -> TeamCache {
     std::fs::read_to_string(cache_file(dir, login)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
@@ -833,7 +833,7 @@ pub fn save_cache(dir: &Path, login: &str, cache: &TeamCache) -> Result<()> {
     Ok(())
 }
 
-/// Nouvelle liste lue sur GitHub : remplace les équipes, garde les messages déjà connus.
+/// New list read on GitHub: replaces the teams, keeps the messages already known.
 pub fn cache_set_teams(dir: &Path, login: &str, teams: &[Team], fetched_at: &str) -> Result<()> {
     let mut c = load_cache(dir, login);
     c.teams = teams.to_vec();
@@ -841,7 +841,7 @@ pub fn cache_set_teams(dir: &Path, login: &str, teams: &[Team], fetched_at: &str
     save_cache(dir, login, &c)
 }
 
-/// Remplace une sous-équipe lue à la demande dans la copie locale.
+/// Replaces a sub-team read on demand in the local copy.
 pub fn cache_set_subteam(dir: &Path, login: &str, org: &str, sub: &SubTeam) -> Result<()> {
     let mut c = load_cache(dir, login);
     if let Some(s) = c.teams.iter_mut().find(|t| t.login.eq_ignore_ascii_case(org)).and_then(|t| t.subteams.iter_mut().find(|s| s.slug == sub.slug)) {
@@ -851,7 +851,7 @@ pub fn cache_set_subteam(dir: &Path, login: &str, org: &str, sub: &SubTeam) -> R
     Ok(())
 }
 
-/// Garde les membres d'une équipe pour les revoir hors ligne.
+/// Keeps a team's members to see them again offline.
 pub fn cache_set_people(dir: &Path, login: &str, org: &str, people: &People) -> Result<()> {
     let mut c = load_cache(dir, login);
     c.people.insert(org.to_lowercase(), people.clone());
@@ -869,7 +869,7 @@ fn space_mut<'a>(c: &'a mut TeamCache, org: &str, sub: Option<&str>) -> Option<(
     }
 }
 
-/// Remplace les rappels d'un espace dans la copie locale (après un changement réussi).
+/// Replaces a space's reminders in the local copy (after a successful change).
 pub fn cache_set_reminders(dir: &Path, login: &str, org: &str, sub: Option<&str>, list: &[Reminder]) -> Result<()> {
     let mut c = load_cache(dir, login);
     if let Some((reminders, error, _)) = space_mut(&mut c, org, sub) {
@@ -880,7 +880,7 @@ pub fn cache_set_reminders(dir: &Path, login: &str, org: &str, sub: Option<&str>
     Ok(())
 }
 
-/// Ajoute ou met à jour un sujet dans la copie locale (le plus récemment actif en premier).
+/// Adds or updates a topic in the local copy (most recently active first).
 pub fn cache_set_topic(dir: &Path, login: &str, org: &str, sub: Option<&str>, topic: &Topic) -> Result<()> {
     let mut c = load_cache(dir, login);
     if let Some((_, _, topics)) = space_mut(&mut c, org, sub) {
@@ -890,23 +890,23 @@ pub fn cache_set_topic(dir: &Path, login: &str, org: &str, sub: Option<&str>, to
     Ok(())
 }
 
-/// Ajoute ou remplace un sujet dans une liste, le plus récemment actif en premier.
+/// Adds or replaces a topic in a list, most recently active first.
 pub fn upsert_topic(topics: &mut Vec<Topic>, topic: &Topic) {
     topics.retain(|t| t.number != topic.number);
     topics.push(topic.clone());
     topics.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| b.number.cmp(&a.number)));
 }
 
-/// Messages d'un sujet gardés sur l'ordinateur (vide si jamais ouvert).
+/// Messages of a topic kept on the computer (empty if never opened).
 pub fn cache_messages(dir: &Path, login: &str, key: &str) -> Vec<Message> {
     load_cache(dir, login).messages.get(key).cloned().unwrap_or_default()
 }
 
-/// Garde les messages d'un sujet pour les relire hors ligne (au plus `MAX_CACHED_TOPICS` sujets).
+/// Keeps a topic's messages to read them again offline (at most `MAX_CACHED_TOPICS` topics).
 pub fn cache_set_messages(dir: &Path, login: &str, key: &str, list: &[Message]) -> Result<()> {
     let mut c = load_cache(dir, login);
     if !c.messages.contains_key(key) && c.messages.len() >= MAX_CACHED_TOPICS {
-        // On oublie le sujet dont le dernier message est le plus ancien.
+        // The topic whose last message is the oldest is forgotten.
         let oldest = c.messages.iter().min_by_key(|(_, m)| m.last().map(|x| x.created.clone()).unwrap_or_default()).map(|(k, _)| k.clone());
         if let Some(k) = oldest {
             c.messages.remove(&k);
@@ -916,9 +916,9 @@ pub fn cache_set_messages(dir: &Path, login: &str, key: &str, list: &[Message]) 
     save_cache(dir, login, &c)
 }
 
-// ───────────────────────── copies présentes sur l'ordinateur ─────────────────────────
+// ───────────────────────── copies present on the computer ─────────────────────────
 
-/// Adresse du dépôt `origin` lue dans un fichier `.git/config` (sans lancer Git, pour aller vite).
+/// Address of the `origin` repository read from a `.git/config` file (without running Git, for speed).
 pub fn origin_from_git_config(text: &str) -> Option<String> {
     let mut in_origin = false;
     for line in text.lines() {
@@ -938,8 +938,8 @@ pub fn origin_from_git_config(text: &str) -> Option<String> {
     None
 }
 
-/// Pour chaque dossier proposé qui est une copie d'un dépôt GitHub : « proprietaire/depot » (en minuscules) → dossier.
-/// Le premier dossier trouvé l'emporte (on passe les projets récents en premier).
+/// For each given folder that is a copy of a GitHub repository: "owner/repo" (in lowercase) → folder.
+/// The first folder found wins (recent projects are passed first).
 pub fn local_copies(candidates: &[PathBuf]) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for dir in candidates {
@@ -950,7 +950,7 @@ pub fn local_copies(candidates: &[PathBuf]) -> HashMap<String, String> {
     out
 }
 
-/// Dossiers où chercher les copies : projets récents, puis chaque sous-dossier du dossier des projets.
+/// Folders in which to look for copies: recent projects, then each subfolder of the projects folder.
 pub fn candidate_dirs(recent: &[String], projects_dir: Option<&Path>) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = recent.iter().map(PathBuf::from).collect();
     if let Some(Ok(rd)) = projects_dir.map(std::fs::read_dir) {
@@ -961,7 +961,7 @@ pub fn candidate_dirs(recent: &[String], projects_dir: Option<&Path>) -> Vec<Pat
     v
 }
 
-/// Note sur chaque projet le dossier où il se trouve déjà sur cet ordinateur.
+/// Records on each project the folder where it already is on this computer.
 pub fn mark_local(teams: &mut [Team], copies: &HashMap<String, String>) {
     for t in teams {
         for r in &mut t.repos {
@@ -970,7 +970,7 @@ pub fn mark_local(teams: &mut [Team], copies: &HashMap<String, String>) {
     }
 }
 
-/// Dossier libre pour copier un projet : `parent/nom`, sinon `parent/nom-2`, `nom-3`…
+/// Free folder to copy a project to: `parent/name`, otherwise `parent/name-2`, `name-3`…
 pub fn free_dest(parent: &Path, name: &str) -> Result<PathBuf> {
     let base: String = name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).collect();
     let base = base.trim().trim_matches('.');
@@ -986,12 +986,12 @@ pub fn free_dest(parent: &Path, name: &str) -> Result<PathBuf> {
     Err(Error::msg(format!("Trop de dossiers « {base} » existent déjà dans {}", parent.display())))
 }
 
-/// Heure actuelle (ISO 8601), pour dater la copie locale.
+/// Current time (ISO 8601), to date the local copy.
 pub fn now_iso() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-/// `change_reminders` à l'heure actuelle.
+/// `change_reminders` at the current time.
 pub async fn change_reminders_now(gh: &GitHub, org: &str, sub: Option<&str>, who: &str, op: &ReminderOp) -> Result<Vec<Reminder>> {
     change_reminders(gh, org, sub, who, op, Utc::now()).await
 }

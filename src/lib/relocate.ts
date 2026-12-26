@@ -1,10 +1,11 @@
-// Un projet a changé de dossier (renommé ou déplacé) : tout ce que Typhiv retient à son sujet doit suivre. Les réglages
-// contiennent des chemins à plusieurs endroits (récents, épinglés, compte du projet, orthographe…) : on remplace le
-// chemin partout où il apparaît, pour qu'un futur réglage suive aussi sans y penser. Sans effet de bord, testé seul.
+// A project changed folder (renamed or moved): everything Typhiv remembers about it must follow. The settings
+// contain paths in several places (recent, pinned, project account, spelling…): the path is replaced
+// everywhere it appears, so that a future setting follows too without having to think of it. No side effects, tested
+// alone.
 import { pathKey } from "./pinned";
 import { rootKey } from "./readonly";
 
-/** Le chemin `p` après le déplacement de `from` vers `to` : le dossier lui-même, ou ce qu'il contient. Sinon inchangé. */
+/** The path `p` after moving `from` to `to`: the folder itself, or what it contains. Otherwise unchanged. */
 export function movedPath(p: string, from: string, to: string): string {
   const [k, f] = [pathKey(p), pathKey(from)];
   if (k === f) return to;
@@ -13,7 +14,7 @@ export function movedPath(p: string, from: string, to: string): string {
   return to.replace(/[\\/]+$/, "") + (to.includes("\\") ? rest.replace(/\//g, "\\") : rest);
 }
 
-/** Remplace le chemin dans un réglage, quelle que soit sa forme (texte, liste, table dont les clés sont des dossiers). */
+/** Replaces the path in a setting, whatever its form (text, list, table whose keys are folders). */
 export function movedValue<T>(v: T, from: string, to: string): T {
   if (typeof v === "string") return movedPath(v, from, to) as T;
   if (Array.isArray(v)) return v.map((x) => movedValue(x, from, to)) as T;
@@ -21,13 +22,13 @@ export function movedValue<T>(v: T, from: string, to: string): T {
   return v;
 }
 
-/** Ce que l'ordinateur retient hors des réglages : onglets ouverts, lecture seule, commentaires déjà annoncés. */
+/** What the computer remembers outside the settings: open tabs, read-only state, comments already announced. */
 export function moveStorage(storage: Pick<Storage, "getItem" | "setItem">, from: string, to: string) {
   const edit = (key: string, f: (v: unknown) => unknown) => {
     try {
       const raw = storage.getItem(key);
       if (raw) storage.setItem(key, JSON.stringify(f(JSON.parse(raw))));
-    } catch { /* illisible ou indisponible : on perd seulement ce souvenir */ }
+    } catch { /* unreadable or unavailable: only this memory is lost */ }
   };
   const keys = (v: unknown, f: (k: string) => string) => (v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [f(k), x])) : v);
   edit("typhive-sessions", (v) => keys(v, (k) => movedPath(k, from, to)));

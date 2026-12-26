@@ -1,10 +1,10 @@
-// Parcours Git complets dans l'interface : synchroniser avec conflits (texte et image), résoudre fichier par fichier,
-// terminer la fusion puis envoyer ; enregistrer une version sans identité ; revenir à une ancienne version avec des
-// modifications en cours ; étiquettes en ligne et hors ligne. Le moteur Git est imité en mémoire (src/lib/fake-api.ts
-// pour les fichiers, une petite machine à états ici pour Git) : on vérifie ce que l'interface demande, dans quel ordre.
+// Full Git paths in the interface: synchronise with conflicts (text and image), resolve file by file,
+// finish the merge then push; save a version without an identity; go back to an old version with
+// changes in progress; tags online and offline. The Git engine is imitated in memory (src/lib/fake-api.ts
+// for the files, a small state machine here for Git): we check what the interface requests, and in which order.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import { abortMerge, finishMerge, gitCommit, setIdentity, gitCreateTag, gitDeleteTag, gitRestoreVersion, gitSync, openProjectAt, resolveConflictFile, saveBeforeClosing, saveFile, setBuffer, setConflictChoice, syncNow } from "../actions";
+import { receive, openFile, abortMerge, finishMerge, gitCommit, setIdentity, gitCreateTag, gitDeleteTag, gitRestoreVersion, gitSync, openProjectAt, resolveConflictFile, saveBeforeClosing, saveFile, setBuffer, setConflictChoice, syncNow } from "../actions";
 import { getProject, useStore } from "../store";
 import { answerModal, installFakeApi, installFakeGit, seg, sleep, text, until, type FakeDisk, type FakeGit } from "./fake-api";
 
@@ -42,7 +42,7 @@ describe("synchroniser avec des conflits", () => {
     expect(c.current).toBe("chap.typ");
     expect(c.binary).toBe(false);
     expect(c.choices).toEqual([null, null]);
-    // Un seul choix fait : refusé avec un message, rien n'est envoyé au moteur
+    // A single choice made: refused with a message, nothing is sent to the engine
     setConflictChoice(ROOT, 0, { kind: "both" });
     await resolveConflictFile(ROOT);
     expect(calls("gitResolveConflicts")).toBe(0);
@@ -52,12 +52,12 @@ describe("synchroniser avec des conflits", () => {
     const sent = vi.mocked(api.gitResolveConflicts).mock.calls.at(-1)!;
     expect(sent[1]).toBe("chap.typ");
     expect(sent[2]).toEqual([{ choice: "both" }, { choice: "custom", text: "Réécrit à la main\n" }]);
-    // Fichier suivant : l'image, traitée comme un fichier binaire (une seule question : quelle version garder)
+    // Next file: the image, treated as a binary file (a single question: which version to keep)
     c = p().conflict!;
     expect(c.current).toBe("logo.png");
     expect(c.binary).toBe(true);
     expect(c.choices).toEqual([null]);
-    setConflictChoice(ROOT, 0, { kind: "both" }); // impossible pour une image : ignoré
+    setConflictChoice(ROOT, 0, { kind: "both" }); // impossible for an image: ignored
     await resolveConflictFile(ROOT);
     expect(calls("gitResolveSide")).toBe(0);
     setConflictChoice(ROOT, 0, { kind: "theirs" });
@@ -67,11 +67,11 @@ describe("synchroniser avec des conflits", () => {
     await finishMerge(ROOT);
     expect(p().conflict).toBeNull();
     expect(git.inMerge).toBe(false);
-    // Synchroniser de nouveau : cette fois l'envoi part
+    // Synchronise again: this time the push goes out
     await gitSync(ROOT);
     expect(calls("gitPush")).toBe(1);
     expect(git.ahead).toBe(0);
-    // Rien n'a été tapé pendant ce temps : pas de fausse alerte « Remettre ma frappe »
+    // Nothing was typed in the meantime: no false "Put my typing back" alert
     expect(useStore.getState().toasts.some((t) => t.action?.label === "Remettre ma frappe")).toBe(false);
   });
 
@@ -92,7 +92,7 @@ describe("synchroniser avec des conflits", () => {
     await gitSync(ROOT);
     expect(disk.files.get("main.typ")).toBe("= Rapport\nMa phrase");
     await until(() => p().buffers["main.typ"] === "= Rapport\nMa phrase", "frappe gardée");
-    // Rouvrir chap.typ montre la version récupérée
+    // Reopening chap.typ shows the pulled version
     expect(await api.readText(ROOT, "chap.typ")).toBe("Chapitre modifié par une collègue");
   });
 
@@ -106,14 +106,14 @@ describe("synchroniser avec des conflits", () => {
     expect(toasts().some((t) => t.includes("la récupération est reportée"))).toBe(true);
   });
 
-  /** Le collègue a envoyé `theirs` ; `typed` est tapé pendant que Git réunit les versions. */
+  /** The colleague pushed `theirs`; `typed` is typed while Git merges the versions. */
   const pullWhileTyping = async (typed: string, theirs: string, conflicts: string[] = []) => {
     await (await import("../actions")).openFile(ROOT, "chap.typ");
     vi.mocked(api.gitPull).mockImplementation((async () => {
       setBuffer(ROOT, "chap.typ", typed);
-      const save = saveFile(ROOT, "chap.typ"); // enregistrement automatique au pire moment
+      const save = saveFile(ROOT, "chap.typ"); // automatic save at the worst moment
       await sleep(30);
-      expect(disk.files.get("chap.typ")).toBe("Chapitre"); // rien n'est écrit pendant que Git travaille
+      expect(disk.files.get("chap.typ")).toBe("Chapitre"); // nothing is written while Git is working
       disk.files.set("chap.typ", theirs);
       void save;
       return { up_to_date: false, conflicts, message: "Changements récupérés" };
@@ -128,6 +128,26 @@ describe("synchroniser avec des conflits", () => {
     await until(() => disk.files.get("chap.typ") === both, "les deux textes enregistrés");
     expect(useStore.getState().modal).toBeNull();
     expect(useStore.getState().toasts.some((t) => t.action?.label === "Remettre ma frappe")).toBe(false);
+  });
+
+  it("a colleague deletes the file while we are typing in it: what we typed is kept in a separate file", async () => {
+    await openFile(ROOT, "chap.typ");
+    git.nextPull = { conflicts: {}, removed: ["chap.typ"] };
+    const real = vi.mocked(api.gitFetch).getMockImplementation();
+    vi.spyOn(api, "gitFetch").mockImplementation(async (r) => { await real?.(r); setBuffer(ROOT, "chap.typ", "Chapitre et ma phrase"); });
+    await receive(ROOT);
+    expect(disk.files.has("chap.typ")).toBe(false);
+    expect(disk.files.get("chap-ma-version.typ")).toBe("Chapitre et ma phrase");
+    expect(p().tree.some((e) => e.path === "chap-ma-version.typ")).toBe(true);
+    expect(toasts().some((x) => x.includes("chap-ma-version.typ"))).toBe(true);
+  });
+
+  it("… nothing typed: the deletion is simply followed, no copy", async () => {
+    await openFile(ROOT, "chap.typ");
+    git.nextPull = { conflicts: {}, removed: ["chap.typ"] };
+    await receive(ROOT);
+    expect([...disk.files.keys()].some((f) => f.includes("ma-version"))).toBe(false);
+    expect(p().tabs).not.toContain("chap.typ");
   });
 
   it("… le même mot changé des deux côtés : la version reçue s'affiche, « Remettre ma frappe » rend la sienne", async () => {
@@ -188,8 +208,8 @@ describe("enregistrer une version", () => {
     const m = useStore.getState().modal as { type: string; then?: () => void };
     expect(m.type).toBe("identity");
     expect(calls("gitCommit")).toBe(0);
-    expect(disk.files.get("main.typ")).toBe("= Rapport\nAvant la version"); // enregistré avant même de demander
-    // Comme la fenêtre d'identité : enregistrer le nom et l'e-mail, fermer, puis reprendre
+    expect(disk.files.get("main.typ")).toBe("= Rapport\nAvant la version"); // saved even before asking
+    // Like the identity window: save the name and e-mail, close, then resume
     expect(await setIdentity(ROOT, "Camille", "c@x.fr")).toBe(true);
     useStore.setState({ modal: null });
     m.then!();
@@ -225,7 +245,7 @@ describe("annuler les modifications d'un fichier", () => {
     await openFile(ROOT, "chap.typ");
     setBuffer(ROOT, "chap.typ", "Chapitre raté");
     setBuffer(ROOT, "main.typ", "= Rapport\nà garder");
-    // « Non » : rien ne change
+    // "No": nothing changes
     const a = gitDiscard(ROOT, "chap.typ");
     const m = await answerModal(false);
     expect(m.title).toBe("Annuler les modifications");
@@ -259,5 +279,13 @@ describe("étiquettes", () => {
     expect(m.title).toBe("Supprimer l'étiquette");
     await d;
     expect(vi.mocked(api.gitShareTag).mock.calls.at(-1)).toEqual([ROOT, "v1", true]);
+    // Offline: nothing is sent, and we are told that the tag may come back from GitHub.
+    useStore.setState({ online: false });
+    const sent = vi.mocked(api.gitShareTag).mock.calls.length;
+    const off = gitDeleteTag(ROOT, "v2");
+    await answerModal(true);
+    await off;
+    expect(vi.mocked(api.gitShareTag).mock.calls.length).toBe(sent);
+    expect(toasts().some((t) => t.includes("prochaine récupération"))).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
-// Parcours de l'assistant IA avec un faux moteur : arrêter une réponse, choisir les fichiers lus, annuler ce qu'on a accepté,
-// expliquer une erreur, demander quelque chose sur un passage sélectionné.
+// Path through the AI assistant with a fake engine: stop an answer, choose the files read, undo what was accepted,
+// explain an error, ask something about a selected passage.
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -48,21 +48,21 @@ describe("bouton « Arrêter »", () => {
     stopAi(ROOT, chat().id);
     expect(stop).toHaveBeenCalledWith(first.req.requestId);
     expect(chat().msgs.at(-1)).toMatchObject({ stopped: true, error: true });
-    // Une autre question part aussitôt (pas « l'IA répond déjà »).
+    // Another question leaves at once (not "the AI is already answering").
     expect(askAi(ROOT, "Plutôt un titre")).toBe(true);
     await wait();
     expect(asked).toHaveLength(2);
     expect(asked[1]!.req.requestId).not.toBe(first.req.requestId);
-    // L'IA sait que la première a été arrêtée.
+    // The AI knows that the first one was stopped.
     expect(asked[1]!.req.messages.map((m) => m.content)).toEqual([expect.stringContaining("Écris un roman\n[Demande arrêtée"), "Plutôt un titre"]);
-    first.answer("ROMAN");                    // réponse en retard de la question arrêtée : ignorée
+    first.answer("ROMAN");                    // late answer to the stopped question: ignored
     first.fail(new Error("Réponse arrêtée."));
     await wait();
     expect(JSON.stringify(chat().msgs)).not.toContain("ROMAN");
     asked[1]!.answer("= Titre");
     await wait();
     expect(chat().msgs.map((m) => m.content)).toEqual(["Écris un roman", "Réponse arrêtée.", "Plutôt un titre", "= Titre"]);
-    stopAi(ROOT, chat().id); // plus rien à arrêter : sans effet
+    stopAi(ROOT, chat().id); // nothing left to stop: no effect
     expect(stop).toHaveBeenCalledTimes(1);
     expect(chat().msgs).toHaveLength(4);
   });
@@ -121,7 +121,7 @@ describe("choisir les fichiers que l'IA lit", () => {
   it("la taille envoyée est estimée avant l'envoi : cocher un seul fichier coûte bien moins que tout le projet", () => {
     const tree = [["main.typ", 35_000], ["intro.typ", 3_500], ["gros.csv", 90_000], ["logo.png", 900_000]].map(([path, size]) => ({ path: path as string, size: size as number, is_dir: false }));
     const x = { active: "main.typ", tabs: ["main.typ", "intro.typ"], picked: ["intro.typ"], cited: [] as string[] };
-    expect(contextTokens("project", tree, x)).toBe(11_000);     // ni l'image, ni les grosses données
+    expect(contextTokens("project", tree, x)).toBe(11_000);     // neither the image nor the large data
     expect(contextTokens("picked", tree, x)).toBe(1_000);
     expect(contextTokens("tabs", tree, x)).toBe(11_000);
     expect(contextTokens("file", tree, x)).toBe(10_000);
@@ -136,6 +136,13 @@ describe("choisir les fichiers que l'IA lit", () => {
     for (const s of ["tout le projet", "le fichier ouvert", "les onglets ouverts", "les fichiers que je coche", "aucun fichier"]) expect(html).toContain(s);
     expect(html).toContain("1 fichier coché : changer…");
     expect(html).toContain("data-tokens");
+    expect(html).not.toContain("data-many"); // small files: nothing to report
+    prefs({ aiScope: "file" });
+    const p = project() as Project;
+    const many = (size: number) => renderToStaticMarkup(createElement(AiPanel, { project: { ...p, tree: p.tree.map((x) => (x.path === p.active ? { ...x, size } : x)) } }));
+    Object.assign(useStore.getInitialState(), { settings: useStore.getState().settings });
+    expect(many(1000)).not.toContain("data-tokens");
+    expect(many(100_000)).toContain("Beaucoup de texte à lire");
     const list = renderToStaticMarkup(createElement(FilePicker, { root: ROOT, project: project(), picked: ["annexe.typ"], onClose: () => {} }));
     expect(list.match(/type="checkbox"/g)).toHaveLength(4);
     expect(list.match(/checked=""/g)).toHaveLength(1);
@@ -152,9 +159,9 @@ describe("annuler une modification acceptée", () => {
     const back = (t: string) => { const p = undoPlace(t, u); return p && t.slice(0, p.from) + p.insert + t.slice(p.to); };
     expect(back(after)).toBe(before);
     expect(back("// nouveau\n" + after.replace("Fin.", "Fin !"))).toBe("// nouveau\n" + before.replace("Fin.", "Fin !"));
-    expect(back(after.replace("Deux mots.", "Trois mots."))).toBeNull();     // retouché depuis
-    expect(back("Deux mots. Deux mots.")).toBeNull();                        // deux endroits possibles
-    expect(back(before)).toBeNull();                                         // déjà remis (Ctrl+Z)
+    expect(back(after.replace("Deux mots.", "Trois mots."))).toBeNull();     // edited since
+    expect(back("Deux mots. Deux mots.")).toBeNull();                        // two possible places
+    expect(back(before)).toBeNull();                                         // already restored (Ctrl+Z)
   });
 
   it("la même phrase écrite ailleurs par l'utilisateur n'est jamais touchée ; un seul côté reconnu suffit", () => {
@@ -179,7 +186,7 @@ describe("annuler une modification acceptée", () => {
     expect("a\nb\n= Fin".slice(0, q.from) + q.insert + "a\nb\n= Fin".slice(q.to)).toBe("a\nb");
   });
 
-  /** Accepte comme le panneau : question éventuelle (qui note aussi de quoi annuler), application, décision. */
+  /** Accepts like the panel: possible question (which also records how to undo), application, decision. */
   const reply = async (content: string) => { askAi(ROOT, "fais-le"); await wait(); asked.at(-1)!.answer(content); await wait(80); return { id: chat().id, index: chat().msgs.length - 1 }; };
   const acceptInFile = async (id: string, index: number, i: number, e: { file: string; search: string; replace: string }) => {
     expect(await mayAccept(ROOT, reviewKey(id, index, i))).toBe(true);
@@ -207,7 +214,7 @@ describe("annuler une modification acceptée", () => {
     expect(disk.trash).toContain("nouveau.typ");
     expect(chat().msgs[index]!.edits).toEqual(["undone", "undone", "undone", "undone"]);
     expect(useStore.getState().toasts.some((x) => x.text.startsWith("Pas annulées"))).toBe(false);
-    // Rien de tout cela n'est envoyé à l'IA, sauf l'état.
+    // None of this is sent to the AI, except the state.
     askAi(ROOT, "suite"); await wait();
     expect(JSON.stringify(asked.at(-1)!.req.messages)).not.toContain('"undo"');
   });
@@ -241,7 +248,7 @@ describe("annuler une modification acceptée", () => {
     expect(html(["ok", "ok", "undone"])).toContain("↶ Annulée");
     expect(html(["ok", "todo", "todo"])).not.toContain("data-undo-all");
     expect(html(["todo", "todo", "todo"])).not.toContain("data-undo=");
-    // Résumé : tout ce qui est proposé, puis seulement ce qui est resté accepté.
+    // Summary: everything suggested, then only what stayed accepted.
     const summary = (edits: ("ok" | "undone" | "todo")[]) => html(edits).match(/data-summary[^]*?<\/span><\/span><\/span>/)![0].replace(/<[^>]*>/g, "");
     expect(summary(["ok", "todo", "todo"])).toContain("3 modification(s) proposée(s) +3 −3");
     expect(summary(["ok", "ok", "undone"])).toContain("2 fichiers modifiés +2 −2");
@@ -316,7 +323,7 @@ describe("réponse coupée par le service", () => {
     expect(takeCut(`Le texte ${CUT_MARK} cité au milieu`).cut).toBe(false);
     expect(readFileSync("crates/typhive-core/src/ai.rs", "utf8")).toContain(`CUT_MARK: &str = "\\n\\n${CUT_MARK}"`);
     for (const k of ["La réponse a été coupée avant la fin de sa première modification : il n'en reste rien d'utilisable.", "Demander la suite",
-      "⚠ Réponse coupée : elle était trop longue pour ce modèle, il manque la fin. Les modifications montrées sont entières, mais il peut en manquer.",
+      "⚠ Réponse incomplète : il peut manquer des modifications.", "Beaucoup de texte à lire : réponse plus lente.", "Aucune modification proposée : vos fichiers n'ont pas changé.",
       "Ta réponse a été coupée. Donne seulement la suite, sans refaire les modifications déjà proposées.",
       "La réponse de l'IA a été coupée avant son premier mot : la demande est trop longue pour ce modèle. Demandez une chose à la fois, ou changez de modèle.",
       "Pas vérifiable : une erreur était déjà là avant cette modification (corrigez-la d'abord, mode 🐞), ou le document n'utilise pas ce fichier."]) for (const dict of [EN, DE]) expect(dict[k], k).toBeTruthy();
@@ -326,7 +333,7 @@ describe("réponse coupée par le service", () => {
 describe("créer un fichier qui porte le nom d'un autre", () => {
   it("« annexes/intro.typ » est créé ; « intro.typ » n'est pas touché", async () => {
     askAi(ROOT, "fais-le"); await wait(); asked[0]!.answer(block("annexes/intro.typ", "", "= Annexe")); await wait(80);
-    expect(reviewsFor(ROOT, "intro.typ")).toEqual([]); // rien à ajouter au fichier existant
+    expect(reviewsFor(ROOT, "intro.typ")).toEqual([]); // nothing to add to the existing file
     const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: chat().msgs.at(-1)!, root: ROOT, chatId: chat().id, index: 1 }));
     expect(html).toContain("annexes/intro.typ");
   });

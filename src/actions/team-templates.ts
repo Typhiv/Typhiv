@@ -1,6 +1,6 @@
-// Modèles partagés par une équipe ou une sous-équipe : les lire, en ajouter, les changer, les retirer, en faire une copie.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».) Rangés par le moteur dans le dépôt
-// privé de l'équipe (team_templates.rs) ; une copie reste sur l'ordinateur, utilisable hors ligne.
+// Templates shared by a team or sub-team: read them, add some, change them, remove them, copy them.
+// (Part of src/actions.ts: components always import from "../actions".) Stored by the engine in the team's
+// private repository (team_templates.rs); a copy stays on the computer, usable offline.
 import { api, errMsg, type TemplateInfo } from "../api";
 import { t } from "../i18n";
 import { askChoice, askConfirm, toast, useStore } from "../store";
@@ -13,7 +13,7 @@ export const templatesKey = (org: string, sub: string | null) => `${org.toLowerC
 const keep = (org: string, sub: string | null, list: TemplateInfo[]) =>
   useStore.setState((s) => ({ teamTemplates: { ...s.teamTemplates, [templatesKey(org, sub)]: list } }));
 
-/** Montre tout de suite les modèles déjà connus, puis les relit sur GitHub. Renvoie le message si la relecture échoue. */
+/** Shows at once the templates already known, then reads them again on GitHub. Returns the message if reading fails. */
 export async function loadTeamTemplates(org: string, sub: string | null): Promise<string | null> {
   if (!useStore.getState().teamTemplates[templatesKey(org, sub)]) {
     const known = await api.teamTemplates(org, sub, false).catch(() => []);
@@ -23,12 +23,12 @@ export async function loadTeamTemplates(org: string, sub: string | null): Promis
   try { keep(org, sub, await api.teamTemplates(org, sub, true)); return null; } catch (e) { return errMsg(e); }
 }
 
-export interface TemplateForm { name: string; description: string; /** « mine:x », dossier d'un projet, ou `null` : garder les fichiers */ source: string | null }
+export interface TemplateForm { name: string; description: string; /** "mine:x", a project's folder, or `null`: keep the files */ source: string | null }
 
-/** Un seul envoi à la fois par espace : deux modèles ajoutés coup sur coup ne se gênent pas. */
+/** A single upload at a time per space: two templates added in quick succession do not get in each other's way. */
 const queue = new Map<string, Promise<unknown>>();
 
-/** Ajoute un modèle (`id` absent) ou change celui qui existe. Renvoie `true` si c'est fait. L'envoi continue pendant qu'on travaille. */
+/** Adds a template (`id` absent) or changes the existing one. Returns `true` if done. The upload continues while working. */
 export async function saveTeamTemplate(org: string, sub: string | null, id: string | null, f: TemplateForm): Promise<boolean> {
   if (!requireOnline()) return false;
   const key = templatesKey(org, sub), name = f.name.trim();
@@ -49,7 +49,7 @@ async function send(org: string, sub: string | null, id: string | null, f: Templ
   return true;
 }
 
-/** Modèle renommé : les projets de l'équipe marqués avec l'ancien nom (sur cet ordinateur) suivent, sinon ils ne le retrouveraient plus. */
+/** Template renamed: the team's projects marked with the old name (on this computer) follow, otherwise they would no longer find it. */
 async function renameMarks(org: string, from: string, to: string) {
   const team = useStore.getState().teams?.teams.find((x) => x.login.toLowerCase() === org.toLowerCase());
   for (const r of team?.repos ?? []) {
@@ -59,7 +59,7 @@ async function renameMarks(org: string, from: string, to: string) {
   }
 }
 
-/** « Modifier » : ouvre les fichiers du modèle dans l'éditeur. L'équipe garde l'ancien jusqu'à « Enregistrer pour l'équipe ». */
+/** "Edit": opens the template's files in the editor. The team keeps the old one until "Save for the team". */
 export async function editTeamTemplate(org: string, sub: string | null, tpl: TemplateInfo) {
   let resume = false;
   if (await api.teamTemplateStarted(tpl.id).catch(() => false)) {
@@ -80,10 +80,10 @@ export async function editTeamTemplate(org: string, sub: string | null, tpl: Tem
 const closeEdit = async (root: string, id: string) => {
   const i = useStore.getState().panes.indexOf(root);
   if (i >= 0) closePane(i);
-  await api.teamTemplateForget(id).catch(() => {}); // dossier encore occupé : « Modifier » proposera de reprendre, rien de grave
+  await api.teamTemplateForget(id).catch(() => {}); // folder still busy: "Edit" will offer to resume, nothing serious
 };
 
-/** « Enregistrer pour l'équipe » : envoie les fichiers modifiés, puis referme le modèle. En cas d'échec, il reste ouvert. */
+/** "Save for the team": sends the modified files, then closes the template. On failure, it stays open. */
 export async function shareTemplateEdit(root: string): Promise<boolean> {
   const e = useStore.getState().templateEdit[root];
   if (!e?.team) return false;
@@ -93,7 +93,7 @@ export async function shareTemplateEdit(root: string): Promise<boolean> {
   return true;
 }
 
-/** « Abandonner » : l'équipe garde son modèle tel quel. */
+/** "Discard": the team keeps its template as is. */
 export async function dropTemplateEdit(root: string) {
   const e = useStore.getState().templateEdit[root];
   if (!e?.team) return;
@@ -110,7 +110,7 @@ export async function removeTeamTemplate(org: string, sub: string | null, tpl: T
   toast("success", t("Modèle « {name} » supprimé", { name: tpl.name }));
 }
 
-/** Copie dans « Mes modèles », pour changer le contenu sans toucher à celui de l'équipe. */
+/** Copy into "My templates", to change the content without touching the team's. */
 export async function copyTeamTemplate(tpl: TemplateInfo) {
   const id = await api.teamTemplateCopy(tpl.id).catch((e) => { toast("error", errMsg(e)); return null; });
   if (id) toast("success", t("« {name} » est copié dans « Mes modèles » : vous pouvez le modifier.", { name: tpl.name }), { label: "Ouvrir", run: () => useStore.setState({ modal: { type: "my-templates" } }) });

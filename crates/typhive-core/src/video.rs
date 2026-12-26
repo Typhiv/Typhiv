@@ -1,12 +1,12 @@
-//! Vidéos d'une présentation (`#video("…")`, voir `video.typ`) : retrouver le fichier, vérifier qu'on a le droit de le lire,
-//! puis le donner au lecteur morceau par morceau (une vidéo de 90 Mo n'est jamais chargée en mémoire).
+//! Videos of a presentation (`#video("…")`, see `video.typ`): find the file, check that we may read it,
+//! then give it to the player piece by piece (a 90 MB video is never loaded into memory).
 //!
-//! Un projet peut venir de quelqu'un d'autre, et le document choisit le chemin. D'où ces règles :
-//! - un fichier hors du projet n'est ouvert qu'après l'accord de l'utilisateur, donné pour CE fichier (chemin réel, liens
-//!   suivis) et CE projet ; la réponse est gardée sur cet ordinateur (`videos.json`, avec les réglages), jamais dans le projet ;
-//! - un chemin réseau est refusé sans être touché : le seul fait de l'ouvrir enverrait le nom du compte Windows au serveur ;
-//! - seul un vrai MP4 ou WebM (contenu vérifié) est donné au lecteur, par une adresse tirée au hasard, valable le temps de la lecture ;
-//! - un fichier OneDrive « en ligne seulement » est reconnu à ses attributs, sans l'ouvrir : l'ouvrir le téléchargerait.
+//! A project may come from someone else, and the document chooses the path. Hence these rules:
+//! - a file outside the project is only opened after the user agrees, for THIS file (real path, links
+//!   followed) and THIS project; the answer is kept on this computer (`videos.json`, with the settings), never in the project;
+//! - a network path is refused without being touched: merely opening it would send the Windows account name to the server;
+//! - only a real MP4 or WebM (content checked) is given to the player, through a random address valid during playback;
+//! - an "online-only" OneDrive file is recognised by its attributes, without opening it: opening it would download it.
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::ffi::OsString;
 use std::fs::File;
@@ -17,31 +17,31 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
-/// Au-delà, GitHub refuse le fichier.
+/// Beyond this, GitHub refuses the file.
 pub const GITHUB_MAX: u64 = 100 * 1024 * 1024;
-/// Morceau envoyé au lecteur à chaque demande.
+/// Piece sent to the player at each request.
 pub const CHUNK: u64 = 2 * 1024 * 1024;
-/// Dossier du projet où vont les vidéos copiées.
+/// Project folder where copied videos go.
 pub const FOLDER: &str = "videos";
 
 const NETWORK: &str = "Cette vidéo est sur un serveur du réseau : Typhiv ne l'ouvre pas. Copiez-la dans le projet ou sur cet ordinateur.";
 const FORMAT: &str = "Ce format de vidéo n'est pas pris en charge : il faut un fichier .mp4 ou .webm.";
 const FAKE: &str = "Ce fichier n'est pas une vraie vidéo MP4 ou WebM.";
 
-// ───────────────────────── où chercher ─────────────────────────
+// ───────────────────────── where to look ─────────────────────────
 
-/// Dossiers de l'utilisateur désignés par les raccourcis `bureau:`, `onedrive:`… (retrouvés sur chaque ordinateur).
+/// User folders designated by the shortcuts `bureau:`, `onedrive:`… (found on each computer).
 #[derive(Debug, Clone, Default)]
 pub struct Places {
     pub desktop: Option<PathBuf>,
     pub documents: Option<PathBuf>,
     pub videos: Option<PathBuf>,
     pub downloads: Option<PathBuf>,
-    /// Un OneDrive personnel et ceux de l'école ou du travail.
+    /// A personal OneDrive and those of school or work.
     pub onedrive: Vec<PathBuf>,
 }
 
-/// Tous les OneDrive de l'ordinateur : ceux que Windows annonce, et les dossiers « OneDrive… » du dossier personnel.
+/// All the computer's OneDrives: those Windows announces, and the "OneDrive…" folders of the home folder.
 pub fn onedrive_folders(home: Option<&Path>, announced: &[PathBuf]) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = vec![];
     let mut add = |p: PathBuf| {
@@ -61,7 +61,7 @@ pub fn onedrive_folders(home: Option<&Path>, announced: &[PathBuf]) -> Vec<PathB
 }
 
 impl Places {
-    /// OneDrive de cet ordinateur (les autres dossiers viennent du système, voir `cmd_video.rs`).
+    /// This computer's OneDrives (the other folders come from the system, see `cmd_video.rs`).
     pub fn system_onedrive() -> Vec<PathBuf> {
         let env: Vec<PathBuf> = ["OneDriveConsumer", "OneDriveCommercial", "OneDrive"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect();
         onedrive_folders(crate::recycle::home().as_deref(), &env)
@@ -95,20 +95,20 @@ const SHORTCUTS: &[(Shortcut, &[&str])] = &[
     (Shortcut::OneDrive, &["onedrive"]),
 ];
 
-/// Ce que désigne le texte écrit dans `#video("…")`.
+/// What the text written in `#video("…")` designates.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
-    /// Chemin depuis la racine du projet.
+    /// Path from the project root.
     Project(String),
-    /// Chemin complet sur l'ordinateur.
+    /// Full path on the computer.
     Absolute(String),
     Shortcut(Shortcut, String),
-    /// Adresse internet ; `share` : lien de partage OneDrive ou SharePoint (une page, pas un fichier vidéo).
+    /// Internet address; `share`: OneDrive or SharePoint sharing link (a page, not a video file).
     Web { share: bool },
     Refused(&'static str),
 }
 
-/// `\\serveur\dossier`, `//serveur/dossier`, `\\?\UNC\…`, `\\.\…`. Seul `\\?\C:\…` (forme longue de Windows) est local.
+/// `\\server\folder`, `//server/folder`, `\\?\UNC\…`, `\\.\…`. Only `\\?\C:\…` (Windows long form) is local.
 fn is_network(path: &str) -> bool {
     let p = path.replace('\\', "/");
     match p.strip_prefix("//?/") {
@@ -138,7 +138,7 @@ pub fn classify(source: &str) -> Source {
     }
     let climbs = |p: &str| p.split('/').any(|x| x == "..");
     const CLIMB: &str = "Un chemin avec « .. » n'est pas permis pour une vidéo : écrivez le chemin complet, ou un raccourci comme bureau:";
-    // « fichier.mp4:cache » : sous Windows, un flux caché attaché au fichier.
+    // "file.mp4:hidden": on Windows, a hidden stream attached to the file.
     const COLON: &str = "Adresse de vidéo inconnue. Écrivez un fichier du projet, un chemin complet, ou bureau: documents: videos: telechargements: onedrive:";
     let Some((head, rest)) = s.split_once(':') else {
         return if climbs(&s) { Source::Refused(CLIMB) } else { Source::Project(s) };
@@ -160,9 +160,9 @@ pub fn classify(source: &str) -> Source {
     }
 }
 
-// ───────────────────────── chemins ─────────────────────────
+// ───────────────────────── paths ─────────────────────────
 
-/// `\\?\C:\x` → `C:\x` (forme lisible, la même que dans l'Explorateur).
+/// `\\?\C:\x` → `C:\x` (readable form, the same as in Explorer).
 fn plain(p: PathBuf) -> PathBuf {
     match p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
         Some(rest) if !is_network(&p.to_string_lossy()) => PathBuf::from(rest),
@@ -170,19 +170,19 @@ fn plain(p: PathBuf) -> PathBuf {
     }
 }
 
-/// Clé de comparaison d'un chemin (Windows ne distingue pas les majuscules).
+/// Comparison key of a path (Windows ignores case).
 fn key(p: &Path) -> String {
     let s = p.to_string_lossy().replace('\\', "/");
     let s = s.trim_end_matches('/');
     if cfg!(windows) { s.to_lowercase() } else { s.to_string() }
 }
 
-/// Chemin affiché et écrit dans le document : avec des `/`, comme Typst les attend.
+/// Path displayed and written in the document: with `/`, as Typst expects them.
 fn shown(p: &Path) -> String {
     if cfg!(windows) { p.to_string_lossy().replace('\\', "/") } else { p.to_string_lossy().into_owned() }
 }
 
-/// `rest` dans `base`, une étape à la fois, en suivant les liens. Un lien vers le réseau est refusé AVANT d'être ouvert.
+/// `rest` in `base`, one step at a time, following links. A link to the network is refused BEFORE being opened.
 fn follow(base: &Path, rest: &Path) -> std::result::Result<PathBuf, &'static str> {
     enum Step {
         Up,
@@ -223,7 +223,7 @@ fn follow(base: &Path, rest: &Path) -> std::result::Result<PathBuf, &'static str
         }
         let target = plain(target);
         if target.has_root() || target.is_absolute() {
-            // Un lien `\dossier` (sans lecteur) part du lecteur où il se trouve.
+            // A `\folder` link (without a drive) starts from the drive it is on.
             let from = if target.is_absolute() { target.as_path() } else { cur.as_path() };
             cur = from.components().take_while(|c| matches!(c, Component::Prefix(_) | Component::RootDir)).collect();
         }
@@ -234,13 +234,13 @@ fn follow(base: &Path, rest: &Path) -> std::result::Result<PathBuf, &'static str
     Ok(cur)
 }
 
-/// Un fichier trouvé : son vrai chemin, et s'il est dans le projet.
+/// A file found: its real path, and whether it is in the project.
 struct Found {
     real: PathBuf,
     inside: bool,
 }
 
-/// Fichier réel derrière un chemin ; `Ok(None)` : il n'existe pas.
+/// Real file behind a path; `Ok(None)`: it does not exist.
 fn locate(root: &Path, base: &Path, rest: &Path) -> std::result::Result<Option<Found>, &'static str> {
     let root_real = std::fs::canonicalize(root).map(plain).unwrap_or_else(|_| root.to_path_buf());
     let in_project = key(base) == key(root);
@@ -251,7 +251,7 @@ fn locate(root: &Path, base: &Path, rest: &Path) -> std::result::Result<Option<F
     if !p.is_file() {
         return Ok(None);
     }
-    // Un lecteur réseau (« Z: ») prend ici sa vraie adresse `\\serveur\…`.
+    // A network drive ("Z:") takes its real address `\\server\…` here.
     let real = std::fs::canonicalize(&p).map(plain).unwrap_or(p);
     let inside = key(&real).starts_with(&(key(&root_real) + "/"));
     if !inside && is_network(&real.to_string_lossy()) {
@@ -270,7 +270,7 @@ fn good_extension(p: &Path) -> bool {
     p.extension().is_some_and(|e| ["mp4", "m4v", "webm"].contains(&e.to_string_lossy().to_lowercase().as_str()))
 }
 
-/// Fichier OneDrive (ou iCloud) dont le contenu n'est pas sur l'ordinateur. Lu dans les attributs : rien n'est téléchargé.
+/// OneDrive (or iCloud) file whose content is not on the computer. Read from the attributes: nothing is downloaded.
 pub fn online_only(p: &Path) -> bool {
     let Ok(m) = std::fs::metadata(p) else { return false };
     #[cfg(windows)]
@@ -290,12 +290,12 @@ pub fn online_only(p: &Path) -> bool {
     }
 }
 
-/// FILE_ATTRIBUTE_OFFLINE, _RECALL_ON_OPEN, _RECALL_ON_DATA_ACCESS (0x401620 vu sur de vrais fichiers OneDrive « nuage bleu »).
+/// FILE_ATTRIBUTE_OFFLINE, _RECALL_ON_OPEN, _RECALL_ON_DATA_ACCESS (0x401620 seen on real "blue cloud" OneDrive files).
 pub fn online_attributes(a: u32) -> bool {
     a & (0x1000 | 0x4_0000 | 0x40_0000) != 0
 }
 
-/// « Toujours conserver sur cet appareil » : OneDrive télécharge ensuite le fichier tout seul.
+/// "Always keep on this device": OneDrive then downloads the file on its own.
 pub fn keep_offline(p: &Path) -> Result<()> {
     const BY_HAND: &str = "Typhiv n'a pas pu le demander à OneDrive : dans l'Explorateur, clic droit sur la vidéo, puis « Toujours conserver sur cet appareil ».";
     #[cfg(windows)]
@@ -305,7 +305,7 @@ pub fn keep_offline(p: &Path) -> Result<()> {
         let out = std::process::Command::new(system.join("System32").join("attrib.exe"))
             .args(["+P", "-U"])
             .arg(p)
-            .creation_flags(0x0800_0000) // sans fenêtre noire
+            .creation_flags(0x0800_0000) // without a black window
             .output();
         use std::os::windows::fs::MetadataExt;
         let pinned = std::fs::metadata(p).map(|m| m.file_attributes() & 0x8_0000 != 0).unwrap_or(false);
@@ -318,12 +318,12 @@ pub fn keep_offline(p: &Path) -> Result<()> {
     }
 }
 
-// ───────────────────────── contenu ─────────────────────────
+// ───────────────────────── content ─────────────────────────
 
-/// Type du fichier d'après ses premiers octets ; `None` : ni MP4 ni WebM.
+/// File type from its first bytes; `None`: neither MP4 nor WebM.
 pub fn sniff(head: &[u8]) -> Option<&'static str> {
     if head.len() >= 12 && &head[4..8] == b"ftyp" {
-        // Marques d'un MP4 : la principale, puis les compatibles (une photo HEIC ou un .mov en portent d'autres).
+        // Brands of an MP4: the major one, then the compatible ones (a HEIC photo or a .mov carry others).
         let end = (u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize).clamp(12, head.len());
         let brands = std::iter::once(&head[8..12]).chain(head.get(16..end).unwrap_or(&[]).chunks_exact(4));
         let ok = brands.into_iter().any(|b| b.starts_with(b"iso") || b.starts_with(b"mp4") || b.starts_with(b"M4V") || [&b"avc1"[..], b"MSNV", b"dash", b"cmfc", b"f4v "].contains(&b));
@@ -331,7 +331,7 @@ pub fn sniff(head: &[u8]) -> Option<&'static str> {
         return (ok && !picture).then_some("video/mp4");
     }
     if head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
-        // En-tête Matroska : le type de document (`42 82`, longueur, « webm ») est dans les premiers octets.
+        // Matroska header: the document type (`42 82`, length, "webm") is in the first bytes.
         return head[..head.len().min(128)].windows(7).any(|w| w == [0x42, 0x82, 0x84, b'w', b'e', b'b', b'm']).then_some("video/webm");
     }
     None
@@ -365,7 +365,7 @@ fn kind_of_file(f: &File) -> Option<&'static str> {
     sniff(&read_part(f, 0, 4096).ok()?)
 }
 
-// ───────────────────────── accords gardés sur cet ordinateur ─────────────────────────
+// ───────────────────────── consents kept on this computer ─────────────────────────
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Answers {
@@ -373,14 +373,14 @@ struct Answers {
     allowed: Vec<String>,
     #[serde(default)]
     denied: Vec<String>,
-    /// Texte écrit dans le document → fichier choisi par l'utilisateur (vidéo retrouvée, ou un OneDrive parmi plusieurs).
+    /// Text written in the document → file chosen by the user (video found again, or one OneDrive among several).
     #[serde(default)]
     found: BTreeMap<String, String>,
 }
 
 type Book = BTreeMap<String, Answers>;
 
-/// Réponses de l'utilisateur, dans le dossier des réglages.
+/// User's answers, in the settings folder.
 pub struct Permissions {
     file: PathBuf,
 }
@@ -416,25 +416,25 @@ impl Permissions {
     }
 }
 
-// ───────────────────────── état d'une vidéo ─────────────────────────
+// ───────────────────────── state of a video ─────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
-    /// Peut être lue.
+    /// Can be played.
     Ready,
-    /// Hors du projet : l'utilisateur doit l'autoriser.
+    /// Outside the project: the user must allow it.
     Ask,
-    /// L'utilisateur a refusé.
+    /// The user refused.
     Denied,
-    /// Même fichier dans plusieurs OneDrive : lequel ?
+    /// Same file in several OneDrives: which one?
     Choose,
     Missing,
-    /// OneDrive « en ligne seulement ».
+    /// OneDrive "online-only".
     Online,
-    /// Jamais lue : réseau, format, faux fichier, adresse inconnue.
+    /// Never played: network, format, fake file, unknown address.
     Refused,
-    /// Adresse internet : s'ouvre dans le navigateur.
+    /// Internet address: opens in the browser.
     Web,
 }
 
@@ -442,13 +442,13 @@ pub enum State {
 pub struct VideoStatus {
     pub source: String,
     pub state: State,
-    /// Vrai chemin du fichier (liens suivis), ou l'endroit où il est attendu.
+    /// Real path of the file (links followed), or the place where it is expected.
     pub path: Option<String>,
     pub name: String,
     pub size: u64,
     pub inside: bool,
     pub online: bool,
-    /// Lien de partage OneDrive / SharePoint.
+    /// OneDrive / SharePoint sharing link.
     pub share: bool,
     pub choices: Vec<String>,
     pub message: Option<String>,
@@ -483,7 +483,7 @@ impl Videos<'_> {
             st.message = Some(why.to_string());
             (st, None)
         };
-        // Endroits possibles : (dossier de départ, reste du chemin).
+        // Possible places: (starting folder, rest of the path).
         let spots: Vec<(PathBuf, PathBuf)> = match &what {
             Source::Refused(why) => return refuse(st, why),
             Source::Web { share } => {
@@ -493,20 +493,20 @@ impl Videos<'_> {
             }
             Source::Project(rel) => {
                 let mut v = vec![(self.root.to_path_buf(), PathBuf::from(rel.trim_start_matches('/')))];
-                // Mac et Linux : « /Users/… » est un chemin complet, sauf si le projet contient ce dossier.
+                // Mac and Linux: "/Users/…" is a full path, unless the project contains that folder.
                 if cfg!(unix) && rel.starts_with('/') && !v[0].0.join(&v[0].1).exists() {
                     v = vec![split_absolute(Path::new(rel))];
                 }
                 v
             }
             Source::Absolute(p) if cfg!(windows) => vec![split_absolute(Path::new(p))],
-            Source::Absolute(_) => vec![], // « C:/… » sur un Mac ou sous Linux : introuvable ici
+            Source::Absolute(_) => vec![], // "C:/…" on a Mac or Linux: not found here
             Source::Shortcut(k, rel) => self.places.of(*k).into_iter().map(|b| (b, PathBuf::from(rel))).collect(),
         };
         let answers = self.permissions.of(self.root);
         let mut hits: Vec<Found> = vec![];
         let mut blocked = None;
-        // Fichier déjà désigné par l'utilisateur pour ce texte.
+        // File already designated by the user for this text.
         if let Some(p) = answers.found.get(source) {
             let (b, r) = split_absolute(Path::new(p));
             if let Ok(Some(f)) = locate(self.root, &b, &r) {
@@ -569,8 +569,8 @@ impl Videos<'_> {
         (st, Some(real))
     }
 
-    /// Réponse à « Autoriser ce document à lire ce fichier ? ». `path` : celui qui était affiché ; s'il a changé entre-temps
-    /// (lien modifié, autre fichier), la réponse ne vaut pas.
+    /// Answer to "Allow this document to read this file?". `path`: the one that was displayed; if it changed in the meantime
+    /// (modified link, other file), the answer does not count.
     pub fn decide(&self, source: &str, path: &str, allow: bool) -> Result<VideoStatus> {
         match self.examine(source) {
             (st, Some(real)) if key(&real) == key(Path::new(path)) => {
@@ -583,7 +583,7 @@ impl Videos<'_> {
         }
     }
 
-    /// L'utilisateur désigne lui-même le fichier de cette vidéo (« Retrouver la vidéo… », choix entre deux OneDrive, « Lier »).
+    /// The user designates the file of this video themselves ("Find the video…", choice between two OneDrives, "Link").
     pub fn link(&self, source: &str, path: &str) -> Result<VideoStatus> {
         let real = self.picked(path)?;
         self.permissions.change(self.root, |a| {
@@ -593,7 +593,7 @@ impl Videos<'_> {
         Ok(self.status(source))
     }
 
-    /// Vrai chemin d'un fichier choisi par l'utilisateur, s'il est acceptable.
+    /// Real path of a file chosen by the user, if acceptable.
     fn picked(&self, path: &str) -> Result<PathBuf> {
         if is_network(path) && !key(Path::new(path)).starts_with(&(key(self.root) + "/")) {
             return Err(Error::msg(NETWORK));
@@ -617,7 +617,7 @@ impl Videos<'_> {
         Ok(f.real)
     }
 
-    /// Ce que l'utilisateur vient de choisir ou de coller (chemin Windows avec `\` et guillemets compris), prêt à écrire.
+    /// What the user just chose or pasted (Windows path with `\` and quotes included), ready to write.
     pub fn describe(&self, text: &str) -> Result<Picked> {
         let text = clean_input(text);
         let web = |share| Picked { source: text.clone(), path: None, name: text.clone(), size: 0, inside: false, online: false, web: true, share };
@@ -626,7 +626,7 @@ impl Videos<'_> {
             Source::Refused(why) => return Err(Error::msg(why)),
             Source::Absolute(p) => p,
             Source::Project(p) if cfg!(unix) && p.starts_with('/') && Path::new(&p).is_file() => p,
-            // Déjà un chemin du projet ou un raccourci : gardé tel quel.
+            // Already a project path or a shortcut: kept as is.
             _ => {
                 let st = self.status(&text);
                 return match st.state {
@@ -657,7 +657,7 @@ impl Videos<'_> {
         })
     }
 
-    /// `bureau:…`, `onedrive:…` : le raccourci du dossier le plus proche du fichier (il marche aussi sur un autre ordinateur).
+    /// `bureau:…`, `onedrive:…`: the shortcut of the folder closest to the file (it also works on another computer).
     fn shortcut(&self, real: &Path) -> Option<String> {
         let mut best: Option<(usize, String)> = None;
         for (k, names) in SHORTCUTS {
@@ -672,8 +672,8 @@ impl Videos<'_> {
         best.map(|b| b.1)
     }
 
-    /// Copie la vidéo dans le dossier `videos/` du projet. Renvoie son chemin dans le projet. La même vidéo déjà copiée n'est
-    /// pas copiée deux fois.
+    /// Copies the video into the project's `videos/` folder. Returns its path in the project. The same video already copied
+    /// is not copied twice.
     pub fn copy(&self, path: &str) -> Result<String> {
         let real = self.picked(path)?;
         let root = std::fs::canonicalize(self.root).map(plain).unwrap_or_else(|_| self.root.to_path_buf());
@@ -699,15 +699,15 @@ impl Videos<'_> {
         }
         if !dest.exists() {
             if let Err(e) = std::fs::copy(&real, &dest) {
-                let _ = std::fs::remove_file(&dest); // disque plein : pas de moitié de vidéo
+                let _ = std::fs::remove_file(&dest); // disk full: no half video
                 return Err(e.into());
             }
         }
         Ok(format!("{FOLDER}/{}", dest.file_name().unwrap_or_default().to_string_lossy()))
     }
 
-    /// Ouvre la vidéo pour le lecteur. Même contrôle que `status`, refait sur le fichier ouvert (il reste ouvert : le remplacer
-    /// ensuite ne change pas ce qui est lu).
+    /// Opens the video for the player. Same check as `status`, done again on the open file (it stays open: replacing it
+    /// afterwards does not change what is read).
     pub fn open(&self, source: &str) -> Result<Stream> {
         match self.examine(source) {
             (VideoStatus { state: State::Ready, .. }, Some(real)) => Stream::new(&real),
@@ -715,7 +715,7 @@ impl Videos<'_> {
         }
     }
 
-    /// Fichier que l'utilisateur vient de choisir, pour le lui montrer avant de l'ajouter (rien n'est retenu).
+    /// File the user just chose, to show it to them before adding it (nothing is remembered).
     pub fn open_picked(&self, path: &str) -> Result<Stream> {
         let real = self.picked(path)?;
         if online_only(&real) {
@@ -749,7 +749,7 @@ fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// Vidéo choisie par l'utilisateur, avec le texte à écrire dans `#video("…")`.
+/// Video chosen by the user, with the text to write in `#video("…")`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Picked {
     pub source: String,
@@ -762,7 +762,7 @@ pub struct Picked {
     pub share: bool,
 }
 
-/// Texte collé : guillemets de « Copier en tant que chemin d'accès », espaces autour, `file:///`.
+/// Pasted text: quotes from "Copy as path", surrounding spaces, `file:///`.
 pub fn clean_input(text: &str) -> String {
     let t = text.trim().trim_matches(['"', '\'', '«', '»', '“', '”']).trim();
     match t.strip_prefix("file:///") {
@@ -794,7 +794,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-// ───────────────────────── lecture en continu ─────────────────────────
+// ───────────────────────── streaming ─────────────────────────
 
 pub struct Stream {
     file: File,
@@ -802,12 +802,12 @@ pub struct Stream {
     mime: &'static str,
 }
 
-/// Réponse à une demande du lecteur.
+/// Answer to a request from the player.
 #[derive(Debug)]
 pub struct Part {
     pub status: u16,
     pub mime: &'static str,
-    /// `Content-Range`, sauf pour une réponse entière.
+    /// `Content-Range`, except for a full answer.
     pub range: Option<String>,
     pub body: Vec<u8>,
 }
@@ -820,7 +820,7 @@ impl Stream {
         Ok(Self { file, len, mime })
     }
 
-    /// Copie dans un nouveau fichier, morceau par morceau, depuis le fichier déjà vérifié.
+    /// Copies into a new file, piece by piece, from the file already checked.
     pub fn save(&self, dest: &Path) -> Result<()> {
         use std::io::Write;
         let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
@@ -836,7 +836,7 @@ impl Stream {
         Ok(out.sync_all()?)
     }
 
-    /// `range` : en-tête `Range` du lecteur (« bytes=1000- »). Jamais plus de `CHUNK` octets à la fois : le lecteur redemande la suite.
+    /// `range`: the player's `Range` header ("bytes=1000-"). Never more than `CHUNK` bytes at a time: the player asks for the rest.
     pub fn read(&self, range: Option<&str>) -> std::io::Result<Part> {
         let (from, to) = match range.map(|r| byte_range(r, self.len)) {
             None | Some(Range::Ignored) => (0, self.len.saturating_sub(1)),
@@ -855,10 +855,10 @@ impl Stream {
 
 #[derive(Debug, PartialEq)]
 pub enum Range {
-    /// Premier et dernier octet, compris.
+    /// First and last byte, inclusive.
     Bytes(u64, u64),
     Outside,
-    /// Demande incomprise, ou plusieurs morceaux à la fois : comme s'il n'y en avait pas.
+    /// Request not understood, or several pieces at once: as if there were none.
     Ignored,
 }
 
@@ -880,7 +880,7 @@ pub fn byte_range(header: &str, len: u64) -> Range {
     }
 }
 
-/// Vidéos en cours de lecture, chacune sous un nom tiré au hasard : une page ne peut pas deviner l'adresse d'un fichier.
+/// Videos being played, each under a random name: a page cannot guess a file's address.
 #[derive(Default)]
 pub struct Streams(Mutex<HashMap<String, Arc<Stream>>>);
 

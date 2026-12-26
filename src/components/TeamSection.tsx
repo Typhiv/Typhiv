@@ -1,5 +1,5 @@
-// Équipes : le résumé de la page d'accueil (une carte par organisation, le reste est dans TeamsPage.tsx), et les blocs
-// « projets », « rappels », « discussions » d'une équipe ou d'une sous-équipe, utilisés par la page « Équipes ».
+// Teams: the home page summary (one card per organisation, the rest is in TeamsPage.tsx), and the
+// "projects", "reminders", "discussions" blocks of a team or sub-team, used by the "Teams" page.
 import { useEffect, useMemo, useState } from "react";
 import type { ProjectCard, SubTeam, Team, TeamRepo } from "../api";
 import { colorOf, VIEW_PREF, type CoverColor } from "../lib/covers";
@@ -13,19 +13,19 @@ import { dueReminders, dueState, sameLogin, shortDate, todayIso, type DueState }
 import { useStore } from "../store";
 import { GiveProject } from "./TeamAdmin";
 import { Section } from "./TemplateBrowser";
-import { progressText } from "./TeamWork";
+import { StatusChip } from "./StatusChip";
 import { Avatar, Btn, cx, timeAgo } from "./ui";
 
 export const CREATE_TEAM_URL = "https://github.com/account/organizations/new?plan=free";
-/** Projets récents montrés par organisation sur la page d'accueil. */
+/** Recent projects shown per organisation on the home page. */
 
-/** Discussions non lues d'une organisation, dans les espaces qui concernent la personne. */
+/** Unread discussions of an organisation, in the spaces that concern the person. */
 export const teamUnread = (seen: Seen, team: Team) => allSpaces([team]).reduce((n, s) => n + unreadCount(seen, s), 0);
 
 export const countTeams = (n: number) => (n === 0 ? t("aucune sous-équipe") : n === 1 ? t("1 sous-équipe") : t("{n} sous-équipes", { n }));
 export const countProjects = (n: number) => (n === 0 ? t("aucun projet") : n === 1 ? t("1 projet") : t("{n} projets", { n }));
 
-/** Page d'accueil : vos équipes en bref, ou l'explication pour en créer une. */
+/** Home page: your teams in short, or the explanation to create one. */
 export function TeamSections() {
   const user = useStore((s) => s.user);
   const data = useStore((s) => s.teams);
@@ -47,7 +47,7 @@ export function TeamSections() {
   );
 }
 
-/** Pas encore d'équipe : à quoi cela sert et comment en créer une. */
+/** No team yet: what it is for and how to create one. */
 export function NoTeam({ error }: { error: string | null }) {
   return (
     <div className="space-y-2 text-[12px]">
@@ -82,7 +82,7 @@ function TeamSummary({ team }: { team: Team }) {
   );
 }
 
-/** Ce qui attend dans la boîte d'envoi pour cette équipe (écrit hors ligne) : combien, et « Envoyer maintenant ». */
+/** What is waiting in the outbox for this team (written offline): how many, and "Send now". */
 export function OutboxLine({ org }: { org: string }) {
   const outbox = useStore((s) => s.outbox);
   const online = useStore((s) => s.online);
@@ -104,7 +104,7 @@ export function OutboxLine({ org }: { org: string }) {
   );
 }
 
-/** Petite mention « ⏳ en attente d'envoi » (ou « ⚠ refusé ») avec « Réessayer » / « Annuler ». */
+/** Small mention "⏳ waiting to be sent" (or "⚠ refused") with "Try again" / "Cancel". */
 export function PendingBadge({ id, error, label }: { id: string; error: string | null; label?: string }) {
   if (error) {
     return (
@@ -123,7 +123,7 @@ export function PendingBadge({ id, error, label }: { id: string; error: string |
   );
 }
 
-/** Qui voit les rappels et discussions d'une sous-équipe : dépend du réglage « Base permissions » de l'équipe. */
+/** Who sees the reminders and discussions of a sub-team: depends on the team's "Base permissions" setting. */
 export function Privacy({ team, label }: { team: Team; label: string }) {
   const settings = () => void openExternal(`https://github.com/organizations/${team.login}/settings/member_privileges`);
   if (team.everyone_sees_all === true) {
@@ -145,7 +145,7 @@ export function Privacy({ team, label }: { team: Team; label: string }) {
 
 export function Projects({ team, space }: { team: Team; space: SpaceView }) {
   const readOnly = space.repos.some((r) => !r.can_write);
-  // Même choix qu'à l'accueil : couvertures (par défaut) ou liste.
+  // Same choice as on the home page: covers (by default) or list.
   const asList = useStore((s) => s.settings.prefs[VIEW_PREF] === "list");
   const sub = space.sub ? team.subteams.find((s) => s.slug === space.sub) : undefined;
   return (
@@ -183,7 +183,7 @@ export function Projects({ team, space }: { team: Team; space: SpaceView }) {
   );
 }
 
-/** Projets d'une équipe en couvertures, comme à l'accueil : la première page dès que le projet a été ouvert sur cet ordinateur. */
+/** A team's projects as covers, as on the home page: the first page as soon as the project was opened on this computer. */
 function RepoCovers({ repos, from, team, owner }: { repos: TeamRepo[]; owner?: boolean; from?: { org: string; sub: string }; team?: Team }) {
   const prefs = useStore((s) => s.settings.prefs);
   const cards = useCards(repos.map((r) => r.local_path).filter((p): p is string => !!p));
@@ -209,18 +209,18 @@ function RepoCover({ repo, from, team, card, color, owner }: { repo: TeamRepo; o
     <div className="group relative">
       <button disabled={busy} onClick={go} className="block w-full rounded-lg text-left"
         title={repo.local_path ? t("Ouvrir (copie sur cet ordinateur : {path})", { path: repo.local_path }) : "Télécharger ce projet sur cet ordinateur, puis l'ouvrir"}>
-        <Cover color={color} name={repo.name} image={card?.cover} progress={card?.progress} />
+        <Cover color={color} name={repo.name} image={card?.cover} />
         <span className="mt-2 flex items-center gap-1">
           <span className="truncate text-[13px] font-medium" data-no-i18n>{repo.name}</span>
           {!repo.can_write && <span className="shrink-0 rounded bg-line px-1 text-[10px] text-dim" title="Vous pouvez l'ouvrir, le lire et produire le PDF, mais pas le modifier">lecture seule</span>}
         </span>
         <span className="block h-4 truncate text-[11px] leading-4 text-dim group-hover:invisible group-focus-within:invisible">
           {busy ? "Téléchargement…" : !repo.local_path ? "☁ à télécharger" : repo.pushed_at ? timeAgo(repo.pushed_at) : ""}
-          {card?.progress && <span className="ml-1" data-no-i18n>· {progressText(card.progress)}</span>}
           {given.length > 0 && <span className="ml-1 text-acc" data-no-i18n>👥 {given.map((s) => s.name).join(", ")}</span>}
           {!!team?.subteams.length && !given.length && <span className="ml-1"><span data-no-i18n>· </span><span>confié à aucune sous-équipe</span></span>}
         </span>
       </button>
+      {repo.local_path && <StatusChip root={repo.local_path} status={card?.status} locked={!repo.can_write} className="absolute left-3.5 top-1.5 shadow" empty="opacity-0 group-hover:opacity-100 focus:opacity-100" />}
       <div className="absolute bottom-0 left-0 hidden h-4 items-center gap-0.5 group-hover:flex group-focus-within:flex" data-testid="team-quick-actions">
         {repo.can_admin && b("Renommer", "✎", () => renameTeamProject(repo))}
         {repo.local_path && b("Déplacer", "⇥", () => moveProject(repo.local_path!))}
@@ -238,8 +238,8 @@ function RepoCover({ repo, from, team, card, color, owner }: { repo: TeamRepo; o
   );
 }
 
-/** `from` : la sous-équipe dont un administrateur peut retirer le projet. */
-function RepoRow({ repo, from, team, owner }: { repo: TeamRepo; from?: { org: string; sub: string }; /** page de l'équipe entière : dire à quelles sous-équipes le projet est confié */ team?: Team; owner?: boolean }) {
+/** `from`: the sub-team from which an administrator can remove the project. */
+function RepoRow({ repo, from, team, owner }: { repo: TeamRepo; from?: { org: string; sub: string }; /** page of the whole team: say which sub-teams the project is assigned to */ team?: Team; owner?: boolean }) {
   const [busy, setBusy] = useState(false);
   const online = useStore((s) => s.online);
   const has = (s: SubTeam) => s.repos.some((x) => x.toLowerCase() === repo.full_name.toLowerCase());
@@ -277,7 +277,7 @@ function RepoRow({ repo, from, team, owner }: { repo: TeamRepo; from?: { org: st
 
 const openTopic = (space: Space, n: number) => useStore.setState({ modal: { type: "discussion", org: space.org, sub: space.sub, number: n } });
 
-/** Discussions de l'espace : en cours d'abord (les plus récentes en haut), les closes repliées. */
+/** Discussions of the space: ongoing ones first (most recent at the top), closed ones folded. */
 export function Discussions({ space }: { space: SpaceView }) {
   const seen = useStore((s) => s.seenTopics);
   const outbox = useStore((s) => s.outbox);
@@ -353,7 +353,7 @@ function TopicRow({ topic, unread, onOpen }: { topic: ShownTopic; unread: boolea
   );
 }
 
-// ───────────── rappels ─────────────
+// ───────────── reminders ─────────────
 
 const DUE_STYLE: Record<DueState, string> = { late: "bg-bad/20 text-bad", today: "bg-warn/20 text-warn", tomorrow: "bg-acc/15 text-acc", later: "bg-line text-dim", none: "" };
 
@@ -364,7 +364,7 @@ function dueLabel(state: DueState, due: string): string {
   return shortDate(due, currentLang());
 }
 
-/** Rappels internes à l'espace : visibles seulement par ses membres (dépôt privé de l'équipe ou de la sous-équipe). */
+/** Reminders internal to the space: visible only to its members (private repository of the team or sub-team). */
 export function Reminders({ space }: { space: SpaceView }) {
   const online = useStore((s) => s.online);
   const outbox = useStore((s) => s.outbox);
@@ -376,12 +376,12 @@ export function Reminders({ space }: { space: SpaceView }) {
   const prefs = useStore((s) => s.settings.prefs);
   const people = useStore((s) => s.teamPeople[space.org.toLowerCase()]);
   useEffect(() => { void loadPeople(space.org); }, [space.org]);
-  // Une sous-équipe : seulement ses membres (les autres ne voient pas ce rappel).
+  // A sub-team: only its members (the others do not see this reminder).
   const members = (space.sub ? people?.subteams[space.sub] : people?.everyone) ?? [];
   const [busy, setBusy] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const today = todayIso();
-  // Ce qui attend dans la boîte d'envoi (écrit hors ligne) est déjà visible, marqué « ⏳ en attente d'envoi ».
+  // What is waiting in the outbox (written offline) is already visible, marked "⏳ waiting to be sent".
   const shown = useMemo(() => applyReminders(space.reminders, outbox, space.org, space.sub, me), [space.reminders, outbox, space.org, space.sub, me]);
   const open = shown.filter((r) => !r.done_by);
   const done = shown.filter((r) => r.done_by);
@@ -437,7 +437,7 @@ function ReminderRow({ space, r, today }: { space: SpaceView; r: ShownReminder; 
   const run = async (f: () => Promise<boolean>) => { setBusy(true); await f(); setBusy(false); };
   const nick = (login: string) => personName(prefs, `@${login}`, null, login);
   const p = r.pending;
-  // Rappel pas encore envoyé (ajout ou suppression en attente) : seul « Annuler » a un sens.
+  // Reminder not sent yet (addition or deletion pending): only "Cancel" makes sense.
   const frozen = p?.what === "add" || p?.what === "delete";
   return (
     <div className={cx("group flex items-start gap-2 rounded px-1 py-1 hover:bg-raise", isDone && "opacity-60", p?.what === "delete" && "opacity-50")}>

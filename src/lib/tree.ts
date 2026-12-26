@@ -2,7 +2,7 @@ import type { Entry } from "../api";
 
 export interface TreeNode { entry: Entry; name: string; depth: number; children: TreeNode[] }
 
-/** Transforme la liste à plat renvoyée par Rust en arbre : dossiers d'abord, puis ordre alphabétique. */
+/** Turns the flat list returned by Rust into a tree: folders first, then alphabetical order. */
 export function buildTree(entries: Entry[]): TreeNode[] {
   const byPath = new Map<string, TreeNode>();
   const roots: TreeNode[] = [];
@@ -25,8 +25,8 @@ export function buildTree(entries: Entry[]): TreeNode[] {
 const simple = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
- * Filtre de la liste : garde les fichiers dont le nom contient `query` (accents et majuscules ignorés) avec les dossiers
- * qui les contiennent. Un dossier dont le nom correspond garde tout son contenu.
+ * List filter: keeps the files whose name contains `query` (accents and capitals ignored) with the folders
+ * containing them. A folder whose name matches keeps all its content.
  */
 export function filterTree(nodes: TreeNode[], query: string): TreeNode[] {
   const q = simple(query.trim());
@@ -39,7 +39,7 @@ export function filterTree(nodes: TreeNode[], query: string): TreeNode[] {
   return keep(nodes);
 }
 
-/** Aplatit l'arbre en tenant compte des dossiers repliés. */
+/** Flattens the tree taking folded folders into account. */
 export function flatten(nodes: TreeNode[], collapsed: Set<string>): TreeNode[] {
   const out: TreeNode[] = [];
   const walk = (list: TreeNode[]) => {
@@ -57,12 +57,18 @@ export const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 export const isTypst = (p: string) => p.toLowerCase().endsWith(".typ");
 
 /**
- * Renommer un fichier en oubliant son extension (« code.typ » → « code ») : on la garde, sinon Typhiv ne le
- * reconnaîtrait plus (ni coloration, ni orthographe, ni grammaire). Un nom qui en a une autre est laissé tel quel.
+ * Renaming a file and forgetting its extension ("code.typ" → "code"): it is kept, otherwise Typhiv would no longer
+ * recognise it (no highlighting, spelling or grammar). A name with another extension is left as is.
  */
 export function keepExtension(from: string, to: string, isDir: boolean): string {
   if (isDir) return to;
-  const ext = /^.+(\.[^./]+)$/.exec(basename(from))?.[1]; // « .gitignore » n'a pas d'extension : c'est son nom
+  const ext = /^.+(\.[^./]+)$/.exec(basename(from))?.[1]; // ".gitignore" has no extension: it is its name
   const name = basename(to);
   return ext && !name.includes(".") ? to + ext : to;
 }
+
+/** Files added by Typhiv itself: they are not chapters. */
+const HELPERS = new Set(["diapo.typ", "schemas.typ", "graphiques.typ", "video.typ", "encadres.typ", "calque.typ", "annotations.typ", "annotations/annotations.typ"]);
+
+/** Typst documents of the project, in folder order, without Typhiv's tools nor the shared files. */
+export const chapters = (tree: Entry[]): string[] => tree.filter((e) => !e.is_dir && e.kind === "typst" && !HELPERS.has(e.path) && !/^(?:communs|schema)\//.test(e.path)).map((e) => e.path);

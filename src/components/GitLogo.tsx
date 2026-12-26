@@ -1,4 +1,4 @@
-/** Logo officiel de Git (git-scm.com), par Jason Long, licence Creative Commons Attribution 3.0 : ni le dessin ni la couleur ne sont changés. */
+/** Official Git logo (git-scm.com), by Jason Long, Creative Commons Attribution 3.0 licence: neither the drawing nor the colour is changed. */
 export const GIT_ORANGE = "#f03c2e";
 export const GitLogo = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 78 78" aria-hidden="true">

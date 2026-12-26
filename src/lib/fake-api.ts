@@ -1,6 +1,6 @@
-// Faux moteur pour les tests des parcours de l'interface : un disque en mémoire derrière les mêmes fonctions `api`
-// que l'application. Seules les commandes utiles aux parcours testés ont une vraie imitation ; les autres
-// répondent « rien » sans erreur. Utilisé uniquement par les tests (*.test.ts).
+// Fake engine for the tests of the interface paths: an in-memory disk behind the same `api` functions
+// as the application. Only the commands useful to the tested paths have a real imitation; the others
+// answer "nothing" without an error. Used only by the tests (*.test.ts).
 import { vi } from "vitest";
 import { api, type Entry, type EntryKind, type Segment } from "../api";
 import { useStore } from "../store";
@@ -9,17 +9,17 @@ export interface FakeDisk {
   files: Map<string, string>;
   dirs: Set<string>;
   main: string | null;
-  /** Fichiers dont l'écriture échoue (disque plein, fichier verrouillé par un autre programme…). */
+  /** Files whose write fails (disk full, file locked by another program…). */
   failWrite: Set<string>;
-  /** Journal des commandes appelées, dans l'ordre. */
+  /** Log of the commands called, in order. */
   calls: string[];
-  /** Écritures réussies, dans l'ordre : [chemin, texte]. */
+  /** Successful writes, in order: [path, text]. */
   writes: [string, string][];
-  /** Entrées envoyées à la corbeille de l'ordinateur (les suppressions définitives n'y sont pas). */
+  /** Entries sent to the system trash (permanent deletions are not there). */
   trash: string[];
-  /** Contenu de la corbeille : identifiant → [chemin, fichiers]. */
+  /** Content of the trash: identifier → [path, files]. */
   trashed: Map<string, [string, Map<string, string>]>;
-  /** La corbeille refuse (disque réseau, clé USB…), comme le vrai moteur : seule la suppression définitive marche. */
+  /** The trash refuses (network drive, USB stick…), like the real engine: only permanent deletion works. */
   trashRefused?: boolean;
 }
 
@@ -35,7 +35,7 @@ const kindOf = (p: string): EntryKind => {
 
 const inside = (x: string, p: string) => x === p || x.startsWith(p + "/");
 
-/** Stockage local du navigateur, en mémoire (absent de l'environnement des tests). */
+/** Browser's local storage, in memory (absent from the test environment). */
 export function installMemoryStorage() {
   const mem = new Map<string, string>();
   (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -127,7 +127,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
       if (!exists(a)) throw new Error(`« ${a} » n'existe pas`);
       if (exists(b)) throw new Error(`« ${b} » existe déjà`);
       const map = (x: string) => (x === a ? b : b + x.slice(a.length));
-      const mainBefore = mainOf(); // comme le moteur : le fichier principal (même « main.typ » par défaut) suit son renommage
+      const mainBefore = mainOf(); // like the engine: the main file (even the default "main.typ") follows its renaming
       for (const [f, t] of [...disk.files]) if (inside(f, a)) { disk.files.delete(f); disk.files.set(map(f), t); }
       for (const d of [...disk.dirs]) if (inside(d, a)) { disk.dirs.delete(d); disk.dirs.add(map(d)); }
       if (mainBefore && inside(mainBefore, a)) disk.main = map(mainBefore);
@@ -154,7 +154,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
   return disk;
 }
 
-/** Attend qu'une fenêtre de question soit ouverte, puis y répond. */
+/** Waits for a question window to be open, then answers it. */
 export async function answerModal(value: boolean | string | null, timeoutMs = 2000) {
   const t0 = Date.now();
   while (!useStore.getState().modal) {
@@ -167,7 +167,7 @@ export async function answerModal(value: boolean | string | null, timeoutMs = 20
   return m;
 }
 
-/** Attend qu'une condition devienne vraie (temps réel : les enregistrements automatiques ont leurs vrais délais). */
+/** Waits for a condition to become true (real time: automatic saves have their real delays). */
 export async function until(cond: () => boolean, what: string, timeoutMs = 3000) {
   const t0 = Date.now();
   while (!cond()) {
@@ -185,16 +185,16 @@ export interface FakeGit {
   identity: boolean;
   online: boolean;
   shareFails: boolean;
-  /** Prochaine récupération : fichiers en conflit (texte : segments ; image : null) et nouveau contenu du disque. */
-  nextPull: { conflicts: Record<string, Segment[] | null>; disk?: Record<string, string> } | null;
-  /** Erreur de la prochaine récupération (coupure de réseau…). */
+  /** Next pull: files in conflict (text: segments; image: null) and new content of the disk. */
+  nextPull: { conflicts: Record<string, Segment[] | null>; disk?: Record<string, string>; removed?: string[] } | null;
+  /** Error of the next pull (network cut…). */
   pullError: string | null;
-  /** Contenu de la dernière version enregistrée : les fichiers qui en diffèrent sont « modifiés ». */
+  /** Content of the last saved version: files that differ from it are "modified". */
   committed: Map<string, string>;
   log: string[];
 }
 
-/** Petite machine à états qui imite Git (statut, récupération avec conflits, résolution, envoi, versions, étiquettes). */
+/** Small state machine imitating Git (status, pull with conflicts, resolution, push, versions, tags). */
 export function installFakeGit(disk: FakeDisk): FakeGit {
   const git: FakeGit = { ahead: 0, inMerge: false, conflicted: new Map(), identity: true, online: true, shareFails: false, nextPull: null, pullError: null, committed: new Map(disk.files), log: [] };
   const changed = () => [...new Set([...disk.files.keys(), ...git.committed.keys()])].filter((f) => !git.conflicted.has(f) && disk.files.get(f) !== git.committed.get(f));
@@ -219,6 +219,7 @@ export function installFakeGit(disk: FakeDisk): FakeGit {
       disk.files.set(f, t);
       git.committed.set(f, t);
     }
+    for (const f of next.removed ?? []) { disk.files.delete(f); git.committed.delete(f); }
     const conflicts = Object.keys(next.conflicts);
     if (!conflicts.length) return { up_to_date: false, conflicts: [], message: "Changements récupérés" };
     git.inMerge = true;

@@ -1,7 +1,7 @@
-//! Pannes de Git qu'un débutant ne peut pas réparer lui-même :
-//! - un fichier de plus de 100 Mo dans une version : GitHub refuse TOUT envoi, même après l'avoir supprimé (il reste dans
-//!   l'historique). `leave_out_big` l'évite (le fichier n'entre plus dans les versions) et `repair_big_files` le répare ;
-//! - un verrou (`index.lock`…) resté après une coupure de courant : `clear_stale_lock` l'enlève quand il est vieux.
+//! Git failures a beginner cannot fix alone:
+//! - a file over 100 MB in a version: GitHub refuses EVERY push, even after deleting it (it stays in the
+//!   history). `leave_out_big` avoids it (the file no longer enters versions) and `repair_big_files` repairs it;
+//! - a lock (`index.lock`…) left after a power cut: `clear_stale_lock` removes it when it is old.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -12,25 +12,25 @@ use serde::Serialize;
 use super::Git;
 use crate::error::{Error, Result};
 
-/// Taille à partir de laquelle GitHub refuse un fichier.
+/// Size from which GitHub refuses a file.
 pub const GITHUB_MAX_FILE: u64 = 100 * 1024 * 1024;
-/// Un verrou plus vieux que cela ne peut plus appartenir à une commande en cours.
+/// A lock older than this can no longer belong to a running command.
 pub const STALE_LOCK: Duration = Duration::from_secs(10 * 60);
-/// Copie de l'ancien historique, gardée sur l'ordinateur avant une réparation.
+/// Copy of the old history, kept on the computer before a repair.
 pub const REPAIR_BACKUP: &str = "refs/typhive/avant-reparation";
 
-/// Écrit dans les projets existants : garde l'ancien nom de l'application.
+/// Written in existing projects: keeps the old name of the application.
 const MARK: &str = "# Typhive : trop gros pour GitHub (plus de 100 Mo)";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Repaired {
-    /// Fichiers retirés des versions (ils restent dans le dossier).
+    /// Files removed from versions (they stay in the folder).
     pub files: Vec<String>,
-    /// Nombre de versions réécrites.
+    /// Number of rewritten versions.
     pub versions: usize,
 }
 
-/// Chemin → ligne d'un fichier d'exclusion de Git (les caractères spéciaux sont protégés).
+/// Path → line of a Git exclude file (special characters are escaped).
 fn exclude_line(path: &str) -> String {
     let mut out = String::from("/");
     for c in path.chars() {
@@ -42,7 +42,7 @@ fn exclude_line(path: &str) -> String {
     out
 }
 
-/// Fichier verrou nommé dans un message d'erreur de Git.
+/// Lock file named in a Git error message.
 fn lock_in(err: &str) -> Option<PathBuf> {
     let rest = err.split("Unable to create '").nth(1)?;
     let path = rest.split('\'').next()?;
@@ -54,7 +54,7 @@ impl Git {
         Ok(PathBuf::from(self.run(&["rev-parse", "--absolute-git-dir"])?.trim()))
     }
 
-    /// Enlève le verrou cité dans `err` s'il est dans le dossier Git du projet et vieux (`STALE_LOCK`). `true` : on peut réessayer.
+    /// Removes the lock mentioned in `err` if it is in the project's Git folder and old (`STALE_LOCK`). `true`: we can retry.
     pub(super) fn clear_stale_lock(&self, err: &str) -> bool {
         let Some(lock) = lock_in(err) else { return false };
         let inside = |dir: &Path| matches!((lock.parent().and_then(|p| p.canonicalize().ok()), dir.canonicalize().ok()), (Some(p), Some(d)) if p.starts_with(&d));
@@ -62,14 +62,14 @@ impl Git {
         old && inside(&self.root.join(".git")) && std::fs::remove_file(&lock).is_ok()
     }
 
-    /// Avant d'enregistrer une version : les fichiers trop gros pour GitHub en sont laissés dehors (notés dans
-    /// `.git/info/exclude`, qui ne concerne que cet ordinateur). Ceux qui ont maigri depuis sont repris. Renvoie ceux qui
-    /// viennent d'être mis de côté, pour le dire à l'utilisateur.
+    /// Before saving a version: files too large for GitHub are left out of it (recorded in
+    /// `.git/info/exclude`, which only concerns this computer). Those that have shrunk since are included again. Returns
+    /// the ones just set aside, to tell the user.
     pub(super) fn leave_out_big(&self, limit: u64) -> Result<Vec<String>> {
         let file = self.git_dir()?.join("info").join("exclude");
         let before = std::fs::read_to_string(&file).unwrap_or_default();
         let big = |p: &str| std::fs::metadata(self.root.join(p)).map(|m| m.is_file() && m.len() > limit).unwrap_or(false);
-        // Nos lignes vont par deux : la marque avec le chemin lisible, puis la règle.
+        // Our lines go in pairs: the mark with the readable path, then the rule.
         let mut kept = String::new();
         let mut lines = before.lines();
         while let Some(l) = lines.next() {
@@ -105,8 +105,8 @@ impl Git {
         Ok(found)
     }
 
-    /// Avant de récupérer `incoming` : un fichier mis de côté redevient un fichier ordinaire s'il arrive aussi de GitHub.
-    /// Git écrase sans prévenir un fichier ignoré, mais refuse d'écraser un fichier simplement « pas enregistré ».
+    /// Before pulling `incoming`: a file set aside becomes an ordinary file again if it also arrives from GitHub.
+    /// Git silently overwrites an ignored file, but refuses to overwrite a file that is merely "not saved".
     pub(super) fn protect_left_out(&self, incoming: &str) -> Result<()> {
         let file = self.git_dir()?.join("info").join("exclude");
         let before = std::fs::read_to_string(&file).unwrap_or_default();
@@ -129,7 +129,7 @@ impl Git {
         Ok(())
     }
 
-    /// Fichiers déjà suivis qui ont dépassé la limite : leur nouvelle version est retirée de ce qui va être enregistré.
+    /// Already tracked files that went over the limit: their new version is removed from what is about to be saved.
     pub(super) fn unstage_big(&self, limit: u64) -> Result<Vec<String>> {
         let args: &[&str] = if self.has_commits() { &["diff", "--cached", "--name-only", "--diff-filter=d", "-z"] } else { &["ls-files", "-z"] };
         let staged = self.run(args)?;
@@ -140,7 +140,7 @@ impl Git {
         Ok(big)
     }
 
-    /// Comme `stage_all`, avec la limite de taille voulue (les tests en mettent une petite).
+    /// Like `stage_all`, with a chosen size limit (tests use a small one).
     pub fn stage_all_below(&self, limit: u64) -> Result<Vec<String>> {
         let mut out = self.leave_out_big(limit)?;
         self.run(&["add", "-A"])?;
@@ -148,7 +148,7 @@ impl Git {
         Ok(out)
     }
 
-    /// Fichiers trop gros d'une version : (chemin, taille).
+    /// Files too large in a version: (path, size).
     fn big_in(&self, commit: &str, limit: u64) -> Result<Vec<String>> {
         let raw = self.run(&["ls-tree", "-r", "-l", "-z", "--full-tree", commit])?;
         Ok(raw
@@ -161,8 +161,8 @@ impl Git {
             .collect())
     }
 
-    /// Retire les fichiers trop gros des versions pas encore envoyées, en gardant toutes ces versions (titre, auteur, date,
-    /// fusions, étiquettes). Les fichiers restent dans le dossier. L'ancien historique est gardé sous `REPAIR_BACKUP`.
+    /// Removes files that are too large from versions not sent yet, keeping all these versions (title, author, date,
+    /// merges, tags). The files stay in the folder. The old history is kept under `REPAIR_BACKUP`.
     pub fn repair_big_files(&self, limit: u64) -> Result<Repaired> {
         if self.in_merge() {
             return Err(Error::Git("Une fusion est en cours : terminez-la (ou annulez-la) avant de réparer l'envoi.".into()));
@@ -184,7 +184,7 @@ impl Git {
                 let parents: Vec<&str> = ids.collect();
                 let big = self.big_in(commit, limit)?;
                 if big.is_empty() && parents.iter().all(|p| !map.contains_key(*p)) {
-                    continue; // cette version n'a pas besoin de changer
+                    continue; // this version does not need to change
                 }
                 let _ = std::fs::remove_file(&index);
                 let env = [("GIT_INDEX_FILE", index_s.as_str())];
@@ -221,14 +221,14 @@ impl Git {
         let Some(new_head) = map.get(&old_head) else { return Ok(Repaired { files, versions: 0 }) };
         self.run(&["update-ref", REPAIR_BACKUP, &old_head])?;
         self.run(&["update-ref", "-m", "Typhiv : fichiers trop gros retirés des versions", "HEAD", new_head, &old_head])?;
-        // L'état « prêt à enregistrer » repart de la nouvelle version ; les fichiers du dossier ne sont pas touchés.
+        // The "ready to save" state starts from the new version; the files in the folder are not touched.
         self.run(&["reset", "-q"])?;
         self.move_tags(&map)?;
         self.leave_out_big(limit)?;
         Ok(Repaired { files, versions: map.len() })
     }
 
-    /// Les étiquettes posées sur une version réécrite suivent la nouvelle.
+    /// Tags placed on a rewritten version follow the new one.
     fn move_tags(&self, map: &HashMap<String, String>) -> Result<()> {
         let raw = self.run(&["for-each-ref", "--format=%(refname:strip=2)%00%(objecttype)%00%(objectname)%00%(*objectname)", "refs/tags"])?;
         for l in raw.lines() {

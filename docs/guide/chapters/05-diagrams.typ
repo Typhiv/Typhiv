@@ -20,8 +20,13 @@ Type *`/diagram`* in the editor (or `/schema`, `/smartart`), then #touche[Enter]
   [#bouton[Insert diagram] (or double-click the diagram).],
 )
 
-Typhiv adds the code at the cursor, and the file `schemas.typ` to the project (it is what draws the diagrams; you can edit it,
-it is never overwritten). Typst's special signs (`#`, `$`, `*`…) in your text are protected automatically.
+Typhiv adds the code at the cursor, and a `schema` folder to the project. Typst's special signs (`#`, `$`, `*`…) in your text are protected automatically.
+
+== Changing the colours or a detail
+
+The `schema` folder holds one file per kind of diagram used: `cycle.typ`, `pyramide.typ`… Open it: its *colours* are at the very top,
+the *drawing* and its sizes just below. All diagrams of that kind in the document follow. `commun.typ` holds what they share
+(boxes, text, other sets of colours). These files are yours: Typhiv never overwrites them. To get the original back, delete the file and insert the diagram again.
 
 == The 14 diagrams
 

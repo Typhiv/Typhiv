@@ -1,5 +1,5 @@
-// Git : état, versions, envoi et récupération, étiquettes, retour en arrière, conflits de fusion.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Git: status, versions, push and pull, tags, going back, merge conflicts.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, errMsg, type Choice } from "../api";
 import { t } from "../i18n";
 import { withoutTeamNotices } from "../lib/notices";
@@ -19,7 +19,7 @@ export async function refreshGit(root: string) {
     const git = await api.gitStatus(root);
     const log = git.is_repo ? await api.gitLog(root, 100) : [];
     updateProject(root, { git, log });
-    // Git annonce une modification : l'onglet du fichier doit montrer cette version-là.
+    // Git reports a change: the file's tab must show that version.
     void checkTabs(root, git.files.filter((f) => f.worktree !== "D" && f.index !== "D").map((f) => f.path));
     const conflicted = git.files.filter((f) => f.conflicted);
     if (git.in_merge && conflicted.length && !getProject(root)?.conflict) await loadConflicts(root);
@@ -40,12 +40,12 @@ export async function gitStage(root: string, paths: string[]) {
   await saveAll(root);
   if (await guard(async () => { await api.gitStage(root, paths); return true; })) await refreshGit(root);
 }
-/** Gros fichiers déjà signalés pendant cette session : une tâche automatique ne le répète pas toutes les dix minutes. */
+/** Large files already reported during this session: an automatic task does not repeat it every ten minutes. */
 const saidTooBig = new Set<string>();
 
 /**
- * Prépare tout ce qui a changé. Les fichiers de plus de 100 Mo, que GitHub refuserait, restent en dehors des versions : on
- * le dit (à chaque fois si `always`, sinon une seule fois par fichier). Renvoie `true` s'il reste quelque chose à enregistrer.
+ * Stages everything that changed. Files over 100 MB, which GitHub would refuse, stay out of versions: we
+ * say so (each time if `always`, otherwise once per file). Returns `true` if there is something left to save.
  */
 export async function stageAll(root: string, always = false, changed?: string[]): Promise<boolean> {
   const big = (await api.gitStageAll(root)) ?? [];
@@ -58,14 +58,14 @@ export async function stageAll(root: string, always = false, changed?: string[])
   return !big.length || !changed || changed.some((f) => !big.includes(f));
 }
 
-/** GitHub refuse l'envoi à cause d'un gros fichier : phrase écrite par le moteur (git.rs), avec le bouton qu'elle annonce. */
+/** GitHub refuses the push because of a large file: sentence written by the engine (git.rs), with the button it announces. */
 export function toastGitError(root: string, e: unknown) {
   const text = errMsg(e);
   const label = "Réparer l'envoi";
   toast("error", text, text.includes(`« ${label} »`) ? { label, run: () => void repairPush(root) } : undefined);
 }
 
-/** Retire des versions pas encore envoyées les fichiers trop gros pour GitHub, puis renvoie. */
+/** Removes from versions not sent yet the files too large for GitHub, then pushes again. */
 export async function repairPush(root: string) {
   const ok = await askConfirm({
     title: "Réparer l'envoi",
@@ -96,15 +96,15 @@ export async function gitDiscard(root: string, path: string) {
   if (await guard(async () => { await api.gitDiscard(root, path); return true; })) await reloadAll(root);
 }
 
-/** Nombre d'erreurs de compilation actuelles du projet (0 si pas encore compilé). */
+/** Number of current compilation errors of the project (0 if not compiled yet). */
 export function compileErrorCount(root: string): number {
   const c = getProject(root)?.compile;
   return c ? c.diagnostics.filter((d) => d.severity === "error").length : 0;
 }
 
 /**
- * Avant d'enregistrer ou d'envoyer une version à la demande de l'utilisateur : si le document ne compile pas,
- * on demande s'il est sûr (les collègues récupéreraient un document cassé). Jamais pour les versions automatiques.
+ * Before saving or pushing a version at the user's request: if the document does not compile,
+ * we ask whether they are sure (colleagues would get a broken document). Never for automatic versions.
  */
 export async function okDespiteErrors(root: string, what: "save" | "send"): Promise<boolean> {
   const n = compileErrorCount(root);
@@ -130,9 +130,9 @@ export async function gitCommit(root: string, subject: string, body = "", exclud
     return false;
   }
   const sha = await guard(async () => {
-    // Tout ce qui a changé est inclus, sauf les fichiers que l'utilisateur a décochés.
+    // Everything that changed is included, except the files the user unticked.
     const changed = getProject(root)?.git?.files.map((f) => f.path).filter((f) => !exclude.includes(f));
-    if (!(await stageAll(root, true, changed))) return ""; // seulement des fichiers trop gros : c'est dit, rien à enregistrer
+    if (!(await stageAll(root, true, changed))) return ""; // only files that are too large: it is said, nothing to save
     if (exclude.length) await api.gitUnstage(root, exclude);
     return api.gitCommit(root, subject, body);
   });
@@ -148,9 +148,9 @@ export async function setIdentity(root: string, name: string, email: string) {
 }
 
 /**
- * Récupère le travail des autres sans rien perdre de ce qu'on tape pendant ce temps : le téléchargement (parfois long)
- * d'abord, puis, enregistrements en attente, la fusion et la relecture des fichiers ouverts.
- * `before` : à faire juste avant la fusion (ranger dans une version ce qui vient d'être enregistré, sinon Git la refuse).
+ * Pulls others' work without losing anything typed meanwhile: the download (sometimes long)
+ * first, then, with saves on hold, the merge and the re-reading of open files.
+ * `before`: to do right before the merge (put into a version what was just saved, otherwise Git refuses it).
  */
 export async function receive(root: string, before?: () => Promise<void>) {
   await api.gitFetch(root);
@@ -162,15 +162,15 @@ export async function receive(root: string, before?: () => Promise<void>) {
   });
 }
 
-/** Renvoie `true` si les changements ont été récupérés sans conflit. */
+/** Returns `true` if the changes were pulled without conflict. */
 export async function gitPull(root: string, silent = false): Promise<boolean> {
   if (!requireOnline(silent)) return false;
-  // Un fichier que le disque refuse d'enregistrer : la récupération pourrait le changer et la frappe serait perdue.
+  // A file the disk refuses to save: the pull could change it and the typing would be lost.
   if (!(await saveAll(root))) { toast("error", "Certains fichiers n'ont pas pu être enregistrés : la récupération est reportée pour ne rien perdre."); return false; }
   const out = await guard(() => receive(root));
   if (!out) return false;
   if (out.conflicts.length && isReadOnly(root)) {
-    // Impossible de choisir entre deux textes dans un projet qu'on ne peut pas modifier : on revient comme avant.
+    // Impossible to choose between two texts in a project that cannot be modified: we go back to how it was.
     await guard(async () => { await api.gitAbortMerge(root); return true; });
     await reloadAll(root);
     explainPullConflict(root);
@@ -182,18 +182,18 @@ export async function gitPull(root: string, silent = false): Promise<boolean> {
     return false;
   }
   if (!silent || !out.up_to_date) toast("success", out.message);
-  // Récupéré : les annonces « nouvelle version » et « nouvelle réservation » de ce projet ne servent plus.
+  // Pulled: this project's "new version" and "new claim" announcements are no longer useful.
   useStore.setState((s) => ({ notices: withoutTeamNotices(s.notices, root) }));
   if (out.up_to_date) await refreshGit(root);
   return true;
 }
 
-/** GitHub a refusé l'envoi parce qu'un collègue vient d'envoyer (entre notre récupération et notre envoi). */
+/** GitHub refused the push because a colleague just pushed (between our pull and our push). */
 export const isBehindError = (e: unknown) => /non-fast-forward|fetch first|Updates were rejected|cannot lock ref|failed to update ref|stale info/i.test(errMsg(e));
 
 /**
- * Envoie ; si un collègue a envoyé juste avant, récupère ses changements et recommence (3 essais au plus).
- * Renvoie les fichiers en conflit (aucun : c'est envoyé). À n'appeler que fichiers enregistrés.
+ * Pushes; if a colleague pushed just before, pulls their changes and starts again (3 attempts at most).
+ * Returns the files in conflict (none: it is sent). To be called only with files saved.
  */
 export async function pushAfterOthers(root: string, before?: () => Promise<void>): Promise<string[]> {
   for (let left = 2; ; left--) {
@@ -206,7 +206,7 @@ export async function pushAfterOthers(root: string, before?: () => Promise<void>
   }
 }
 
-/** `auto` : envoi lancé par Typhiv lui-même (synchronisation automatique) : aucune question ne doit surgir. */
+/** `auto`: push started by Typhiv itself (automatic synchronisation): no question must pop up. */
 export async function gitPush(root: string, opts: { auto?: boolean; retry?: boolean } = {}) {
   if (!requireOnline()) return;
   if (!opts.auto && !(await okDespiteErrors(root, "send"))) return;
@@ -231,7 +231,7 @@ export async function gitPush(root: string, opts: { auto?: boolean; retry?: bool
 
 export async function gitSync(root: string, opts: { auto?: boolean } = {}) {
   if (!requireOnline()) return;
-  // Récupération impossible (conflit, réseau, fichier non enregistré) : pas d'envoi, il serait refusé ou incomplet.
+  // Pull impossible (conflict, network, unsaved file): no push, it would be refused or incomplete.
   if (!(await gitPull(root, true))) return;
   const p = getProject(root);
   if ((p?.git?.ahead ?? 0) > 0 && !isReadOnly(root)) await gitPush(root, { ...opts, retry: true });
@@ -292,7 +292,7 @@ export async function gitRestoreVersion(root: string, hash: string, short: strin
   }
 }
 
-/** Le projet est relié à GitHub et on est en ligne : les étiquettes y sont envoyées (ou retirées) tout de suite. */
+/** The project is linked to GitHub and we are online: tags are sent there (or removed) at once. */
 const tagsOnline = (root: string) => !!getProject(root)?.git?.has_remote && useStore.getState().online;
 
 export async function gitCreateTag(root: string, commit: string, name: string, message: string) {
@@ -323,12 +323,16 @@ export async function gitDeleteTag(root: string, name: string) {
   });
   if (!ok || !(await guard(async () => { await api.gitDeleteTag(root, name); return true; }))) return;
   await refreshGit(root);
-  if (!online) return;
+  if (!online) {
+    // Offline, GitHub still has it and the next pull brings it back: say so instead of letting it reappear unexplained.
+    if (getProject(root)?.git?.has_remote) toast("info", t("Étiquette « {name} » retirée de l'ordinateur seulement. Si elle est aussi sur GitHub, elle reviendra à la prochaine récupération : supprimez-la de nouveau une fois connecté à internet.", { name }));
+    return;
+  }
   try { await api.gitShareTag(root, name, true); }
   catch (e) { toast("error", t("Étiquette retirée de l'ordinateur, mais pas de GitHub : {err}", { err: errMsg(e) })); }
 }
 
-// ───────────────────────── conflits de fusion ─────────────────────────
+// ───────────────────────── merge conflicts ─────────────────────────
 
 export async function loadConflicts(root: string, files?: string[]) {
   const git = getProject(root)?.git ?? (await api.gitStatus(root));

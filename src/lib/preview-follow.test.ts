@@ -1,4 +1,5 @@
-// « ⇢ Aperçu » : l'aperçu suit le curseur par défaut ; un clic le coupe (regarder ailleurs en écrivant), un autre le remet.
+// "⇢ Preview": the preview follows the cursor by default; a click turns it off (look elsewhere while writing), another
+// turns it on again.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { followsPref, previewFollows, toggleFollow } from "../actions";

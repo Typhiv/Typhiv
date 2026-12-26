@@ -3,7 +3,7 @@ import { setPref } from "../actions";
 import { SIDE_DEFAULT, sideWidth } from "../lib/side-width";
 import { useStore } from "../store";
 
-/** Panneau de gauche : son bord droit se tire à la souris (double-clic : largeur d'origine). */
+/** Left panel: its right edge can be dragged with the mouse (double-click: original width). */
 export function SidePanel({ children }: { children: ReactNode }) {
   const saved = useStore((s) => s.settings.prefs["sideWidth"]);
   const box = useRef<HTMLElement>(null);

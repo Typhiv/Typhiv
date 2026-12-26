@@ -1,13 +1,13 @@
-// Travailler à plusieurs : rappel confié, avancement par chapitre, relecture demandée, fichiers communs. Faux moteur
-// (fake-api.ts) ; les fichiers et l'envoi vers GitHub sont testés dans crates/typhive-core (progress.rs, commons.rs, tests/commons.rs, tests/team.rs).
+// Several people in a project: assigned reminder, project label, requested review, shared files. Fake engine
+// (fake-api.ts); the files and sending to GitHub are tested in crates/typhive-core (status.rs, commons.rs, tests/commons.rs, tests/team.rs).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type LinkedCommon, type ProgressStep, type Reminder, type SubTeam, type Team } from "../api";
-import { addTeamCommons, askReview, checkCommons, followChapters, notSentYet, openProjectAt, openReview, saveSeen, setProgress, updateCommons } from "../actions";
+import { api, type LinkedCommon, type Reminder, type SubTeam, type Team } from "../api";
+import { addTeamCommons, askReview, checkCommons, notSentYet, openProjectAt, openReview, saveSeen, setStatus, updateCommons } from "../actions";
 import { dismissNotice, pollNotifications } from "../notifications";
 import { getProject, updateProject, useStore } from "../store";
 import { answerModal, installFakeApi, sleep, until } from "./fake-api";
 import { setLocked } from "./readonly";
-import { chapters, progressCount } from "./progress";
+import { chapters } from "./tree";
 import { addDays, doneForMe, dueReminders, givenToMe, spaceFor, teamProject, todayIso } from "./team";
 
 const initial = useStore.getState().settings;
@@ -19,7 +19,6 @@ const team = (reminders: Reminder[], subteams: SubTeam[] = []): Team => ({
   login: "labo", avatar_url: "", owner: false, reminders, reminders_error: null, topics: [], topics_error: null, all_subteams: true, everyone_sees_all: true, subteams,
   repos: [{ name: "these", full_name: "Labo/These", local_path: "c:\\Projets\\these", can_write: true, private: true, html_url: "", clone_url: "", description: null, pushed_at: null, can_admin: false }],
 });
-const step = (path: string, state: ProgressStep["state"], who = ""): ProgressStep => ({ path, state, who, by: "paul", at: "2026-12-24T10:00:00Z" });
 const link = (name: string, state: LinkedCommon["state"]): LinkedCommon => ({ org: "labo", sub: null, name, path: `communs/${name}`, state });
 const setTeams = (t: Team[]) => {
   const out = { teams: t, fetched_at: null, error: null };
@@ -32,12 +31,12 @@ const texts = () => useStore.getState().toasts.map((x) => x.text).join("\n");
 beforeEach(() => {
   installFakeApi({ "main.typ": "x", "chap/un.typ": "a", "chap/deux.typ": "b", "schemas.typ": "s", "communs/couleurs.typ": "c" });
   saveSeen([]);
-  useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], notices: [], online: true, user: user("Emma"), outbox: [], teams: null, teamPeople: { labo: people }, readOnly: {}, progress: {}, commons: {}, teamCommons: {}, settings: { ...initial, prefs: {} } });
+  useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], notices: [], online: true, user: user("Emma"), outbox: [], teams: null, teamPeople: { labo: people }, readOnly: {}, status: {}, commons: {}, teamCommons: {}, settings: { ...initial, prefs: {} } });
   vi.mocked(api.githubReceivedInvitations).mockResolvedValue([]);
   vi.mocked(api.githubOrgInvitations).mockResolvedValue([]);
   vi.mocked(api.teamPeople).mockResolvedValue(people);
 });
-afterEach(async () => { await sleep(10); setLocked(ROOT, false); vi.restoreAllMocks(); useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], notices: [], user: null, teams: null, teamPeople: {}, outbox: [], progress: {}, commons: {}, settings: initial }); });
+afterEach(async () => { await sleep(10); setLocked(ROOT, false); vi.restoreAllMocks(); useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], notices: [], user: null, teams: null, teamPeople: {}, outbox: [], status: {}, commons: {}, settings: initial }); });
 
 describe("rappel confié à quelqu'un", () => {
   const today = "2026-12-24";
@@ -90,33 +89,36 @@ describe("rappel confié à quelqu'un", () => {
   });
 });
 
-describe("avancement", () => {
-  it("les fichiers de Typhiv et les fichiers communs ne sont pas des chapitres", async () => {
+describe("étiquette du projet", () => {
+  const status = { state: "draft" as const, by: "Emma", at: "2026-12-25T10:00:00.000Z" };
+  it("les fichiers de Typhiv et les fichiers communs ne sont pas des chapitres à relire", async () => {
     await openProjectAt(ROOT);
     expect(chapters(getProject(ROOT)!.tree)).toEqual(["chap/deux.typ", "chap/un.typ", "main.typ"]);
-    expect(progressCount([step("a", "done"), step("b", "todo")])).toEqual({ done: 1, total: 2 });
   });
-  it("mon nom GitHub signe le choix ; ne plus suivre enlève aussi le responsable", async () => {
-    vi.mocked(api.progressSet).mockResolvedValue([step("chap/un.typ", "doing", "nora")]);
-    expect(await setProgress(ROOT, "chap/un.typ", "doing", "nora")).toBe(true);
-    await setProgress(ROOT, "chap/un.typ", null, "nora");
-    expect(vi.mocked(api.progressSet).mock.calls).toEqual([[ROOT, "chap/un.typ", "doing", "nora", "Emma"], [ROOT, "chap/un.typ", "", "", "Emma"]]);
-    expect(useStore.getState().progress[ROOT]).toHaveLength(1);
+  it("projet ouvert : mon nom GitHub signe le choix, et l'étiquette change aussitôt, aussi sur la couverture", async () => {
+    await openProjectAt(ROOT);
+    vi.mocked(api.statusSet).mockResolvedValueOnce(status).mockResolvedValueOnce(null);
+    const rev = useStore.getState().coversRev;
+    expect(await setStatus(ROOT, "draft")).toBe(true);
+    expect(useStore.getState().status[ROOT]).toEqual(status);
+    expect(useStore.getState().coversRev).toBeGreaterThan(rev);
+    expect(await setStatus(ROOT, null)).toBe(true);
+    expect(useStore.getState().status[ROOT]).toBeNull();
+    expect(vi.mocked(api.statusSet).mock.calls).toEqual([[ROOT, "draft", "Emma"], [ROOT, "", "Emma"]]);
   });
-  it("« Suivre tous les chapitres » ne remet pas à zéro ceux déjà suivis, et s'arrête à la première erreur", async () => {
-    useStore.setState({ progress: { [ROOT]: [step("a.typ", "done")] } });
-    vi.mocked(api.progressSet).mockResolvedValue([step("a.typ", "done"), step("b.typ", "todo")]);
-    await followChapters(ROOT, ["a.typ", "b.typ"]);
-    expect(vi.mocked(api.progressSet).mock.calls.map((c) => c[1])).toEqual(["b.typ"]);
-    vi.mocked(api.progressSet).mockReset().mockRejectedValue("disque plein");
-    await followChapters(ROOT, ["c.typ", "d.typ"]);
-    expect(api.progressSet).toHaveBeenCalledTimes(1);
+  it("depuis l'accueil, projet fermé : écrit dans son dossier, sans l'ouvrir", async () => {
+    vi.mocked(api.statusSet).mockResolvedValueOnce(status);
+    expect(await setStatus("C:/Projets/ferme", "draft")).toBe(true);
+    expect(useStore.getState().projects).toEqual({});
+  });
+  it("lecture seule ou disque plein : rien ne change, et on le dit", async () => {
+    vi.mocked(api.statusSet).mockRejectedValueOnce("disque plein");
+    expect(await setStatus(ROOT, "done")).toBe(false);
     expect(texts()).toContain("disque plein");
-  });
-  it("lecture seule : rien n'est écrit", async () => {
+    vi.mocked(api.statusSet).mockClear();
     setLocked(ROOT, true);
-    expect(await setProgress(ROOT, "main.typ", "done", "")).toBe(false);
-    expect(api.progressSet).not.toHaveBeenCalled();
+    expect(await setStatus(ROOT, "done")).toBe(false);
+    expect(api.statusSet).not.toHaveBeenCalled();
   });
 });
 
@@ -131,18 +133,15 @@ describe("demander une relecture", () => {
     expect([spaceFor(p, people, "Emma"), spaceFor(p, people, "nora"), spaceFor(p, undefined, "Emma")]).toEqual(["redaction", null, null]);
     expect(teamProject([t1], "C:/Projets/perso")).toBeNull();
   });
-  it("un rappel confié, avec le fichier ; le chapitre passe « à relire » et garde son responsable", async () => {
+  it("un rappel confié, avec le fichier ; l'étiquette du projet ne change pas toute seule", async () => {
     setTeams([team([])]);
-    useStore.setState({ progress: { [ROOT]: [step("chap/un.typ", "doing", "paul")] } });
-    vi.mocked(api.progressSet).mockResolvedValue([step("chap/un.typ", "review", "paul")]);
     expect(await askReview(ROOT, { ...ask, due: "2027-01-05" })).toBe(true);
     expect(api.teamReminder).toHaveBeenCalledWith("labo", null, { kind: "add", text: "Relire « un.typ »", due: "2027-01-05", project: "these", assignee: "nora", file: "chap/un.typ", review: true });
-    expect(vi.mocked(api.progressSet).mock.calls[0]!.slice(1, 4)).toEqual(["chap/un.typ", "review", "paul"]);
+    expect(api.statusSet).not.toHaveBeenCalled();
   });
-  it("projet sans suivi d'avancement : on ne l'impose pas", async () => {
+  it("avec un mot à soi", async () => {
     setTeams([team([])]);
     expect(await askReview(ROOT, { ...ask, note: " surtout la fin " })).toBe(true);
-    expect(api.progressSet).not.toHaveBeenCalled();
     expect(vi.mocked(api.teamReminder).mock.calls[0]![2]).toMatchObject({ text: "surtout la fin" });
   });
   it("mes modifications n'ont pas pu partir : la demande n'est pas faite", async () => {

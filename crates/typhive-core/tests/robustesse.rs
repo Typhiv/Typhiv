@@ -1,12 +1,12 @@
-//! Robustesse de la compilation et des outils de l'éditeur pendant la frappe : on part de chaque modèle inclus et on
-//! le « tape » de travers des centaines de fois (morceaux de code coupés, crochets non fermés, guillemets, formules,
-//! fichiers absents, boucles infinies…), comme quelqu'un qui écrit et dont le document est recompilé à chaque touche.
+//! Robustness of the compilation and editor tools while typing: we start from each bundled template and
+//! "type" it wrongly hundreds of times (pieces of code cut, unclosed brackets, quotes, formulas,
+//! missing files, infinite loops…), like someone writing whose document is recompiled at each keystroke.
 //!
-//! Ce qui doit toujours être vrai : aucune erreur interne de Typst (plantage rattrapé), une réponse en temps
-//! raisonnable, des erreurs placées dans un fichier et à une ligne qui existent, l'aperçu dessinable quand ça compile,
-//! et le survol / « aller à la définition » / le lien code → aperçu qui ne plantent jamais, même sur du code cassé.
+//! What must always hold: no internal Typst error (caught crash), an answer in reasonable
+//! time, errors placed in a file and on a line that exist, a preview that can be drawn when it compiles,
+//! and hover / "go to definition" / the code → preview link never crashing, even on broken code.
 //!
-//! Version longue : `cargo test -p typhive-core --test robustesse -- --ignored`.
+//! Long version: `cargo test -p typhive-core --test robustesse -- --ignored`.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -45,14 +45,14 @@ fn mutate(rng: &mut Rng, text: &str) -> String {
     let at = rng.below(chars.len() + 1);
     let mut out: String;
     match rng.below(10) {
-        // Supprimer un morceau (comme une sélection effacée)
+        // Delete a piece (like an erased selection)
         0..=2 if !chars.is_empty() => {
             let len = 1 + rng.below(40.min(chars.len()));
             let end = (at + len).min(chars.len());
             out = chars[..at.min(end)].iter().collect();
             out.extend(&chars[end..]);
         }
-        // Coller un morceau d'ailleurs dans le document
+        // Paste a piece from elsewhere into the document
         3 if chars.len() > 10 => {
             let from = rng.below(chars.len() - 5);
             let piece: String = chars[from..(from + 1 + rng.below(60)).min(chars.len())].iter().collect();
@@ -84,7 +84,7 @@ fn fuzz(seed: u64, edits: usize) {
         let root = templates::instantiate(data.path(), &t.id, out.path(), &format!("Essai {}", t.name)).unwrap();
         let root_s = root.to_string_lossy().to_string();
         let mut text = std::fs::read_to_string(root.join("main.typ")).unwrap();
-        // Dernière version qui compilait : souvent, on corrige sa faute (retour à cette version) avant de continuer.
+        // Last version that compiled: often, one fixes the mistake (back to that version) before going on.
         let mut good = text.clone();
         for i in 0..edits {
             text = mutate(&mut rng, &text);
@@ -119,7 +119,7 @@ fn fuzz(seed: u64, edits: usize) {
                     text = good.clone();
                 }
             }
-            // Outils de l'éditeur à des positions au hasard (y compris hors du texte)
+            // Editor tools at random positions (including outside the text)
             for _ in 0..3 {
                 let line = 1 + rng.below(line_count(&text) + 2);
                 let col = 1 + rng.below(80);
@@ -147,7 +147,7 @@ fn modeles_tapes_de_travers_longtemps() {
     }
 }
 
-/// Chaque modèle inclus, créé avec un nom piégé, compile sans erreur et affiche ce nom.
+/// Each bundled template, created with a tricky name, compiles without error and displays that name.
 #[test]
 fn modeles_avec_des_noms_pieges() {
     let data = tempfile::tempdir().unwrap();
@@ -163,7 +163,7 @@ fn modeles_avec_des_noms_pieges() {
             let res = engine.compile(&CompileRequest { root: root.to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() });
             assert!(res.ok, "{} avec le nom « {name} » ne compile pas : {:?}\n{main}", t.id, res.diagnostics);
             assert!(res.diagnostics.is_empty(), "{} avec « {name} » : {:?}", t.id, res.diagnostics);
-            // Le mot le plus long du nom se retrouve dans le document (sauf si le modèle ne l'affiche pas)
+            // The longest word of the name is found in the document (unless the template does not display it)
             let shown = main.lines().any(|l| !l.trim_start().starts_with("//") && !l.contains("document(title") && l.contains(&format!("Zq{i}")));
             if !shown {
                 continue;

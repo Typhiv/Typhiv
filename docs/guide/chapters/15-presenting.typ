@@ -6,6 +6,15 @@
 Typhiv shows your document *full screen, page by page*, like a slide show. With a document in presentation format,
 you have everything you need: notes, step-by-step reveal, presenter view, pen, laser.
 
+== Preparing the slides
+
+Everything is in the *Format* panel, on the left. The *Presentation* section has #bouton[Slide], #bouton[Speaker note],
+#bouton[Step-by-step reveal] and #bouton[▶ Present]; the *Insert* section has #bouton[Diagram], #bouton[Video], #bouton[Visual formula] and #bouton[Table].
+What you insert goes where the cursor is.
+
+The easiest way to start: the *Demo presentation* template (new project). Each of its slides shows one feature; keep the ones
+you need.
+
 == Starting the presentation
 
 #bouton[▶ Present] at the top, or #touche[F5]. #touche[Esc] stops it.
@@ -32,9 +41,9 @@ The "/" menu offers *Speaker note* and *Step-by-step reveal*. It adds the file `
 ```typ
 #import "diapo.typ": *
 
-= Three types of eruptions
-#notes[Start with the photo of Etna.]
 #pas-a-pas[
+  = Three types of eruptions
+  #notes[Start with the photo of Etna.]
   - Effusive: the lava flows
   #apparait(2)[- Explosive: ash and bombs]
   #apparait(3)[- Mixed: a bit of both]
@@ -42,7 +51,8 @@ The "/" menu offers *Speaker note* and *Step-by-step reveal*. It adds the file `
 ```
 
 - `#notes[…]`: visible *only to you*, in the presenter view. Nothing in the PDF.
-- `#pas-a-pas[…]` ("step by step") wraps a slide revealed in several steps.
+- `#pas-a-pas[…]` ("step by step") wraps *the whole slide*, title included: each step is a page, and only what is inside is repeated.
+  The #bouton[Step-by-step reveal] button does it for you, and adds one more point at each click.
 - `#apparait(2)[…]` ("appears"): this piece only appears at the *2nd step*. The exported PDF shows the complete slide.
 
 #ecran("images-en/presentation-etape.jpg", [A slide at its first step.], largeur: 70%)

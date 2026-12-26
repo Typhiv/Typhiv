@@ -1,5 +1,5 @@
-// Petite fenêtre de correction (orthographe et grammaire) : elle se ferme toujours — ✕, Échap ou clic à côté.
-// Avant : la remarque de grammaire ne se fermait jamais (ni Échap, ni clic à côté).
+// Small correction window (spelling and grammar): it always closes — ✕, Esc or a click outside.
+// Before: the grammar remark never closed (neither Esc nor a click outside).
 import { beforeEach, describe, expect, it } from "vitest";
 import { closeSpellMenu, shouldCloseSpellMenu, watchSpellMenuClose } from "../components/SpellMenu";
 import { useStore } from "../store";
@@ -30,7 +30,7 @@ describe("fermer la fenêtre de correction", () => {
       useStore.setState({ spellMenu: menu });
       win.dispatchEvent(click(false));
       expect(useStore.getState().spellMenu).toBe(null);
-      // après fermeture du composant, plus d'écoute
+      // after the component closes, no more listening
       stop();
       useStore.setState({ spellMenu: menu });
       win.dispatchEvent(key("Escape"));

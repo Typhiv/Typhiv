@@ -8,7 +8,7 @@ describe("« Compilation… » sans clignoter", () => {
   it("une compilation courte n'affiche jamais « Compilation… »", () => {
     const seen: boolean[] = [];
     const c = new CalmBusy((v) => seen.push(v), 600);
-    for (let i = 0; i < 20; i++) { // vingt frappes, chacune compilée en 50 ms
+    for (let i = 0; i < 20; i++) { // twenty keystrokes, each compiled in 50 ms
       c.set(true);
       vi.advanceTimersByTime(50);
       c.set(false);
@@ -26,7 +26,7 @@ describe("« Compilation… » sans clignoter", () => {
     expect(seen).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(seen).toEqual([true]);
-    c.set(true); // toujours en cours : rien ne change
+    c.set(true); // still in progress: nothing changes
     vi.advanceTimersByTime(2000);
     expect(seen).toEqual([true]);
     c.set(false);

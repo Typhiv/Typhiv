@@ -1,4 +1,4 @@
-//! Corbeille d'un projet. Sous Windows, l'essai se fait avec la VRAIE corbeille, sur des fichiers créés ici (et retirés à la fin).
+//! Trash of a project. On Windows, the test uses the REAL trash, on files created here (and removed at the end).
 use std::path::Path;
 use typhive_core::recycle::*;
 
@@ -34,19 +34,19 @@ fn real_windows_bin_gives_files_back() {
     let id = |rel: &str| l.iter().find(|t| t.rel == rel).unwrap().id.clone();
     let other = list(&b).unwrap()[0].id.clone();
 
-    // Page Corbeille : plusieurs projets d'un coup ; un projet rangé dans un autre garde les siens, un dossier disparu ne donne rien.
+    // Trash page: several projects at once; a project stored inside another keeps its own items, a missing folder gives nothing.
     let many = lists(&[a.clone(), a.join("ch"), b.clone(), d.path().join("absent")]).unwrap();
     assert_eq!(many.iter().map(|l| names(l)).collect::<Vec<_>>(), [vec!["main.typ"], vec!["intro.typ"], vec!["autre.typ"], vec![]]);
 
-    // Le dossier d'origine n'existe plus : il est refait.
+    // The original folder no longer exists: it is created again.
     std::fs::remove_dir_all(a.join("ch")).unwrap();
     assert_eq!(restore(&a, &id("ch/intro.typ")).unwrap(), "ch/intro.typ");
     assert_eq!(std::fs::read_to_string(a.join("ch/intro.typ")).unwrap(), "= Intro");
-    // Un fichier du même nom est revenu entre-temps : jamais écrasé.
+    // A file with the same name came back in the meantime: never overwritten.
     std::fs::write(a.join("main.typ"), "nouveau").unwrap();
     assert!(restore(&a, &id("main.typ")).unwrap_err().to_string().contains("existe déjà"));
     assert_eq!(std::fs::read_to_string(a.join("main.typ")).unwrap(), "nouveau");
-    // Un élément d'un autre dossier : ni remis, ni supprimé.
+    // An item from another folder: neither restored nor deleted.
     assert!(restore(&a, &other).is_err());
     assert_eq!(purge(&a, &[other.clone()]).unwrap(), 0);
     assert_eq!(list(&b).unwrap().len(), 1);
@@ -67,7 +67,7 @@ fn a_deleted_folder_comes_back_with_everything_inside() {
     delete(&p.join("images")).unwrap();
     assert!(!p.join("images").exists());
     let l = lists(&[p.clone()]).unwrap().remove(0);
-    // Une seule ligne pour le dossier, pas une par fichier.
+    // A single line for the folder, not one per file.
     assert_eq!(l.iter().map(|t| t.rel.as_str()).collect::<Vec<_>>(), ["images"]);
     assert_eq!(restore(&p, &l[0].id).unwrap(), "images");
     assert_eq!(std::fs::read_to_string(p.join("images/a.txt")).unwrap(), "a");
@@ -78,7 +78,7 @@ fn a_deleted_folder_comes_back_with_everything_inside() {
     assert!(list(&p).unwrap().is_empty());
 }
 
-/// Le souci vu par l'utilisateur en décembre 2026 : un projet supprimé en entier n'apparaissait nulle part dans Typhiv.
+/// The problem seen by the user in December 2026: a project deleted as a whole appeared nowhere in Typhiv.
 #[cfg(windows)]
 #[test]
 fn a_whole_deleted_project_is_seen_and_comes_back() {
@@ -89,7 +89,7 @@ fn a_whole_deleted_project_is_seen_and_comes_back() {
     std::fs::create_dir_all(p.join("chapitres")).unwrap();
     std::fs::write(p.join("rapport.typ"), "= Rapport").unwrap();
     std::fs::write(p.join("chapitres/un.typ"), "= Un").unwrap();
-    // Avec un vrai historique Git : ses fichiers sont en lecture seule, ce qui pourrait bloquer la suppression.
+    // With a real Git history: its files are read-only, which could block the deletion.
     std::fs::create_dir_all(p.join(".git/objects/ab")).unwrap();
     let ro = p.join(".git/objects/ab/cd");
     std::fs::write(&ro, "x").unwrap();
@@ -106,13 +106,13 @@ fn a_whole_deleted_project_is_seen_and_comes_back() {
     delete(&known.join("ch")).unwrap();
     assert!(!p.exists());
 
-    // Seulement ce qui vient d'ici : la vraie corbeille de l'ordinateur peut contenir autre chose.
+    // Only what comes from here: the computer's real trash may contain other things.
     let mine = |k: &[std::path::PathBuf]| projects(k).unwrap().into_iter().filter(|t| inside(&base, Path::new(&t.rel)).is_some()).collect::<Vec<_>>();
     let l = mine(&[known.clone()]);
     assert_eq!(l.iter().map(|t| t.rel.clone()).collect::<Vec<_>>(), [p.to_string_lossy()], "ni les photos, ni le dossier d'un projet connu");
     assert!(l[0].deleted > 1_700_000_000);
 
-    // Un dossier du même nom existe : jamais écrasé.
+    // A folder with the same name exists: never overwritten.
     std::fs::create_dir_all(&p).unwrap();
     assert!(restore_project(&l[0].id).unwrap_err().to_string().contains("existe déjà"));
     std::fs::remove_dir(&p).unwrap();
@@ -122,7 +122,7 @@ fn a_whole_deleted_project_is_seen_and_comes_back() {
     assert!(ro.exists());
     assert!(restore_project(&l[0].id).is_err(), "déjà remis");
 
-    // Un dossier de la corbeille qui n'est pas un projet ne peut pas être effacé par là.
+    // A folder in the trash that is not a project cannot be erased this way.
     let pid = list(&base).unwrap().into_iter().find(|t| t.rel == "Photos").unwrap().id;
     assert!(purge_project(&pid).is_err());
     assert_eq!(purge(&base, &[pid]).unwrap(), 1);

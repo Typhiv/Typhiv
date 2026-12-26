@@ -1,5 +1,5 @@
-// Réservations « ✋ je travaille sur ce fichier », partagées sans toucher au travail en cours.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// "✋ I am working on this file" claims, shared without touching the work in progress.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api } from "../api";
 import { personName } from "../lib/people";
 import { t } from "../i18n";
@@ -7,7 +7,7 @@ import { askConfirm, getProject, toast, useStore } from "../store";
 import { refuseIfReadOnly } from "./access";
 import { guard } from "./base";
 
-// ───────────────────────── réservation douce des fichiers ─────────────────────────
+// ───────────────────────── soft file claims ─────────────────────────
 
 export const myName = () => {
   const st = useStore.getState();
@@ -15,34 +15,34 @@ export const myName = () => {
 };
 
 type ClaimInfo = { who: string; since: string; login?: string };
-/** La réservation est-elle la mienne ? Par identifiant GitHub quand il est connu, sinon par nom (anciennes réservations). */
+/** Is the claim mine? By GitHub login when known, otherwise by name (old claims). */
 export const isMyClaim = (c: ClaimInfo | undefined): boolean => {
   if (!c) return false;
   const login = useStore.getState().user?.login;
   if (c.login && login) return c.login.toLowerCase() === login.toLowerCase();
   return c.who === myName();
 };
-/** Nom à afficher pour l'auteur d'une réservation : surnom du contact s'il existe. */
+/** Name to display for the author of a claim: the contact's nickname if there is one. */
 export const claimWho = (c: ClaimInfo): string => personName(useStore.getState().settings.prefs, c.who, null, c.login);
 
-/** Relit les réservations (en ligne si possible) : elles viennent d'une branche à part, pas des fichiers du projet. */
+/** Reads the claims again (online if possible): they come from a separate branch, not from the project files. */
 export async function loadClaims(root: string) {
   try {
     const claims = await api.claimsLoad(root);
     useStore.setState((s) => ({ claims: { ...s.claims, [root]: claims } }));
-  } catch { /* on garde les dernières réservations connues */ }
+  } catch { /* the last known claims are kept */ }
 }
 
 /**
- * Pose ou retire « Je travaille sur ce fichier ». La réservation est partagée aussitôt avec les autres,
- * sans commit ni envoi du travail en cours (branche technique `typhive-claims`).
+ * Sets or removes "I am working on this file". The claim is shared at once with the others,
+ * without a commit or pushing the work in progress (technical branch `typhive-claims`).
  */
 export async function toggleClaim(root: string, path: string) {
   if (refuseIfReadOnly(root)) return;
   if (!getProject(root)?.git?.is_repo) return toast("info", "Activez l'historique (Git) du projet pour partager vos réservations avec vos collègues.");
-  // Rapide : on part des réservations déjà connues (relues toutes les 2 minutes) au lieu de relire GitHub d'abord.
-  // Si elles ont changé entre-temps, GitHub refuse l'envoi et Typhiv relit puis recommence ; une réservation d'une
-  // autre personne n'est jamais écrasée sans le demander (keepOthers).
+  // Fast: we start from the claims already known (read again every 2 minutes) instead of reading GitHub first.
+  // If they changed in the meantime, GitHub refuses the push and Typhiv reads again then retries; another
+  // person's claim is never overwritten without asking (keepOthers).
   const before = useStore.getState().claims[root] ?? {};
   const me = myName();
   const mine = isMyClaim(before[path]);
@@ -54,19 +54,19 @@ export async function toggleClaim(root: string, path: string) {
     force = true;
   }
   const claim = mine ? null : { who: me, since: new Date().toISOString(), login: useStore.getState().user?.login ?? "" };
-  // Affiché tout de suite ; l'envoi à GitHub se fait pendant ce temps (quelques secondes).
+  // Displayed at once; the push to GitHub happens meanwhile (a few seconds).
   const optimistic = { ...before };
   if (claim) optimistic[path] = claim;
   else delete optimistic[path];
   show(optimistic);
   let next = await guard(() => api.claimsSet(root, path, claim, me, !force && !mine));
   if (next && claim && next[path] && !isMyClaim(next[path])) {
-    // Quelqu'un d'autre l'a réservé juste avant nous.
+    // Someone else claimed it just before us.
     show(next);
     if (!(await askTake(next[path]))) return;
     next = await guard(() => api.claimsSet(root, path, claim, me, false));
   }
-  // Échec : on retire tout de suite ce qui était affiché d'avance, puis on relit l'état réel (s'il est joignable).
+  // Failure: what was displayed in advance is removed at once, then the real state is read again (if reachable).
   if (!next) { show(before); void loadClaims(root); return; }
   show(next);
   const shared = !!getProject(root)?.git?.has_remote;

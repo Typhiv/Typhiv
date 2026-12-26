@@ -1,6 +1,6 @@
-// Fenêtres « Ouvrir » et « Enregistrer » du système. Elles passent par notre commande `file_dialog`, pas directement par le
-// module de Tauri : quand la fenêtre ne s'ouvre pas, celui-ci plante sans jamais répondre, et le bouton semble ne rien faire
-// (vu sous Windows en décembre 2026, juste avant que Typhiv se fige).
+// System "Open" and "Save" windows. They go through our command `file_dialog`, not directly through the
+// Tauri module: when the window does not open, the latter crashes without ever answering, and the button seems to do nothing
+// (seen on Windows in December 2026, just before Typhiv froze).
 import { api, errMsg } from "../api";
 import { toast } from "../store";
 
@@ -11,7 +11,7 @@ async function ask(mode: "open" | "folder" | "save", multiple: boolean, o: Optio
   try {
     return await api.fileDialog({ mode, multiple, title: o.title ?? null, defaultPath: o.defaultPath ?? null, filters: o.filters ?? [] });
   } catch (e) {
-    // Toujours dit : un bouton qui ne fait rien laisse croire que Typhiv est bloqué.
+    // Always said: a button that does nothing suggests that Typhiv is stuck.
     toast("error", errMsg(e));
     return null;
   }

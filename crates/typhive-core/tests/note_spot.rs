@@ -1,5 +1,5 @@
-//! Note ajoutée depuis l'écran du présentateur : elle tombe sur la bonne diapositive et ne déplace rien,
-//! quelle que soit la façon dont les diapositives sont faites.
+//! Note added from the presenter screen: it lands on the right slide and moves nothing,
+//! however the slides are made.
 use std::collections::HashMap;
 
 use typhive_core::engine::{CompileRequest, Engine};
@@ -23,7 +23,7 @@ impl Project {
         std::fs::read_to_string(self.0.path().join(file)).unwrap()
     }
 
-    /// Comme l'interface (src/actions/notes.ts) : le premier endroit qui convient. Renvoie le fichier et son nouveau texte.
+    /// Like the interface (src/actions/notes.ts): the first suitable place. Returns the file and its new text.
     fn add(&self, first: usize, last: usize, note: &str) -> Option<(String, String)> {
         for s in note_spots(&self.1, first, last).unwrap().spots {
             let old = self.read(&s.file);
@@ -40,7 +40,7 @@ impl Project {
         None
     }
 
-    /// Ajoute la note, l'écrit pour de vrai, puis vérifie dans une vraie compilation : `seen` = pages qui la montrent.
+    /// Adds the note, really writes it, then checks in a real compilation: `seen` = pages showing it.
     fn check(&self, first: usize, last: usize, seen: &[usize]) -> String {
         let engine = Engine::new();
         let before = engine.compile(&self.1);
@@ -55,7 +55,7 @@ impl Project {
         assert_eq!(before.pages.len(), after.pages.len(), "{text}");
         let got: Vec<usize> = after.pages.iter().filter(|p| p.mark.notes.as_deref() == Some("Dire bonjour")).map(|p| p.index).collect();
         assert_eq!(got, seen, "{text}");
-        // Elle peut ensuite être retouchée depuis l'écran du présentateur.
+        // It can then be edited from the presenter screen.
         let note = note_spots(&self.1, first, last).unwrap().note.expect("endroit de la note");
         assert_eq!((note.file.as_str(), note.text.as_str()), (file.as_str(), "Dire bonjour"));
         text
@@ -117,7 +117,7 @@ fn un_texte_qui_ne_compile_pas_est_signale_sans_rien_changer() {
     let try_with = |t: &str| note_fits(&p.1, HashMap::from([("main.typ".to_string(), t.to_string())]), 0, 0, true).unwrap();
     assert_eq!(try_with("#import \"diapo.typ\": *\n= A\n#notes[50 $]\n"), "error");
     assert_eq!(try_with("#import \"diapo.typ\": *\n= A\nEn plus\n#notes[x]\n"), "moved");
-    assert_eq!(try_with("= A\n"), "moved"); // aucune note
+    assert_eq!(try_with("= A\n"), "moved"); // no note
     assert_eq!(try_with("#import \"diapo.typ\": *\n= A\n#notes[x]\n"), "ok");
     assert_eq!(p.read("main.typ"), "= A\n");
     assert!(!p.0.path().join("diapo.typ").exists());

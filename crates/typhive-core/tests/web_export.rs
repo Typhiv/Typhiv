@@ -1,4 +1,4 @@
-//! Export « Présentation web » : contenu du dossier, taille annoncée, vidéos absentes, rien de remplacé.
+//! "Web presentation" export: folder content, announced size, missing videos, nothing replaced.
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -34,7 +34,7 @@ impl Pc {
         for (f, s) in [("main.typ", doc), ("video.typ", slides::VIDEO_TYP), ("diapo.typ", slides::DIAPO_TYP)] {
             std::fs::write(p.join(f), s).unwrap();
         }
-        // Début d'un vrai MP4, puis plus d'un morceau de lecture : la copie se fait en plusieurs fois.
+        // Start of a real MP4, then more than one read piece: the copy is made in several passes.
         let mut v = b"\0\0\0\x18ftypisom\0\0\0\0isommp42".to_vec();
         v.extend((0..5_000_000u32).map(|i| (i % 251) as u8));
         std::fs::write(p.join("Vidéo d'été.mp4"), v).unwrap();

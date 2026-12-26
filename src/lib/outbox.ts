@@ -1,6 +1,6 @@
-// Boîte d'envoi de l'espace « Équipe » : ce qu'on écrit hors ligne (rappels, discussions, réponses, clore / rouvrir)
-// est gardé sur l'ordinateur, affiché tout de suite avec « ⏳ en attente d'envoi », puis envoyé dans l'ordre au retour
-// d'internet (voir src/actions/team.ts). Ici : la logique pure, sans GitHub ni stockage, donc facile à tester.
+// Outbox of the "Team" space: what is written offline (reminders, discussions, replies, close / reopen)
+// is kept on the computer, displayed at once with "⏳ waiting to be sent", then sent in order when the
+// internet is back (see src/actions/team.ts). Here: the pure logic, without GitHub or storage, hence easy to test.
 import type { Reminder, ReminderOp, Topic } from "../api";
 
 export type OutboxOp =
@@ -10,18 +10,18 @@ export type OutboxOp =
   | { kind: "topic_open"; number: number; open: boolean };
 
 export interface OutboxItem {
-  /** Identifiant local (« local:… ») : sert aussi d'identifiant au rappel ajouté hors ligne. */
+  /** Local identifier ("local:…"): also used as the identifier of a reminder added offline. */
   id: string;
   org: string;
   sub: string | null;
-  /** Date d'écriture (ISO) : affichée sur les réponses et sujets en attente. */
+  /** Date of writing (ISO): displayed on pending replies and topics. */
   created: string;
   op: OutboxOp;
-  /** Refus de GitHub (droits, projet supprimé…) : on ne réessaie plus tout seul, l'utilisateur choisit. */
+  /** Refusal by GitHub (permissions, project deleted…): we no longer retry on our own, the user chooses. */
   error?: string | null;
 }
 
-/** Nombre maximal d'envois gardés (au-delà, on refuse plutôt que de grossir sans fin). */
+/** Maximum number of items kept (beyond this, we refuse rather than grow endlessly). */
 export const OUTBOX_MAX = 300;
 
 export const LOCAL_PREFIX = "local:";
@@ -32,18 +32,19 @@ export const newLocalId = () => `${LOCAL_PREFIX}${Date.now().toString(36)}-${(co
 const sameSpace = (it: OutboxItem, org: string, sub: string | null) => it.org.toLowerCase() === org.toLowerCase() && (it.sub ?? null) === (sub ?? null);
 
 /**
- * Ajoute un envoi à la file, en fusionnant ce qui s'annule ou se remplace :
- * - cocher / décocher (ou clore / rouvrir) plusieurs fois le même élément : seul le dernier choix compte, et s'il revient
- *   à l'état connu de GitHub (`current`), il n'y a plus rien à envoyer ;
- * - supprimer un rappel ajouté hors ligne : on retire simplement son ajout ;
- * - supprimer un rappel : les coches en attente sur ce rappel n'ont plus de sens.
+ * Adds an item to the queue, merging what cancels or replaces something:
+ * - ticking / unticking (or closing / reopening) the same element several times: only the last choice counts, and if it
+ *   comes back
+ *   to the known GitHub state (`current`), there is nothing left to send;
+ * - deleting a reminder added offline: its addition is simply removed;
+ * - deleting a reminder: pending ticks on that reminder no longer make sense.
  */
 export function enqueue(list: OutboxItem[], item: OutboxItem, current?: boolean): OutboxItem[] {
   const op = item.op;
   if (op.kind === "reminder") {
     const r = op.op;
     if (r.kind === "delete" && isLocalId(r.id)) return list.filter((x) => x.id !== r.id);
-    if (r.kind === "set_done" && isLocalId(r.id)) return list; // un rappel pas encore envoyé ne se coche pas
+    if (r.kind === "set_done" && isLocalId(r.id)) return list; // a reminder not sent yet cannot be ticked
     if (r.kind === "set_done" || r.kind === "delete") {
       const rest = list.filter((x) => !(sameSpace(x, item.org, item.sub) && x.op.kind === "reminder" && x.op.op.kind === "set_done" && x.op.op.id === r.id));
       if (r.kind === "set_done" && current === r.done) return rest;
@@ -59,8 +60,8 @@ export function enqueue(list: OutboxItem[], item: OutboxItem, current?: boolean)
 }
 
 /**
- * Une action faite directement en ligne remplace ce qui attendait encore pour le même rappel ou la même discussion
- * (par exemple une coche refusée plus tôt) : sinon, un ancien choix pourrait repartir plus tard et l'écraser.
+ * An action done directly online replaces what was still waiting for the same reminder or discussion
+ * (for example a tick refused earlier): otherwise, an old choice could leave later and overwrite it.
  */
 export function supersede(list: OutboxItem[], org: string, sub: string | null, op: OutboxOp): OutboxItem[] {
   const target = (o: OutboxOp) =>
@@ -70,12 +71,12 @@ export function supersede(list: OutboxItem[], org: string, sub: string | null, o
   return list.filter((x) => !(sameSpace(x, org, sub) && target(x.op) === key));
 }
 
-/** Retire un envoi (« Annuler »). */
+/** Removes an item ("Cancel"). */
 export const cancel = (list: OutboxItem[], id: string) => list.filter((x) => x.id !== id);
 
 /**
- * Erreur passagère (pas d'internet, GitHub surchargé, connexion à refaire, fichier modifié en même temps par un collègue) :
- * on garde l'envoi et on réessaiera plus tard. Sinon c'est un refus (droits, données refusées) : réessayer ne servirait à rien.
+ * Temporary error (no internet, GitHub overloaded, sign-in to redo, file modified at the same time by a colleague):
+ * the item is kept and we will retry later. Otherwise it is a refusal (permissions, data refused): retrying would be useless.
  */
 export function isTransient(msg: string): boolean {
   return /^Erreur réseau/.test(msg)
@@ -87,7 +88,7 @@ export function isTransient(msg: string): boolean {
     || /connexion internet|Pas de connexion|timed out|délai/i.test(msg);
 }
 
-/** Lit la file gardée sur l'ordinateur ; tout élément mal formé est écarté (jamais d'erreur). */
+/** Reads the queue kept on the computer; any malformed element is discarded (never an error). */
 export function parseOutbox(raw: string | null): OutboxItem[] {
   if (!raw) return [];
   let v: unknown;
@@ -112,12 +113,12 @@ export function parseOutbox(raw: string | null): OutboxItem[] {
   });
 }
 
-// ───────────── affichage : ce que l'utilisateur voit en attendant l'envoi ─────────────
+// ───────────── display: what the user sees while waiting for the sending ─────────────
 
 export interface PendingInfo { pending?: { id: string; error: string | null; what: "add" | "done" | "delete" } }
 export type ShownReminder = Reminder & PendingInfo;
 
-/** Rappels d'un espace tels qu'ils seront après l'envoi : ajouts, coches et suppressions en attente sont déjà visibles. */
+/** Reminders of a space as they will be after sending: pending additions, ticks and deletions are already visible. */
 export function applyReminders(list: Reminder[], items: OutboxItem[], org: string, sub: string | null, me: string): ShownReminder[] {
   let out: ShownReminder[] = list.map((r) => ({ ...r }));
   for (const it of items) {
@@ -137,7 +138,7 @@ export function applyReminders(list: Reminder[], items: OutboxItem[], org: strin
 
 export type ShownTopic = Topic & { pendingOpen?: { id: string; error: string | null } };
 
-/** Discussions d'un espace avec les « clore / rouvrir » en attente déjà appliqués. */
+/** Discussions of a space with the pending "close / reopen" already applied. */
 export function applyTopics(list: Topic[], items: OutboxItem[], org: string, sub: string | null): ShownTopic[] {
   return list.map((tp) => {
     const it = items.find((x) => sameSpace(x, org, sub) && x.op.kind === "topic_open" && x.op.number === tp.number);
@@ -145,10 +146,10 @@ export function applyTopics(list: Topic[], items: OutboxItem[], org: string, sub
   });
 }
 
-/** Discussions lancées hors ligne, pas encore envoyées. */
+/** Discussions started offline, not sent yet. */
 export const pendingTopics = (items: OutboxItem[], org: string, sub: string | null) =>
   items.filter((x): x is OutboxItem & { op: { kind: "topic"; title: string; body: string } } => sameSpace(x, org, sub) && x.op.kind === "topic");
 
-/** Réponses écrites hors ligne dans un sujet, pas encore envoyées. */
+/** Replies written offline in a topic, not sent yet. */
 export const pendingReplies = (items: OutboxItem[], org: string, sub: string | null, number: number) =>
   items.filter((x): x is OutboxItem & { op: { kind: "reply"; number: number; body: string } } => sameSpace(x, org, sub) && x.op.kind === "reply" && x.op.number === number);

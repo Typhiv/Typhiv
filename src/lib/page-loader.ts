@@ -1,5 +1,5 @@
-// Pages préparées à l'avance pour le mode présentation. Une préparation commencée va toujours au bout : tourner les pages
-// vite ne la jette plus pour la refaire ensuite.
+// Pages prepared in advance for the presentation mode. A started preparation always goes to the end: turning pages
+// fast no longer throws it away only to redo it afterwards.
 export class PageLoader<T> {
   private ready = new Map<string, T>();
   private failed = new Set<string>();
@@ -10,10 +10,10 @@ export class PageLoader<T> {
 
   get(key: string): T | undefined { return this.ready.get(key); }
 
-  /** Pages utiles maintenant, la plus urgente d'abord. Les autres sont libérées. */
+  /** Pages useful now, the most urgent first. The others are released. */
   want(keys: string[]) {
     this.wanted = [...new Set(keys)];
-    this.failed.clear(); // une page ratée est retentée quand on y revient
+    this.failed.clear(); // a failed page is tried again when we return to it
     for (const [k, v] of this.ready) if (!this.wanted.includes(k)) { this.ready.delete(k); this.free(v); }
     this.next();
   }
@@ -33,7 +33,7 @@ export class PageLoader<T> {
       void this.load(k).catch(() => null).then((v) => {
         this.running.delete(k);
         if (v === null) this.failed.add(k);
-        else if (this.closed || !this.wanted.includes(k)) this.free(v); // on est déjà loin : ne pas garder en mémoire
+        else if (this.closed || !this.wanted.includes(k)) this.free(v); // we are already far away: do not keep it in memory
         else { this.ready.set(k, v); this.onReady(); }
         if (!this.closed) this.next();
       });
@@ -41,10 +41,10 @@ export class PageLoader<T> {
   }
 }
 
-/** Pages à préparer autour de la page `i` : celle-ci, la suivante, la précédente, puis les deux d'après. */
+/** Pages to prepare around page `i`: this one, the next, the previous, then the two after. */
 export const around = (i: number, n: number) => [i, i + 1, i - 1, i + 2, i + 3].filter((k) => k >= 0 && k < n);
 
-/** Plus grande taille de la page (proportions gardées) qui tient dans l'écran. */
+/** Largest size of the page (proportions kept) that fits on the screen. */
 export function fit(w: number, h: number, boxW: number, boxH: number) {
   const k = Math.min(boxW / Math.max(w, 1), boxH / Math.max(h, 1));
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };

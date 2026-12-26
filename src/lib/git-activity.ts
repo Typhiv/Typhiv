@@ -1,9 +1,9 @@
-// Opérations qui peuvent durer (réseau, gros projet) : une petite fenêtre « Git travaille… » (ou « Typhiv travaille… »
-// pour l'export, les modèles, les archives) les montre, pour qu'on ne croie pas que l'application est bloquée. Branché dans `src/api.ts` : chaque commande ci-dessous
-// est suivie automatiquement, d'où qu'elle vienne (bouton, synchronisation automatique, fermeture d'un projet…).
+// Operations that may take time (network, large project): a small "Git is working…" window (or "Typhiv is working…"
+// for export, templates, archives) shows them, so that nobody thinks the application is stuck. Connected in `src/api.ts`: each command below
+// is tracked automatically, wherever it comes from (button, automatic synchronisation, closing a project…).
 import { useSyncExternalStore } from "react";
 
-/** Commandes suivies et phrase affichée pendant qu'elles tournent. */
+/** Tracked commands and sentence displayed while they run. */
 export const GIT_LABELS: Record<string, string> = {
   github_clone: "Téléchargement du projet depuis GitHub…",
   team_clone: "Téléchargement du projet depuis GitHub…",
@@ -19,11 +19,13 @@ export const GIT_LABELS: Record<string, string> = {
   git_maintenance: "Rangement de l'historique Git…",
 };
 
-/** Autres opérations longues (pas Git) : la fenêtre s'intitule alors « Typhiv travaille… ». */
+/** Other long operations (not Git): the window is then titled "Typhiv is working…". */
 export const WORK_LABELS: Record<string, string> = {
   export_pdf: "Export du document en PDF…",
   export_pages: "Export du document…",
   export_web: "Export du document…",
+  convert_export: "Export du document…",
+  convert_import: "Conversion du document…",
   template_create: "Création du projet à partir du modèle (téléchargement si besoin)…",
   universe_refresh: "Téléchargement du catalogue des modèles officiels…",
   zip_export: "Création de l'archive zip…",
@@ -33,9 +35,9 @@ export const WORK_LABELS: Record<string, string> = {
   backup_restore: "Restauration de la sauvegarde…",
 };
 
-/** Une opération courte (la plupart) ne montre rien : la fenêtre n'apparaît qu'après ce délai. */
+/** A short operation (most of them) shows nothing: the window only appears after this delay. */
 export const SHOW_AFTER_MS = 800;
-/** Au-delà, on rassure : la connexion est peut-être lente, mais rien n'est perdu. */
+/** Beyond this, we reassure: the connection may be slow, but nothing is lost. */
 export const SLOW_MS = 10_000;
 
 export interface GitJob { id: number; label: string; since: number; git: boolean }
@@ -45,7 +47,7 @@ let nextId = 1;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-/** Suit la commande `cmd` si elle fait partie des opérations longues ; sinon la lance telle quelle. */
+/** Tracks the command `cmd` if it is one of the long operations; otherwise runs it as is. */
 export function trackGit<T>(cmd: string, run: () => Promise<T>): Promise<T> {
   const git = cmd in GIT_LABELS;
   const label = GIT_LABELS[cmd] ?? WORK_LABELS[cmd];
@@ -61,7 +63,7 @@ export function trackGit<T>(cmd: string, run: () => Promise<T>): Promise<T> {
 
 export const gitJobs = () => jobs;
 
-/** Opérations à montrer à l'instant `now` : celles qui tournent depuis plus de `SHOW_AFTER_MS`, sans doublon de phrase. */
+/** Operations to show at time `now`: those running for more than `SHOW_AFTER_MS`, without duplicate sentences. */
 export function visibleGitJobs(list: GitJob[], now: number): { label: string; seconds: number; git: boolean }[] {
   const out = new Map<string, { seconds: number; git: boolean }>();
   for (const j of list) {
@@ -72,7 +74,7 @@ export function visibleGitJobs(list: GitJob[], now: number): { label: string; se
   return [...out].map(([label, v]) => ({ label, ...v }));
 }
 
-/** Titre de la fenêtre : « Git travaille… » si tout ce qui tourne est du Git, sinon « Typhiv travaille… ». */
+/** Title of the window: "Git is working…" if everything running is Git, otherwise "Typhiv is working…". */
 export const activityTitle = (shown: { git: boolean }[]) => (shown.every((j) => j.git) ? "Git travaille…" : "Typhiv travaille…");
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };

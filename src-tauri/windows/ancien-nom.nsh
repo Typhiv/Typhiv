@@ -1,6 +1,6 @@
-; L'application s'appelait « Typhive » jusqu'à la version 0.3.9. Sans ceci, la mise à jour installerait un deuxième programme.
-; L'ancien programme est retiré (jamais les réglages ni les projets), puis ses raccourcis sont refaits avec le nouveau nom :
-; pendant une mise à jour, l'installateur de Tauri n'en crée aucun.
+; The application was called "Typhive" up to version 0.3.9. Without this, the update would install a second program.
+; The old program is removed (never the settings nor the projects), then its shortcuts are made again with the new name:
+; during an update, Tauri's installer creates none.
 !ifndef OLD_NAME
   !define OLD_NAME "Typhive"
   !define OLD_MAKER "typhive"
@@ -12,7 +12,7 @@ Var OldDesktop
   StrCpy $OldDesktop 0
   ReadRegStr $OldDir HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${OLD_NAME}" "InstallLocation"
   ${If} $OldDir != ""
-    ; Écrit entre guillemets dans le registre.
+    ; Written in quotes in the registry.
     StrCpy $0 $OldDir 1
     ${If} $0 == '"'
       StrCpy $OldDir $OldDir -1 1
@@ -23,7 +23,7 @@ Var OldDesktop
     ${If} ${FileExists} "$OldDir\uninstall.exe"
     ${AndIf} $OldDir != $INSTDIR
       DetailPrint "${OLD_NAME} -> ${PRODUCTNAME}"
-      ; « _?= » : attend vraiment la fin ; en contrepartie, uninstall.exe reste et on l'enlève ici.
+      ; "_?=": really waits for the end; in return, uninstall.exe stays and is removed here.
       ExecWait '"$OldDir\uninstall.exe" /S _?=$OldDir' $0
       ${If} $0 == 0
         Delete "$OldDir\uninstall.exe"

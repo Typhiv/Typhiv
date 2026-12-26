@@ -30,6 +30,12 @@ import { MyTemplates } from "./MyTemplates";
 import { ToolsModal } from "./ToolsModal";
 import { MathBuilder, TableBuilder } from "./Builders";
 import { SchemaPicker } from "./SchemaPicker";
+import { TextBoxPicker } from "./TextBoxPicker";
+import { ChartPicker } from "./ChartPicker";
+import { AccessModal } from "./AccessModal";
+import { RefMapModal } from "./RefMapModal";
+import { MergeRun } from "./MergePanel";
+import { ExportOfficeModal, ImportDocModal } from "./Convert";
 import { ReadyModal } from "./ReadyModal";
 import { VideoPicker } from "./VideoPicker";
 import { SuggestModal } from "./Suggestions";
@@ -41,13 +47,13 @@ import { DiscussionModal } from "./Discussion";
 import { SubteamModal } from "./TeamAdmin";
 import { TeamTemplateModal } from "./TeamTemplates";
 import { canEnter } from "../lib/team-tree";
-import { AskReviewModal, CommonsModal, ProgressModal } from "./TeamWork";
+import { AskReviewModal, CommonsModal } from "./TeamWork";
 import { splitTeamTemplates } from "../lib/team-templates";
 import { subLabel } from "../lib/discussions";
 
 const close = closeModal;
 
-/** Réponse de l'IA en grand : les tableaux ont enfin la place. */
+/** AI answer in large: tables finally have room. */
 function AiReplyModal({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
   return (
@@ -80,7 +86,6 @@ export function Modals() {
     case "paste-image": return <PasteImageModal m={modal} onClose={close} />;
     case "clean-comments": return <CleanCommentsModal root={modal.root} onClose={close} />;
     case "suggest": return <SuggestModal {...modal} />;
-    case "progress": return <ProgressModal root={modal.root} file={modal.file} />;
     case "ask-review": return <AskReviewModal key={modal.file ?? ""} root={modal.root} file={modal.file} />;
     case "commons": return <CommonsModal root={modal.root} />;
     case "team-template": return <TeamTemplateModal org={modal.org} sub={modal.sub} tpl={modal.tpl} />;
@@ -93,7 +98,14 @@ export function Modals() {
     case "save-template": return <SaveTemplateModal root={modal.root} mark={modal.mark ?? false} />;
     case "tools": return <ToolsModal root={modal.root} onClose={close} />;
     case "table-builder": return <TableBuilder root={modal.root} initial={modal.rows} />;
+    case "import-doc": return <ImportDocModal key={modal.file} file={modal.file} />;
+    case "export-office": return <ExportOfficeModal root={modal.root} />;
+    case "text-box": return <TextBoxPicker root={modal.root} />;
     case "schema-picker": return <SchemaPicker root={modal.root} />;
+    case "chart-picker": return <ChartPicker root={modal.root} />;
+    case "access": return <AccessModal root={modal.root} />;
+    case "ref-map": return <RefMapModal root={modal.root} />;
+    case "merge-run": return <MergeRun root={modal.root} />;
     case "video-picker": return <VideoPicker root={modal.root} />;
     case "math-builder": return <MathBuilder root={modal.root} />;
     case "ready": return <ReadyModal root={modal.root} onClose={close} />;
@@ -201,7 +213,7 @@ function LoginModal({ extra, thenDelete, back }: { extra?: ExtraAccess; thenDele
       if (clientId.trim() !== (settings.github_client_id ?? "")) await saveSettingsPatch({ github_client_id: clientId.trim() || null });
       const c = await api.githubLoginStart(extra);
       setCode(c);
-      setCopied(await copyText(c.user_code)); // avant d'ouvrir le navigateur : ensuite, Typhiv n'est plus au premier plan
+      setCopied(await copyText(c.user_code)); // before opening the browser: afterwards, Typhiv is no longer in the foreground
       void openExternal(c.verification_uri);
     } catch (e) { setErr(errMsg(e)); }
   };
@@ -253,7 +265,7 @@ function LoginModal({ extra, thenDelete, back }: { extra?: ExtraAccess; thenDele
   );
 }
 
-/** Choix « Où ? » : seulement sur cet ordinateur, ou dans une équipe (le projet y est envoyé, en privé). */
+/** "Where?" choice: only on this computer, or in a team (the project is pushed there, as private). */
 function TeamChoice({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const user = useStore((s) => s.user);
   const teamsData = useStore((s) => s.teams);
@@ -274,7 +286,7 @@ function TeamChoice({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-/** Sous-équipe à qui confier le projet (seulement si l'équipe en a dont on est membre). */
+/** Sub-team to assign the project to (only if the team has some one is a member of). */
 function SubChoice({ org, value, onChange }: { org: string; value: string; onChange: (v: string) => void }) {
   const teams = useStore((s) => s.teams);
   const team = teams?.teams.find((x) => x.login.toLowerCase() === org.toLowerCase());
@@ -303,10 +315,10 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   const [refreshing, setRefreshing] = useState(false);
   const [extra, setExtra] = useState<TemplateInfo | null>(null);
   const [busy, setBusy] = useState(false);
-  // Une autre couleur que le projet précédent ; elle ne change pas pendant qu'on tape le nom.
+  // Another colour than the previous project; it does not change while typing the name.
   const [color, setColor] = useState<CoverColor>(() => { const s = useStore.getState().settings, last = s.recent_projects[0]; const used = last ? colorOf(s.prefs, last) : -1; return typeof used === "number" ? (used + 1) % COVER_COLORS.length : 0; });
   const online = useStore((s) => s.online);
-  // Modèle du catalogue de Typst choisi depuis la page de démarrage : il n'est pas dans la liste locale, on ajoute sa carte.
+  // Template of the Typst catalogue chosen from the start page: it is not in the local list, its card is added.
   useEffect(() => {
     if (!initialTpl || !isUniId(initialTpl)) return;
     let alive = true;
@@ -331,7 +343,7 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   const pick = async () => { const d = await openDialog({ directory: true, title: t("Dossier parent") }); if (typeof d === "string") setParent(d); };
   const { team: ofTeam, others } = useMemo(() => splitTeamTemplates(tpls, where, sub), [tpls, where, sub]);
   const cards: TemplateInfo[] = [{ id: "", name: "Projet vide", description: "Une page A4 et un titre, rien d'autre.", source: "", preview: null, author: null }, ...(extra ? [extra] : []), ...others];
-  // Dans une équipe, on part de son modèle (celui de la sous-équipe d'abord), tant que la personne n'a rien choisi elle-même.
+  // In a team, we start from its template (the sub-team's first), as long as the person has not chosen anything themselves.
   const chosen = useRef(!!initialTpl);
   const choose = (id: string) => { chosen.current = true; setTpl(id); };
   const first = ofTeam[0]?.id ?? "";
@@ -393,7 +405,7 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
 function SaveTemplateModal({ root, mark }: { root: string; mark: boolean }) {
   const [name, setName] = useState(useStore.getState().projects[root]?.name ?? "");
   const [desc, setDesc] = useState("");
-  // Projet d'une équipe : le modèle va d'abord à l'équipe (« Mes modèles » reste au choix).
+  // A team's project: the template goes to the team first ("My templates" remains available).
   const [team, setTeam] = useState<Awaited<ReturnType<typeof templateSpaces>> | null>(null);
   const [to, setTo] = useState(0);
   useEffect(() => { let alive = true; void templateSpaces(root).then((x) => { if (alive) setTeam(x); }); return () => { alive = false; }; }, [root]);
@@ -548,7 +560,7 @@ function CompareModal({ root, a, b: b0 }: { root: string; a: string; b: string }
             </div>
           ))}
         </div>
-        {/* barre de navigation : où sont les différences dans le fichier */}
+        {/* navigation bar: where the differences are in the file */}
         <div className="relative max-h-[60vh] w-3 shrink-0 self-stretch rounded bg-raise" title="Carte du fichier : cliquez sur une marque pour aller à la différence">
           {marks.map((m, k) => (
             <button key={k} aria-label={`Différence ${k + 1}`} onClick={() => goTo(k)} className={cx("absolute left-0 right-0 h-1.5 rounded-sm", m.kind === "add" ? "bg-ok" : m.kind === "del" ? "bg-bad" : "bg-warn", k === cur && "ring-1 ring-fg")}
@@ -575,7 +587,7 @@ function TagModal({ root, commit }: { root: string; commit: string }) {
   );
 }
 
-/** Propriétaire du dépôt publié : le compte personnel, ou une équipe (tous ses membres le verront). */
+/** Owner of the published repository: the personal account, or a team (all its members will see it). */
 function OwnerChoice({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const user = useStore((s) => s.user);
   const teamsData = useStore((s) => s.teams);

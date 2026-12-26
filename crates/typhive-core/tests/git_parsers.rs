@@ -1,12 +1,12 @@
-//! Lecture des sorties de Git (fonctions pures de `git.rs`) et règles de sécurité vérifiées sur des milliers de cas.
+//! Reading Git's output (pure functions of `git.rs`) and safety rules checked on thousands of cases.
 //!
-//! Trois sortes de tests :
-//! 1. sorties de Git écrites à la main, avec les pièges connus (espaces, accents, renommages, conflits, descriptions
-//!    sur plusieurs paragraphes) ;
-//! 2. comparaison avec le vrai Git, pour que ces sorties écrites à la main restent fidèles à la réalité ;
-//! 3. tests « à données aléatoires » (générateur déterministe : un échec se reproduit toujours à l'identique) pour des
-//!    règles qui doivent être vraies dans TOUS les cas (un conflit lu puis réécrit redonne le même fichier, aucun chemin
-//!    ne sort du projet, aucune sortie tronquée ne fait planter l'application).
+//! Three kinds of tests:
+//! 1. Git outputs written by hand, with the known pitfalls (spaces, accents, renames, conflicts, descriptions
+//!    over several paragraphs);
+//! 2. comparison with the real Git, so that these hand-written outputs stay true to reality;
+//! 3. "random data" tests (deterministic generator: a failure always reproduces identically) for
+//!    rules that must hold in ALL cases (a conflict read then rewritten gives the same file, no path
+//!    leaves the project, no truncated output crashes the application).
 
 use std::path::{Component, Path};
 use std::sync::Once;
@@ -14,9 +14,9 @@ use std::sync::Once;
 use typhive_core::git::*;
 use typhive_core::project;
 
-// ───────────── outils de test ─────────────
+// ───────────── test helpers ─────────────
 
-/// Générateur pseudo-aléatoire minuscule (xorshift64*) : pas de dépendance, et un résultat reproductible.
+/// Tiny pseudo-random generator (xorshift64*): no dependency, and a reproducible result.
 struct Rng(u64);
 impl Rng {
     fn new(seed: u64) -> Self {
@@ -71,7 +71,7 @@ fn git_raw(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-// ───────────── 1. état des fichiers (git status) ─────────────
+// ───────────── 1. file status (git status) ─────────────
 
 #[test]
 fn status_reads_branch_counts_and_every_kind_of_entry() {
@@ -101,7 +101,7 @@ fn status_reads_branch_counts_and_every_kind_of_entry() {
         vec![
             ("chapitre un.typ", " ", "M", false),
             ("images/été 2026/photo.png", "A", " ", false),
-            // Le renommage donne le NOUVEAU nom ; l'ancien (champ suivant) n'est pas pris pour un fichier de plus.
+            // A rename gives the NEW name; the old one (next field) is not taken for one more file.
             ("nouveau nom.typ", "R", " ", false),
             ("conflit.typ", "U", "U", true),
             ("brouillon (copie).typ", " ", "?", false),
@@ -148,7 +148,7 @@ fn status_parsing_matches_the_real_git() {
     assert!(st.files.iter().all(|f| !f.conflicted));
 }
 
-// ───────────── 2. historique (git log) ─────────────
+// ───────────── 2. history (git log) ─────────────
 
 fn record(fields: [&str; 8]) -> String {
     format!("{}\x1e", fields.join("\x1f"))
@@ -192,26 +192,26 @@ fn log_parsing_matches_the_real_git() {
     assert_eq!(parsed[1].body, "Ligne 1\n\nLigne 3 avec tag: rien");
     assert_eq!(parsed[1].tags, vec!["v1"]);
     assert_eq!(parsed[1].author, "Camille Dupré");
-    // `Git::log` passe par la même fonction : mêmes résultats (sans dépôt distant, rien n'est « à envoyer »).
+    // `Git::log` goes through the same function: same results (without a remote, nothing is "to push").
     assert_eq!(via_git.iter().map(|c| (&c.hash, &c.subject, &c.body, &c.tags)).collect::<Vec<_>>(), parsed.iter().map(|c| (&c.hash, &c.subject, &c.body, &c.tags)).collect::<Vec<_>>());
     assert!(via_git.iter().all(|c| !c.unpushed));
 }
 
-// ───────────── 3. fichiers changés et activité ─────────────
+// ───────────── 3. changed files and activity ─────────────
 
 #[test]
 fn name_status_pairs_and_odd_endings() {
     let c = parse_name_status("A\0nouveau fichier.typ\0M\0dossier/é.typ\0D\0vieux.png\0");
     let got: Vec<(&str, &str)> = c.iter().map(|x| (x.status.as_str(), x.path.as_str())).collect();
     assert_eq!(got, vec![("A", "nouveau fichier.typ"), ("M", "dossier/é.typ"), ("D", "vieux.png")]);
-    // Sortie coupée au milieu d'une paire : la paire incomplète est ignorée, sans plantage.
+    // Output cut in the middle of a pair: the incomplete pair is ignored, without a crash.
     assert_eq!(parse_name_status("M\0a.typ\0D").len(), 1);
     assert!(parse_name_status("").is_empty());
 }
 
 #[test]
 fn every_parser_survives_any_truncated_or_garbled_output() {
-    // Une sortie de Git coupée (programme interrompu, disque plein) ou abîmée ne doit jamais faire planter l'application.
+    // A cut (interrupted program, full disk) or damaged Git output must never crash the application.
     let samples = [
         "# branch.head main\0# branch.ab +1 -x\x001 .M N... 1 2 3 a b c.typ\x002 R. N... 1 2 3 a a R100 n.typ\0o.typ\0u UU N... 1 2 3 4 a b c x.typ\0? y.typ\0".to_string(),
         record(["h", "s", "t", "a", "d", "tag: x, tag: y", "e", "b"]).repeat(3),
@@ -236,9 +236,9 @@ fn every_parser_survives_any_truncated_or_garbled_output() {
     }
 }
 
-// ───────────── 4. conflits : milliers de fichiers générés ─────────────
+// ───────────── 4. conflicts: thousands of generated files ─────────────
 
-/// Morceau de conflit généré, et le texte avec marqueurs qui le représente.
+/// Generated piece of conflict, and the text with markers representing it.
 enum Piece {
     Text(String),
     Conflict { ours: String, theirs: String, base: Option<String> },
@@ -252,7 +252,7 @@ fn random_lines(rng: &mut Rng, eol: &str, max: usize) -> String {
         for _ in 0..rng.below(4) {
             line.push_str(rng.pick(WORDS));
         }
-        // Une ligne qui ressemble exactement à un marqueur de Git n'est pas du texte ordinaire : on la change.
+        // A line that looks exactly like a Git marker is not ordinary text: it is changed.
         let bare = line.as_str();
         if bare.starts_with("<<<<<<< ") || bare == "<<<<<<<" || bare == "=======" || bare.starts_with(">>>>>>> ") || bare == ">>>>>>>" || bare.starts_with("||||||| ") || bare == "|||||||" {
             line.insert(0, 'x');
@@ -308,7 +308,7 @@ fn conflict_files_are_read_back_exactly_on_thousands_of_cases() {
                 _ => panic!("cas {case} : morceaux de nature différente\n{text:?}"),
             }
         }
-        // Choisir partout « ma version » (ou « l'autre ») redonne exactement le fichier attendu, sans marqueur restant.
+        // Choosing "my version" (or "the other") everywhere gives exactly the expected file, with no marker left.
         let n = pieces.iter().filter(|p| matches!(p, Piece::Conflict { .. })).count();
         let expect = |mine: bool| -> String {
             pieces.iter().map(|p| match p {
@@ -318,7 +318,7 @@ fn conflict_files_are_read_back_exactly_on_thousands_of_cases() {
         };
         assert_eq!(apply_choices(&segs, &vec![Choice::Ours; n]), expect(true), "cas {case}");
         assert_eq!(apply_choices(&segs, &vec![Choice::Theirs; n]), expect(false), "cas {case}");
-        // « Garder les deux » ne perd aucune ligne et ne laisse aucun marqueur.
+        // "Keep both" loses no line and leaves no marker.
         let both = apply_choices(&segs, &vec![Choice::Both; n]);
         assert!(!both.lines().any(|l| l.starts_with("<<<<<<< ") || l == "=======" || l.starts_with(">>>>>>> ")), "cas {case}");
         for p in &pieces {
@@ -331,7 +331,7 @@ fn conflict_files_are_read_back_exactly_on_thousands_of_cases() {
 
 #[test]
 fn a_damaged_conflict_file_never_loses_a_single_character() {
-    // Fichier coupé n'importe où (marqueurs incomplets) : le texte doit revenir intact, morceaux mis bout à bout.
+    // File cut anywhere (incomplete markers): the text must come back intact, pieces put end to end.
     let mut rng = Rng::new(99);
     for case in 0..600 {
         let (text, _) = random_conflict_file(&mut rng, if case % 2 == 0 { "\n" } else { "\r\n" });
@@ -346,7 +346,7 @@ fn a_damaged_conflict_file_never_loses_a_single_character() {
     }
 }
 
-// ───────────── 5. chemins : rien ne sort jamais du projet ─────────────
+// ───────────── 5. paths: nothing ever leaves the project ─────────────
 
 fn random_path(rng: &mut Rng) -> String {
     const PARTS: &[&str] = &["..", ".", "", "a", "é t", ".git", ".GIT", ".git.", ".git ", "C:", "c:", "\\", "/", "//", "\\\\", "x.typ", "~", "..\\..", "%2e%2e", "\u{2215}", "con", "a:b", " ", "...", ".. "];
@@ -379,21 +379,21 @@ fn no_generated_path_ever_leaves_the_project() {
             );
         }
     }
-    // Garde-fou du test : il faut aussi des chemins acceptés, sinon on ne vérifie rien.
+    // Test safeguard: accepted paths are needed too, otherwise nothing is checked.
     assert!(accepted > 1000, "seulement {accepted} chemins acceptés");
 }
 
 #[test]
 fn colons_never_reach_a_hidden_windows_stream() {
-    // Trouvé par le test aléatoire ci-dessus : « ./c: » était accepté. Sous Windows, « a.typ:b » écrit dans un flux caché
-    // de a.typ (invisible, ignoré par Git) : c'est refusé avec un message clair. Ailleurs, « : » est un caractère permis.
+    // Found by the random test above: "./c:" was accepted. On Windows, "a.typ:b" writes into a hidden stream
+    // of a.typ (invisible, ignored by Git): it is refused with a clear message. Elsewhere, ":" is an allowed character.
     let d = tempfile::tempdir().unwrap();
     let root = d.path().join("projet");
     std::fs::create_dir_all(&root).unwrap();
     for rel in ["notes.typ:secret", "./c:", "dossier/c:", "a:b/x.typ", "notes.typ::$DATA"] {
         let r = project::resolve(&root, rel);
         if cfg!(windows) {
-            // « a:b/… » était déjà refusé (Windows y lit le lecteur « a: ») ; les autres le sont par la nouvelle règle.
+            // "a:b/…" was already refused (Windows reads the drive "a:" there); the others are by the new rule.
             let e = r.expect_err(rel).to_string();
             assert!(e.contains("deux-points") || e.contains("Chemin non autorisé"), "{rel} : {e}");
             assert!(project::write_text(&root, rel, "x").is_err(), "{rel}");

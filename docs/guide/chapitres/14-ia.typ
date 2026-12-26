@@ -15,7 +15,7 @@ Typhiv peut demander de l'aide à une intelligence artificielle : corriger les f
 
 #etapes(
   [*Réglages → Assistant IA* → cochez *Activer l'assistant IA*.],
-  [Choisissez un *service* dans la liste (voir le tableau). « Prêt » s'affiche quand la clé est enregistrée et internet disponible.],
+  [Choisissez un *service* dans la liste (voir le tableau). Les conseillés et les vôtres sont en haut, les autres sous *Autres services*. « Prêt » s'affiche quand la clé est enregistrée et internet disponible.],
   [Collez votre *clé* (fournie gratuitement par la plupart des services) : elle est rangée dans le *trousseau sécurisé* de l'ordinateur, jamais dans vos projets.],
   [Le bouton *Assistant* apparaît dans la barre de gauche.],
 )
@@ -41,7 +41,8 @@ Options du même onglet : choix du *modèle*, mode *par étapes* (l'IA consulte 
     - 📎 joindre un PDF ou une image (un sujet, un barème, une photo de tableau) ;
       👁 montrer une page de l'aperçu ;
       🐞 mode *Débogage Typst*.
-    - Une *estimation* de la taille de la demande s'affiche avant l'envoi.
+    - Si les fichiers à lire sont longs, un message vous *prévient* avant l'envoi.
+    - *Changer d'IA* : cliquez sur le nom du service, tout en bas. ⚙, à côté, règle sa clé et son modèle. Ce choix vaut pour le projet ouvert, et la discussion continue.
     - #bouton[Arrêter] coupe une réponse trop longue.
     - #bouton[Écrire les consignes de ce projet pour l'IA] crée le fichier `consignes-ia.md` : « tutoie-moi », « style d'un rapport de stage »… Elles sont jointes à chaque question.
   ],
@@ -54,8 +55,11 @@ L'IA ne modifie jamais vos fichiers directement. Elle *propose* : l'ancien texte
 #ecran("images/ia.png", [Une proposition de l'IA, à accepter ou refuser.])
 
 - #bouton[Accepter] ou #bouton[Refuser] chaque proposition, ou *toutes* d'un coup.
+- *Voir avant d'accepter* : laissez la souris sur le passage vert, ou cliquez sur #bouton[👁 Voir le rendu]. La page s'affiche telle qu'elle serait ; rien n'est encore modifié.
 - Une proposition acceptée peut être *annulée* ensuite.
-- Typhiv *compile chaque proposition avant de vous la montrer*. Si elle casse le document, l'IA doit la refaire ; sinon elle est retirée, avec l'erreur expliquée.
+- Typhiv *compile chaque proposition avant de vous la montrer*. Si elle casse le document, l'IA doit la refaire ; sinon elle est retirée.
+- Demande peu précise (« fais une belle mise en page ») : l'IA pose d'abord une question, avec des réponses à cliquer. Vous pouvez aussi écrire la vôtre.
+- *Détails*, sous la réponse : le modèle utilisé, la durée, ce que l'IA a consulté et les erreurs rencontrées.
 - Une réponse écrite en LaTeX au lieu de Typst est redemandée.
 - Si l'IA veut lire un fichier que vous n'avez pas permis, ou une ancienne version, elle *demande* : #bouton[Autoriser] / #bouton[Refuser].
 

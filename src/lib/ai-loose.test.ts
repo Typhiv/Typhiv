@@ -1,4 +1,4 @@
-// Corrections bien pensées mais mal écrites par l'IA : vrai cas NVIDIA du 16.12.2026 (rapport annoté).
+// Corrections well thought out but badly written by the AI: real NVIDIA case of 16 Dec 2026 (annotated report).
 import { expect, it } from "vitest";
 import { runAgent, textCalls, type AgentStep, type AgentTool } from "./ai-agent";
 import { readChanges, readProposal } from "./ai-loose";
@@ -34,7 +34,7 @@ it("guillemets du Typst non protégés : les modifications sont relues telles qu
 it("les formes correctes restent lues exactement", () => {
   const ok = [{ file: "a.typ", old: 'x "y" \\ z\nfin', new: "", why: "w" }];
   for (const v of [ok, JSON.stringify(ok), ok[0], JSON.stringify(ok[0])]) expect(readChanges(v)).toEqual(ok);
-  // À moitié protégé : les deux sortes de guillemets dans la même liste.
+  // Half escaped: both kinds of quotes in the same list.
   expect(readChanges('[{"file":"a.typ","old":"P_\\"fr\\"\\nfin","new":"P_"el"","why":"w"}]')).toEqual([{ file: "a.typ", old: 'P_"fr"\nfin', new: 'P_"el"', why: "w" }]);
 });
 

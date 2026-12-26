@@ -20,7 +20,7 @@ const KIND: Record<string, [string, string, string]> = {
   D: ["Supprimé", "text-bad", "S"],
   R: ["Renommé", "text-warn", "R"],
 };
-/** Réglage : liste des fichiers modifiés ouverte ou repliée. */
+/** Setting: list of modified files open or folded. */
 const LIST_OPEN = "gitFilesOpen";
 const kindOf = (f: FileStatus) => KIND[f.index !== " " && f.index !== "?" ? f.index : f.worktree] ?? ["Modifié", "text-warn", "M"];
 
@@ -34,19 +34,19 @@ export function GitPanel({ project }: { project: Project }) {
   const [showAuto, setShowAuto] = useState(false);
   const [body, setBody] = useState("");
   const [withBody, setWithBody] = useState(false);
-  const [off, setOff] = useState<Set<string>>(new Set()); // fichiers décochés
+  const [off, setOff] = useState<Set<string>>(new Set()); // unticked files
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   const readOnly = useStore((s) => !!s.readOnly[root]);
   const syncBtn = useStore((s) => s.settings.prefs["syncButton"] === true);
   const simple = useStore((s) => s.settings.prefs["gitSimple"] === true);
-  // Votre choix est gardé ; sinon, repliée en mode Simple, ou s'il y a beaucoup de fichiers.
+  // Your choice is kept; otherwise, folded in Simple mode, or if there are many files.
   const openPref = useStore((s) => s.settings.prefs[LIST_OPEN]);
-  useStore((s) => s.settings.prefs["gitSimpleMin"]); // relit le délai quand il change
+  useStore((s) => s.settings.prefs["gitSimpleMin"]); // reads the delay again when it changes
   const changes = useMemo(() => (git?.files ?? []).filter((f) => !f.conflicted), [git]);
   const conflicted = useMemo(() => (git?.files ?? []).filter((f) => f.conflicted), [git]);
-  // Les fichiers qui n'existent plus dans la liste ne restent pas décochés
+  // Files that no longer exist in the list do not stay unticked
   useEffect(() => { setOff((o) => new Set([...o].filter((p) => changes.some((f) => f.path === p)))); }, [changes]);
 
   const run = async (k: string, f: () => Promise<unknown>) => { setBusy(k); try { await f(); } finally { setBusy(null); } };
@@ -96,7 +96,7 @@ export function GitPanel({ project }: { project: Project }) {
           </div>
   );
   const caches = cacheGroups(changes.filter((f) => kindOf(f)[2] === "N").map((f) => f.path));
-  // Ajoutés au .gitignore du projet (partagé avec l'équipe) : Git ne les propose plus. Les fichiers restent sur l'ordinateur.
+  // Added to the project's .gitignore (shared with the team): Git no longer offers them. The files stay on the computer.
   const ignoreCaches = () => run("ignore", async () => {
     const before = await api.readText(root, ".gitignore").catch(() => "");
     await api.writeText(root, ".gitignore", withIgnored(before, caches.map((c) => c.dir)));
@@ -107,7 +107,7 @@ export function GitPanel({ project }: { project: Project }) {
     if (await gitCommit(root, title, withBody ? body : "", [...off])) { setTitle(""); setBody(""); setWithBody(false); setOff(new Set()); }
   });
 
-  // Une seule phrase pour dire où on en est, et l'action qui va avec.
+  // A single sentence to say where things stand, and the action that goes with it.
   const state: { text: string; tone: string; action?: [string, () => void] } = conflicted.length
     ? { text: `${conflicted.length} fichier${conflicted.length > 1 ? "s" : ""} en conflit : il faut choisir quelle version garder.`, tone: "border-bad/60 bg-bad/10", action: ["Résoudre", () => void loadConflicts(root)] }
     : git.in_merge
@@ -240,7 +240,7 @@ export function GitPanel({ project }: { project: Project }) {
   );
 }
 
-/** Choix du mode, en haut du panneau : « Simple » (Typhiv gère tout) ou « Avancé » (vous choisissez chaque version). */
+/** Choice of mode, at the top of the panel: "Simple" (Typhiv handles everything) or "Advanced" (you choose each version). */
 function ModeSwitch({ simple }: { simple: boolean }) {
   return (
     <div className="space-y-1">
@@ -255,7 +255,7 @@ function ModeSwitch({ simple }: { simple: boolean }) {
 
 function History({ project, showAuto, setShowAuto, open, setOpen, readOnly = false }: {
   project: Project; showAuto: boolean; setShowAuto: (v: boolean) => void; open: string | null; setOpen: (v: string | null) => void;
-  /** Projet en lecture seule : on peut regarder et comparer les versions, pas y revenir ni les étiqueter. */
+  /** Read-only project: one can look at versions and compare them, not go back to them nor tag them. */
   readOnly?: boolean;
 }) {
   const root = project.root;

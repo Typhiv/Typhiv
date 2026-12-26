@@ -1,4 +1,4 @@
-// Relecture de tout le document par l'IA : découpage, réponses abîmées, passage retrouvé, et le parcours complet avec une fausse IA.
+// Review of the whole document by the AI: splitting, damaged answers, passage found, and the full path with a fake AI.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +29,7 @@ describe("découper le document", () => {
     whole(files.filter((f) => f.text.trim()), parts);
     expect(parts.length).toBeGreaterThan(10);
     for (const p of parts) expect(p.reduce((n, x) => n + x.to - x.from, 0)).toBeLessThanOrEqual(3000);
-    // Jamais au milieu d'un paragraphe quand ils sont assez courts.
+    // Never in the middle of a paragraph when they are short enough.
     for (const p of parts.flat().filter((x) => x.file === "a.typ")) expect(long.slice(p.from)).toMatch(/^(==|Paragraphe)/);
   });
   it("petits chapitres réunis dans une seule demande ; un paragraphe géant est coupé entre deux phrases", () => {
@@ -156,7 +156,7 @@ describe("parcours de la relecture", () => {
     expect(sent).not.toContain("brouillon");
     expect(remarks().map((r) => [r.file, r.kind, isPlain(r)])).toEqual([["main.typ", "context", false], ["fin.typ", "conflict", true]]);
     expect(run()).toMatchObject({ state: "done", found: 2, dropped: 1 });
-    // Rouge / vert dans le texte pour une correction ; une simple remarque reste dans le panneau.
+    // Red / green in the text for a correction; a plain remark stays in the panel.
     expect(hasReview(ROOT, suggestionKey(remarks()[0]!.id))).toBe(true);
     expect(hasReview(ROOT, suggestionKey(remarks()[1]!.id))).toBe(false);
     expect(disk.files.get("main.typ")).toBe(MAIN);
@@ -201,7 +201,7 @@ describe("parcours de la relecture", () => {
     replies = [one({ extrait: "Le pont mesure 15 m de long donc il est rouge.", correction: "Le pont #casse est rouge." }) + one({ extrait: "Le pont mesure 12 m de long et il est neuf.", correction: "Le pont neuf mesure 12 m." })];
     await go();
     expect(remarks().map(isPlain)).toEqual([true, false]);
-    // L'essai lui-même impossible : rien n'est prouvé, donc pas de correction.
+    // The trial itself impossible: nothing is proven, so no correction.
     useStore.setState({ suggestions: {} }); localStorage.clear();
     vi.mocked(api.checkCompile).mockImplementation(async (r) => { if (JSON.stringify(r.overlay).includes("neuf mesure")) throw new Error("moteur"); return out(); });
     replies = [one({ extrait: "Le pont mesure 12 m de long et il est neuf.", correction: "Le pont neuf mesure 12 m." })];
@@ -256,14 +256,14 @@ describe("parcours de la relecture", () => {
     say("<think>REMARQUE\nTYPE : logique\nEXTRAIT : Le pont mesure 12 m de long et il est neuf.\nPROBLEME : non.\nREMARQUE\n");
     say("</think>" + A.slice(0, 60));
     await new Promise((ok) => setTimeout(ok, 30));
-    expect(remarks()).toEqual([]); // ni la réflexion, ni une remarque pas finie
+    expect(remarks()).toEqual([]); // neither the thinking nor an unfinished remark
     say(A.slice(60) + "REMARQUE\nTYPE : logi");
     await until(() => remarks().length === 1, "première remarque montrée pendant que l'IA écrit");
     expect(remarks()[0]!.after).toBe("");
     expect(run()).toMatchObject({ state: "running", found: 1 });
-    say(B, "autre-demande"); // une discussion en même temps : pas pour nous
+    say(B, "autre-demande"); // a discussion at the same time: not for us
     const text = A + B + one({ extrait: "Cette phrase n'existe nulle part dans le texte." }) + "RESUME : pont.";
-    // Un nouvel essai recommence la réponse : rien n'est montré deux fois.
+    // A new attempt starts the answer again: nothing is shown twice.
     tellLive({ id, kind: "start", text: "" });
     say(A + B + "REMARQUE\n");
     await until(() => remarks().length === 2, "deuxième remarque");
@@ -326,7 +326,7 @@ describe("parcours de la relecture", () => {
     await go();
     const sent = asked[0]!.messages[0]!.content;
     expect(sent).toContain("15 m de long");
-    expect(sent).not.toMatch(/12 m|- Pont/); // ni le texte ni le plan des autres fichiers
+    expect(sent).not.toMatch(/12 m|- Pont/); // neither the text nor the outline of the other files
     asked = [];
     prefs({ aiScope: "none" }); await startAiReview(ROOT);
     prefs({ aiEnabled: false }); await startAiReview(ROOT);
@@ -334,7 +334,7 @@ describe("parcours de la relecture", () => {
     prefs({}); useStore.setState({ online: false }); await startAiReview(ROOT);
     useStore.setState({ online: true }); setLocked(ROOT, true); await startAiReview(ROOT);
     setLocked(ROOT, false);
-    const p = startAiReview(ROOT); await answerModal(false); await p; // « Annuler »
+    const p = startAiReview(ROOT); await answerModal(false); await p; // "Cancel"
     expect(asked).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
-// Encadrés prêts à l'emploi des annotations (repris de Typage, du même auteur) : #important-box[…], #warning-box[…]…
-// Un titre et un fond pâle si on veut : #warning-box(title: "Attention", filled: true)[…]
+// Ready-to-use annotation boxes (taken from Typage, by the same author): #important-box[…], #warning-box[…]…
+// With a title and a pale background if wanted: #warning-box(title: "Attention", filled: true)[…]
 
 #let typhiv-callout(body, title: none, accent: black, fill: white) = block(
   fill: fill,

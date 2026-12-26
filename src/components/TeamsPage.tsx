@@ -1,6 +1,6 @@
-// Page « Équipes » : à gauche, l'organigramme de l'organisation (équipe, sous-équipes, sous-équipes contenues), à droite
-// le contenu de ce qu'on a choisi. Toutes les sous-équipes visibles sont nommées ; celles où l'on ne peut pas entrer
-// portent un cadenas. Avec plusieurs organisations, chacune a sa carte en haut et son propre organigramme.
+// "Teams" page: on the left, the organisation's chart (team, sub-teams, nested sub-teams), on the right
+// the content of what was chosen. All visible sub-teams are named; those one cannot enter
+// carry a padlock. With several organisations, each has its card at the top and its own chart.
 import { useEffect, useMemo, useState } from "react";
 import type { People, Person, SubTeam, Team } from "../api";
 import { closePages, loadPeople, loadTeams, openExternal, openTeams, readSubteam, sweepTeamTrash } from "../actions";
@@ -16,7 +16,7 @@ import { TeamCommons } from "./TeamWork";
 import { Avatar, Btn, Seg, cx } from "./ui";
 
 const NO_PEOPLE: People = { everyone: [], subteams: {}, admins: [], invited: [] };
-/** À partir de ce nombre de sous-équipes, une case de recherche apparaît. */
+/** From this number of sub-teams on, a search box appears. */
 const SEARCH_FROM = 8;
 
 export function TeamsPage() {
@@ -73,7 +73,7 @@ function NotSignedIn() {
 
 const Unread = ({ n }: { n: number }) => (n > 0 ? <span className="shrink-0 rounded-full bg-acc px-1.5 text-[10px] font-medium text-[var(--on-acc)]" title={t("{n} discussion(s) non lue(s)", { n })}>{n}</span> : null);
 
-/** Une carte par organisation : on passe de l'une à l'autre en un clic, rien n'est mélangé. */
+/** One card per organisation: one goes from one to the other in a click, nothing is mixed. */
 function OrgSwitcher({ teams, current }: { teams: Team[]; current: Team }) {
   const seen = useStore((s) => s.seenTopics);
   return (
@@ -93,7 +93,7 @@ function OrgSwitcher({ teams, current }: { teams: Team[]; current: Team }) {
   );
 }
 
-/** Pastille carrée et colorée d'une sous-équipe (grise quand on ne peut pas y entrer). */
+/** Square coloured badge of a sub-team (grey when one cannot enter it). */
 function TeamBadge({ team, size = 32 }: { team: SubTeam; size?: number }) {
   const open = canEnter(team);
   const c = `var(--team-${teamColor(team.slug)})`;
@@ -105,7 +105,7 @@ function TeamBadge({ team, size = 32 }: { team: SubTeam; size?: number }) {
   );
 }
 
-/** Portraits qui se chevauchent, les premiers seulement, puis « +3 ». */
+/** Overlapping portraits, only the first ones, then "+3". */
 function Faces({ people, max = 4 }: { people: Person[] | undefined; max?: number }) {
   if (!people?.length) return null;
   return (
@@ -118,7 +118,7 @@ function Faces({ people, max = 4 }: { people: Person[] | undefined; max?: number
   );
 }
 
-// ───────────── organigramme ─────────────
+// ───────────── organisation chart ─────────────
 
 function Chart({ team, sub }: { team: Team; sub: SubTeam | null }) {
   const people = useStore((s) => s.teamPeople[team.login.toLowerCase()]) ?? NO_PEOPLE;
@@ -213,7 +213,7 @@ function TeamCard({ team, members, unread, selected, onOpen }: { team: SubTeam; 
   );
 }
 
-// ───────────── contenu de l'équipe choisie ─────────────
+// ───────────── content of the chosen team ─────────────
 
 const ACCESS_LABEL = { member: "Vous en êtes membre", inherited: "Accès par votre sous-équipe", owner: "Accès comme administrateur", none: "Fermée" } as const;
 
@@ -226,7 +226,7 @@ function Detail({ team, sub }: { team: Team; sub: SubTeam | null }) {
   const kids = childrenOf(tree, sub?.slug ?? null);
   const space = teamSpaces(team).find((s) => s.sub === (sub?.slug ?? null));
   const page = sub?.html_url ?? `https://github.com/${team.login}`;
-  // Administrateur qui n'est pas membre : le contenu est lu au moment où il ouvre la sous-équipe.
+  // Administrator who is not a member: the content is read when they open the sub-team.
   const onDemand = sub?.access === "owner" ? sub.slug : null;
   useEffect(() => {
     if (!onDemand || !online) return;

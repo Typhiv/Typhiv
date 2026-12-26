@@ -1,0 +1,28 @@
+{
+ "cases": [
+  {
+   "name": "départ",
+   "typst": "Avant\n\n#place(top + left,\n  dx: 2cm, // vers la droite\n  dy: 2cm, // vers le bas\n  block(\n    width: 7cm, // largeur\n    height: auto, // hauteur (auto : selon le texte)\n    fill: rgb(\"#fff3bf\"), // couleur de fond\n    stroke: 1pt + rgb(\"#e0a800\"), // bordure\n    radius: 4pt, // coins arrondis\n    inset: 10pt, // espace autour du texte\n  )[\n    #set text(size: 12pt, fill: rgb(\"#222222\")) // taille et couleur du texte\n    Votre texte\n  ]\n)\n\nAprès"
+  },
+  {
+   "name": "à la suite",
+   "typst": "Avant\n\n#block(\n  width: 7cm, // largeur\n  height: auto, // hauteur (auto : selon le texte)\n  fill: rgb(\"#fff3bf\"), // couleur de fond\n  stroke: 1pt + rgb(\"#e0a800\"), // bordure\n  radius: 4pt, // coins arrondis\n  inset: 10pt, // espace autour du texte\n)[\n  #set text(size: 12pt, fill: rgb(\"#222222\")) // taille et couleur du texte\n  Votre texte\n]\n\nAprès"
+  },
+  {
+   "name": "sans fond ni bordure",
+   "typst": "Avant\n\n#place(top + left,\n  dx: 2cm, // vers la droite\n  dy: 2cm, // vers le bas\n  block(\n    width: 7cm, // largeur\n    height: auto, // hauteur (auto : selon le texte)\n    fill: none, // couleur de fond\n    stroke: none, // bordure\n    radius: 4pt, // coins arrondis\n    inset: 10pt, // espace autour du texte\n  )[\n    #set text(size: 12pt, fill: rgb(\"#222222\")) // taille et couleur du texte\n    Votre texte\n  ]\n)\n\nAprès"
+  },
+  {
+   "name": "hauteur fixe",
+   "typst": "Avant\n\n#place(top + left,\n  dx: -1cm, // vers la droite\n  dy: 0.5cm, // vers le bas\n  block(\n    width: 7cm, // largeur\n    height: 3cm, // hauteur (auto : selon le texte)\n    fill: rgb(\"#fff3bf\"), // couleur de fond\n    stroke: 1pt + rgb(\"#e0a800\"), // bordure\n    radius: 4pt, // coins arrondis\n    inset: 10pt, // espace autour du texte\n  )[\n    #set text(size: 12pt, fill: rgb(\"#222222\")) // taille et couleur du texte\n    Votre texte\n  ]\n)\n\nAprès"
+  },
+  {
+   "name": "plusieurs lignes",
+   "typst": "Avant\n\n#place(top + left,\n  dx: 2cm, // vers la droite\n  dy: 2cm, // vers le bas\n  block(\n    width: 7cm, // largeur\n    height: auto, // hauteur (auto : selon le texte)\n    fill: rgb(\"#fff3bf\"), // couleur de fond\n    stroke: 1pt + rgb(\"#e0a800\"), // bordure\n    radius: 4pt, // coins arrondis\n    inset: 10pt, // espace autour du texte\n  )[\n    #set text(size: 12pt, fill: rgb(\"#222222\")) // taille et couleur du texte\n    *Gras* et _penché_\n\n    - un\n    - deux\n\n    = Titre\n  ]\n)\n\nAprès"
+  },
+  {
+   "name": "bornes",
+   "typst": "Avant\n\n#place(top + left,\n  dx: 2cm, // vers la droite\n  dy: 2cm, // vers le bas\n  block(\n    width: 0.5cm, // largeur\n    height: auto, // hauteur (auto : selon le texte)\n    fill: rgb(\"#fff3bf\"), // couleur de fond\n    stroke: 0.1pt + rgb(\"#e0a800\"), // bordure\n    radius: 200pt, // coins arrondis\n    inset: 0pt, // espace autour du texte\n  )[\n    #set text(size: 1pt, fill: rgb(\"#222222\")) // taille et couleur du texte\n    Votre texte\n  ]\n)\n\nAprès"
+  }
+ ]
+}

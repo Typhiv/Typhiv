@@ -1,5 +1,6 @@
-// Espace « Équipe », côté interface : liste des équipes (hors ligne aussi), projet ouvert ou téléchargé en un clic,
-// projet créé dans l'équipe, rappels internes et leurs annonces dans la cloche. Faux moteur : src/lib/fake-api.ts.
+// "Team" space, on the interface side: list of teams (offline too), project opened or downloaded in one click,
+// project created in the team, internal reminders and their announcements in the bell. Fake engine:
+// src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Reminder, type SubTeam, type Team, type TeamRepo, type TeamsOut, type Topic } from "../api";
 import { changeReminder, loadTeams, markTopicSeen, openTeamProject, publishToTeam, replyTopic, setTopicOpen, startTopic, topicMessages } from "../actions";
@@ -45,7 +46,7 @@ describe("liste des équipes", () => {
     await loadTeams(true);
     expect(order).toEqual([false, true]);
     expect(useStore.getState().teams!.teams[0]!.repos.map((r) => r.name)).toEqual(["memoire", "nouveau"]);
-    // Déjà en mémoire : on ne relit plus la copie locale, seulement GitHub.
+    // Already in memory: we no longer read the local copy, only GitHub.
     await loadTeams(true);
     expect(order).toEqual([false, true, true]);
   });
@@ -73,7 +74,7 @@ describe("liste des équipes", () => {
     let calls = 0;
     vi.mocked(api.teamList).mockImplementation(async () => { calls++; await sleep(20); return out([team()]); });
     await Promise.all([loadTeams(true), loadTeams(true), loadTeams(true)]);
-    expect(calls).toBe(2); // copie locale + GitHub, une seule fois
+    expect(calls).toBe(2); // local copy + GitHub, only once
   });
 
   it("changement de compte pendant la lecture : la liste de l'ancien compte n'est pas affichée", async () => {
@@ -177,7 +178,7 @@ describe("rappels de l'équipe", () => {
     expect(await changeReminder("labo", null, { kind: "set_done", id: "r1", done: true })).toBe(true);
     expect(api.teamReminder).not.toHaveBeenCalled();
     expect(useStore.getState().outbox.map((x) => x.op)).toEqual([{ kind: "reminder", op: { kind: "set_done", id: "r1", done: true } }]);
-    expect(useStore.getState().teams!.teams[0]!.reminders[0]!.done_by).toBeNull(); // la liste de GitHub ne change pas
+    expect(useStore.getState().teams!.teams[0]!.reminders[0]!.done_by).toBeNull(); // GitHub's list does not change
     expect(toasts()).toEqual(["info: Hors ligne : c'est gardé sur l'ordinateur et partira vers l'équipe au retour d'internet."]);
   });
 
@@ -198,7 +199,7 @@ describe("rappels de l'équipe", () => {
     expect(auj.org).toBe("labo");
     expect(n.find((x) => x.reminderId === "retard")!.detail).toMatch(/^En retard : c'était pour le /);
     expect(toasts().filter((x) => x.includes("📌")).length).toBe(3);
-    expect(await pollNotifications()).toBe(0); // pas d'annonce en double
+    expect(await pollNotifications()).toBe(0); // no duplicate announcement
   });
 
   it("depuis la cloche, « C'est fait » coche le rappel pour toute l'équipe", async () => {
@@ -211,7 +212,7 @@ describe("rappels de l'équipe", () => {
   });
 });
 
-// ───────────── sous-équipes et discussions ─────────────
+// ───────────── sub-teams and discussions ─────────────
 
 const topic = (number: number, updated: string, extra: Partial<Topic> = {}): Topic => ({
   number, title: `Sujet ${number}`, body: "", author: "malik", created: "2026-12-01T08:00:00Z", updated, replies: 0, open: true, ...extra,
@@ -306,7 +307,7 @@ describe("discussions", () => {
     expect(api.teamReply).not.toHaveBeenCalled();
     expect(api.teamTopicOpen).not.toHaveBeenCalled();
     expect(useStore.getState().outbox.map((x) => x.op.kind)).toEqual(["topic", "reply", "topic_open"]);
-    expect(toasts()).toHaveLength(1); // le même message n'est pas répété à chaque envoi gardé
+    expect(toasts()).toHaveLength(1); // the same message is not repeated for each item kept
   });
 
   it("la cloche n'annonce pas les anciennes discussions, puis annonce une fois les nouveautés de chaque espace", async () => {
@@ -323,7 +324,7 @@ describe("discussions", () => {
       ["💬 Qui relit ?", "Équipe labo › Rédaction · nouvelle discussion", "redaction", 2],
       ["💬 Sujet 1", "Équipe labo · 2 réponse(s)", null, 1],
     ]);
-    expect(await pollNotifications()).toBe(0); // pas d'annonce en double
+    expect(await pollNotifications()).toBe(0); // no duplicate announcement
   });
 
   it("une réponse lue n'est plus annoncée au tour suivant", async () => {

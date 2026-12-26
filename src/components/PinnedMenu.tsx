@@ -1,5 +1,5 @@
-// Section « Épinglés » de la page d'accueil, repliable comme « Récents » : tous les dossiers et fichiers épinglés,
-// rouverts en un clic. (Plus de bouton 📌 dans la barre de gauche ni à côté du nom du projet.)
+// "Pinned" section of the home page, foldable like "Recent": all the pinned folders and files,
+// reopened in one click. (No more 📌 button in the left bar or next to the project name.)
 import { movePinnedFolder, openPinnedFile, openProjectAt, pinPickedFolder, revealFolder, togglePinFile, unpinFolder } from "../actions";
 import { PINNED_FILES_PREF, PINNED_PREF, pinnedFileLabel, pinnedFiles, pinnedFolders, pinnedLabels } from "../lib/pinned";
 import { useStore } from "../store";
@@ -7,8 +7,8 @@ import { Section } from "./TemplateBrowser";
 import { cx } from "./ui";
 
 /**
- * Section « Épinglés » de la page d'accueil, repliable comme « Récents » : une ligne par dossier ou fichier,
- * avec au survol de quoi le monter, le descendre, le montrer dans l'Explorateur ou le désépingler.
+ * "Pinned" section of the home page, foldable like "Recent": one line per folder or file,
+ * with, on hover, ways to move it up, move it down, show it in the Explorer or unpin it.
  */
 export function PinnedSection() {
   const foldersRaw = useStore((s) => s.settings.prefs[PINNED_PREF]);

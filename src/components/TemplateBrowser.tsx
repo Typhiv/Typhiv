@@ -7,7 +7,7 @@ import { useStore } from "../store";
 import { Btn, cx } from "./ui";
 import { TemplateMenu } from "./TemplateMenu";
 
-/** Section dépliable de la page de démarrage ; l'état ouvert/fermé est mémorisé dans les réglages. */
+/** Foldable section of the start page; the open/closed state is remembered in the settings. */
 export function Section({ prefKey, title, count, right, forceOpen, children }: { prefKey: string; title: string; count?: number; right?: ReactNode; forceOpen?: boolean; children: ReactNode }) {
   const open = useStore((s) => s.settings.prefs[prefKey] !== false) || !!forceOpen;
   return (
@@ -25,9 +25,9 @@ export function Section({ prefKey, title, count, right, forceOpen, children }: {
   );
 }
 
-// ───────── aperçus du catalogue ─────────
-// Petite image (~15 Ko) chargée quand la carte devient visible, 4 à la fois ; grande image seulement quand on agrandit.
-// Gardées en mémoire pendant la session (au plus 300), jamais sur le disque.
+// ───────── catalogue previews ─────────
+// Small image (~15 kB) loaded when the card becomes visible, 4 at a time; large image only when enlarging.
+// Kept in memory during the session (300 at most), never on disk.
 const THUMB_KEEP = 300;
 const thumbCache = new Map<string, Promise<string | null>>();
 let running = 0;
@@ -74,7 +74,7 @@ interface Card { id: string; name: string; description: string; source: string; 
 
 const PAGE = 24;
 
-/** « Modèles officiels » : ceux livrés avec Typhiv + le catalogue de Typst, avec recherche et aperçu de la première page. */
+/** "Official templates": those shipped with Typhiv + the Typst catalogue, with search and first-page preview. */
 export function OfficialTemplates({ tpls }: { tpls: TemplateInfo[] }) {
   const online = useStore((s) => s.online);
   const [cat, setCat] = useState<UniCatalog | null>(null);
@@ -158,7 +158,8 @@ function Zoom({ card, onClose, onCreate }: { card: Card; onClose: () => void; on
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    // La petite image d'abord (souvent déjà là), puis la grande ; si la grande manque, la petite reste.
+    // The small image first (often already there), then the large one; if the large one is missing, the small one
+    // stays.
     void loadThumb(u).then((s) => { if (alive && s) setSrc((cur) => cur ?? s); });
     void loadThumb(u, true).then((b) => { if (!alive) return; if (b) setSrc(b); else void loadThumb(u).then((s) => { if (alive && !s) setFailed(true); }); });
     return () => { alive = false; };
@@ -188,12 +189,12 @@ function Zoom({ card, onClose, onCreate }: { card: Card; onClose: () => void; on
   );
 }
 
-/** « Mes modèles » : les modèles personnels, avec leur aperçu. */
+/** "My templates": personal templates, with their preview. */
 export function MineTemplates({ tpls, onChanged }: { tpls: TemplateInfo[]; onChanged: () => void }) {
   const mine = tpls.filter((x) => x.source === "Mes modèles");
   const [menu, setMenu] = useState<{ x: number; y: number; t: TemplateInfo } | null>(null);
   const use = (id: string) => useStore.setState({ modal: { type: "welcome-new", tpl: id } });
-  // Aperçu (première page) des modèles personnels qui n'en ont pas encore : calculé un par un, puis gardé sur le disque.
+  // Preview (first page) of the personal templates that have none yet: computed one by one, then kept on disk.
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const todo = mine.filter((x) => !x.preview).map((x) => x.id).join("|");
   useEffect(() => {
@@ -201,7 +202,7 @@ export function MineTemplates({ tpls, onChanged }: { tpls: TemplateInfo[]; onCha
     void (async () => {
       for (const id of todo.split("|").filter(Boolean)) {
         if (!alive) return;
-        try { const u = await api.templatePreview(id); if (alive) setPreviews((p) => ({ ...p, [id]: u })); } catch { /* pas d'aperçu : l'icône reste */ }
+        try { const u = await api.templatePreview(id); if (alive) setPreviews((p) => ({ ...p, [id]: u })); } catch { /* no preview: the icon stays */ }
       }
     })();
     return () => { alive = false; };

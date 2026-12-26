@@ -1,18 +1,18 @@
-// Modifications de l'IA en attente de relecture dans l'éditeur (ancien texte en rouge, nouveau en vert, ✓ / ✗ sur place).
-// Ce module ne connaît ni React ni CodeMirror : l'éditeur le lit, le panneau IA l'alimente.
+// AI changes awaiting review in the editor (old text in red, new in green, ✓ / ✗ in place).
+// This module knows neither React nor CodeMirror: the editor reads it, the AI panel feeds it.
 
 import { placeEdit, type EditState } from "./ai-edits";
 import { REVIEW_PREFIX } from "./suggestions";
 
 export interface Review {
-  /** « discussion|message|n° de modification » */
+  /** "discussion|message|change number" */
   key: string;
   file: string;
   search: string;
   replace: string;
-  /** Nombre de modifications dans le message (pour ranger l'état de chacune). */
+  /** Number of changes in the message (to store the state of each). */
   count: number;
-  /** Correction d'un collègue : qui la propose (et pourquoi), et sa propre façon de retrouver l'endroit. */
+  /** A colleague's correction: who suggests it (and why), and its own way of finding the place. */
   by?: string;
   place?: (doc: string) => { from: number; to: number; insert: string } | "missing";
 }
@@ -33,7 +33,7 @@ export function onReviews(f: (root: string) => void) {
 }
 const emit = (root: string) => listeners.forEach((f) => f(root));
 
-/** Ajoute des modifications à relire (sans doublon). */
+/** Adds changes to review (without duplicates). */
 export function addReviews(root: string, list: Review[]) {
   const cur = byRoot.get(root) ?? [];
   const fresh = list.filter((r) => !cur.some((c) => c.key === r.key));
@@ -49,7 +49,7 @@ export function removeReview(root: string, key: string) {
   emit(root);
 }
 
-/** Garde seulement les modifications pour lesquelles `keep` dit oui. */
+/** Keeps only the changes for which `keep` says yes. */
 export function keepReviews(root: string, keep: (key: string) => boolean) {
   const cur = byRoot.get(root) ?? [], next = cur.filter((c) => keep(c.key));
   if (next.length === cur.length) return;
@@ -57,7 +57,7 @@ export function keepReviews(root: string, keep: (key: string) => boolean) {
   emit(root);
 }
 
-/** Discussions supprimées : leurs modifications ne sont plus à relire (elles ne pourraient plus être ni rangées ni annulées). */
+/** Deleted discussions: their changes no longer need review (they could no longer be stored nor undone). */
 export function dropReviews(root: string, chatIds: string[]) {
   const cur = byRoot.get(root) ?? [];
   const next = cur.filter((c) => !chatIds.includes(parseKey(c.key)?.chatId ?? ""));
@@ -66,35 +66,37 @@ export function dropReviews(root: string, chatIds: string[]) {
   emit(root);
 }
 
+/** Everything awaiting a decision in this project, all files together. */
+export const allReviews = (root: string) => byRoot.get(root) ?? [];
 export const reviewsFor = (root: string, file: string) => (byRoot.get(root) ?? []).filter((r) => r.file === file);
 export const hasReview = (root: string, key: string) => (byRoot.get(root) ?? []).some((r) => r.key === key);
 
 let acceptGuard: ((root: string, key: string) => Promise<boolean>) | null = null;
-/** Le panneau IA indique ici s'il faut demander avant d'accepter (modification qui casse la compilation d'essai). */
+/** The AI panel indicates here whether to ask before accepting (change that breaks the trial compilation). */
 export function setAcceptGuard(f: ((root: string, key: string) => Promise<boolean>) | null) {
   acceptGuard = f;
 }
-/** Accepter cette modification ? (true sans question si la compilation d'essai est passée ou n'a pas eu lieu) */
+/** Accept this change? (true without a question if the trial compilation passed or did not take place) */
 export const mayAccept = (root: string, key: string) => (acceptGuard ? acceptGuard(root, key) : Promise.resolve(true));
 
-/** Le panneau IA indique ici comment ranger une décision (Accepter / Refuser / introuvable). */
+/** The AI panel indicates here how to store a decision (Accept / Reject / not found). */
 export function setDecider(f: (root: string, key: string, state: EditState) => void) {
   decider = f;
 }
 
 let suggestionDecider: ((root: string, key: string, state: EditState) => void) | null = null;
-/** Même chose pour les corrections de relecture (src/actions/suggestions.ts). */
+/** Same thing for review corrections (src/actions/suggestions.ts). */
 export function setSuggestionDecider(f: (root: string, key: string, state: EditState) => void) {
   suggestionDecider = f;
 }
 
-/** Décision prise (dans l'éditeur ou le panneau) : on la range et on retire la modification de la relecture. */
+/** Decision made (in the editor or the panel): it is stored and the change is removed from the review. */
 export function decide(root: string, key: string, state: EditState) {
   removeReview(root, key);
   (key.startsWith(REVIEW_PREFIX) ? suggestionDecider : decider)?.(root, key, state);
 }
 
-/** Pour les tests. */
+/** For the tests. */
 export function clearReviews() {
   byRoot.clear();
 }
@@ -104,8 +106,8 @@ export function clearReviews() {
 
 export interface Placed { key: string; from: number; to: number; insert: string; by?: string }
 
-/** Où afficher chaque modification à relire dans `doc`. Celles qui sont déjà affichées gardent leur place (elles suivent
- *  les frappes) ; une modification introuvable est signalée ; une qui chevauche une autre attend que celle-ci soit décidée. */
+/** Where to display each change to review in `doc`. Those already displayed keep their place (they follow
+ *  the typing); a change not found is reported; one that overlaps another waits until that one is decided. */
 export function planProposals(doc: string, reviews: Review[], shown: Placed[]): { proposals: Placed[]; failed: { key: string; state: "missing" | "ambiguous" }[] } {
   const keys = new Set(reviews.map((r) => r.key));
   const proposals = shown.filter((p) => keys.has(p.key));

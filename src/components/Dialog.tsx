@@ -1,4 +1,4 @@
-// Fenêtre par-dessus l'application (fermée par Échap ou par un clic à côté).
+// Window over the application (closed by Esc or a click beside it).
 import { useEffect, type ReactNode } from "react";
 import { useStore } from "../store";
 import { cx } from "./ui";

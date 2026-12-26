@@ -1,5 +1,5 @@
-// Projets : ouvrir, fermer (avec les questions d'envoi), dupliquer, archives zip, modèles.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Projects: open, close (with the questions about pushing), duplicate, zip archives, templates.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { askKeepAnnotations, forgetAnnotations } from "./annotations";
 import { open as openDialog, save as saveDialog } from "../lib/dialog";
 import { pathKey } from "../lib/pinned";
@@ -23,21 +23,21 @@ import { chooseAccount, switchAccount } from "./github";
 import { loadClaims } from "./claims";
 import { checkMentions } from "./mentions";
 import { loadSuggestions } from "./suggestions";
-import { checkCommons, loadProgress } from "./team-work";
+import { checkCommons, loadStatus } from "./team-work";
 import { checkAccess, restoreAccess } from "./access";
 import { isReadOnly } from "../lib/readonly";
 import { loadProjectSnippets } from "./snippets";
 
-// ───────────────────────── projets ─────────────────────────
+// ───────────────────────── projects ─────────────────────────
 
 export async function openProjectAt(root: string, pane?: number, opts?: { remember?: boolean }) {
   const main = await guard(() => api.openProject(root, opts?.remember !== false));
-  if (main === undefined) { void refreshRecent(); return; } // dossier supprimé entre-temps : il quitte la liste
+  if (main === undefined) { void refreshRecent(); return; } // folder deleted in the meantime: it leaves the list
   useStore.setState((s) => ({ home: false, contactsOpen: false, trashOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
   void loadProjectSnippets(root);
   void loadProjectWords(root);
   {
-    // Ce projet a son compte GitHub : on bascule dessus automatiquement.
+    // This project has its GitHub account: we switch to it automatically.
     const st = useStore.getState();
     const target = accountToSwitchTo(st.settings.prefs, root, st.user?.login ?? null, st.accounts.map((a) => a.login));
     if (target) await switchAccount(target, true);
@@ -51,13 +51,13 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   const target = pane ?? (s.panes.length === 0 ? 0 : s.focus);
   const panes = [...s.panes];
   const replaced = panes[target];
-  // Le projet remplacé se ferme : ses annotations pas encore gardées sont proposées d’abord (avant, elles étaient perdues).
+  // The replaced project closes: its annotations not kept yet are offered first (before, they were lost).
   if (replaced && replaced !== root && !panes.some((p, i) => i !== target && p === replaced) && !(await askKeepAnnotations(replaced))) return;
   if (replaced && replaced !== root && !(await saveAll(replaced))) {
     const go = await askConfirm({ title: "Fichiers non enregistrés", message: "Certaines modifications de ce dossier n'ont pas pu être enregistrées. Fermer quand même ?", confirm: "Fermer quand même", danger: true });
     if (!go) return;
   }
-  restoreAccess(root); // avant d'ouvrir les fichiers : un projet en lecture seule l'est dès la première seconde
+  restoreAccess(root); // before opening the files: a read-only project is so from the first second
   panes[target] = root;
   useStore.setState((st) => ({
     panes,
@@ -68,9 +68,9 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   await holdCompile(root, async () => { await refreshTree(root); });
   const p = getProject(root);
   if (p) {
-    // Tous les dossiers fermés : un gros projet reste lisible.
+    // All folders closed: a large project stays readable.
     updateProject(root, { collapsed: p.tree.filter((e) => e.is_dir).map((e) => e.path) });
-    // On retrouve ce qui était ouvert la dernière fois dans ce dossier.
+    // We find again what was open last time in this folder.
     const saved = loadSession(root);
     const mem = saved ? restorable(saved, new Set(p.tree.map((e) => e.path))) : null;
     if (mem) updateProject(root, { compileMode: mem.compileMode, view: mem.view });
@@ -85,11 +85,11 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
   void refreshGit(root);
   void countTrash(root);
   void loadClaims(root);
-  void checkMentions(root); // commentaires « // @vous : … » arrivés depuis la dernière fois
+  void checkMentions(root); // "// @you : …" comments that arrived since last time
   void loadSuggestions(root);
-  void loadProgress(root);
+  void loadStatus(root);
   void loadTemplateFlag(root);
-  void chooseAccount(root).then(() => checkAccess(root)).then(() => checkCommons(root)); // d'abord le bon compte, ensuite ses droits
+  void chooseAccount(root).then(() => checkAccess(root)).then(() => checkCommons(root)); // first the right account, then its permissions
   api.getSettings().then((settings) => useStore.setState({ settings })).catch(() => {});
 }
 
@@ -134,7 +134,7 @@ export async function saveAsTemplate(root: string, name: string, description: st
   } catch (e) { toast("error", errMsg(e)); return false; }
 }
 
-/** Ouvre un modèle personnel dans l'éditeur, sur place : ce qui est enregistré modifie le modèle. */
+/** Opens a personal template in the editor, in place: what is saved modifies the template. */
 export async function editTemplate(id: string, name: string) {
   const path = await guard(() => api.templatePath(id));
   if (!path) return;
@@ -142,13 +142,13 @@ export async function editTemplate(id: string, name: string) {
   await openProjectAt(path, undefined, { remember: false });
 }
 
-/** « Enregistrer » dans le bandeau d'édition d'un modèle : enregistre les fichiers puis referme le modèle. */
+/** "Save" in the banner of a template being edited: saves the files then closes the template. */
 export async function finishTemplateEdit(root: string) {
   const e = useStore.getState().templateEdit[root];
   if (!e) return;
   if (!(await saveAll(root))) return toast("error", "Certaines modifications n'ont pas pu être enregistrées : le modèle reste ouvert.");
   const i = useStore.getState().panes.indexOf(root);
-  if (i >= 0) closePane(i); // closePane met à jour l'aperçu du modèle
+  if (i >= 0) closePane(i); // closePane updates the template's preview
   toast("success", `Modèle « ${e.name} » enregistré`);
 }
 
@@ -157,21 +157,21 @@ export function closePane(index: number) {
   const root = s.panes[index];
   const editing = root ? s.templateEdit[root] : undefined;
   if (root && editing && !s.panes.some((p, i) => i !== index && p === root)) {
-    // Le modèle a été modifié sur place : son aperçu enregistré n'est plus à jour.
+    // The template was modified in place: its saved preview is no longer up to date.
     useStore.setState((st) => { const t = { ...st.templateEdit }; delete t[root]; return { templateEdit: t }; });
     if (!editing.team) void api.templateTouch(editing.id).catch(() => {});
   }
   const panes = s.panes.filter((_, i) => i !== index);
   useStore.setState({ panes, focus: Math.max(0, Math.min(s.focus, panes.length - 1)) });
   if (root && !panes.includes(root)) {
-    void saveBeforeClosing(root); // le texte est pris avant que le projet ne quitte la mémoire
+    void saveBeforeClosing(root); // the text is taken before the project leaves memory
     disposeProject(root);
   }
 }
 
 /**
- * « Fermer ce dossier » (menu du volet) : enregistre d'abord ; si le disque refuse, on demande avant de fermer.
- * Renvoie `false` si l'utilisateur garde le dossier ouvert.
+ * "Close this folder" (pane menu): saves first; if the disk refuses, we ask before closing.
+ * Returns `false` if the user keeps the folder open.
  */
 export async function closeFolder(index: number): Promise<boolean> {
   const root = useStore.getState().panes[index];
@@ -187,28 +187,28 @@ export async function closeFolder(index: number): Promise<boolean> {
   return true;
 }
 
-/** Date lisible pour un titre de version (« 4 décembre 2026, 10:41 »). */
+/** Readable date for a version title ("4 décembre 2026, 10:41"). */
 const versionDate = () => new Date().toLocaleString(currentLang(), { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 
 /**
- * Avant de fermer un projet : tout est enregistré sur le disque, puis on propose d'enregistrer une version et de
- * l'envoyer sur GitHub (ou de la garder pour plus tard hors ligne). Renvoie `false` si l'utilisateur veut rester.
+ * Before closing a project: everything is saved to disk, then we offer to save a version and
+ * push it to GitHub (or keep it for later offline). Returns `false` if the user wants to stay.
  */
 export async function leaveProject(root: string): Promise<boolean> {
   return (await leaveProjectDetailed(root, true)) !== "stay";
 }
 
 /**
- * stay : l'utilisateur reste ; answered : il a répondu à une question (envoi, version, fichiers non enregistrés) ;
- * clean : rien en attente (et `askWhenClean` faux : aucune question posée).
+ * stay: the user stays; answered: they answered a question (push, version, unsaved files);
+ * clean: nothing pending (and `askWhenClean` false: no question asked).
  */
 export async function leaveProjectDetailed(root: string, askWhenClean: boolean): Promise<"stay" | "answered" | "clean"> {
   const r = await leaveSteps(root, askWhenClean);
   return r === false ? "stay" : r;
 }
 
-/** Attente au plus avant de poser la question : un moteur bloqué ne doit pas empêcher de partir. */
+/** Maximum wait before asking the question: a stuck engine must not prevent leaving. */
 export const LEAVE_WAIT_MS = 8000;
 const orAfter = <T>(p: Promise<T>, otherwise: T): Promise<T> => {
   let timer: ReturnType<typeof setTimeout>;
@@ -218,15 +218,15 @@ const orAfter = <T>(p: Promise<T>, otherwise: T): Promise<T> => {
 async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | "answered" | "clean"> {
   const name = getProject(root)?.name ?? root;
   let forced = false;
-  // Fichier modifié aussi en dehors de Typhiv : on attend la réponse (quelle version garder), puis on enregistre.
+  // File also modified outside Typhiv: we wait for the answer (which version to keep), then save.
   if (!(await orAfter(saveAll(root), false)) && !((await clashesAnswered(root)) && (await orAfter(saveAll(root), false)))) {
     const go = await askConfirm({ title: "Fichiers non enregistrés", message: "Certaines modifications n'ont pas pu être enregistrées sur le disque. Fermer quand même ?", confirm: "Fermer quand même", danger: true });
     if (!go) return false;
     forced = true;
   }
-  // Annotations de la présentation pas encore gardées : on demande d'abord (les garder change le fichier principal).
+  // Presentation annotations not kept yet: we ask first (keeping them changes the main file).
   if (!(await askKeepAnnotations(root))) return false;
-  // Rien à envoyer : on demande quand même (bouton Accueil), pour qu'un clic par erreur ne ferme pas le dossier.
+  // Nothing to push: we ask anyway (Home button), so that an accidental click does not close the folder.
   const justAsk = async (): Promise<false | "answered" | "clean"> => {
     if (forced) return "answered";
     if (!askWhenClean) return "clean";
@@ -240,7 +240,7 @@ async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | 
   })) === "close" ? "answered" : false;
   };
   const g = await orAfter(api.gitStatus(root).catch(() => null), null);
-  if (!g || isLocalMode() || isReadOnly(root)) return justAsk(); // lecture seule : il n'y a rien à envoyer
+  if (!g || isLocalMode() || isReadOnly(root)) return justAsk(); // read-only: there is nothing to push
   const changed = g.files.filter((f) => !f.conflicted).length;
   const q = leaveQuestion({ isRepo: g.is_repo, hasRemote: g.has_remote, inMerge: g.in_merge, changed, ahead: g.ahead, online: useStore.getState().online });
   if (q === "none") return justAsk();
@@ -265,8 +265,8 @@ async function leaveSteps(root: string, askWhenClean: boolean): Promise<false | 
 }
 
 /**
- * Bouton « Accueil » : ferme les projets ouverts (après les questions de `leaveProject`) et revient à la page de démarrage,
- * seule : le panneau Snippets (le seul qui s'ouvre sans projet) et les notifications se referment aussi.
+ * "Home" button: closes the open projects (after the questions of `leaveProject`) and returns to the start page,
+ * alone: the Snippets panel (the only one that opens without a project) and the notifications close too.
  */
 export async function goHome() {
   useStore.setState((s) => ({ contactsOpen: false, trashOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
@@ -276,11 +276,11 @@ export async function goHome() {
   }
   for (let i = useStore.getState().panes.length - 1; i >= 0; i--) closePane(i);
   useStore.setState((s) => ({ home: false, noticesOpen: false, panel: s.panel === "snippets" ? "files" : s.panel }));
-  // Projet d'une équipe : on revient à la page de cette équipe plutôt qu'à l'accueil.
+  // A team's project: we return to that team's page rather than to the home page.
   backToTeam(panes);
 }
 
-/** Projet d'une équipe : ouvre la page de cette équipe, sur la sous-équipe qu'on regardait si le projet lui est confié. */
+/** A team's project: opens that team's page, on the sub-team being viewed if the project is assigned to it. */
 function backToTeam(roots: string[]) {
   const org = teamOfRoot(roots);
   if (!org) return;
@@ -293,7 +293,7 @@ function backToTeam(roots: string[]) {
   });
 }
 
-/** Équipe (organisation GitHub) dont l'un de ces dossiers est un projet téléchargé, s'il y en a une. */
+/** Team (GitHub organisation) of which one of these folders is a downloaded project, if any. */
 export function teamOfRoot(roots: string[]): string | null {
   const keys = new Set(roots.map(pathKey));
   for (const tm of useStore.getState().teams?.teams ?? []) {
@@ -303,9 +303,9 @@ export function teamOfRoot(roots: string[]): string | null {
 }
 
 let treeAsked = 0;
-/** Dernière lecture affichée de chaque projet : une lecture plus ancienne, arrivée en retard, ne la remplace pas. */
+/** Last displayed read of each project: an older read, arriving late, does not replace it. */
 const treeShown = new Map<string, number>();
-/** `follow` : les fichiers modifiés en dehors de Typhiv sont relus aussi (contenu des onglets, aperçu). */
+/** `follow`: files modified outside Typhiv are read again too (tab contents, preview). */
 export async function refreshTree(root: string, quiet = false, follow = true) {
   const turn = ++treeAsked;
   const [tree, main] = await Promise.all([api.listTree(root), api.getMainFile(root)]).catch((e) => {
@@ -317,25 +317,25 @@ export async function refreshTree(root: string, quiet = false, follow = true) {
   treeShown.set(root, turn);
   const before = p.tree;
   const changed = before.length !== tree.length || tree.some((e, i) => e.path !== before[i]?.path || e.is_dir !== before[i]?.is_dir);
-  // Relu toutes les quelques secondes : sans changement, rien n'est redessiné.
+  // Read again every few seconds: without a change, nothing is redrawn.
   if (changed || p.main !== (main ?? null) || tree.some((e, i) => e.size !== before[i]?.size || e.modified !== before[i]?.modified)) updateProject(root, { tree, main: main ?? null });
   const news = follow ? touched(before, tree) : [];
   if (news.length) void followDisk(root, news);
-  // Un fichier ajouté ou retiré à la main (image collée dans le dossier…) : l'aperçu est recalculé avec. Un PDF exporté
-  // dans build/ ne change pas le document.
+  // A file added or removed by hand (image pasted into the folder…): the preview is recomputed with it. A PDF exported
+  // into build/ does not change the document.
   const used = (l: typeof tree) => l.filter((e) => !/^build(?:\/|$)/.test(e.path)).map((e) => e.path).join("\n");
   if (changed && used(before) !== used(tree)) requestCompile(root, true);
   return changed;
 }
 
-/** Bouton « ↻ » du panneau Fichiers : relit le dossier du projet tel qu'il est sur le disque. */
+/** "↻" button of the Files panel: reads the project folder again as it is on disk. */
 export async function reloadFiles(root: string) {
   const changed = await refreshTree(root);
   toast("info", changed ? "Liste des fichiers mise à jour." : "La liste des fichiers était déjà à jour.");
 }
 
 let lastFocusRefresh = 0;
-/** Retour dans Typhiv (après avoir ajouté un fichier avec l'explorateur…) : les projets ouverts sont relus, sans bruit. */
+/** Back in Typhiv (after adding a file with the explorer…): open projects are read again, quietly. */
 export function refreshTreesOnFocus(now = Date.now()) {
   if (now - lastFocusRefresh < 2000) return;
   lastFocusRefresh = now;
@@ -344,9 +344,9 @@ export function refreshTreesOnFocus(now = Date.now()) {
 
 const TREE_EVERY_MS = 3000;
 /**
- * Dossier ou fichier créé ou modifié en dehors de Typhiv : il apparaît (et son texte est relu) tout seul en quelques secondes, même si la fenêtre de Typhiv
- * n'a jamais perdu la main (fenêtres côte à côte, synchronisation OneDrive…). Fenêtre réduite : rien n'est lu.
- * Un dossier long à lire (gros projet, disque réseau) est relu moins souvent. Renvoie de quoi arrêter.
+ * Folder or file created or modified outside Typhiv: it appears (and its text is read again) on its own within a few seconds, even if Typhiv's window
+ * never lost focus (windows side by side, OneDrive synchronisation…). Window minimised: nothing is read.
+ * A folder that takes long to read (large project, network drive) is read less often. Returns a way to stop.
  */
 export function watchTrees(every = TREE_EVERY_MS): () => void {
   let timer: ReturnType<typeof setTimeout>, stopped = false;
@@ -363,7 +363,7 @@ export function watchTrees(every = TREE_EVERY_MS): () => void {
   return () => { stopped = true; clearTimeout(timer); };
 }
 
-// ───────────────────────── outils du projet : zip, polices, vérifications ─────────────────────────
+// ───────────────────────── project tools: zip, fonts, checks ─────────────────────────
 
 export async function zipExport(root: string, withGit: boolean) {
   const name = basename(root) + (withGit ? "" : "-sans-git") + ".zip";
@@ -389,14 +389,14 @@ export async function zipImport() {
   }
 }
 
-// ───────────────────────── dupliquer / modèle ─────────────────────────
+// ───────────────────────── duplicate / template ─────────────────────────
 
 export async function loadTemplateFlag(root: string) {
   const name = await api.projectTemplateGet(root).catch(() => null);
   useStore.setState((s) => ({ templateOf: { ...s.templateOf, [root]: name } }));
 }
 
-/** Copie le projet dans un nouveau dossier et l'ouvre. */
+/** Copies the project into a new folder and opens it. */
 export async function duplicateProject(root: string) {
   const p = getProject(root);
   if (!p) return;

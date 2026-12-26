@@ -40,4 +40,11 @@ Typst met en forme la bibliographie dans le style choisi (`style: "apa"`, `"ieee
 À chaque source ajoutée dans Zotero, le fichier se met à jour ; Typhiv le relit dès que vous revenez dans sa fenêtre.
 Le panneau Biblio montre alors toutes vos clés (`@clé`).
 
+== La carte des renvois
+
+Panneau Biblio → #bouton[Carte des renvois…]. À gauche les parties du texte, à droite les figures, tableaux et formules ; un trait relie ce qui se parle.
+En haut, les points à regarder : une figure dont le texte ne parle jamais, une figure sans étiquette, un renvoi qui n'existe pas. Un clic amène au bon endroit.
+
+#savoir[Les figures créées par vos propres fonctions ou par un paquet n'apparaissent pas dans la carte.]
+
 #astuce[Le bouton #bouton[✓ Prêt à rendre ?] (menu Exporter) signale aussi les renvois cassés et les figures sans légende.]

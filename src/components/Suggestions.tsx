@@ -1,4 +1,4 @@
-// Relecture : fenêtre « Proposer une correction » et liste des corrections en attente (en haut du panneau Commentaires).
+// Review: "Suggest a correction" window and list of pending corrections (at the top of the Comments panel).
 import { Fragment, useEffect, useState } from "react";
 import { clearAiRemarks, closeAiReview, continueAiReview, decideSuggestion, isMySuggestion, refuseIfReadOnly, reportAiAnswer, showSuggestion, startAiReview, stopAiReview, suggest, textOf } from "../actions";
 import type { Suggestion } from "../api";
@@ -11,7 +11,7 @@ import { toast, useStore, type Project } from "../store";
 import { closeModal, Dialog } from "./Dialog";
 import { Btn, Field, timeAgo } from "./ui";
 
-/** Ouvre la fenêtre avec le passage choisi dans l'éditeur (ou le paragraphe du curseur). */
+/** Opens the window with the passage chosen in the editor (or the cursor's paragraph). */
 export function openSuggest(root: string) {
   if (refuseIfReadOnly(root)) return;
   const file = useStore.getState().projects[root]?.active;
@@ -45,7 +45,7 @@ export function SuggestModal({ root, file, before, pre, post, line }: { root: st
   );
 }
 
-/** Relecture de tout le document par l'IA : bouton, avancement, résultat. Absente tant que l'assistant IA n'est pas activé. */
+/** Review of the whole document by the AI: button, progress, result. Absent as long as the AI assistant is not enabled. */
 function AiReview({ root }: { root: string }) {
   const on = useStore((s) => s.settings.prefs["aiEnabled"] === true);
   const run = useStore((s) => s.aiReview[root]);

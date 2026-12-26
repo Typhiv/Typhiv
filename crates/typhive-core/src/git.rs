@@ -1,10 +1,10 @@
-//! Git via le binaire `git` du système.
+//! Git through the system's `git` binary.
 //!
-//! Pourquoi pas libgit2 ? Le binaire respecte déjà la configuration de l'utilisateur (identité,
-//! signature, LFS, hooks), gère SSH sans effort, et évite une grosse dépendance native.
-//! Le jeton GitHub n'est jamais écrit sur le disque ni dans les arguments (visibles dans `ps`) :
-//! il est passé par variables d'environnement, uniquement pour les commandes réseau, et
-//! uniquement vers github.com.
+//! Why not libgit2? The binary already respects the user's configuration (identity,
+//! signing, LFS, hooks), handles SSH effortlessly, and avoids a large native dependency.
+//! The GitHub token is never written to disk nor in arguments (visible in `ps`):
+//! it is passed through environment variables, only for network commands, and
+//! only to github.com.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -24,9 +24,9 @@ pub use repair::{Repaired, GITHUB_MAX_FILE, REPAIR_BACKUP, STALE_LOCK};
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FileStatus {
     pub path: String,
-    /// Statut dans l'index : ' ' (rien), 'M', 'A', 'D', 'R'…
+    /// Status in the index: ' ' (nothing), 'M', 'A', 'D', 'R'…
     pub index: String,
-    /// Statut dans le dossier de travail : ' ', 'M', 'D', '?' (non suivi)…
+    /// Status in the working folder: ' ', 'M', 'D', '?' (untracked)…
     pub worktree: String,
     pub conflicted: bool,
 }
@@ -44,10 +44,10 @@ pub struct Status {
     pub identity_missing: bool,
 }
 
-/// Un fichier qui diffère entre deux versions.
+/// A file that differs between two versions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Changed {
-    /// « A » ajouté, « M » modifié, « D » supprimé
+    /// "A" added, "M" modified, "D" deleted
     pub status: String,
     pub path: String,
 }
@@ -57,10 +57,10 @@ pub struct Commit {
     pub hash: String,
     pub short: String,
     pub subject: String,
-    /// Description détaillée (peut être vide)
+    /// Detailed description (may be empty)
     pub body: String,
     pub author: String,
-    /// E-mail de l'auteur (`123+login@users.noreply.github.com` pour un compte GitHub)
+    /// Author's e-mail (`123+login@users.noreply.github.com` for a GitHub account)
     pub email: String,
     /// ISO 8601
     pub date: String,
@@ -88,7 +88,7 @@ pub enum Segment {
     },
 }
 
-/// Refait `work` après chaque attente (en secondes) tant que GitHub a un problème passager. Toute autre erreur est rendue aussitôt.
+/// Runs `work` again after each wait (in seconds) as long as GitHub has a temporary problem. Any other error is returned at once.
 fn patient<T>(waits: &[u64], mut work: impl FnMut() -> Result<T>) -> Result<T> {
     for s in waits {
         match work() {
@@ -104,7 +104,7 @@ fn patient<T>(waits: &[u64], mut work: impl FnMut() -> Result<T>) -> Result<T> {
 pub enum Choice {
     Ours,
     Theirs,
-    /// Garder les deux : la version locale puis la distante.
+    /// Keep both: the local version then the remote one.
     Both,
     Custom { text: String },
 }
@@ -114,15 +114,15 @@ pub struct Git {
     token: Option<String>,
 }
 
-/// Git embarqué dans l'application (MinGit sous Windows), s'il est présent.
+/// Git bundled with the application (MinGit on Windows), if present.
 static BUNDLED: std::sync::RwLock<Option<PathBuf>> = std::sync::RwLock::new(None);
 
 fn bin() -> std::ffi::OsString {
     BUNDLED.read().ok().and_then(|g| g.clone()).map(Into::into).unwrap_or_else(|| "git".into())
 }
 
-/// Version de Git (texte de `git --version`) une fois trouvée : le programme n'est plus relancé ensuite.
-/// Tant que Git est introuvable, on réessaie à chaque demande (l'utilisateur peut l'installer pendant que Typhiv tourne).
+/// Git version (text of `git --version`) once found: the program is not run again afterwards.
+/// As long as Git is not found, we retry at each request (the user may install it while Typhiv is running).
 static VERSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 fn no_window(c: &mut Command) {
@@ -149,7 +149,7 @@ pub fn parse_git_version(s: &str) -> Option<(u32, u32)> {
     Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
 }
 
-/// Version de Git, lue une seule fois.
+/// Git version, read only once.
 fn git_version() -> Option<(u32, u32)> {
     static V: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
     *V.get_or_init(|| Git::available().and_then(|s| parse_git_version(&s)))
@@ -172,8 +172,8 @@ impl Git {
         self
     }
 
-    /// Indique l'exécutable Git embarqué. Il est utilisé à la place de celui du système s'il fonctionne.
-    /// Renvoie `true` si l'exécutable a été retenu.
+    /// Sets the bundled Git executable. It is used instead of the system's one if it works.
+    /// Returns `true` if the executable was kept.
     pub fn use_bundled(path: PathBuf) -> bool {
         if !path.is_file() {
             return false;
@@ -190,9 +190,9 @@ impl Git {
         }
     }
 
-    /// Comme `use_bundled`, mais sans attendre : le Git embarqué est retenu tout de suite (le démarrage de l'application
-    /// n'est pas retardé par le lancement d'un programme) et vérifié en arrière-plan ; s'il ne fonctionne pas, on
-    /// revient au Git du système.
+    /// Like `use_bundled`, but without waiting: the bundled Git is kept at once (application startup is not
+    /// delayed by running a program) and checked in the background; if it does not work, we
+    /// go back to the system's Git.
     pub fn use_bundled_lazy(path: PathBuf) -> bool {
         if !path.is_file() {
             return false;
@@ -213,12 +213,12 @@ impl Git {
         true
     }
 
-    /// `true` quand c'est le Git embarqué qui est utilisé.
+    /// `true` when the bundled Git is in use.
     pub fn is_bundled() -> bool {
         BUNDLED.read().map(|g| g.is_some()).unwrap_or(false)
     }
 
-    /// Version de git utilisable, ou `None` si git est introuvable. Le programme n'est lancé qu'une fois.
+    /// Usable git version, or `None` if git is not found. The program is only run once.
     pub fn available() -> Option<String> {
         let mut cache = VERSION.lock().unwrap_or_else(|e| e.into_inner());
         if cache.is_some() {
@@ -232,7 +232,7 @@ impl Git {
         found
     }
 
-    /// Lance la mesure de la version de Git en arrière-plan (appelé au démarrage de l'application).
+    /// Starts measuring the Git version in the background (called at application startup).
     pub fn warm_up() {
         std::thread::spawn(|| {
             let _ = Git::available();
@@ -244,20 +244,21 @@ impl Git {
         c.current_dir(&self.root)
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GCM_INTERACTIVE", "never")
-            // Les chemins sont des noms de fichiers, jamais des motifs : sans cela, annuler « a[1].typ » annulait aussi
-            // « a1.typ » (les crochets et l'étoile sont des jokers pour Git).
+            // Paths are file names, never patterns: without this, undoing "a[1].typ" also undid
+            // "a1.typ" (brackets and asterisks are wildcards for Git).
             .env("GIT_LITERAL_PATHSPECS", "1")
             .env("LC_ALL", "C")
             .env("GIT_HTTP_LOW_SPEED_LIMIT", "1000")
             .env("GIT_HTTP_LOW_SPEED_TIME", "30")
             .stdin(Stdio::null());
-        // Réglages passés par l'environnement. `safe.directory` évite le refus de Git sur les dossiers
-        // appartenant à un autre utilisateur (disque externe, dossier copié depuis un autre compte).
+        // Settings passed through the environment. `safe.directory` avoids Git's refusal on folders
+        // owned by another user (external disk, folder copied from another account).
         let mut cfg: Vec<(String, String)> = vec![
             ("safe.directory".into(), "*".into()),
-            // Noms accentués affichés tels quels (et non « caf\303\251 »).
+            // Accented names displayed as is (not "caf\303\251").
             ("core.quotepath".into(), "false".into()),
-            // Un dossier reçu d'ailleurs peut contenir une configuration `.git/config` piégée : ces réglages priment sur elle.
+            // A folder received from elsewhere may contain a booby-trapped `.git/config`: these settings take precedence over
+            // it.
             ("core.fsmonitor".into(), "false".into()),
             ("core.hooksPath".into(), if cfg!(windows) { "NUL".into() } else { "/dev/null".into() }),
             ("protocol.ext.allow".into(), "never".into()),
@@ -290,7 +291,7 @@ impl Git {
             self.command(network).args(args).output().map_err(|e| Error::Git(format!("Impossible de lancer git ({e}). Git est-il installé ?")))
         };
         let mut out = launch()?;
-        // Verrou resté après une coupure de courant : enlevé s'il est vieux, puis on recommence une fois.
+        // Lock left after a power cut: removed if old, then we try once more.
         if !out.status.success() && self.clear_stale_lock(&String::from_utf8_lossy(&out.stderr)) {
             out = launch()?;
         }
@@ -315,7 +316,7 @@ impl Git {
         }
     }
 
-    // ───────────── dépôt ─────────────
+    // ───────────── repository ─────────────
 
     pub fn is_repo(&self) -> bool {
         self.exec(&["rev-parse", "--git-dir"], false).map(|r| r.0).unwrap_or(false)
@@ -332,8 +333,8 @@ impl Git {
         std::fs::create_dir_all(parent)?;
         let g = Git::new(parent).with_token(token);
         let d = dest.to_string_lossy().into_owned();
-        // Juste après une invitation acceptée, GitHub répond « 404 » au milieu du téléchargement pendant quelques secondes
-        // (vu sur le vrai GitHub, 24.12.2026) : redemandé tout seul au lieu d'afficher une erreur.
+        // Right after an accepted invitation, GitHub answers "404" in the middle of the download for a few seconds
+        // (seen on the real GitHub, 24 Dec 2026): asked again automatically instead of showing an error.
         patient(&[2, 5], || g.run_net(&["clone", "--", url, &d], true).map(|_| ()))
     }
 
@@ -343,7 +344,7 @@ impl Git {
         (!name.is_empty() && !email.is_empty()).then_some((name, email))
     }
 
-    /// Enregistre l'identité pour ce dépôt uniquement (la config globale n'est pas touchée).
+    /// Records the identity for this repository only (the global config is untouched).
     pub fn set_identity(&self, name: &str, email: &str) -> Result<()> {
         self.run(&["config", "user.name", name])?;
         self.run(&["config", "user.email", email])?;
@@ -351,8 +352,8 @@ impl Git {
     }
 
     pub fn status(&self) -> Result<Status> {
-        // Deux lancements de Git, en même temps, au lieu de six à la suite : chacun prend jusqu'à une demi-seconde sous
-        // Windows (antivirus), et on attend cette réponse pour fermer un projet.
+        // Two Git runs, in parallel, instead of six in a row: each takes up to half a second on
+        // Windows (antivirus), and this answer is awaited to close a project.
         let (raw, cfg) = std::thread::scope(|s| {
             let cfg = s.spawn(|| self.exec(&["config", "-z", "--get-regexp", r"^(user\.(name|email)|remote\.origin\.url)$"], false));
             (self.exec(&["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"], false), cfg.join())
@@ -366,7 +367,7 @@ impl Git {
             Ok(Ok((_, out, _))) => out,
             _ => String::new(),
         };
-        // La dernière valeur gagne (réglage du projet après celui de l'ordinateur).
+        // The last value wins (project setting after the computer's).
         let value = |key: &str| cfg.split('\0').filter_map(|e| e.split_once('\n')).filter(|(k, _)| *k == key).last().map(|(_, v)| v.trim()).filter(|v| !v.is_empty());
         let mut st = parse_status(&raw);
         st.has_remote = value("remote.origin.url").is_some();
@@ -375,7 +376,7 @@ impl Git {
         Ok(st)
     }
 
-    // ───────────── index et commits ─────────────
+    // ───────────── index and commits ─────────────
 
     pub fn stage(&self, paths: &[String]) -> Result<()> {
         if let Some(p) = paths.iter().find(|p| std::fs::metadata(self.root.join(p)).map(|m| m.is_file() && m.len() > GITHUB_MAX_FILE).unwrap_or(false)) {
@@ -387,7 +388,7 @@ impl Git {
         Ok(())
     }
 
-    /// Prépare tout ce qui a changé, sauf les fichiers que GitHub refuserait (plus de 100 Mo) : ceux-là sont renvoyés.
+    /// Stages everything that changed, except the files GitHub would refuse (over 100 MB): those are returned.
     pub fn stage_all(&self) -> Result<Vec<String>> {
         self.stage_all_below(GITHUB_MAX_FILE)
     }
@@ -399,7 +400,7 @@ impl Git {
         Ok(())
     }
 
-    /// Annule les modifications d'un fichier (supprime-le s'il n'est pas encore suivi).
+    /// Undoes the changes of a file (deletes it if it is not tracked yet).
     pub fn discard(&self, path: &str) -> Result<()> {
         no_option(path)?;
         let tracked = self.exec(&["ls-files", "--error-unmatch", "--", path], false)?.0;
@@ -416,7 +417,7 @@ impl Git {
         Ok(())
     }
 
-    /// Crée un commit : un titre obligatoire et une description facultative.
+    /// Creates a commit: a mandatory title and an optional description.
     pub fn commit(&self, subject: &str, body: &str) -> Result<String> {
         let subject = subject.trim();
         if subject.is_empty() {
@@ -444,7 +445,7 @@ impl Git {
         self.log_of(limit, None)
     }
 
-    /// Versions qui ont changé ce fichier (même supprimé depuis) ; `None` : toutes.
+    /// Versions that changed this file (even if deleted since); `None`: all.
     pub fn log_of(&self, limit: usize, path: Option<&str>) -> Result<Vec<Commit>> {
         if !self.has_commits() {
             return Ok(vec![]);
@@ -459,13 +460,13 @@ impl Git {
         let unpushed: Option<std::collections::HashSet<String>> =
             match self.exec(&["rev-list", "@{upstream}..HEAD"], false) {
                 Ok((true, out, _)) => Some(out.lines().map(|l| l.trim().to_string()).collect()),
-                _ if self.remote_url().is_some() => None, // distant configuré mais jamais poussé
+                _ if self.remote_url().is_some() => None, // remote configured but never pushed
                 _ => Some(Default::default()),
             };
         Ok(parse_log(&raw, |hash| unpushed.as_ref().is_none_or(|set| set.contains(hash))))
     }
 
-    /// Versions présentes sur le dépôt distant et pas encore ici (après un `fetch`) : ce que les collaborateurs ont ajouté.
+    /// Versions present on the remote repository and not here yet (after a `fetch`): what collaborators added.
     pub fn incoming(&self, limit: usize) -> Result<Vec<Commit>> {
         if !self.has_commits() {
             return Ok(vec![]);
@@ -474,13 +475,13 @@ impl Git {
         let format = format!("--format={LOG_FORMAT}");
         let (ok, raw, _) = self.exec(&["log", "-n", &n, &format, "HEAD..@{upstream}"], false)?;
         if !ok {
-            return Ok(vec![]); // pas de branche distante suivie
+            return Ok(vec![]); // no remote branch tracked
         }
-        // Les étiquettes des autres ne sont pas montrées dans les notifications : seules comptent les nouvelles versions.
+        // Other people's tags are not shown in notifications: only new versions matter.
         Ok(parse_log(&raw, |_| false).into_iter().map(|c| Commit { tags: vec![], ..c }).collect())
     }
 
-    // ───────────── étiquettes et retour en arrière ─────────────
+    // ───────────── tags and going back ─────────────
 
     pub fn create_tag(&self, name: &str, commit: &str, message: Option<&str>) -> Result<()> {
         no_option(name)?;
@@ -502,9 +503,9 @@ impl Git {
         Ok(())
     }
 
-    /// Envoie une étiquette sur le dépôt en ligne tout de suite, même si la version étiquetée y est déjà
-    /// (sans cela, elle ne partirait qu'avec le prochain envoi de nouvelles versions). `remove` : la retire du dépôt
-    /// en ligne (une étiquette déjà absente en ligne n'est pas une erreur).
+    /// Sends a tag to the online repository at once, even if the tagged version is already there
+    /// (otherwise it would only leave with the next push of new versions). `remove`: removes it from the
+    /// online repository (a tag already absent online is not an error).
     pub fn share_tag(&self, name: &str, remove: bool) -> Result<()> {
         no_option(name)?;
         if name.contains(char::is_whitespace) || name.contains(':') {
@@ -518,7 +519,7 @@ impl Git {
         Err(Error::Git(clean_error(&err)))
     }
 
-    /// Fichiers qui diffèrent entre `a` et `b` (`b` vide = dossier de travail actuel).
+    /// Files that differ between `a` and `b` (empty `b` = current working folder).
     pub fn changed_between(&self, a: &str, b: &str) -> Result<Vec<Changed>> {
         no_option(a)?;
         let mut args = vec!["diff", "--name-status", "--no-renames", "-z", a];
@@ -530,20 +531,20 @@ impl Git {
         Ok(parse_name_status(&self.run(&args)?))
     }
 
-    /// Taille du dossier .git, en octets.
+    /// Size of the .git folder, in bytes.
     pub fn repo_size(&self) -> u64 {
         walkdir::WalkDir::new(self.root.join(".git")).into_iter().filter_map(|e| e.ok()).filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum()
     }
 
-    /// Nettoyage sans risque pour le travail : compacte l'historique, oublie les branches distantes disparues.
-    /// Renvoie (taille avant, taille après).
+    /// Cleanup without risk for the work: compacts the history, forgets vanished remote branches.
+    /// Returns (size before, size after).
     pub fn maintenance(&self) -> Result<(u64, u64)> {
         let before = self.repo_size();
         if self.remote_url().is_some() {
             let _ = self.exec(&["remote", "prune", "origin"], true);
         }
         let _ = self.exec(&["worktree", "prune"], false);
-        // Le journal des références est vidé partout SAUF celui de `refs/stash` : sinon le travail mis de côté serait perdu.
+        // The reflog is emptied everywhere EXCEPT that of `refs/stash`: otherwise stashed work would be lost.
         let mut refs: Vec<String> = vec!["HEAD".into()];
         if let Ok(list) = self.run(&["for-each-ref", "--format=%(refname)"]) {
             refs.extend(list.lines().map(str::trim).filter(|r| !r.is_empty() && *r != "refs/stash").map(String::from));
@@ -555,18 +556,18 @@ impl Git {
         Ok((before, self.repo_size()))
     }
 
-    /// Fichiers non suivis par Git (hors fichiers ignorés) qu'un nettoyage supprimerait.
+    /// Files not tracked by Git (excluding ignored files) that a cleanup would delete.
     pub fn clean_preview(&self) -> Result<Vec<String>> {
         let out = self.run(&["clean", "-nd"])?;
         Ok(out.lines().filter_map(|l| l.strip_prefix("Would remove ")).map(|l| l.trim().to_string()).collect())
     }
 
-    /// Supprime les fichiers non suivis (irréversible : ils ne sont pas dans l'historique).
+    /// Deletes untracked files (irreversible: they are not in the history).
     pub fn clean_untracked(&self) -> Result<()> {
         self.run(&["clean", "-fd"]).map(|_| ())
     }
 
-    /// Débranche le dépôt distant (GitHub) sans toucher aux fichiers ni à l'historique local.
+    /// Disconnects the remote repository (GitHub) without touching the files or the local history.
     pub fn remove_remote(&self) -> Result<()> {
         if self.remote_url().is_some() {
             self.run(&["remote", "remove", "origin"])?;
@@ -574,13 +575,13 @@ impl Git {
         Ok(())
     }
 
-    /// Supprime l'historique Git du dossier (le dossier .git) en gardant tous les fichiers du projet.
+    /// Deletes the folder's Git history (the .git folder) while keeping all the project files.
     pub fn remove_repo(&self) -> Result<()> {
         let dot = self.root.join(".git");
         if !dot.is_dir() {
             return Err(Error::Git("Ce dossier n'est pas un dépôt Git.".into()));
         }
-        // Les objets Git sont en lecture seule sous Windows : on lève la protection avant de supprimer.
+        // Git objects are read-only on Windows: the protection is lifted before deleting.
         for e in walkdir::WalkDir::new(&dot).into_iter().filter_map(|e| e.ok()) {
             if let Ok(m) = e.metadata() {
                 let mut perm = m.permissions();
@@ -595,14 +596,14 @@ impl Git {
         Ok(())
     }
 
-    /// Texte d'un fichier tel qu'il était dans un commit (pour comparer sans restaurer).
+    /// Text of a file as it was in a commit (to compare without restoring).
     pub fn file_at(&self, commit: &str, path: &str) -> Result<String> {
         no_option(commit)?;
         self.run(&["show", &format!("{commit}:{path}")])
     }
 
-    /// Remet le dossier de travail dans l'état d'un ancien commit, **sans réécrire l'historique** :
-    /// le résultat est indexé, prêt à être validé comme un nouveau commit.
+    /// Puts the working folder back in the state of an old commit, **without rewriting history**:
+    /// the result is staged, ready to be committed as a new commit.
     pub fn restore_version(&self, commit: &str, force: bool) -> Result<()> {
         no_option(commit)?;
         if !force {
@@ -659,7 +660,7 @@ impl Git {
         self.run(&args)
     }
 
-    // ───────────── distant ─────────────
+    // ───────────── remote ─────────────
 
     pub fn remote_url(&self) -> Option<String> {
         let out = self.run(&["remote", "get-url", "origin"]).ok()?;
@@ -701,7 +702,7 @@ impl Git {
         self.merge_fetched()
     }
 
-    /// Réunit ce que `fetch` vient de télécharger avec les versions de cet ordinateur (sans internet).
+    /// Merges what `fetch` just downloaded with this computer's versions (offline).
     pub fn merge_fetched(&self) -> Result<PullOutcome> {
         let branch = self.run(&["rev-parse", "--abbrev-ref", "HEAD"])?.trim().to_string();
         let has_upstream = self.exec(&["rev-parse", "--abbrev-ref", "@{upstream}"], false)?.0;
@@ -717,8 +718,8 @@ impl Git {
                 });
             }
         }
-        // On fusionne la branche distante par son vrai nom (origin/main) : c'est ce que verra l'utilisateur
-        // dans l'écran de résolution de conflit.
+        // The remote branch is merged under its real name (origin/main): that is what the user will see
+        // in the conflict resolution screen.
         let upstream = self.run(&["rev-parse", "--abbrev-ref", "@{upstream}"])?.trim().to_string();
         no_option(&upstream)?;
         self.protect_left_out(&upstream)?;
@@ -743,7 +744,7 @@ impl Git {
         })
     }
 
-    // ───────────── conflits de fusion ─────────────
+    // ───────────── merge conflicts ─────────────
 
     pub fn in_merge(&self) -> bool {
         self.exec(&["rev-parse", "-q", "--verify", "MERGE_HEAD"], false).map(|r| r.0).unwrap_or(false)
@@ -765,12 +766,12 @@ impl Git {
         Ok(())
     }
 
-    /// Fichiers binaires (images, PDF) : on garde entièrement une des deux versions.
-    /// Si la version choisie est une suppression (l'un a supprimé le fichier, l'autre l'a modifié), le fichier
-    /// est supprimé : c'est bien « cette version-là » qu'on garde.
+    /// Binary files (images, PDF): one of the two versions is kept as a whole.
+    /// If the chosen version is a deletion (one person deleted the file, the other modified it), the file
+    /// is deleted: that really is "the version" being kept.
     pub fn resolve_with_side(&self, path: &str, ours: bool) -> Result<()> {
         no_option(path)?;
-        // Pendant un conflit, l'index garde les versions en présence : 1 = ancêtre commun, 2 = la mienne, 3 = la leur.
+        // During a conflict, the index keeps the versions at stake: 1 = common ancestor, 2 = mine, 3 = theirs.
         let stage = if ours { "2" } else { "3" };
         let staged = self.run(&["ls-files", "-u", "-z", "--", path])?;
         let has_side = staged.split('\0').any(|e| e.split('\t').next().and_then(|meta| meta.split(' ').nth(2)) == Some(stage));
@@ -803,8 +804,8 @@ impl Git {
     }
 }
 
-// ───────────── lecture des sorties de Git ─────────────
-// Fonctions pures (texte → données) : elles ne lancent pas Git, ce qui permet de les tester avec des sorties piégées.
+// ───────────── reading Git's output ─────────────
+// Pure functions (text → data): they do not run Git, so they can be tested with tricky outputs.
 
 fn file_status(path: &str, xy: &str, conflicted: bool) -> FileStatus {
     let mut c = xy.chars();
@@ -815,8 +816,8 @@ fn file_status(path: &str, xy: &str, conflicted: bool) -> FileStatus {
     FileStatus { path: path.to_string(), index: norm(c.next()), worktree: norm(c.next()), conflicted }
 }
 
-/// Lit `git status --porcelain=v2 --branch -z`. Les champs qui demandent d'autres appels à Git (`has_remote`,
-/// `in_merge`, `identity_missing`) restent à `false` : c'est `Git::status` qui les remplit.
+/// Reads `git status --porcelain=v2 --branch -z`. Fields that need other calls to Git (`has_remote`,
+/// `in_merge`, `identity_missing`) stay `false`: `Git::status` fills them in.
 pub fn parse_status(raw: &str) -> Status {
     let mut st = Status { is_repo: true, ..Default::default() };
     let mut parts = raw.split('\0');
@@ -830,20 +831,20 @@ pub fn parse_status(raw: &str) -> Status {
             st.ahead = it.next().and_then(|a| a.trim_start_matches('+').parse().ok()).unwrap_or(0);
             st.behind = it.next().and_then(|a| a.trim_start_matches('-').parse().ok()).unwrap_or(0);
         } else if p.starts_with("1 ") {
-            // 1 XY sub mH mI mW hH hI chemin
+            // 1 XY sub mH mI mW hH hI path
             let f: Vec<&str> = p.splitn(9, ' ').collect();
             if f.len() == 9 {
                 st.files.push(file_status(f[8], f[1], false));
             }
         } else if p.starts_with("2 ") {
-            // 2 XY sub mH mI mW hH hI Xscore chemin \0 ancien_chemin
+            // 2 XY sub mH mI mW hH hI Xscore path \0 old_path
             let f: Vec<&str> = p.splitn(10, ' ').collect();
             let _orig = parts.next();
             if f.len() == 10 {
                 st.files.push(file_status(f[9], f[1], false));
             }
         } else if p.starts_with("u ") {
-            // u XY sub m1 m2 m3 mW h1 h2 h3 chemin
+            // u XY sub m1 m2 m3 mW h1 h2 h3 path
             let f: Vec<&str> = p.splitn(11, ' ').collect();
             if f.len() == 11 {
                 st.files.push(file_status(f[10], f[1], true));
@@ -855,10 +856,11 @@ pub fn parse_status(raw: &str) -> Status {
     st
 }
 
-/// Format de `git log` lu par [`parse_log`] : champs séparés par 0x1F, commits terminés par 0x1E.
+/// `git log` format read by [`parse_log`]: fields separated by 0x1F, commits ended by 0x1E.
 pub const LOG_FORMAT: &str = "%H%x1f%h%x1f%s%x1f%an%x1f%aI%x1f%D%x1f%ae%x1f%b%x1e";
 
-/// Lit la sortie de `git log --format=LOG_FORMAT`. `is_unpushed(hash)` dit si la version n'est pas encore envoyée.
+/// Reads the output of `git log --format=LOG_FORMAT`. `is_unpushed(hash)` tells whether the version has not been
+/// sent yet.
 pub fn parse_log(raw: &str, is_unpushed: impl Fn(&str) -> bool) -> Vec<Commit> {
     raw.split('\x1e')
         .filter(|r| !r.trim().is_empty())
@@ -883,7 +885,7 @@ pub fn parse_log(raw: &str, is_unpushed: impl Fn(&str) -> bool) -> Vec<Commit> {
         .collect()
 }
 
-/// Lit `git diff --name-status -z` : suite de paires « statut \0 chemin \0 ».
+/// Reads `git diff --name-status -z`: a series of "status \0 path \0" pairs.
 pub fn parse_name_status(raw: &str) -> Vec<Changed> {
     let mut parts = raw.split('\0').filter(|s| !s.is_empty());
     let mut out = vec![];
@@ -893,20 +895,20 @@ pub fn parse_name_status(raw: &str) -> Vec<Changed> {
     out
 }
 
-/// Une règle de traduction : si l'un des motifs de `any` apparaît (et aucun de `not`), on affiche `friendly`.
+/// A translation rule: if one of the patterns of `any` appears (and none of `not`), `friendly` is displayed.
 struct Rule {
     any: &'static [&'static str],
     not: &'static [&'static str],
     friendly: &'static str,
 }
 
-/// Message quand personne n'est connecté à GitHub dans Typhiv (repris tel quel par l'interface).
+/// Message when nobody is signed in to GitHub in Typhiv (used as is by the interface).
 pub const NOT_SIGNED_IN: &str = "Vous n'êtes pas connecté à GitHub dans Typhiv : connectez-vous pour envoyer et récupérer votre travail. Rien n'est perdu, votre travail reste enregistré sur l'ordinateur.";
 
-/// Les règles sont essayées dans l'ordre : les plus précises d'abord.
+/// Rules are tried in order: the most specific first.
 const RULES: &[Rule] = &[
     Rule { any: &["dubious ownership"], not: &[], friendly: "Git refuse ce dossier car il appartient à un autre utilisateur de l'ordinateur." },
-    // Aucun accès GitHub n'a été donné à Git (personne n'est connecté dans Typhiv) : Git a voulu demander un identifiant.
+    // No GitHub access was given to Git (nobody is signed in to Typhiv): Git wanted to ask for a login.
     Rule { any: &["Cannot prompt", "user interactivity has been disabled", "could not read Username", "could not read Password", "terminal prompts disabled"],
         not: &[], friendly: NOT_SIGNED_IN },
     Rule { any: &["Invalid username or password", "Authentication failed", "Authentication required", "Bad credentials", "Permission denied (publickey)",
@@ -915,7 +917,7 @@ const RULES: &[Rule] = &[
     Rule { any: &["Repository not found", "repository not found"], not: &[], friendly: "Dépôt introuvable ou accès refusé. Reconnectez-vous à GitHub avec le compte qui a accès à ce dépôt (ou demandez au propriétaire de vous inviter)." },
     Rule { any: &["SSL certificate problem", "certificate verify failed"], not: &[], friendly: "Le certificat de sécurité de GitHub n'est pas accepté : vérifiez la date de l'ordinateur ou, sur un réseau d'entreprise, demandez à votre service informatique." },
     Rule { any: &["Could not resolve host", "Failed to connect", "Connection timed out", "Operation timed out", "Connection refused", "Network is unreachable",
-        // « unable to access … returned error: 502 » : internet marche, c'est GitHub qui est en panne (règle plus bas).
+        // "unable to access … returned error: 502": the internet works, it is GitHub that is down (rule below).
         "SSL connect error", "early EOF", "unable to access", "Connection was reset", "Connection reset"], not: &["403", "401", "returned error: 50"],
         friendly: "Pas de connexion à GitHub : vérifiez votre accès à internet puis réessayez. Votre travail local n'est pas affecté." },
     Rule { any: &["rate limit", "secondary rate"], not: &[], friendly: "GitHub limite temporairement le nombre de requêtes : patientez quelques minutes puis réessayez." },
@@ -924,7 +926,7 @@ const RULES: &[Rule] = &[
     Rule { any: &["exceeds GitHub's file size limit", "GH001", "this exceeds GitHub"], not: &[], friendly: "Une de vos versions contient un fichier de plus de 100 Mo : GitHub refuse tout l'envoi, même si vous supprimez ce fichier maintenant. Cliquez sur « Réparer l'envoi » : il sera retiré de vos versions, mais gardé dans votre dossier." },
     Rule { any: &["non-fast-forward", "Updates were rejected", "fetch first", "tip of your current branch is behind", "stale info"], not: &[],
         friendly: "GitHub a refusé l'envoi : le dépôt en ligne contient des versions que vous n'avez pas encore. Cliquez sur « Récupérer », puis renvoyez." },
-    // Refus décidé par le dépôt distant (règle, protection, crochet) : ce n'est pas un problème de « Récupérer ».
+    // Refusal decided by the remote repository (rule, protection, hook): this is not a "Pull" problem.
     Rule { any: &["remote rejected", "pre-receive hook declined", "hook declined", "failed to push some refs"], not: &[],
         friendly: "GitHub a refusé l'envoi à cause d'une règle du dépôt en ligne (voir le détail technique ci-dessous pour la raison exacte)." },
     Rule { any: &["divergent branches", "Need to specify how to reconcile", "Not possible to fast-forward"], not: &[], friendly: "Votre copie et celle de GitHub ont toutes deux changé : cliquez sur « Récupérer » pour les fusionner." },
@@ -945,9 +947,9 @@ const RULES: &[Rule] = &[
     Rule { any: &["index.lock", ".lock': File exists"], not: &[], friendly: "Un autre programme utilise ce dépôt Git en ce moment, ou un verrou est resté après une coupure. Réessayez dans quelques minutes : Typhiv enlève tout seul un verrou oublié depuis plus de 10 minutes." },
 ];
 
-/// Texte brut de Git → message clair en français. Le texte d'origine de Git est conservé après `\n--\n`
-/// pour que l'interface puisse le replier (« Détail technique »).
-/// Traduit un message d'erreur de Git en français clair (message d'origine conservé en détail technique).
+/// Raw Git text → clear message in French. Git's original text is kept after `\n--\n`
+/// so the interface can fold it ("Technical detail").
+/// Translates a Git error message into plain French (original message kept as a technical detail).
 pub fn explain_error(s: &str) -> String {
     clean_error(s)
 }
@@ -963,7 +965,7 @@ fn clean_error(s: &str) -> String {
         .replace("remote: ", "");
     let hit = RULES.iter().find(|r| r.any.iter().any(|n| raw.contains(n)) && !r.not.iter().any(|n| raw.contains(n)));
     let hit = hit.or_else(|| {
-        // « No such file » ne parle de Git que si le programme lui-même est absent.
+        // "No such file" is about Git only if the program itself is missing.
         (raw.contains("git") && ["No such file or directory", "cannot find the path", "program not found"].iter().any(|n| raw.contains(n)))
             .then_some(&Rule { any: &[], not: &[], friendly: "Git est introuvable sur cet ordinateur." })
     });
@@ -973,8 +975,8 @@ fn clean_error(s: &str) -> String {
     }
 }
 
-/// Découpe un fichier contenant des marqueurs de conflit (`<<<<<<<`, `=======`, `>>>>>>>`, et
-/// `|||||||` en mode diff3) en segments de texte et en conflits.
+/// Splits a file containing conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`, and
+/// `|||||||` in diff3 mode) into text segments and conflicts.
 pub fn parse_conflicts(text: &str) -> Vec<Segment> {
     #[derive(PartialEq)]
     enum St {
@@ -1023,7 +1025,7 @@ pub fn parse_conflicts(text: &str) -> Vec<Segment> {
         }
     }
     if st != St::Text {
-        // Marqueurs incomplets : on garde le texte tel quel plutôt que de perdre du contenu.
+        // Incomplete markers: the text is kept as is rather than losing content.
         return vec![Segment::Text { text: text.to_string() }];
     }
     if !buf.is_empty() {
@@ -1058,7 +1060,7 @@ pub fn apply_choices(segs: &[Segment], choices: &[Choice]) -> String {
     out
 }
 
-/// Analyse `https://github.com/owner/repo(.git)` ou `git@github.com:owner/repo.git`.
+/// Parses `https://github.com/owner/repo(.git)` or `git@github.com:owner/repo.git`.
 pub fn parse_github_slug(url: &str) -> Option<(String, String)> {
     let u = url.trim();
     let rest = u
@@ -1084,22 +1086,22 @@ mod tests {
         assert!(clean_error("fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com")
             .starts_with("Pas de connexion"));
         assert!(clean_error("fatal: detected dubious ownership in repository at 'C:/x'").contains("autre utilisateur"));
-        // Un message inconnu reste lisible, sans préfixe « fatal: »
+        // An unknown message stays readable, without the "fatal:" prefix
         assert_eq!(clean_error("fatal: bizarre"), "bizarre");
     }
 
     #[test]
     fn missing_sign_in_says_so_plainly() {
-        // Ce que Git écrit quand Typhiv ne lui a donné aucun accès GitHub (personne n'est connecté).
+        // What Git writes when Typhiv gave it no GitHub access (nobody is signed in).
         let raw = "Cannot prompt because user interactivity has been disabled.\nfatal: could not read Username for 'https://github.com': terminal prompts disabled\n";
         let e = clean_error(raw);
         let (main, detail) = e.split_once("\n--\n").expect("détail conservé");
         assert_eq!(main, NOT_SIGNED_IN);
         assert!(main.contains("pas connecté") && main.contains("Rien n'est perdu"), "{main}");
-        // Le détail technique est le texte d'origine, sans « traduction » mot à mot.
+        // The technical detail is the original text, without a word-for-word "translation".
         assert!(detail.contains("Cannot prompt because user interactivity has been disabled"), "texte d'origine conservé : {detail}");
         assert!(!detail.contains("En clair"), "{detail}");
-        // Un mot de passe refusé n'est pas la même chose qu'une absence de connexion.
+        // A refused password is not the same thing as not being signed in.
         let denied = clean_error("remote: Invalid username or password.\nfatal: Authentication failed for 'https://github.com/a/b.git/'");
         assert!(denied.starts_with("GitHub a refusé votre connexion"), "{denied}");
         assert!(clean_error("remote: Permission to a/b.git denied to cam.\nfatal: unable to access 'https://github.com/a/b.git/': The requested URL returned error: 403")
@@ -1110,7 +1112,7 @@ mod tests {
     fn a_passing_github_problem_is_tried_again_but_nothing_else() {
         use super::{clean_error, patient};
         use crate::Error;
-        // Texte exact reçu du vrai GitHub juste après une invitation acceptée.
+        // Exact text received from the real GitHub right after an accepted invitation.
         let soon = || Error::Git(clean_error("Cloning into 'x'...\nerror: RPC failed; HTTP 404 curl 22 The requested URL returned error: 404\nfatal: expected flush after ref listing"));
         let mut n = 0;
         assert_eq!(patient(&[0, 0], || { n += 1; if n < 3 { Err(soon()) } else { Ok(n) } }).unwrap(), 3);
@@ -1143,7 +1145,7 @@ mod tests {
             ("error: unable to create file very/long/path: Filename too long", "trop long"),
             ("remote: API rate limit exceeded for user", "limite temporairement"),
             ("fatal: unable to access 'https://github.com/a/b.git/': The requested URL returned error: 403", "reconnectez-vous"),
-            // GitHub en panne : ce n'est pas « pas d'internet ».
+            // GitHub down: this is not "no internet".
             ("fatal: unable to access 'https://github.com/a/b.git/': The requested URL returned error: 502", "problème temporaire"),
             ("fatal: unable to access 'https://github.com/a/b.git/': The requested URL returned error: 503", "problème temporaire"),
         ];

@@ -8,7 +8,7 @@ describe("suggestions pour les fonctions du projet", () => {
     expect(splitParams("body")).toEqual(["body"]);
     expect(splitParams("img, legende: none, taille: (1em, 2em), sep: \", \"")).toEqual(["img", "legende: none", "taille: (1em, 2em)", 'sep: ", "']);
     expect(splitParams("")).toEqual([]);
-    expect(splitParams("a, b …")).toEqual(["a", "b"]); // paramètres trop longs coupés par Typhiv
+    expect(splitParams("a, b …")).toEqual(["a", "b"]); // parameters that are too long, cut by Typhiv
   });
   it("paramètres obligatoires = champs à remplir ; facultatifs seulement s'il n'y a qu'eux", () => {
     expect(fnSnippet("todo-box", "body")).toBe("#todo-box(${body})");
@@ -16,7 +16,7 @@ describe("suggestions pour les fonctions du projet", () => {
     expect(fnSnippet("note", "couleur: red, titre: \"Note\"")).toBe('#note(couleur: ${red}, titre: ${"Note"})');
     expect(fnSnippet("vide", "")).toBe("#vide()");
     expect(fnSnippet("liste", "..elements")).toBe("#liste()");
-    // Accolades échappées : elles ne doivent pas être prises pour des champs.
+    // Escaped braces: they must not be taken for fields.
     expect(fnSnippet("bloc", "style: {}")).toBe("#bloc(style: ${\\{\\}})");
   });
   it("« #to » propose #todo-box du projet, en premier, avec ses paramètres", async () => {
@@ -27,7 +27,7 @@ describe("suggestions pour les fonctions du projet", () => {
     const first = res!.options[0]!;
     expect(first.label).toBe("#todo-box");
     expect(first.detail).toBe("(body, couleur: red) · lib.typ");
-    expect(res!.options.some((o) => o.label === "#table")).toBe(true); // les fonctions Typst restent proposées
+    expect(res!.options.some((o) => o.label === "#table")).toBe(true); // Typst functions are still offered
   });
   it("sans fonctions du projet (ou en cas d'échec de lecture) : les fonctions Typst seules", async () => {
     const state = EditorState.create({ doc: "#ta" });

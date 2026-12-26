@@ -1,5 +1,5 @@
-// Démarrage et fermeture de l'application, thème, langue, mises à jour, signalement d'un problème.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Application startup and closing, theme, language, updates, reporting a problem.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { watchLayerOps } from "./annotations";
 import { watchNotes } from "./notes";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -17,6 +17,8 @@ import { watchAccess } from "./access";
 import { requireOnline, guard, openExternal, saveSettingsPatch, setPref } from "./base";
 import { leaveProjectDetailed, openProjectAt, watchTrees } from "./projects";
 import { importDropped, openFile, saveAll } from "./files";
+import { importDocument } from "./convert";
+import { isImportable } from "../lib/convert";
 import { basename } from "../lib/tree";
 import { save } from "../lib/dialog";
 import { GUIDES, type GuideLang } from "../lib/guide";
@@ -26,26 +28,26 @@ import { sendOutbox } from "./team";
 import { closeSecondWindows, watchSecondWindows } from "./windows";
 import { compareVersions, newsToShow, NEWS, SEEN_PREF } from "../lib/whats-new";
 
-// ───────────────────────── fermeture, journal, hors ligne ─────────────────────────
+// ───────────────────────── closing, log, offline ─────────────────────────
 
-/** La fenêtre se ferme pour de bon (après les questions). */
+/** The window closes for good (after the questions). */
 let closing = false;
-/** Les questions de fermeture sont affichées : un 2e clic sur ✕ ne ferme pas sans réponse. */
+/** The closing questions are displayed: a 2nd click on ✕ does not close without an answer. */
 let asking = false;
-/** Une mise à jour de Typhiv est en cours de téléchargement (voir installAppUpdate). */
+/** A Typhiv update is being downloaded (see installAppUpdate). */
 let installing = false;
 
 /**
- * Fermeture de l'application : tout est enregistré sur le disque, puis on dit où en est le travail. Si des modifications
- * ne sont pas encore sur GitHub (ou dans aucune version), ou si un fichier n'a pas pu être enregistré, on demande ;
- * sinon la fenêtre se ferme tout de suite, sans question.
+ * Closing the application: everything is saved to disk, then we say where the work stands. If some changes
+ * are not on GitHub yet (or in no version), or if a file could not be saved, we ask;
+ * otherwise the window closes at once, without a question.
  */
 export async function quitSafely() {
   if (closing || asking) return;
   asking = true;
   try {
-    // Mise à jour en cours de téléchargement : fermer l'annule sans rien abîmer (elle n'est installée qu'une fois
-    // téléchargée en entier et sa signature vérifiée) ; on prévient quand même, pour ne pas la perdre par mégarde.
+    // Update being downloaded: closing cancels it without damaging anything (it is only installed once
+    // fully downloaded and its signature checked); we warn anyway, so as not to lose it by accident.
     if (installing) {
       const go = await askChoice({
         title: "Mise à jour en cours",
@@ -58,7 +60,7 @@ export async function quitSafely() {
       if (go !== "quit") return;
     }
     const panes = [...new Set(useStore.getState().panes)];
-    // Tout est enregistré et rien n'attend d'être envoyé : la fenêtre se ferme sans question.
+    // Everything is saved and nothing is waiting to be sent: the window closes without a question.
     for (const root of panes) {
       if ((await leaveProjectDetailed(root, false)) === "stay") return;
     }
@@ -87,13 +89,13 @@ function watchEnvironment() {
   }).catch(() => {});
 }
 
-/** Retient les onglets et l'affichage de chaque projet ouvert, pour les retrouver à la réouverture. */
+/** Remembers the tabs and display of each open project, to find them again on reopening. */
 function watchSessions() {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const last = new Map<string, string>();
   useStore.subscribe((s) => {
     for (const [root, p] of Object.entries(s.projects)) {
-      if (!p.tree.length && !p.tabs.length) continue; // pas encore chargé
+      if (!p.tree.length && !p.tabs.length) continue; // not loaded yet
       const snap = { tabs: p.tabs, active: p.active, compileMode: p.compileMode, view: p.view };
       const key = JSON.stringify(snap);
       if (last.get(root) === key) continue;
@@ -104,13 +106,14 @@ function watchSessions() {
   });
 }
 
-/** Ouvre le dossier ou le fichier demandé par l'ordinateur (double-clic sur un .typ), s'il y en a un. */
-export async function openRequested() {
-  const o = await api.openedPath().catch(() => null);
-  if (!o) return;
+/** Opens the folder or file requested by the computer (double-click on a .typ), if any. */
+/** `dropped`: folder or .typ file dropped on the home page; otherwise, what the computer requested (double-click). */
+export async function openRequested(dropped?: string) {
+  const o = await api.openedPath(dropped).catch(() => null);
+  if (!o) return false;
   let { root, file } = o;
   if (o.loose) {
-    // Ouvrir tout le Bureau ou tous les Téléchargements comme un projet serait lent et illisible.
+    // Opening the whole Desktop or all Downloads as a project would be slow and unreadable.
     const name = basename(o.loose.replace(/\\/g, "/"));
     const answer = await askChoice({
       title: t("Ouvrir « {f} »", { f: name }),
@@ -121,23 +124,43 @@ export async function openRequested() {
         { id: "new", label: "Créer un projet", kind: "primary" },
       ],
     });
-    if (answer !== "new" && answer !== "folder") return;
+    if (answer !== "new" && answer !== "folder") return true;
     if (answer === "new") {
       const made = await guard(async () => api.projectFromFile(await api.defaultProjectsDir(), o.loose!));
-      if (!made) return;
+      if (!made) return true;
       root = made;
       file = "main.typ";
     }
   }
   await openProjectAt(root);
   if (file && getProject(root)) await openFile(root, file);
+  return true;
 }
 
-// ───────────────────────── démarrage ─────────────────────────
+/** No project on screen: the home page, or a page covering it. */
+export const onFrontPage = (s = useStore.getState()) => s.home || s.teamsPage.open || s.contactsOpen || s.trashOpen || !s.panes.length;
+
+/** Files dropped in the window: into the open project; on the home page, a document is converted, a folder or .typ is opened. */
+export async function dropFiles(paths: string[]) {
+  if (!paths.length) return;
+  if (!onFrontPage()) return importDropped(paths);
+  // A window is already open (conversion in progress, question…): it comes first.
+  if (useStore.getState().modal) return void toast("info", "Fermez d'abord la fenêtre ouverte, puis glissez à nouveau votre fichier.");
+  const doc = paths.find(isImportable);
+  if (doc) {
+    if (paths.length > 1) toast("info", "Un document à la fois : Typhiv convertit le premier.");
+    return importDocument(doc);
+  }
+  const first = paths[0]!, ext = /\.([^.\\/]+)$/.exec(first)?.[1]?.toLowerCase() ?? "";
+  if (["doc", "ppt", "xls"].includes(ext)) return void toast("info", "Ancien format d'Office : ouvrez-le dans Office, enregistrez-le en .docx, .pptx ou .xlsx, puis glissez-le à nouveau.");
+  if (!(await openRequested(first))) toast("info", "Ici, glissez un document Word, PowerPoint, Excel, PDF ou LaTeX à convertir, un dossier ou un fichier .typ à ouvrir.");
+}
+
+// ───────────────────────── startup ─────────────────────────
 
 export async function init() {
   applyTheme(useStore.getState().theme);
-  // Seulement des lectures locales : l'interface s'affiche sans attendre le réseau ni le lancement de Git.
+  // Only local reads: the interface appears without waiting for the network or for Git to start.
   const [settings, snippets, user, book] = await Promise.all([
     api.getSettings(),
     api.getSnippets(),
@@ -152,11 +175,11 @@ export async function init() {
   void api.appInfo().then((info) => { useStore.setState({ info }); void showNewsIfUpdated(info.version); }).catch(() => {});
   void verifyGithub(!!user);
   window.addEventListener("online", () => void verifyGithub(!!useStore.getState().user));
-  // Typhiv laissé ouvert plusieurs jours : la connexion est renouvelée, et la durée maximale choisie est respectée.
+  // Typhiv left open for several days: the sign-in is renewed, and the chosen maximum duration is respected.
   setInterval(() => { const st = useStore.getState(); if (st.user && st.online) void verifyGithub(true); }, 3_600_000);
   api.checkTypstUpdate().then((u) => u.update_available && useStore.setState({ typstUpdate: u })).catch(() => {});
-  // Écouté avant la première lecture : un double-clic fait pendant le démarrage n'est pas perdu.
-  // Document qui dévore la mémoire (guard.rs) : tout est enregistré tout de suite, Typhiv va peut-être se relancer.
+  // Listened to before the first read: a double-click made during startup is not lost.
+  // Document that eats up the memory (guard.rs): everything is saved at once, Typhiv may be about to restart.
   await listen<null>("save-now", () => { for (const root of Object.keys(useStore.getState().projects)) void saveAll(root).catch(() => {}); }).catch(() => {});
   await listen<null>("open-path", () => void openRequested()).catch(() => {});
   await openRequested();
@@ -167,7 +190,7 @@ export async function init() {
       else if (t === "leave") useStore.setState({ dropActive: false });
       else if (t === "drop") {
         useStore.setState({ dropActive: false });
-        void importDropped(e.payload.paths);
+        void dropFiles(e.payload.paths);
       }
     })
     .catch(() => {});
@@ -185,9 +208,9 @@ export async function init() {
   watchAccess();
   setInterval(autoSyncTick, 60_000);
   setInterval(() => void simpleTick(), 60_000);
-  // Retour d'internet : en mode simple, les versions gardées hors ligne partent tout de suite.
+  // Internet is back: in simple mode, the versions kept offline leave at once.
   window.addEventListener("online", () => { if (simpleMode()) for (const r of useStore.getState().panes) if ((getProject(r)?.git?.ahead ?? 0) > 0) void syncNow(r, { silent: true }); });
-  // Retour d'internet : les rappels et messages d'équipe écrits hors ligne partent aussi (et toutes les minutes ensuite).
+  // Internet is back: team reminders and messages written offline leave too (and every minute afterwards).
   window.addEventListener("online", () => void sendOutbox());
   setInterval(() => void sendOutbox(), 60_000);
   setInterval(() => void backupTick(), 60_000);
@@ -196,7 +219,7 @@ export async function init() {
 
 export function applyTheme(theme: "dark" | "light") {
   document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("typhive-theme", theme); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem("typhive-theme", theme); } catch { /* storage unavailable */ }
 }
 
 export function toggleTheme() {
@@ -205,7 +228,7 @@ export function toggleTheme() {
   applyTheme(theme);
 }
 
-/** Cherche une nouvelle version de Typhiv (si les mises à jour automatiques sont incluses dans cette version). */
+/** Looks for a new Typhiv version (if automatic updates are included in this version). */
 export async function checkAppUpdate(manual = false) {
   const st = useStore.getState();
   if (!st.info?.updater) return;
@@ -214,15 +237,15 @@ export async function checkAppUpdate(manual = false) {
   try {
     const u = await api.updaterCheck();
     if (!u) { if (manual) toast("success", "Typhiv est à jour"); return; }
-    // Le message reste affiché jusqu'à ce qu'on clique (ou qu'on le ferme) : pas de course contre la montre.
+    // The message stays displayed until clicked (or closed): no race against the clock.
     toast("info", t("Typhiv {v} est disponible", { v: u.version }), { label: "Mettre à jour et redémarrer", run: () => void installAppUpdate() }, { sticky: true });
   } catch (e) { if (manual) toast("error", errMsg(e)); }
 }
 
 
 /**
- * Télécharge et installe la mise à jour, puis Typhiv redémarre. L'avancement s'affiche (« … 42 % ») dans un message qui
- * reste visible ; en cas d'échec (réseau coupé…), un message clair propose de réessayer. Un 2e clic ne lance rien de plus.
+ * Downloads and installs the update, then Typhiv restarts. Progress is displayed ("… 42 %") in a message that
+ * stays visible; on failure (network cut…), a clear message offers to try again. A 2nd click starts nothing more.
  */
 export async function installAppUpdate() {
   if (installing) return;
@@ -233,7 +256,7 @@ export async function installAppUpdate() {
     stop = await listen<{ percent: number | null }>("update-progress", (e) => {
       if (typeof e.payload?.percent === "number") setToastText(id, t("Téléchargement de la mise à jour… {p} %", { p: e.payload.percent }));
     }).catch(() => undefined);
-    await api.updaterInstall(); // en cas de réussite, Typhiv redémarre et on n'arrive jamais ici
+    await api.updaterInstall(); // on success, Typhiv restarts and we never get here
     dismissToast(id);
     toast("success", "Typhiv est à jour");
   } catch (e) {
@@ -245,7 +268,7 @@ export async function installAppUpdate() {
   }
 }
 
-/** « Télécharger le PDF… » : le guide complet, à l'endroit choisi. */
+/** "Download the PDF…": the complete guide, at the chosen place. */
 export async function saveGuide(lang: GuideLang) {
   const path = await save({ title: t("Télécharger le guide"), defaultPath: GUIDES.find((g) => g.lang === lang)!.file, filters: [{ name: "PDF", extensions: ["pdf"] }] });
   if (!path) return;
@@ -260,8 +283,8 @@ export async function openLog() {
 }
 
 /**
- * « Ouvrir l'emplacement » : l'Explorateur de fichiers s'ouvre sur le dossier qui contient le projet, avec le
- * projet sélectionné (cloné depuis GitHub ou non). Dossier déplacé ou supprimé : un message clair.
+ * "Open the location": the file Explorer opens on the folder containing the project, with the
+ * project selected (cloned from GitHub or not). Folder moved or deleted: a clear message.
  */
 export async function revealFolder(root: string) {
   try {
@@ -273,35 +296,35 @@ export async function revealFolder(root: string) {
 
 export const SUPPORT_EMAIL = "amaury.wailliez@gmail.com";
 
-/** Prépare un mail de signalement (version, système, dernières lignes du journal) et copie le rapport complet. */
+/** Prepares a report e-mail (version, system, last lines of the log) and copies the full report. */
 export async function reportProblem(what = "") {
   const st = useStore.getState();
   const i = st.info;
   let tail = "";
-  try { tail = await api.logTail(60); } catch { /* pas de journal */ }
+  try { tail = await api.logTail(60); } catch { /* no log */ }
   const report = [
     what ? `Problème : ${what}\n` : "Décrivez ici ce qui s'est passé :\n\n",
     `Typhiv ${i?.version ?? "?"} · Typst ${i?.typst ?? "?"} · ${i?.os ?? navigator.platform} · Git : ${i?.git ?? "non trouvé"}`,
     `Hors ligne : ${st.online ? "non" : "oui"}`,
     "", "── Journal (dernières lignes) ──", tail || "(vide)",
   ].join("\n");
-  try { await navigator.clipboard?.writeText(report); } catch { /* ignoré */ }
+  try { await navigator.clipboard?.writeText(report); } catch { /* ignored */ }
   const body = report.length > 1800 ? report.slice(0, 1800) + "\n[…] (rapport complet copié : collez-le ici avec Ctrl+V)" : report;
   await openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Typhiv : un souci")}&body=${encodeURIComponent(body)}`);
   toast("info", "Rapport copié dans le presse-papiers : collez-le dans le mail avec Ctrl+V si besoin.");
 }
 
-/** Signale une réponse de l'IA (demandé par le Microsoft Store) : un mail prêt à envoyer, que l'utilisateur relit avant. */
+/** Reports an AI answer (required by the Microsoft Store): an e-mail ready to send, which the user reads over first. */
 export async function reportAiAnswer(answer: string, model = "") {
   const text = answer.length > 1200 ? answer.slice(0, 1200) + "\n[…]" : answer;
   const body = [t("Dites ici ce qui ne va pas dans cette réponse :"), "", "", `Typhiv ${useStore.getState().info?.version ?? "?"}${model ? ` · ${model}` : ""}`, "", "──", text].join("\n");
   await openExternal(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t("Typhiv : réponse de l'IA à signaler"))}&body=${encodeURIComponent(body)}`);
 }
 
-/** Mémorise la langue pour que l'écran d'accueil de index.html la connaisse dès le premier affichage. */
+/** Remembers the language so that the welcome screen of index.html knows it from the first paint. */
 /**
- * Après une mise à jour : fenêtre « Quoi de neuf », une seule fois par version. Rien à la toute première installation.
- * Si une autre fenêtre est déjà ouverte (connexion, question…), elle attend le prochain démarrage.
+ * After an update: "What's new" window, once per version. Nothing at the very first installation.
+ * If another window is already open (sign-in, question…), it waits for the next startup.
  */
 export async function showNewsIfUpdated(version: string) {
   const { settings, modal, user } = useStore.getState();
@@ -317,11 +340,11 @@ export async function showNewsIfUpdated(version: string) {
   await setPref(SEEN_PREF, version);
 }
 
-/** Palette de commandes : revoir les nouveautés des dernières versions. */
+/** Command palette: see the news of the latest versions again. */
 export const showNews = () => useStore.setState({ modal: { type: "whats-new", news: NEWS.slice(0, 3) } });
 
 function rememberLang(l: UiLang) {
-  try { localStorage.setItem("typhive-lang", l); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem("typhive-lang", l); } catch { /* storage unavailable */ }
 }
 
 export async function setUiLang(l: UiLang) {

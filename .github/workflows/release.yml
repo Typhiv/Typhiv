@@ -1,12 +1,12 @@
-# Publie les installateurs Typhiv (Windows, macOS, Linux) quand on pousse une étiquette « v1.2.3 ».
+# Publishes the Typhiv installers (Windows, macOS, Linux) when a "v1.2.3" tag is pushed.
 #   git tag v0.1.0 && git push origin v0.1.0
-# Une version « brouillon » est créée sur GitHub : relisez-la puis cliquez sur « Publish release ».
+# A "draft" release is created on GitHub: review it, then click "Publish release".
 #
-# Réglages facultatifs du dépôt (Settings → Secrets and variables → Actions) :
-#   Secrets   TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD) : clé de signature des mises à jour
-#             (créée avec « npx tauri signer generate -w typhive.key »)
-#   Variables TYPHIVE_UPDATER_PUBKEY : contenu du fichier typhive.key.pub → active la mise à jour automatique
-#             TYPHIVE_GITHUB_CLIENT_ID : Client ID public de l'OAuth App GitHub (connexion en un clic)
+# Optional repository settings (Settings → Secrets and variables → Actions):
+#   Secrets   TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD): update signing key
+#             (created with "npx tauri signer generate -w typhive.key")
+#   Variables TYPHIVE_UPDATER_PUBKEY: content of the typhive.key.pub file → enables automatic updates
+#             TYPHIVE_GITHUB_CLIENT_ID: public Client ID of the GitHub OAuth App (one-click sign-in)
 name: Publier une version
 
 on:
@@ -20,8 +20,8 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-22.04
-    # Les tests sont un contrôle, pas une barrière : un test qui échoue sur GitHub s'affiche en rouge
-    # mais n'empêche plus de fabriquer et publier les installateurs (les tests tournent aussi chez vous).
+    # Tests are a check, not a barrier: a failing test on GitHub shows up in red
+    # but no longer prevents building and publishing the installers (the tests also run locally).
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
@@ -46,7 +46,7 @@ jobs:
         include:
           - { platform: windows-latest, args: "" }
           - { platform: macos-latest, args: "--target aarch64-apple-darwin" }
-          # macos-13 a été retiré par GitHub (décembre 2025) : l'exécuteur Intel s'appelle macos-15-intel.
+          # macos-13 was removed by GitHub (December 2025): the Intel runner is called macos-15-intel.
           - { platform: macos-15-intel, args: "--target x86_64-apple-darwin" }
           - { platform: ubuntu-22.04, args: "" }
     runs-on: ${{ matrix.platform }}
@@ -54,11 +54,11 @@ jobs:
       TYPHIVE_UPDATER_PUBKEY: ${{ vars.TYPHIVE_UPDATER_PUBKEY }}
       TYPHIVE_UPDATE_REPO: ${{ github.repository }}
       TYPHIVE_GITHUB_CLIENT_ID: ${{ vars.TYPHIVE_GITHUB_CLIENT_ID }}
-      # Windows : un installateur sans Git embarqué ne doit jamais être publié (le build s'arrête si MinGit ne peut pas être téléchargé).
+      # Windows: an installer without bundled Git must never be published (the build stops if MinGit cannot be downloaded).
       TYPHIVE_REQUIRE_MINGIT: ${{ matrix.platform == 'windows-latest' && '1' || '' }}
-      # Déclarée au niveau du job : un « if: » d'étape ne voit pas le « env: » de sa propre étape.
+      # Declared at job level: a step's "if:" does not see the "env:" of its own step.
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      # Versions publiées : optimisation maximale (plus lent à compiler, un peu plus rapide à l'exécution)
+      # Published versions: maximum optimisation (slower to compile, slightly faster to run)
       CARGO_PROFILE_RELEASE_LTO: thin
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
     steps:
@@ -76,8 +76,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev
       - run: npm ci
-      # Le numéro de version de l'application = celui de l'étiquette (v0.2.0 → 0.2.0) : sans cela, l'installateur garderait
-      # l'ancien numéro et les applications déjà installées ne verraient jamais la mise à jour.
+      # The application version number = that of the tag (v0.2.0 → 0.2.0): without this, the installer would keep
+      # the old number and installed applications would never see the update.
       - name: Numéro de version = étiquette
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -87,20 +87,20 @@ jobs:
             const fs = require("fs"); const v = process.argv[1];
             if (!/^\d+\.\d+\.\d+$/.test(v)) { console.error("Étiquette invalide : " + process.argv[1] + " (attendu vX.Y.Z)"); process.exit(1); }
             for (const f of ["src-tauri/tauri.conf.json", "package.json"]) { const j = JSON.parse(fs.readFileSync(f, "utf8")); j.version = v; fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); }
-            // Le numéro affiché dans Réglages vient de Cargo.toml : il suit lui aussi le numéro de version.
+            // The number shown in the Settings comes from Cargo.toml: it follows the version number too.
             // ATTENTION : pas d apostrophe dans ce code, elle fermerait le texte entre apostrophes de bash.
             const cargo = fs.readFileSync("Cargo.toml", "utf8");
             const next = cargo.replace(/^version = "[^"]*"/m, `version = "${v}"`);
             if (next === cargo && !cargo.includes(`version = "${v}"`)) { console.error("Numéro de version introuvable dans Cargo.toml"); process.exit(1); }
             fs.writeFileSync("Cargo.toml", next);
           ' "$VERSION"
-      # Les mises à jour automatiques ne sont produites que si une clé de signature existe.
+      # Automatic updates are only produced if a signing key exists.
       - name: Activer les fichiers de mise à jour signés
         if: env.TAURI_SIGNING_PRIVATE_KEY != '' && env.TYPHIVE_UPDATER_PUBKEY != ''
         shell: bash
         env:
           PUBKEY: ${{ vars.TYPHIVE_UPDATER_PUBKEY }}
-        # tauri-cli relit la clé publique dans la configuration pour signer : on la lui donne ici (tauri.conf.json la laisse vide).
+        # tauri-cli reads the public key again from the configuration to sign: it is given here (tauri.conf.json leaves it empty).
         run: |
           node -e '
             const fs = require("fs"); const k = (process.env.PUBKEY || "").trim();
@@ -121,12 +121,12 @@ jobs:
           releaseBody: "Téléchargez l'installateur de votre système ci-dessous (Windows : .msi ou .exe, macOS : .dmg, Linux : .AppImage ou .deb)."
           releaseDraft: true
           prerelease: false
-          # Fichier latest.json des mises à jour automatiques : « includeUpdaterJson » est le nom exact attendu par tauri-action
-          # (l'ancien « uploadUpdaterJson » n'existe pas : il était ignoré, et seul le réglage par défaut faisait le travail).
+          # latest.json file for automatic updates: "includeUpdaterJson" is the exact name expected by tauri-action
+          # (the old "uploadUpdaterJson" does not exist: it was ignored, and only the default setting did the work).
           includeUpdaterJson: true
           args: ${{ matrix.args }} ${{ hashFiles('updater.conf.json') != '' && '--config updater.conf.json' || '' }}
-      # Paquet du Microsoft Store (non signé : Microsoft le signe). Il n'est PAS mis dans la page des versions, car il ne s'installe
-      # pas d'un double-clic : on le télécharge en bas de la page de cette construction, puis on l'envoie dans Partner Center.
+      # Microsoft Store package (unsigned: Microsoft signs it). It is NOT put on the releases page, because it cannot be installed
+      # with a double-click: download it at the bottom of this build's page, then upload it to Partner Center.
       - name: Paquet du Microsoft Store
         if: matrix.platform == 'windows-latest'
         run: node scripts/store-msix.mjs

@@ -1,5 +1,5 @@
-// Ce qui ne va pas avec une vidéo, et les boutons pour le régler : les mêmes sous l'image pendant la présentation, dans la
-// liste d'avant la présentation et dans « ✓ Prêt ? ».
+// What is wrong with a video, and the buttons to settle it: the same under the image during the presentation, in the
+// list before the presentation and in "✓ Ready?".
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type VideoStatus } from "../api";
 import { answerSite, findVideo, guard, keepOffline, openInBrowser, siteAnswers } from "../actions";
@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import { parseEmbed, SITE_NAMES, stateOf, stateText, type SiteAnswers, type VideoState } from "../lib/videos";
 import { cx } from "./ui";
 
-/** États des vidéos `sources`, relus toutes les 3 s tant qu'OneDrive en télécharge une. */
+/** States of the videos `sources`, read again every 3 s while OneDrive is downloading one. */
 export function useVideoStatus(root: string | undefined, sources: string[], on: boolean) {
   const [list, setList] = useState<Record<string, VideoStatus> | null>(null);
   const [sites, setSites] = useState<SiteAnswers>({});
@@ -54,7 +54,7 @@ export function VideoActions({ root, s, st, reload, big }: { root: string; s: Vi
   );
 }
 
-/** Avant de commencer : les vidéos à régler (à autoriser, introuvables, en ligne seulement…). */
+/** Before starting: the videos to settle (to allow, not found, online-only…). */
 export function VideoCheck({ root, list, sites, reload, onStart, onQuit }: { root: string; list: VideoStatus[]; sites: SiteAnswers; reload: () => Promise<void>; onStart: () => void; onQuit: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

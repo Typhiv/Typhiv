@@ -1,6 +1,6 @@
-//! Dernier aperçu connu de chaque projet, gardé sur l'ordinateur (dossier de données de Typhiv, jamais dans le projet) :
-//! les premières pages s'affichent dès l'ouverture, pendant que Typst compile, et la première page sert de couverture sur
-//! l'accueil. Tout peut être effacé sans rien perdre : la compilation suivante le refait.
+//! Last known preview of each project, kept on the computer (Typhiv's data folder, never in the project):
+//! the first pages are displayed as soon as it opens, while Typst compiles, and the first page serves as a cover on
+//! the home page. Everything can be erased without losing anything: the next compilation rebuilds it.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::engine::{Engine, Snapshot};
 use crate::error::Result;
 
-/// Pages dont l'image est gardée (les suivantes : seulement leur taille, pour que le défilement ne saute pas).
+/// Pages whose image is kept (for the following ones: only their size, so that scrolling does not jump).
 pub const PAGES: usize = 6;
-/// Place maximale pour un projet, puis pour tous.
+/// Maximum space for one project, then for all.
 const MAX_PROJECT_BYTES: usize = 12_000_000;
 const MAX_TOTAL_BYTES: u64 = 200_000_000;
 const MAX_PROJECTS: usize = 80;
@@ -24,29 +24,29 @@ const COVER: &str = "cover.png";
 pub struct CachedPage {
     pub width: f64,
     pub height: f64,
-    /// "svg" ou "png" ; absent : page sans image gardée.
+    /// "svg" or "png"; absent: page without a kept image.
     pub kind: Option<String>,
-    /// Sur le disque : nom du fichier. Vers l'interface : contenu (texte SVG ou adresse `data:`).
+    /// On disk: file name. To the interface: content (SVG text or `data:` address).
     pub data: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Cached {
-    /// Fichier principal compilé (`main.typ`).
+    /// Main file compiled (`main.typ`).
     pub main: String,
     pub words: usize,
     pub pages: Vec<CachedPage>,
 }
 
-/// Ce que montre la carte d'un projet sur l'accueil.
+/// What a project's card shows on the home page.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Card {
-    /// Première page (adresse `data:`), si le projet a déjà été compilé.
+    /// First page (`data:` address), if the project was already compiled.
     pub cover: Option<String>,
-    /// Dernier changement d'un fichier du projet, en secondes depuis 1970 ; 0 : inconnu.
+    /// Last change of a project file, in seconds since 1970; 0: unknown.
     pub modified: i64,
-    /// Chapitres finis, si le projet suit son avancement.
-    pub progress: Option<crate::progress::Count>,
+    /// Project label (to write, draft, to review, done).
+    pub status: Option<crate::status::Status>,
 }
 
 fn base(data: &Path) -> PathBuf {
@@ -67,7 +67,8 @@ fn read_index(dir: &Path) -> Option<Cached> {
     serde_json::from_slice(&std::fs::read(dir.join(INDEX)).ok()?).ok()
 }
 
-/// Garde l'aperçu de la dernière compilation réussie de `root`, si c'est bien celle de `main`. `false` : rien à garder.
+/// Keeps the preview of the last successful compilation of `root`, if it really is that of `main`. `false`: nothing to
+/// keep.
 pub fn save(data: &Path, engine: &Engine, root: &str, main: &str) -> Result<bool> {
     let Some(Snapshot { words, pages, cover }) = engine.snapshot(root, main, PAGES) else { return Ok(false) };
     let dir = project_dir(data, Path::new(root));
@@ -82,7 +83,7 @@ pub fn save(data: &Path, engine: &Engine, root: &str, main: &str) -> Result<bool
             let mut h = DefaultHasher::new();
             bytes.hash(&mut h);
             let name = format!("p{i}-{:016x}.{kind}", h.finish());
-            // Même image déjà là : rien à réécrire.
+            // Same image already there: nothing to rewrite.
             if !dir.join(&name).is_file() {
                 crate::fsx::write_atomic(&dir.join(&name), &bytes)?;
             }
@@ -95,7 +96,7 @@ pub fn save(data: &Path, engine: &Engine, root: &str, main: &str) -> Result<bool
     if let Some(c) = cover {
         crate::fsx::write_atomic(&dir.join(COVER), &c)?;
     }
-    // La liste est écrite après les images, et les anciennes images enlevées après la liste : une coupure ne laisse rien de cassé.
+    // The list is written after the images, and old images removed after the list: a power cut leaves nothing broken.
     let index = serde_json::to_vec(&Cached { main: main.to_string(), words, pages: out }).map_err(|e| crate::Error::msg(e.to_string()))?;
     crate::fsx::write_atomic(&dir.join(INDEX), &index)?;
     for e in std::fs::read_dir(&dir)?.flatten() {
@@ -108,13 +109,13 @@ pub fn save(data: &Path, engine: &Engine, root: &str, main: &str) -> Result<bool
     Ok(true)
 }
 
-/// Dernier aperçu de `main`, prêt à afficher.
+/// Last preview of `main`, ready to display.
 pub fn load(data: &Path, root: &Path, main: &str) -> Option<Cached> {
     let dir = project_dir(data, root);
     let mut c = read_index(&dir).filter(|c| c.main == main && !c.pages.is_empty())?;
     for p in &mut c.pages {
         p.data = p.data.take().and_then(|name| {
-            // Le nom vient de notre liste ; un nom abîmé ne doit jamais faire lire un autre fichier.
+            // The name comes from our list; a damaged name must never make us read another file.
             if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') || name.contains("..") {
                 return None;
             }
@@ -133,19 +134,19 @@ fn data_url(png: &[u8]) -> String {
     format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
 }
 
-/// Cartes de l'accueil, dans le même ordre que `roots`.
+/// Home page cards, in the same order as `roots`.
 pub fn cards(data: &Path, roots: &[PathBuf]) -> Vec<Card> {
     roots
         .iter()
         .map(|r| Card {
             cover: std::fs::read(project_dir(data, r).join(COVER)).ok().map(|b| data_url(&b)),
             modified: crate::project::last_change(r),
-            progress: crate::progress::count(r),
+            status: crate::status::get(r),
         })
         .collect()
 }
 
-/// Le projet a changé de nom ou de dossier : son aperçu le suit.
+/// The project changed name or folder: its preview follows.
 pub fn follow(data: &Path, from: &Path, to: &Path) {
     let (a, b) = (project_dir(data, from), project_dir(data, to));
     if a != b && a.is_dir() {
@@ -154,7 +155,7 @@ pub fn follow(data: &Path, from: &Path, to: &Path) {
     }
 }
 
-/// Enlève les aperçus les plus anciens au-delà de la place permise ; celui qu'on vient d'écrire reste toujours.
+/// Removes the oldest previews beyond the allowed space; the one just written always stays.
 fn tidy(data: &Path, current: &Path) {
     let Ok(list) = std::fs::read_dir(base(data)) else { return };
     let mut all: Vec<(std::time::SystemTime, u64, PathBuf)> = list

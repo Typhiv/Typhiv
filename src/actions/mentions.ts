@@ -1,7 +1,7 @@
-// Commentaires qui vous visent (« // @momo : relis ce paragraphe ») : annoncés dans la cloche dès qu'ils arrivent
-// (projet ouvert, versions des collègues récupérées, vérification régulière). Tout reste sur cet ordinateur : on ne
-// regarde pas qui ouvre quel fichier, et personne n'est prévenu que vous avez lu.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Comments aimed at you ("// @momo : relis ce paragraphe"): announced in the bell as soon as they arrive
+// (project opened, colleagues' versions pulled, regular check). Everything stays on this computer: we do not
+// look at who opens which file, and nobody is told that you have read it.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, type CommentItem } from "../api";
 import { t } from "../i18n";
 import { buildDirectory, type Directory } from "../lib/directory";
@@ -21,16 +21,16 @@ function loadSeen(): string[] {
   } catch { return []; }
 }
 
-/** En mémoire aussi : si le stockage de l'ordinateur est indisponible, on n'annonce pas deux fois pendant la séance. */
+/** In memory too: if the computer's storage is unavailable, we do not announce twice during the session. */
 let seenCache: string[] | null = null;
 export const seenList = () => (seenCache ??= loadSeen());
 
 export function saveSeen(list: string[]) {
   seenCache = list;
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify(list)); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(list)); } catch { /* storage unavailable */ }
 }
 
-/** Vos noms pour les mentions : ceux du réglage et vos identifiants GitHub. */
+/** Your names for mentions: those of the setting and your GitHub logins. */
 export function currentMentionNames(): string[] {
   const s = useStore.getState();
   const logins = [...s.accounts.map((a) => a.login), ...(s.user ? [s.user.login] : [])];
@@ -38,8 +38,8 @@ export function currentMentionNames(): string[] {
 }
 
 /**
- * Les personnes que l'on peut citer avec « @ » : vous, votre carnet d'adresses, les membres de vos équipes, et les
- * auteurs des versions du projet. Tout vient de ce que Typhiv connaît déjà : rien n'est demandé à GitHub.
+ * The people who can be mentioned with "@": you, your address book, the members of your teams, and the
+ * authors of the project's versions. Everything comes from what Typhiv already knows: nothing is asked of GitHub.
  */
 export function directoryOf(root: string | null): Directory {
   const s = useStore.getState();
@@ -52,7 +52,7 @@ export function directoryOf(root: string | null): Directory {
   });
 }
 
-/** Enregistre vos autres noms (« momo »…). */
+/** Saves your other names ("momo"…). */
 export async function setMentionNames(names: string[]) {
   await setPref(MENTION_NAMES_PREF, names);
 }
@@ -67,8 +67,8 @@ export function pushNotice(n: Notice, announce: boolean) {
 const running = new Set<string>();
 
 /**
- * Cherche dans les fichiers du projet (tels qu'enregistrés sur le disque) les commentaires qui vous visent et pas encore
- * annoncés, et les met dans la cloche. Renvoie le nombre de nouveaux.
+ * Looks in the project files (as saved on disk) for comments aimed at you and not announced
+ * yet, and puts them in the bell. Returns the number of new ones.
  */
 export async function checkMentions(root: string, announce = true): Promise<number> {
   const dir = directoryOf(root);
@@ -104,7 +104,7 @@ export async function checkMentions(root: string, announce = true): Promise<numb
   }
 }
 
-/** « Voir » depuis la cloche : ouvre le projet, puis le commentaire (ou la liste « Pour moi » s'il y en a plusieurs). */
+/** "See" from the bell: opens the project, then the comment (or the "For me" list if there are several). */
 export async function openMention(root: string, path?: string, line?: number) {
   await openProjectAt(root);
   if (!getProject(root)) return;

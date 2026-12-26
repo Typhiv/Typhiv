@@ -1,6 +1,6 @@
-// Traduit une formule LaTeX en formule Typst, hors ligne et sans IA. Une commande inconnue n'est jamais devinée : elle est
-// rendue telle quelle et signalée dans `unknown`, pour que l'appelant puisse renoncer. Cas vérifiés : latex-math.cases.json
-// (chaque résultat est aussi compilé par le vrai Typst dans crates/typhive-core/tests/quick_fix.rs).
+// Translates a LaTeX formula into a Typst formula, offline and without AI. An unknown command is never guessed: it is
+// returned as is and reported in `unknown`, so that the caller can give up. Checked cases: latex-math.cases.json
+// (each result is also compiled by the real Typst in crates/typhive-core/tests/quick_fix.rs).
 
 const SYMBOLS: Record<string, string> = {
   alpha: "alpha", beta: "beta", gamma: "gamma", delta: "delta", epsilon: "epsilon.alt", varepsilon: "epsilon", zeta: "zeta", eta: "eta", theta: "theta", vartheta: "theta.alt",
@@ -17,7 +17,7 @@ const SYMBOLS: Record<string, string> = {
   quad: "quad", qquad: "wide", lbrace: "{", rbrace: "}", vert: "|", Vert: "||",
 };
 const OPERATORS = ["sin", "cos", "tan", "cot", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "ln", "log", "exp", "lim", "max", "min", "sup", "inf", "det", "dim", "ker", "gcd", "deg", "arg"];
-/** \commande{x} → fonction(x). */
+/** \command{x} → function(x). */
 const WRAP: Record<string, string> = {
   vec: "arrow", overrightarrow: "arrow", hat: "hat", widehat: "hat", bar: "overline", overline: "overline", underline: "underline", tilde: "tilde", widetilde: "tilde", dot: "dot", ddot: "dot.double",
   mathbf: "bold", boldsymbol: "bold", bm: "bold", mathcal: "cal", mathfrak: "frak", mathsf: "sans", mathtt: "mono", mathit: "italic", overbrace: "overbrace", underbrace: "underbrace", cancel: "cancel",
@@ -28,11 +28,11 @@ const MATRIX: Record<string, string> = { pmatrix: "", matrix: "delim: #none, ", 
 const PLAIN_ENVS = new Set(["align", "align*", "aligned", "equation", "equation*", "gather", "gather*", "split"]);
 const SPACES: Record<string, string> = { ",": " thin ", ":": " med ", ";": " thick ", "!": "", " ": " ", "%": "%", "{": "{", "}": "}", "#": "\\#", "$": "\\$", "&": "\\&", _: "\\_", "|": "||" };
 
-/** Mots que Typst connaît déjà dans une formule : gardés tels quels quand une formule mélange LaTeX et Typst. */
+/** Words Typst already knows in a formula: kept as is when a formula mixes LaTeX and Typst. */
 const KNOWN = new Set([...Object.values(SYMBOLS).filter((s) => /^[a-zA-Z]+$/.test(s)), ...OPERATORS, ...Object.values(WRAP), "sqrt", "root", "frac", "mat", "vec", "cases", "binom", "abs", "norm", "dif", "upright", "op", "RR", "NN", "ZZ", "QQ", "CC", "thin"]);
 
 const str = (s: string) => `"${s.replace(/\\([%#$&_{}])/g, "$1").replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-/** Virgule et point-virgule au premier niveau : ils sépareraient les arguments d'une fonction Typst. */
+/** Top-level comma and semicolon: they would separate the arguments of a Typst function. */
 function arg(s: string): string {
   let depth = 0, quoted = false, out = "";
   for (let i = 0; i < s.length; i++) {
@@ -46,10 +46,10 @@ function arg(s: string): string {
   return out.trim();
 }
 const tidy = (s: string) => s.replace(/ {2,}/g, " ").trim();
-/** Un seul élément : pas besoin de parenthèses autour. */
+/** A single element: no need for brackets around it. */
 const single = (s: string) => /^([\p{L}\p{N}]+(\.[\p{L}\p{N}]+)*|"[^"]*"|[\p{L}]+(\.[a-z]+)*\([^()]*\))$/u.test(s);
 
-/** Coupe à chaque séparateur, mais pas à l'intérieur d'accolades ni d'un \begin…\end. */
+/** Cuts at each separator, but not inside braces nor a \begin…\end. */
 function split(s: string, sep: RegExp): string[] {
   const out = [""];
   for (let i = 0, depth = 0; i < s.length; ) {
@@ -68,13 +68,13 @@ function split(s: string, sep: RegExp): string[] {
 
 export interface LatexResult { typst: string; unknown: string[] }
 
-/** `src` : le contenu de la formule, sans ses `$` ni `\[ … \]`. */
+/** `src`: the content of the formula, without its `$` or `\[ … \]`. */
 export function latexMathToTypst(src: string): LatexResult {
   const unknown: string[] = [];
   let i = 0;
 
   const skip = () => { while (/\s/.test(src[i] ?? "")) i++; };
-  /** Contenu brut entre accolades (ou crochets), sans le traduire. */
+  /** Raw content between braces (or brackets), without translating it. */
   const raw = (open: string, close: string): string | null => {
     skip();
     if (src[i] !== open) return null;
@@ -91,7 +91,7 @@ export function latexMathToTypst(src: string): LatexResult {
     unknown.push(...r.unknown);
     return r.typst;
   };
-  /** L'argument qui suit : `{…}`, une commande, ou un seul caractère. */
+  /** The argument that follows: `{…}`, a command, or a single character. */
   const next = (): string => {
     const g = raw("{", "}");
     if (g !== null) return nested(g);
@@ -135,7 +135,7 @@ export function latexMathToTypst(src: string): LatexResult {
     if (name === "begin") {
       const env = raw("{", "}") ?? "";
       const end = `\\end{${env}}`;
-      // Le même environnement peut être imbriqué (matrice dans une matrice).
+      // The same environment may be nested (matrix within a matrix).
       let at = i, depth = 1;
       const marks = new RegExp(`\\\\(begin|end)\\{${env.replace(/\*/g, "\\*")}\\}`, "g");
       marks.lastIndex = i;
@@ -164,13 +164,13 @@ export function latexMathToTypst(src: string): LatexResult {
     if (c === "^" || c === "_") {
       i++;
       const x = next();
-      // « x^2 y » : l'espace évite que Typst prenne aussi ce qui suit.
+      // "x^2 y": the space prevents Typst from also taking what follows.
       out = out.trimEnd() + c + (/^(\p{L}+|\p{N}+|"[^"]*"|\*)$/u.test(x) ? x : `(${x})`) + " ";
       continue;
     }
     if (c === '"') { const end = src.indexOf('"', i + 1); const stop = end < 0 ? src.length : end + 1; out += src.slice(i, stop); i = stop; continue; }
     const word = /^[A-Za-z]{2,}/.exec(src.slice(i))?.[0];
-    // « ab » = a × b en LaTeX ; pour Typst, « ab » serait une variable inconnue.
+    // "ab" = a × b in LaTeX; for Typst, "ab" would be an unknown variable.
     if (word) { out += KNOWN.has(word) ? word : [...word].join(" "); i += word.length; continue; }
     out += c === "/" ? "\\/" : c === "~" ? " " : c;
     i++;

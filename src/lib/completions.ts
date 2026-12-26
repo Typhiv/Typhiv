@@ -4,7 +4,7 @@ import { syntaxTree } from "@codemirror/language";
 import { t } from "../i18n";
 import type { KnownPerson } from "./directory";
 
-// [nom, modèle (avec ${} pour les champs à remplir), description]
+// [name, template (with ${} for the fields to fill in), description]
 const FUNCS: [string, string, string][] = [
   ["set", "#set ${}", "Règle de style"],
   ["show", "#show ${}: ${}", "Règle d'affichage"],
@@ -58,7 +58,7 @@ const completions = FUNCS.map(([name, tpl, detail]) =>
   snippetCompletion(tpl, { label: "#" + name, detail, type: "function", boost: name === "set" || name === "image" || name === "table" ? 2 : 0 }),
 );
 
-/** Complétion des fonctions Typst (et de celles du projet, en tête) et des chemins de fichiers à l'intérieur des guillemets. */
+/** Completion of Typst functions (and the project's, first) and of file paths inside quotes. */
 export function typstCompletions(getFiles: () => string[], getFns?: () => Promise<ProjectFn[]>): CompletionSource {
   return async (ctx) => {
     const line = ctx.state.doc.lineAt(ctx.pos);
@@ -70,7 +70,7 @@ export function typstCompletions(getFiles: () => string[], getFns?: () => Promis
       const files = getFiles().filter((f) => accept.test(f));
       return {
         from: ctx.pos - inPath[2]!.length,
-        // Chemin depuis la racine du projet (« /assets/logo.png ») : juste quel que soit le dossier du fichier où on l'écrit.
+        // Path from the project root ("/assets/logo.png"): right whatever the folder of the file where it is written.
         options: files.map((f) => ({ label: "/" + f.replace(/^\/+/, ""), type: "file", detail: kind === "image" ? "image" : kind === "bibliography" ? "bibliographie" : /\.typ$/i.test(f) ? "fichier Typst" : "fichier", boost: f.includes("/") ? 0 : 1 })),
         validFor: /^[^"]*$/,
       };
@@ -82,22 +82,22 @@ export function typstCompletions(getFiles: () => string[], getFns?: () => Promis
   };
 }
 
-/** Dans un commentaire, « @ » propose les personnes connues (et jamais les références, qui n'y auraient aucun sens). */
+/** In a comment, "@" offers the known people (and never references, which would make no sense there). */
 export function peopleCompletions(get: () => KnownPerson[]): CompletionSource {
   return (ctx) => {
     const m = ctx.matchBefore(/@[\p{L}\p{N}_.-]*/u);
     if (!m || !inComment(ctx)) return null;
     const before = ctx.state.sliceDoc(Math.max(0, m.from - 1), m.from);
-    if (/[\p{L}\p{N}_.-]/u.test(before)) return null; // une adresse e-mail
+    if (/[\p{L}\p{N}_.-]/u.test(before)) return null; // an e-mail address
     const options = get().filter((p) => p.handle).map((p): Completion => ({ label: p.handle, type: "text", detail: [p.label !== p.handle ? p.label : "", p.login ? "@" + p.login : "", p.me ? t("(vous)") : ""].filter(Boolean).join(" · ") }));
     return options.length ? { from: m.from + 1, options, validFor: /^[\p{L}\p{N}_.-]*$/u } : null;
   };
 }
 
-/** Le curseur est-il dans un commentaire ? (« // » ou « /* », mais pas « https:// » ni un texte entre guillemets) */
+/** Is the cursor in a comment? ("//" or "/*", but not "https://" nor a quoted text) */
 const inComment = (ctx: { state: Parameters<typeof syntaxTree>[0]; pos: number }) => syntaxTree(ctx.state).resolveInner(ctx.pos, -1).name === "comment";
 
-/** Complétion des références : `@` puis clés de la bibliographie et étiquettes `<nom>`, avec l'info au survol. */
+/** Reference completion: `@` then bibliography keys and `<name>` labels, with information on hover. */
 export function refCompletions(get: () => RefReport | undefined): CompletionSource {
   return (ctx) => {
     const m = ctx.matchBefore(/@[\w:.-]*/) ?? ctx.matchBefore(/cite\(<[\w:.-]*/);
@@ -118,9 +118,9 @@ export function refCompletions(get: () => RefReport | undefined): CompletionSour
   };
 }
 
-// ───────── fonctions définies dans le projet (#let nom(…) = …) ─────────
+// ───────── functions defined in the project (#let name(…) = …) ─────────
 
-/** Découpe « a, b: (1, 2), c: "x, y" » aux virgules de premier niveau (pas dans les parenthèses ni les guillemets). */
+/** Splits "a, b: (1, 2), c: "x, y"" at top-level commas (not within brackets or quotes). */
 export function splitParams(params: string): string[] {
   const out: string[] = [];
   let depth = 0, inStr = false, cur = "";
@@ -137,13 +137,13 @@ export function splitParams(params: string): string[] {
   return out;
 }
 
-/** Accolades échappées : dans un modèle CodeMirror, `${…}` / `#{…}` marquent les champs à remplir. */
+/** Escaped braces: in a CodeMirror template, `${…}` / `#{…}` mark the fields to fill in. */
 const escTpl = (s: string) => s.replace(/[{}]/g, (c) => "\\" + c);
 
 /**
- * Modèle à insérer pour une fonction du projet : les paramètres sans valeur par défaut deviennent des champs à
- * remplir (Tab pour passer au suivant). Les paramètres facultatifs (`nom: défaut`) ne sont insérés que s'il n'y a
- * qu'eux ; ils restent visibles dans la description de la suggestion.
+ * Template to insert for a project function: parameters without a default value become fields to
+ * fill in (Tab to move to the next one). Optional parameters (`name: default`) are only inserted if there are
+ * only such ones; they stay visible in the suggestion's description.
  */
 export function fnSnippet(name: string, params: string): string {
   const ps = splitParams(params);
@@ -157,7 +157,7 @@ export function fnSnippet(name: string, params: string): string {
 
 export interface ProjectFn { name: string; params: string; file: string; line: number; doc: string }
 
-/** Suggestions pour les fonctions du projet (en tête de liste) : `#todo-box` → `#todo-box(${body})`. */
+/** Suggestions for the project's functions (at the top of the list): `#todo-box` → `#todo-box(${body})`. */
 export function projectFnCompletions(fns: ProjectFn[]): Completion[] {
   return fns.map((f) =>
     snippetCompletion(fnSnippet(f.name, f.params), {

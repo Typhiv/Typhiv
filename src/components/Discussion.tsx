@@ -1,5 +1,5 @@
-// Fenêtre d'une discussion d'équipe : le message de départ, les réponses, et la zone pour répondre.
-// Les réponses déjà lues restent consultables hors ligne (copie gardée sur l'ordinateur).
+// Window of a team discussion: the starting message, the replies, and the area to reply.
+// Replies already read stay available offline (copy kept on the computer).
 import { useEffect, useMemo, useState } from "react";
 import type { Message } from "../api";
 import { errMsg } from "../api";
@@ -21,7 +21,7 @@ export function DiscussionModal({ org, sub, number }: { org: string; sub: string
   const space = sub ? team?.subteams?.find((s) => s.slug === sub) : team;
   const outbox = useStore((s) => s.outbox);
   const known = space?.topics?.find((x) => x.number === number);
-  // Clore / rouvrir et réponses écrits hors ligne : déjà visibles, marqués « ⏳ en attente d'envoi ».
+  // Close / reopen and replies written offline: already visible, marked "⏳ waiting to be sent".
   const topic = useMemo(() => (known ? applyTopics([known], outbox, org, sub)[0] : undefined), [known, outbox, org, sub]);
   const waiting = useMemo(() => pendingReplies(outbox, org, sub, number), [outbox, org, sub, number]);
   const where = sub ? t("Équipe {org} › {sub}", { org, sub: space && "slug" in space ? subLabel(space) : sub }) : t("Équipe {org}", { org });
@@ -32,7 +32,7 @@ export function DiscussionModal({ org, sub, number }: { org: string; sub: string
   const me = useStore((s) => s.user?.login ?? "");
   const nick = (login: string) => personName(prefs, `@${login}`, null, login);
 
-  // D'abord la copie gardée sur l'ordinateur (instantané), puis la version à jour sur GitHub.
+  // First the copy kept on the computer (instant), then the up-to-date version on GitHub.
   useEffect(() => {
     let alive = true;
     void topicMessages(org, sub, number, false).then((l) => { if (alive && l.length) setMessages(l); }).catch(() => {});
@@ -42,7 +42,7 @@ export function DiscussionModal({ org, sub, number }: { org: string; sub: string
     return () => { alive = false; };
   }, [org, sub, number, known?.updated]);
 
-  // Ouvrir la discussion = l'avoir lue (jusqu'à sa dernière activité).
+  // Opening the discussion = having read it (up to its last activity).
   useEffect(() => { if (known) markTopicSeen(org, sub, known); }, [org, sub, known]);
 
   const send = async () => {

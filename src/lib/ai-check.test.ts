@@ -1,4 +1,4 @@
-// Compilation d'essai des modifications de l'IA, avant « Accepter ».
+// Trial compilation of the AI's changes, before "Accept".
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -20,9 +20,9 @@ const FILES: Record<string, string> = {
 const diag = (file: string, message: string, line = 1): Diag => ({ severity: "error", file, line, column: 1, end_line: line, end_column: 2, message, hints: [] });
 
 /**
- * Faux compilateur : regarde TOUT le projet (fichiers + textes en mémoire), comme le vrai. Erreur si une référence
- * @x n'a pas d'étiquette <x> quelque part, ou si un #import vise un fichier absent. Comme le vrai, il ne lit que le fichier
- * demandé et ceux qu'il inclut, et dit lesquels.
+ * Fake compiler: looks at the WHOLE project (files + texts in memory), like the real one. Error if a reference
+ * @x has no label <x> anywhere, or if an #import targets a missing file. Like the real one, it only reads the requested
+ * file and those it includes, and says which ones.
  */
 function fakeCompile(calls: CompileRequest[]) {
   return async (req: CompileRequest): Promise<CompileOutput> => {
@@ -51,7 +51,7 @@ describe("compilation d'essai avant d'accepter", () => {
   it("une modification qui cite un tableau EXISTANT passe", async () => {
     const { r, calls } = await run(block("resultats.typ", "Texte.", "Voir le @tab:mesures."));
     expect(r).toEqual([null]);
-    expect(calls.length).toBe(1); // une seule compilation quand tout va bien
+    expect(calls.length).toBe(1); // a single compilation when all goes well
     expect(calls[0]!.overlay["resultats.typ"]).toContain("Voir le @tab:mesures.");
   });
 
@@ -70,14 +70,14 @@ describe("compilation d'essai avant d'accepter", () => {
   it("une erreur qui existait déjà avant n'est pas reprochée à l'IA", async () => {
     const unsaved = { "resultats.typ": FILES["resultats.typ"]! + "Voir @fig:absente.\n" };
     const { r } = await run(block("resultats.typ", "= Résultats", "= Résultats obtenus"), [], unsaved);
-    expect(r).toEqual([null]); // compilé tout seul, ce chapitre n'a que ce renvoi en suspens
+    expect(r).toEqual([null]); // compiled on its own, this chapter only has that pending reference
   });
 
   it("le document avait déjà une erreur, toujours là : on ne prétend pas qu'il compile", async () => {
     const unsaved = { "main.typ": '#import "absent.typ": x\nTexte.\n' };
     const { r } = await run(block("main.typ", "Texte.", "Autre texte."), [], unsaved);
     expect(r).toEqual([false]);
-    expect((await run(block("main.typ", '#import "absent.typ": x', ""), [], unsaved)).r).toEqual([null]); // erreur réparée
+    expect((await run(block("main.typ", '#import "absent.typ": x', ""), [], unsaved)).r).toEqual([null]); // error repaired
   });
 
   it("fichier que le document principal n'utilise pas : essayé tout seul, son erreur est vue", async () => {
@@ -151,11 +151,11 @@ describe("compilation d'essai avant d'accepter", () => {
   it("jamais « ça compile » sans preuve : fichier que rien ne lit, ou qui avait déjà une erreur", async () => {
     FILES["seul.typ"] = '#import "absent.typ": x\nTexte.\n'; FILES["refs.bib"] = "@book{a}\n"; FILES["notes.csv"] = "a,b\n";
     try {
-      expect((await run(block("seul.typ", "Texte.", "Autre."))).r).toEqual([false]);       // pas lu par le document, erreur déjà là
-      expect((await run(block("notes.csv", "a,b", "a,b,c"))).r).toEqual([false]);          // rien ne lit ce fichier
+      expect((await run(block("seul.typ", "Texte.", "Autre."))).r).toEqual([false]);       // not read by the document, error already there
+      expect((await run(block("notes.csv", "a,b", "a,b,c"))).r).toEqual([false]);          // nothing reads this file
       const read = (files: string[]) => async (): Promise<CompileOutput> => ({ ok: true, superseded: false, pages: [], diagnostics: [], ms: 1, words: 0, files });
       const bib = (files: string[]) => trialChecks({ root: "C:/p", main: "main.typ", unsaved: {}, edits: parseEdits(block("refs.bib", "@book{a}", "@book{b}")).edits, states: [], read: async (f) => FILES[f] ?? null, compile: read(files) });
-      expect(await bib(["main.typ", "refs.bib"])).toEqual([null]);                         // lu par le document : prouvé
+      expect(await bib(["main.typ", "refs.bib"])).toEqual([null]);                         // read by the document: proven
       expect(await bib(["main.typ"])).toEqual([false]);
     } finally { for (const f of ["seul.typ", "refs.bib", "notes.csv"]) delete FILES[f]; }
   });
@@ -204,25 +204,28 @@ describe("dans le panneau", () => {
     const asked: string[] = [];
     const html = renderToStaticMarkup(createElement(AiBubbleForTest, { m: reply, root: "C:/p", chatId: "c", index: 1, onAsk: (q: string) => asked.push(q) }));
     expect(html).toContain('data-check="fail"');
-    expect(html).toContain("✗ Essai raté : avec cette modification, le document ne compile plus (a.typ:1 : label `&lt;tab:absent&gt;` does not exist).");
+    expect(html).toContain("✗ Casse le document");
+    // The error can also be read without a mouse (touch screen): in "Details".
+    expect(html.slice(html.indexOf("data-details"))).toContain("a.typ:1 : label `&lt;tab:absent&gt;` does not exist");
+    expect(html).toContain("✓ Le document compile");
     expect(html).toContain('data-check="ok"');
     expect(html).toContain("Demander à l&#x27;IA de corriger");
   });
 
   it("accepter une modification qui casse l'essai demande d'abord ; une qui passe s'accepte sans question", async () => {
     installMemoryStorage();
-    // Pas de discussion rangée : rien à demander (aucun résultat d'essai connu).
+    // No stored discussion: nothing to ask (no known trial result).
     expect(await mayAccept("C:/inconnu", reviewKey("c", 1, 0))).toBe(true);
     let data = newChat(loadChats("C:/p"));
     const id = data.current!;
     data = addMsg(data, id, { role: "user", content: "ajoute une référence au tableau" });
     data = addMsg(data, id, { role: "assistant", content: reply.content });
     saveChats("C:/p", setChecks(data, id, 1, reply.checks));
-    expect(await mayAccept("C:/p", reviewKey(id, 1, 1))).toBe(true); // essai réussi : pas de question
+    expect(await mayAccept("C:/p", reviewKey(id, 1, 1))).toBe(true); // successful trial: no question
     for (const answer of [false, true]) {
       const asked = mayAccept("C:/p", reviewKey(id, 1, 0));
       await answerModal(answer);
-      expect(await asked).toBe(answer); // « Non » : rien n'est appliqué ; « Accepter quand même » : appliqué
+      expect(await asked).toBe(answer); // "No": nothing is applied; "Accept anyway": applied
     }
     expect(useStore.getState().modal).toBeNull();
   });
@@ -230,7 +233,7 @@ describe("dans le panneau", () => {
   it("chaque nouvelle phrase est traduite", () => {
     for (const k of [
       "Le document ne compilera plus", "La compilation d'essai a échoué avec cette modification :\n{err}\n\nL'accepter quand même ?", "Accepter quand même",
-      "✓ Essai réussi : le document compile avec cette modification.", "✓ Essai réussi : le document compile avec toutes ces modifications.", "✗ Essai raté : avec cette modification, le document ne compile plus ({err}).",
+      "✓ Le document compile", "✗ Casse le document", "Non vérifié", "Détails", "Modification écartée :",
       "Demander à l'IA de corriger",
       "Ta modification de « {file} » empêche le document de compiler : {err}. Refais-la pour qu'il compile : n'utilise que des étiquettes, images, fichiers et fonctions qui existent dans le projet.",
     ]) {
@@ -247,6 +250,27 @@ describe("pièces jointes et modèle dans les bulles", () => {
     expect(q).toContain("capture-1.png");
     expect(q).toContain('title="C:\\Docs\\cours.pdf"');
     const a = renderToStaticMarkup(createElement(AiBubbleForTest, { m: { role: "assistant", content: "Notes sur cours.pdf : …", model: "gemini-flash-lite-latest" }, root: "C:/p", chatId: "c", index: 1 }));
-    expect(a).toMatch(/data-model[^>]*>.*gemini-flash-lite-latest/);
+    expect(a).toMatch(/data-details.*data-model[^>]*>.*gemini-flash-lite-latest/);
+    expect(a).not.toContain("<details open");
+  });
+  const bubble = (m: object, onAsk?: () => void) => renderToStaticMarkup(createElement(AiBubbleForTest, { m: { role: "assistant" as const, content: "Voilà.", ...m }, root: "C:/p", chatId: "c", index: 1, onAsk }));
+  it("« Détails » : absent s'il n'a rien à dire ; sinon étapes, rattrapages et raison d'un « Non vérifié »", () => {
+    expect(bubble({})).not.toContain("data-details");
+    const html = bubble({ content: `Voilà.\n${block("a.typ", "x", "y")}`, checks: [false], steps: ["Lit « a.typ »"], fixes: [{ edit: 0, kind: "swapped" }] });
+    const at = html.indexOf("data-details");
+    expect(html.slice(0, at)).toContain("Non vérifié");
+    expect(html.slice(0, at)).not.toMatch(/à l&#x27;envers|a consulté/);
+    for (const s of ["data-reason", "Pas vérifiable", 'data-fix="swapped"', "Lit « a.typ »"]) expect(html.slice(at), s).toContain(s);
+  });
+  it("une fois acceptée, plus rien à vérifier dans « Détails »", () => {
+    expect(bubble({ content: block("a.typ", "x", "y"), checks: [false], edits: ["ok"], fixes: [{ edit: 0, kind: "swapped" }] })).not.toContain("data-details");
+  });
+  it("corrections inutiles : passées sous silence s'il reste une proposition, dites sinon (la réponse semblerait vide)", () => {
+    expect(bubble({ useless: 2, content: block("a.typ", "x", "y") })).not.toContain("data-useless");
+    expect(bubble({ useless: 2, content: "" })).toContain("Rien à changer");
+  });
+  it("« Signaler cette réponse » reste visible, hors de « Détails » (exigé par le Microsoft Store)", () => {
+    const html = bubble({ model: "m" });
+    expect(html.indexOf("data-report")).toBeGreaterThan(html.indexOf("</details>"));
   });
 });

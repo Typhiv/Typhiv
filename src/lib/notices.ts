@@ -1,16 +1,16 @@
-// Notifications de travail en équipe : « X a ajouté une version » et « X travaille sur tel fichier ».
-// Utiles seulement tant qu'on n'a pas synchronisé : elles disparaissent ensuite toutes seules.
+// Teamwork notifications: "X added a version" and "X is working on such a file".
+// Useful only as long as one has not synchronised: they then disappear on their own.
 import type { Notice } from "../store";
 
 type ClaimInfo = { who: string; since: string; login?: string };
 
 /**
- * Notifications à garder :
- * - une annonce de nouvelles versions disparaît dès que le projet n'a plus rien à récupérer ;
- * - une annonce de réservation disparaît si la réservation a été retirée entre-temps ;
- * - un rappel d'équipe disparaît dès qu'il est fait (ou supprimé), par vous ou par un collègue ;
- * - une annonce de discussion disparaît dès que le sujet a été lu (jusqu'à cette activité ou plus loin).
- * Projet fermé ou état inconnu : on la garde.
+ * Notifications to keep:
+ * - an announcement of new versions disappears as soon as the project has nothing left to pull;
+ * - a claim announcement disappears if the claim was removed in the meantime;
+ * - a team reminder disappears as soon as it is done (or deleted), by you or a colleague;
+ * - a discussion announcement disappears as soon as the topic was read (up to that activity or further).
+ * Project closed or state unknown: it is kept.
  */
 export function freshNotices(
   notices: Notice[],
@@ -30,8 +30,8 @@ export function freshNotices(
 }
 
 /**
- * Nouvelles réservations d'AUTRES personnes entre deux lectures. Première lecture (`before` inconnu) : rien,
- * pour ne pas annoncer à l'ouverture des réservations déjà anciennes.
+ * New claims by OTHER people between two reads. First read (`before` unknown): nothing,
+ * so as not to announce already old claims on opening.
  */
 export function newClaims(before: Record<string, ClaimInfo> | undefined, after: Record<string, ClaimInfo>, isMine: (c: ClaimInfo) => boolean): [string, ClaimInfo][] {
   if (!before) return [];
@@ -42,5 +42,5 @@ export function newClaims(before: Record<string, ClaimInfo> | undefined, after: 
   });
 }
 
-/** Retire les notifications d'équipe d'un projet (après une synchronisation réussie). Les invitations restent. */
+/** Removes the team notifications of a project (after a successful synchronisation). Invitations stay. */
 export const withoutTeamNotices = (notices: Notice[], root: string) => notices.filter((n) => n.kind === "invitation" || n.root !== root);

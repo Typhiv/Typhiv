@@ -1,7 +1,7 @@
-// Annotations par-dessus une page pendant la présentation (fenêtre principale et écran du présentateur) : dessin des
-// annotations en points (comme le calque Typst), outils (stylo, surligneur, flèche, cadre, étiquette, encadré Typst, gomme,
-// choisir : déplacer, agrandir par les poignées, double-clic pour réécrire) et pointeur laser. Une étiquette ou un encadré Typst
-// s'écrit dans une petite fenêtre, avec l'aperçu en direct dans la fenêtre et sur la page (comme dans Typage). Souris, doigt et stylet passent par les mêmes évènements (« pointer »). Règles : src/lib/annotations.ts.
+// Annotations over a page during the presentation (main window and presenter screen): drawing the
+// annotations in points (like the Typst layer), tools (pen, highlighter, arrow, frame, label, Typst box, eraser,
+// select: move, enlarge with the handles, double-click to rewrite) and laser pointer. A label or Typst box
+// is written in a small window, with a live preview in the window and on the page (as in Typage). Mouse, finger and stylus go through the same events ("pointer"). Rules: src/lib/annotations.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
@@ -15,10 +15,10 @@ import type { LayerOp } from "../lib/second-window";
 export type Tool = "stylo" | "surligneur" | "fleche" | "cadre" | "forme" | "texte" | "typst" | "gomme" | "deplacer" | "laser";
 export interface Pen { color: string; label: string; code: string; forme: Forme; pointe: Pointe }
 export const DEFAULT_PEN: Pen = { color: COLORS[0], label: "Important", code: "#important-box[Important]", forme: "etoile", pointe: "simple" };
-/** Outils où l'on peut prendre une annotation : la déplacer en la tirant, l'agrandir par ses poignées, la réécrire d'un double-clic. */
+/** Tools with which an annotation can be grabbed: move it by dragging, enlarge it with its handles, rewrite it with a double-click. */
 const HANDS: (Tool | null)[] = ["deplacer", "texte", "typst"];
 
-/** Aperçus des encadrés Typst (même code, même largeur : dessiné une fois). */
+/** Previews of Typst boxes (same code, same width: drawn once). */
 const stickers = new Map<string, Promise<{ url: string; w: number; h: number; pad: number } | { error: string }>>();
 function sticker(root: string, code: string, l?: number, taille?: number) {
   const key = `${l ?? ""}\n${taille ?? ""}\n${code}`;
@@ -56,7 +56,7 @@ function Arrow({ a }: { a: Extract<Ann, { type: "fleche" }> }) {
   );
 }
 
-/** Étiquette : largeur mesurée sur le vrai texte, texte centré (avant : largeur devinée, texte collé à gauche). */
+/** Label: width measured on the real text, centred text (before: guessed width, text stuck to the left). */
 function Label({ a, onSize }: { a: Extract<Ann, { type: "texte" }>; onSize?: (id: string, s: { w: number; h: number }) => void }) {
   const ref = useRef<SVGTextElement>(null);
   const [w, setW] = useState<number | null>(null);
@@ -110,17 +110,17 @@ function Shape({ root, a, onSize, ghost }: { root: string; a: Ann; onSize?: (id:
     case "typst": {
       if (!st) return <rect x={a.x} y={a.y} width={a.l ?? 120} height={40} fill="none" stroke="#888" strokeDasharray="4 3" />;
       if ("error" in st) return <g><rect x={a.x} y={a.y} width={a.l ?? 160} height={28} fill="#fdecec" stroke="#c0262d" /><text x={a.x + 4} y={a.y + 18} fontSize={10} fill="#c0262d">{st.error.slice(0, 60)}</text></g>;
-      // L'image a une marge (indices, exposants) : elle commence un peu avant l'encadré.
+      // The image has a margin (subscripts, exponents): it starts a little before the box.
       return <image href={st.url} x={a.x - st.pad} y={a.y - st.pad} width={st.w + 2 * st.pad} height={st.h + 2 * st.pad} />;
     }
   }
 }
 
-/** Calque d'une page : `width` × `height` en points ; la boîte qui le contient doit avoir la taille de la page à l'écran. */
+/** Layer of a page: `width` × `height` in points; the box containing it must have the size of the page on screen. */
 export function AnnotationLayer({ root, page, width, height, anns, tool, pen, onOp, laser, onLaser }: {
   root: string; page: number; width: number; height: number; anns: Ann[];
   tool: Tool | null; pen: Pen; onOp?: (op: LayerOp) => void;
-  /** Pointeur laser à montrer (en points). */
+  /** Laser pointer to show (in points). */
   laser?: Pt | null;
   onLaser?: (at: Pt | null) => void;
 }) {
@@ -130,7 +130,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
   const [own, setOwn] = useState<Pt | null>(null);
   const sizes = useRef<Record<string, { w: number; h: number }>>({});
   const drag = useRef<{ from: Pt; ann: Ann; pointer: number; handle?: Handle } | null>(null);
-  /** Clic sur un endroit vide avec l'outil étiquette ou encadré : la fenêtre d'écriture s'ouvre au relâcher (pas pendant un double-clic). */
+  /** Click on an empty place with the label or box tool: the writing window opens on release (not during a double-click). */
   const fresh = useRef<Pt | null>(null);
   const [edit, setEdit] = useState<{ ann: Written; live: Written; isNew: boolean } | null>(null);
   const editRef = useRef(edit);
@@ -144,7 +144,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
   };
   useEffect(() => { setSel(null); setDraft(null); }, [page, tool]);
   useEffect(() => { setEdit(null); }, [page]);
-  // Une couleur choisie pendant qu'une annotation est sélectionnée : elle prend cette couleur.
+  // A colour chosen while an annotation is selected: it takes that colour.
   const lastColor = useRef(pen.color);
   useEffect(() => {
     if (pen.color === lastColor.current) return;
@@ -152,7 +152,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
     const a = sel ? anns.find((x) => x.id === sel) : null;
     if (a && onOp) { const b = recolored(a, pen.color); if (b !== a) onOp({ kind: "replace", page, ann: b }); }
   }, [pen.color]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Suppr : enlève l'annotation choisie avec « Déplacer ».
+  // Delete: removes the annotation chosen with "Move".
   useEffect(() => {
     if (!sel) return;
     const k = (e: KeyboardEvent) => {
@@ -166,11 +166,11 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
     return () => window.removeEventListener("keydown", k, true);
   }, [sel, page, onOp]);
 
-  const width3 = (k: number) => Math.max(1.5, (width / 600) * k); // épaisseur à l'échelle de la page
+  const width3 = (k: number) => Math.max(1.5, (width / 600) * k); // thickness at the page's scale
   const down = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!tool || tool === "laser" || !onOp) return;
     e.stopPropagation();
-    if (editRef.current) return; // la fenêtre d'écriture est ouverte
+    if (editRef.current) return; // the writing window is open
     if (e.button !== 0 && e.pointerType === "mouse") return;
     const p = toPt(e);
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -183,15 +183,15 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
       case "forme": setDraft({ id, type: "forme", forme: pen.forme, x: p[0], y: p[1], l: 0, h: 0, couleur: pen.color, epaisseur: width3(2.5) }); break;
       case "gomme": { const a = hit(anns, p, width / 120, sizes.current); if (a) onOp({ kind: "remove", page, id: a.id }); break; }
       case "texte": case "typst": case "deplacer": {
-        e.preventDefault(); // sinon le clic reprend le curseur à la fenêtre d’écriture qui va s’ouvrir
-        // Une poignée de l'annotation choisie : l'agrandir. Une annotation : la choisir, et la déplacer en tirant.
+        e.preventDefault(); // otherwise the click takes the cursor back from the writing window about to open
+        // A handle of the chosen annotation: enlarge it. An annotation: choose it, and move it by dragging.
         const cur = sel ? anns.find((x) => x.id === sel) : null;
         const h = cur ? handleAt(cur, p, width / 90, sizes.current[cur.id]) : null;
         if (cur && h) { drag.current = { from: p, ann: cur, pointer: e.pointerId, handle: h }; break; }
         const a = hit(anns, p, width / 120, sizes.current);
         setSel(a?.id ?? null);
         if (a) drag.current = { from: p, ann: a, pointer: e.pointerId };
-        else if (tool !== "deplacer") fresh.current = p; // endroit vide : écrire une nouvelle étiquette ou un encadré
+        else if (tool !== "deplacer") fresh.current = p; // empty place: write a new label or box
         break;
       }
     }
@@ -231,7 +231,7 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
     else if (x.type === "fleche") { if (Math.hypot(x.a[0] - x.de[0], x.a[1] - x.de[1]) > width / 100) onOp({ kind: "add", page, ann: x }); }
     else if (x.type === "cadre") { if (Math.abs(x.l) > 3 && Math.abs(x.h) > 3) onOp({ kind: "add", page, ann: { ...x, x: Math.min(x.x, x.x + x.l), y: Math.min(x.y, x.y + x.h), l: Math.abs(x.l), h: Math.abs(x.h) } }); }
     else if (x.type === "forme") {
-      // Tirée : la taille voulue ; un simple clic : une forme de taille moyenne centrée sur le clic.
+      // Dragged: the wanted size; a simple click: a medium-sized shape centred on the click.
       const s = width / 14;
       const big = Math.abs(x.l) > 6 && Math.abs(x.h) > 6;
       onOp({ kind: "add", page, ann: big
@@ -288,15 +288,15 @@ export function AnnotationLayer({ root, page, width, height, anns, tool, pen, on
   );
 }
 
-/** Une fenêtre d’écriture d’annotation est ouverte (les raccourcis de la présentation attendent). */
+/** An annotation writing window is open (the presentation shortcuts wait). */
 export const writing = () => typeof document !== "undefined" && !!document.querySelector("[data-testid=annotation-editor], [data-writing]");
 
 type Written = Extract<Ann, { type: "texte" | "typst" }>;
 
 /**
- * Fenêtre d'écriture d'une étiquette ou d'un encadré Typst : ce qui est tapé se voit tout de suite dans la fenêtre et sur la
- * page (le code est compilé un quart de seconde après la dernière frappe). Un code qui ne compile pas n'est jamais posé :
- * la page garde le dernier aperçu qui compilait, et « OK » attend.
+ * Writing window of a label or Typst box: what is typed is seen at once in the window and on the
+ * page (the code is compiled a quarter of a second after the last keystroke). Code that does not compile is never placed:
+ * the page keeps the last preview that compiled, and "OK" waits.
  */
 export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }: {
   root: string; ann: Written; isNew: boolean; onLive: (a: Written) => void; onDone: (a: Written) => void; onCancel: () => void;
@@ -306,7 +306,7 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
   const [taille, setTaille] = useState(typst ? ann.taille ?? TYPST_SIZE : TYPST_SIZE);
   const [largeur, setLargeur] = useState<number | undefined>(typst ? ann.l : undefined);
   const [fixe, setFixe] = useState(typst ? !!ann.fixe : false);
-  /** L'encadré tel qu'il sera posé : code, taille du texte, largeur (vide : automatique), taille verrouillée. */
+  /** The box as it will be placed: code, text size, width (empty: automatic), locked size. */
   const built = (code: string): Written => {
     if (ann.type !== "typst") return ann;
     const { l: _l, taille: _t, fixe: _f, ...rest } = ann;
@@ -314,8 +314,8 @@ export function AnnotationEditor({ root, ann, isNew, onLive, onDone, onCancel }:
   };
   const [view, setView] = useState<{ for: string; url?: string; w?: number; h?: number; error?: string } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
-  // Curseur dans la zone de texte, aussi quand le clic qui a ouvert la fenêtre se termine après (sinon les lettres tapées
-  // partaient comme raccourcis de la présentation : B, G, W…).
+  // Cursor in the text area, also when the click that opened the window ends later (otherwise the letters typed
+  // went off as presentation shortcuts: B, G, W…).
   useEffect(() => {
     const go = () => { if (document.activeElement !== area.current) { area.current?.focus(); area.current?.select(); } };
     go();
@@ -421,7 +421,7 @@ const SHAPES: { id: Forme; glyph: string; label: string }[] = [
   { id: "coeur", glyph: "♥", label: "Cœur" },
 ];
 
-/** Le doigt ou le stylet a servi : boutons plus gros (demandé après un retour sur l'écran tactile). */
+/** A finger or stylus was used: larger buttons (requested after feedback about the touch screen). */
 export function useTouch() {
   const [touch, setTouch] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches);
   useEffect(() => {
@@ -439,7 +439,7 @@ const CODES = [
   { label: "Formule", code: "$ a^2 + b^2 = c^2 $" },
 ];
 
-/** Barre d'outils des annotations (fond sombre, pour la présentation). */
+/** Annotation toolbar (dark background, for the presentation). */
 export function AnnotationToolbar({ tool, setTool, pen, setPen, onClear, onKeep, unkept }: {
   tool: Tool | null; setTool: (t: Tool | null) => void; pen: Pen; setPen: (p: Pen) => void;
   onClear?: () => void; onKeep?: () => void; unkept?: number;

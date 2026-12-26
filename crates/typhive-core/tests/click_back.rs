@@ -1,5 +1,5 @@
-//! Clic dans l'aperçu : on arrive là où le texte est écrit, pas dans la fonction qui le met en page (demandé par
-//! l'utilisateur pour son carnet de chants, 23.12.2026).
+//! Click in the preview: we land where the text is written, not in the function that lays it out (requested by
+//! the user for their songbook, 23 Dec 2026).
 use std::collections::HashMap;
 use std::path::Path;
 use typhive_core::engine::{CompileRequest, Engine, JumpTarget};
@@ -54,7 +54,7 @@ fn carnet() -> Doc {
 }
 
 impl Doc {
-    /// Clic au milieu de la n-ième apparition de ce texte dans l'aperçu.
+    /// Click in the middle of the n-th occurrence of this text in the preview.
     fn click(&self, text: &str, nth: usize) -> JumpTarget {
         let hits = self.engine.search_preview(&self.root, text, true);
         let h = hits.get(nth).unwrap_or_else(|| panic!("« {text} » n° {nth} absent de l'aperçu ({} trouvés)", hits.len()));
@@ -74,11 +74,11 @@ fn place(file: &str, line: usize) -> (String, usize) {
 #[test]
 fn les_paroles_menent_au_fichier_du_chant() {
     let d = carnet();
-    assert_eq!(d.at("Première ligne du chant", 0), place("chants/a.typ", 4)); // pas la même phrase en commentaire
+    assert_eq!(d.at("Première ligne du chant", 0), place("chants/a.typ", 4)); // not the same sentence in a comment
     assert_eq!(d.at("Arrivée au village", 0), place("chants/b.typ", 5));
-    // Une fonction de mise en page écrit le titre en majuscules.
+    // A layout function writes the title in capitals.
     assert_eq!(d.at("LES AMIS", 0), place("chants/a.typ", 3));
-    // Le curseur va au mot cliqué, pas au début de la ligne.
+    // The cursor goes to the clicked word, not to the start of the line.
     assert!(d.click("Arrivée au village", 0).column > 4);
 }
 
@@ -92,7 +92,7 @@ fn le_meme_refrain_mene_au_bon_chant() {
 #[test]
 fn un_texte_calcule_mene_a_l_appel_de_la_fonction() {
     let d = carnet();
-    // « 1. » n'est écrit nulle part : on va au chant affiché à cet endroit.
+    // "1." is written nowhere: we go to the song displayed at that place.
     assert_eq!(d.at("1.", 0), place("chants/a.typ", 3));
     assert_eq!(d.at("1.", 1), place("chants/b.typ", 2));
     assert_eq!(d.at("Somme", 0), place("main.typ", 7));
@@ -123,7 +123,7 @@ fn un_let_mene_a_l_endroit_ou_il_est_utilise() {
     let once = main("Bonjour à tous.\n\n#logo\n");
     let d = doc(&[("main.typ", &once), ("style.typ", STYLE), ("img/rond.svg", ROND)]);
     assert_eq!(d.at("Logo maison", 0), place("main.typ", 5));
-    // Deux fois : les voisins à l'écran disent lequel.
+    // Twice: the neighbours on screen tell which one.
     let far = "Remplissage sans rapport avec le reste du document.\n\n".repeat(3);
     let twice = main(&format!("Voici le début.\n\n#logo\n\nSuite du début.\n\n{far}Voici la conclusion.\n\n#logo\n\nTout est dit.\n"));
     let d = doc(&[("main.typ", &twice), ("style.typ", STYLE), ("img/rond.svg", ROND)]);

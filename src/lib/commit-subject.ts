@@ -1,9 +1,9 @@
 import type { UiLang } from "../i18n";
 
 /**
- * Titres de versions créés automatiquement par Git ou par le site GitHub, qui sont en anglais
- * (« Merge remote-tracking branch 'origin/main' »…) : on les affiche dans la langue de l'interface.
- * Les titres écrits par une personne ne sont jamais modifiés, sauf s'ils ont exactement la forme d'un titre automatique.
+ * Version titles created automatically by Git or by the GitHub site, which are in English
+ * ("Merge remote-tracking branch 'origin/main'"…): they are displayed in the interface language.
+ * Titles written by a person are never modified, unless they have exactly the form of an automatic title.
  */
 const T: Record<Exclude<UiLang, "en">, Record<string, (m: RegExpMatchArray) => string>> = {
   fr: {

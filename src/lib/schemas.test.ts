@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { inCategory, items, markup, schemaCode, SCHEMA_CATEGORIES, SCHEMAS, tree } from "./schemas";
 import { slashMatches } from "./slash-menu";
 
-/** Textes difficiles : chaque signe qui a un sens en Typst. */
+/** Difficult texts: each character that has a meaning in Typst. */
 const NASTY = ["Prix : 5 $ et 50 % #1 [note] *gras* _x_ @ref <a> // pas un commentaire \\ fin ~ `code`", "- tiret au début", "1. numéro", "= égal", "Été, « guillemets » et \"autres\""];
 
-/** Cas compilés par crates/typhive-core/tests/builders.rs (WRITE_CASES=1 pour les réécrire). */
+/** Cases compiled by crates/typhive-core/tests/builders.rs (WRITE_CASES=1 to rewrite them). */
 function cases() {
   const out: { name: string; typst: string }[] = [];
   for (const s of SCHEMAS) {
@@ -45,7 +45,7 @@ describe("schémas façon SmartArt", () => {
     expect(t.text).toBe("Direction");
     expect(t.kids.map((k) => k.text)).toEqual(["A", "B", "Autre tête"]);
     expect(t.kids[0]!.kids.map((k) => k.text)).toEqual(["A1", "A2"]);
-    expect(tree("Seul\n\tTab")!.kids[0]!.text).toBe("Tab"); // tabulation = décalage
+    expect(tree("Seul\n\tTab")!.kids[0]!.text).toBe("Tab"); // tab = indentation
     const org = SCHEMAS.find((s) => s.tree)!;
     expect(schemaCode(org, "Chef\n  Un\n  Deux")).toBe("#schema-organigramme(([Chef],\n  ([Un],),\n  ([Deux],),\n))");
   });
@@ -63,9 +63,12 @@ describe("schémas façon SmartArt", () => {
 describe("ajout au document", () => {
   it("import ajouté une fois, après les autres, depuis la racine pour un sous-dossier", async () => {
     const { schemasImport, schemaInsert } = await import("./schemas");
-    expect(schemasImport("// titre\n#import \"diapo.typ\": *\nTexte")).toEqual({ at: 32, insert: "#import \"schemas.typ\": *\n" });
-    expect(schemasImport("#import \"/schemas.typ\": *\n")).toBeNull();
-    expect(schemasImport("Texte", "chap/un.typ")!.insert).toBe("#import \"/schemas.typ\": *\n");
+    expect(schemasImport("// titre\n#import \"schemas.typ\": *\nTexte", "schema/cycle.typ", "schema-cycle")).toEqual({ at: 34, insert: "#import \"schema/cycle.typ\": schema-cycle\n" });
+    expect(schemasImport("#import \"/schema/cycle.typ\": schema-cycle\n", "schema/cycle.typ", "schema-cycle")).toBeNull();
+    expect(schemasImport("#import \"schema/cible.typ\": schema-cible\n", "schema/cycle.typ", "schema-cycle")).not.toBeNull();
+    expect(schemasImport("#import \"/schemas.typ\": *\n", "schemas.typ", "schema-cycle")).toBeNull();
+    expect(schemasImport("Texte", "schemas.typ", "schema-cycle", "chap/un.typ")!.insert).toBe("#import \"/schemas.typ\": *\n");
+    expect(schemasImport("Texte", "schema/cycle.typ", "schema-cycle", "chap/un.typ")!.insert).toBe("#import \"/schema/cycle.typ\": schema-cycle\n");
     expect(schemaInsert("#x()", "du texte")).toBe("\n\n#x()\n");
     expect(schemaInsert("#x()", "   ")).toBe("#x()\n");
   });

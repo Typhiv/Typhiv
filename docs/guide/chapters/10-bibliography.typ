@@ -41,4 +41,11 @@ Typst formats the bibliography in the chosen style (`style: "apa"`, `"ieee"`, `"
 Each time you add a source in Zotero, the file updates; Typhiv rereads it as soon as you return to its window.
 The References panel then shows all your keys (`@key`).
 
+== The reference map
+
+References panel → #bouton[Reference map…]. On the left the parts of the text, on the right the figures, tables and formulas; a line joins what refers to what.
+At the top, the points to check: a figure the text never mentions, a figure without a label, a reference that does not exist. One click takes you there.
+
+#savoir[Figures created by your own functions or by a package do not appear in the map.]
+
 #astuce[*Ready to hand in?* (#bouton[⬇ Export] menu) also reports broken references and figures without a caption.]

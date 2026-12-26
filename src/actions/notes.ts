@@ -1,8 +1,8 @@
-// Notes écrites dans l'écran du présentateur, vues de la fenêtre principale. Pendant la présentation, ce qui est tapé est
-// gardé en mémoire (`useNoteDrafts`) ; « Enregistrer » l'écrit tout de suite dans le document, sinon la question est posée
-// en quittant la présentation. Une note nouvelle : l'endroit est cherché par le moteur (note_spot.rs) et ESSAYÉ en mémoire,
-// il n'est gardé que si la note tombe sur la bonne diapositive et si aucune page ne change d'aspect.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Notes written in the presenter screen, seen from the main window. During the presentation, what is typed is
+// kept in memory (`useNoteDrafts`); "Save" writes it at once into the document, otherwise the question is asked
+// when leaving the presentation. A new note: the place is searched by the engine (note_spot.rs) and TRIED in memory,
+// it is only kept if the note lands on the right slide and no page changes its look.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { create } from "zustand";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -17,14 +17,14 @@ import { compileTarget, overlayOf } from "./compile";
 import { saveFile, writeRange } from "./files";
 import { refreshTree } from "./projects";
 
-/** Notes tapées et pas encore écrites dans le document, par projet puis par première page de la diapositive. */
+/** Notes typed and not written into the document yet, by project then by first page of the slide. */
 export const useNoteDrafts = create<Record<string, Record<number, NoteDraft>>>(() => ({}));
 export const draftsOf = (root: string): NoteDraft[] => Object.values(useNoteDrafts.getState()[root] ?? {}).sort((a, b) => a.first - b.first);
 
-/** L'écran du présentateur reçoit les notes en attente (à son ouverture, et quand elles sont enregistrées ou oubliées). */
+/** The presenter screen receives the pending notes (when it opens, and when they are saved or forgotten). */
 const tell = (root: string) => { if (isTauri()) void emit(EV.noteDrafts, { root, drafts: draftsOf(root) }).catch(() => {}); };
 
-/** Garde en mémoire ce qui est tapé (`null` : rien à garder pour cette diapositive). */
+/** Keeps in memory what is typed (`null`: nothing to keep for this slide). */
 export function holdNote(root: string, first: number, draft: NoteDraft | null) {
   const next = { ...useNoteDrafts.getState()[root] };
   if (draft && draft.text !== (draft.was ?? "")) next[first] = draft; else delete next[first];
@@ -43,13 +43,13 @@ const textOf = async (root: string, file: string) => {
 
 type Done = { ok: boolean; error?: string };
 const oneByOne = makeSerial();
-/** Écrit une note dans le document et l'enregistre. Rien n'est changé si aucun endroit ne convient. */
+/** Writes a note into the document and saves it. Nothing is changed if no place is suitable. */
 export const saveNote = (root: string, d: NoteDraft): Promise<Done> => oneByOne(root, () => write(root, d).catch((e) => ({ ok: false, error: errMsg(e) })));
 
 async function write(root: string, d: NoteDraft): Promise<Done> {
   const p = getProject(root), main = p && compileTarget(p);
   if (!p || !main) return { ok: false, error: t("Le projet n'est plus ouvert.") };
-  // Le document a pu gagner ou perdre des pages depuis : la diapositive est retrouvée à son image.
+  // The document may have gained or lost pages since: the slide is found by its image.
   const same = p.compile.pages.findIndex((g) => g.hash === d.hash);
   const first = p.compile.pages[d.first]?.hash === d.hash || same < 0 ? d.first : same;
   const last = first + d.last - d.first;
@@ -60,7 +60,7 @@ async function write(root: string, d: NoteDraft): Promise<Done> {
   if (!note && !text) return { ok: true };
 
   const places: NoteSpot[] = note ? [{ file: note.file, at: note.from, before: "", after: "" }] : spots;
-  // Tel que tapé (Typst : *gras*…) ; sinon en simple texte, pour « 50 $ » ou un crochet oublié.
+  // As typed (Typst: *bold*…); otherwise as plain text, for "50 $" or a forgotten bracket.
   let ways = note ? [text, plainNote(text)] : [noteLines(text), noteLines(plainNote(text))];
   if (!bracketsOk(text)) ways = [ways[1]!];
   for (const s of places) {
@@ -71,7 +71,7 @@ async function write(root: string, d: NoteDraft): Promise<Done> {
       const imp = note ? null : notesImport(withNote, s.file);
       const next = imp ? withNote.slice(0, imp.at) + imp.insert + withNote.slice(imp.at) : withNote;
       const r = await api.noteFits(request, { [s.file]: next }, first, last, !!text);
-      if (r === "error" && ways.length > 1) { ways = ways.slice(1); continue; } // ce texte ne compile pas : inutile de le réessayer ailleurs
+      if (r === "error" && ways.length > 1) { ways = ways.slice(1); continue; } // this text does not compile: no use trying it elsewhere
       if (r !== "ok") break;
       if (!note && (await api.slidesHelper(root))) void refreshTree(root, true);
       if ((await textOf(root, s.file)) !== old) return { ok: false, error: t("Le fichier a changé entre-temps : réessayez dans un instant.") };
@@ -83,7 +83,7 @@ async function write(root: string, d: NoteDraft): Promise<Done> {
   return { ok: false, error: t("Aucun endroit sûr trouvé pour cette note : écrivez #notes[…] dans le document, sur cette diapositive.") };
 }
 
-/** Écrit toutes les notes en attente. Celles qui n'ont pas pu l'être restent en mémoire, avec la raison affichée. */
+/** Writes all the pending notes. Those that could not be written stay in memory, with the reason displayed. */
 export async function keepNotes(root: string): Promise<boolean> {
   let n = 0, failed = 0;
   for (const d of draftsOf(root)) {
@@ -96,7 +96,7 @@ export async function keepNotes(root: string): Promise<boolean> {
   return failed === 0;
 }
 
-/** Fenêtre principale : écoute l'écran du présentateur ; à appeler une fois au démarrage. */
+/** Main window: listens to the presenter screen; to be called once at startup. */
 export function watchNotes() {
   if (!isTauri()) return;
   void listen<NoteDraftMsg>(EV.noteDraft, (e) => holdNote(e.payload.root, e.payload.first, e.payload.draft)).catch(() => {});
@@ -104,7 +104,7 @@ export function watchNotes() {
     const { root, draft } = e.payload;
     holdNote(root, draft.first, draft);
     const r = await saveNote(root, draft);
-    // Retapée pendant l'enregistrement : la suite reste à enregistrer.
+    // Typed again while saving: the rest is still to be saved.
     if (r.ok && useNoteDrafts.getState()[root]?.[draft.first]?.text === draft.text) holdNote(root, draft.first, null);
     void emit(EV.noteDone, { root, first: draft.first, text: draft.text, ...r } satisfies NoteDoneMsg).catch(() => {});
   }).catch(() => {});

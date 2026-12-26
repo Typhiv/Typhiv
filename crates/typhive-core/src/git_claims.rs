@@ -1,11 +1,11 @@
-//! « Je travaille sur ce fichier », partagé sans commit ni push du travail en cours.
+//! "I am working on this file", shared without committing or pushing the work in progress.
 //!
-//! Les réservations vivent sur une branche à part, `typhive-claims`, qui ne contient qu'un fichier `claims.json`.
-//! Cette branche est construite avec les commandes de bas niveau de Git (aucun fichier du dossier de travail n'est
-//! touché, ni l'index, ni la branche courante) puis envoyée seule. Les autres la lisent après un simple `fetch`,
-//! sans rien fusionner : ils voient la réservation sans avoir à récupérer le code.
-//! Deux personnes qui réservent en même temps ne se gênent pas : le deuxième envoi est refusé par GitHub,
-//! on relit la branche et on réapplique sa propre modification par-dessus.
+//! Claims live on a separate branch, `typhive-claims`, which only contains a `claims.json` file.
+//! This branch is built with Git's low-level commands (no file of the working folder is touched, nor
+//! the index, nor the current branch) then sent on its own. Others read it after a simple `fetch`,
+//! without merging anything: they see the claim without having to pull the code.
+//! Two people claiming at the same time do not get in each other's way: the second push is refused by GitHub,
+//! the branch is read again and one's own change is applied on top.
 
 use std::collections::BTreeMap;
 
@@ -23,15 +23,15 @@ const REMOTE_REF: &str = "refs/remotes/origin/typhive-claims";
 pub struct Claim {
     pub who: String,
     pub since: String,
-    /// Identifiant GitHub de la personne (vide pour les anciennes réservations, faites avant ce champ) :
-    /// c'est lui qui permet d'afficher le surnom donné dans les contacts.
+    /// GitHub login of the person (empty for old claims, made before this field):
+    /// it is what allows the nickname given in the contacts to be displayed.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub login: String,
 }
 
 pub type Claims = BTreeMap<String, Claim>;
 
-/// `None` : le fichier est abîmé (à ne surtout pas confondre avec « aucune réservation »).
+/// `None`: the file is damaged (above all not to be confused with "no claim").
 fn parse(text: &str) -> Option<Claims> {
     serde_json::from_str(text).ok()
 }
@@ -59,7 +59,7 @@ impl Git {
         self.exec(&["remote", "get-url", "origin"], false).map(|r| r.0).unwrap_or(false)
     }
 
-    /// Relit la branche des réservations sur GitHub (échec réseau ignoré : on garde ce qu'on avait).
+    /// Reads the claims branch on GitHub again (network failure ignored: we keep what we had).
     fn claims_fetch(&self) {
         if self.has_origin() {
             let spec = format!("+{LOCAL_REF}:{REMOTE_REF}");
@@ -67,7 +67,7 @@ impl Git {
         }
     }
 
-    /// Sommet de la branche à lire : la copie en ligne si elle existe, sinon la copie locale.
+    /// Tip of the branch to read: the online copy if it exists, otherwise the local copy.
     fn claims_tip(&self) -> Option<String> {
         if self.has_origin() {
             if let Some(t) = self.rev_of(REMOTE_REF) {
@@ -83,13 +83,13 @@ impl Git {
         if let Some(c) = read(t) {
             return c;
         }
-        // Fichier abîmé : on reprend le dernier état lisible de la branche. Sans cela, la réservation suivante effaçait
-        // celles de tous les autres.
+        // Damaged file: the last readable state of the branch is used. Without this, the next claim erased
+        // everyone else's.
         let (_, out, _) = self.exec(&["rev-list", "--max-count=30", t], false).unwrap_or_default();
         out.lines().skip(1).find_map(|c| read(c.trim())).unwrap_or_default()
     }
 
-    /// Réservations actuelles (après relecture en ligne si possible). Ne renvoie jamais d'erreur : hors ligne, c'est le dernier état connu.
+    /// Current claims (after reading online again if possible). Never returns an error: offline, it is the last known state.
     pub fn claims_load(&self) -> Claims {
         self.claims_fetch();
         let tip = self.claims_tip();
@@ -123,18 +123,18 @@ impl Git {
         result
     }
 
-    /// Pose (`Some`) ou retire (`None`) la réservation d'un fichier, puis la partage. Renvoie l'état final.
-    /// Avec un dépôt en ligne, un échec d'envoi (hors ligne, droits) est une erreur : on ne laisse pas croire que c'est partagé.
+    /// Sets (`Some`) or removes (`None`) the claim on a file, then shares it. Returns the final state.
+    /// With an online repository, a failed push (offline, permissions) is an error: we do not pretend it is shared.
     pub fn claims_set(&self, path: &str, claim: Option<Claim>, author: &str) -> Result<Claims> {
         self.claims_set_with(path, claim, author, false)
     }
 
-    /// Comme `claims_set`. Avec `keep_others`, une réservation d'une AUTRE personne sur ce fichier n'est pas écrasée :
-    /// l'état actuel est renvoyé sans rien changer (à l'interface de demander confirmation, puis de rappeler sans).
+    /// Like `claims_set`. With `keep_others`, a claim by ANOTHER person on this file is not overwritten:
+    /// the current state is returned unchanged (the interface must ask for confirmation, then call again without it).
     ///
-    /// Rapide : on part du dernier état connu de GitHub et on envoie directement (un seul échange réseau dans le cas
-    /// courant). Si quelqu'un a changé les réservations entre-temps, GitHub refuse l'envoi ; on relit alors et on recommence.
-    /// Un envoi accepté prouve donc que l'état de départ (et la vérification `keep_others`) était à jour.
+    /// Fast: start from the last known GitHub state and push directly (a single network exchange in the usual
+    /// case). If someone changed the claims in the meantime, GitHub refuses the push; we then read again and retry.
+    /// An accepted push therefore proves that the starting state (and the `keep_others` check) was up to date.
     pub fn claims_set_with(&self, path: &str, claim: Option<Claim>, author: &str, keep_others: bool) -> Result<Claims> {
         if path.trim().is_empty() || path.chars().any(|c| c.is_control()) || path.len() > 500 {
             return Err(Error::msg("Nom de fichier invalide."));
@@ -142,7 +142,7 @@ impl Git {
         let remote = self.has_origin();
         let old_local = self.rev_of(LOCAL_REF);
         for attempt in 0..10u64 {
-            // Relecture en ligne seulement si l'envoi précédent a été refusé, ou si on n'a encore jamais lu la branche.
+            // Read online again only if the previous push was refused, or if the branch has never been read.
             if remote && (attempt > 0 || self.rev_of(REMOTE_REF).is_none()) {
                 self.claims_fetch();
             }
@@ -161,7 +161,7 @@ impl Git {
                 }
             }
             if current == map {
-                return Ok(map); // rien à changer
+                return Ok(map); // nothing to change
             }
             let commit = self.claims_commit(&map, &tip, author)?;
             self.plumb(&["update-ref", LOCAL_REF, &commit], &[])?;
@@ -171,21 +171,21 @@ impl Git {
             let spec = format!("{LOCAL_REF}:{LOCAL_REF}");
             let (ok, _, err) = self.exec(&["push", "-q", "--no-verify", "origin", &spec], true)?;
             if ok {
-                // La copie « en ligne » connue est maintenant celle-ci : la prochaine réservation partira d'ici.
+                // The known "online" copy is now this one: the next claim will start from here.
                 let _ = self.plumb(&["update-ref", REMOTE_REF, &commit], &[]);
                 return Ok(map);
             }
             let low = err.to_lowercase();
             if low.contains("rejected") || low.contains("non-fast-forward") || low.contains("fetch first") || low.contains("failed to update ref") {
-                // L'état en ligne a changé (ou quelqu'un réserve en même temps) : on relit puis on réapplique.
-                // Après un premier refus, petite attente variable pour ne pas se heurter à nouveau.
+                // The online state changed (or someone is claiming at the same time): read again, then reapply.
+                // After a first refusal, a small variable wait to avoid colliding again.
                 if attempt > 0 {
                     let jitter = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() % 90).unwrap_or(0) as u64;
                     std::thread::sleep(std::time::Duration::from_millis(20 + attempt * 25 + jitter));
                 }
                 continue;
             }
-            // Échec réel : on remet la copie locale comme avant pour ne pas afficher une réservation non partagée.
+            // Real failure: the local copy is put back as before, so as not to show a claim that is not shared.
             match &old_local {
                 Some(o) => {
                     let _ = self.plumb(&["update-ref", LOCAL_REF, o], &[]);
@@ -200,7 +200,7 @@ impl Git {
     }
 }
 
-/// Même personne ? Par identifiant GitHub quand les deux en ont un, sinon par nom affiché.
+/// Same person? By GitHub login when both have one, otherwise by displayed name.
 pub fn same_person(a: &Claim, b: &Claim) -> bool {
     if !a.login.is_empty() && !b.login.is_empty() {
         a.login.eq_ignore_ascii_case(&b.login)

@@ -1,6 +1,7 @@
-//! Aide à la saisie d'un appel de fonction (« signature help ») : en tapant `#figure(`, tous les paramètres possibles,
-//! leurs types, leur valeur par défaut et l'aide de celui qu'on est en train d'écrire. Tout vient de Typst lui-même
-//! (fonctions natives), ou du projet (fonctions `#let`, une fois le document compilé) : hors ligne et toujours juste.
+//! Help while typing a function call ("signature help"): when typing `#figure(`, all the possible parameters,
+//! their types, their default value and the help of the one being written. Everything comes from Typst itself
+//! (native functions), or from the project (`#let` functions, once the document is compiled): offline and always
+//! right.
 use serde::Serialize;
 use std::sync::OnceLock;
 use typst::foundations::{CastInfo, Func, ParamInfo, Repr, Value};
@@ -11,14 +12,14 @@ use typst_syntax::{ast, LinkedNode, Side, Source, SyntaxKind};
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct SigParam {
     pub name: String,
-    /// Types et valeurs acceptés (« content », « none », « "column" »…).
+    /// Accepted types and values ("content", "none", "column"…).
     pub types: Vec<String>,
     pub default: Option<String>,
     pub positional: bool,
     pub named: bool,
     pub required: bool,
     pub variadic: bool,
-    /// Premier paragraphe de l'aide, en texte simple (anglais : c'est la documentation de Typst).
+    /// First paragraph of the help, in plain text (English: it is Typst's documentation).
     pub docs: String,
 }
 
@@ -27,7 +28,7 @@ pub struct Signature {
     pub name: String,
     pub docs: String,
     pub params: Vec<SigParam>,
-    /// Paramètre en cours d'écriture (indice dans `params`).
+    /// Parameter being written (index in `params`).
     pub active: Option<usize>,
     pub returns: Vec<String>,
 }
@@ -37,12 +38,12 @@ fn std_library() -> &'static Library {
     L.get_or_init(Library::default)
 }
 
-/// Premier paragraphe d'une aide Markdown, liens et balises retirés.
+/// First paragraph of a Markdown help, with links and tags removed.
 pub fn first_paragraph(md: &str) -> String {
     let para = md.trim().split("\n\n").next().unwrap_or("").replace('\n', " ");
     let mut out = String::new();
     let mut rest = para.as_str();
-    // [texte](adresse) → texte
+    // [text](address) → text
     while let Some(a) = rest.find('[') {
         out.push_str(&rest[..a]);
         let after = &rest[a + 1..];
@@ -82,7 +83,7 @@ fn short(s: String, max: usize) -> String {
     if s.chars().count() <= max { s } else { s.chars().take(max).collect::<String>() + "…" }
 }
 
-/// Décrit une fonction : nom, aide, paramètres (sans `active`).
+/// Describes a function: name, help, parameters (without `active`).
 pub fn describe(func: &Func) -> Signature {
     let params = func
         .params()
@@ -113,7 +114,7 @@ pub fn describe(func: &Func) -> Signature {
     }
 }
 
-/// Valeur d'un nom de la bibliothèque de Typst (`figure`, `math.frac`, `calc.round`).
+/// Value of a name of Typst's library (`figure`, `math.frac`, `calc.round`).
 fn std_value(callee: &LinkedNode) -> Option<Value> {
     let scope = std_library().global.scope();
     match callee.cast::<ast::Expr>()? {
@@ -127,14 +128,14 @@ fn std_value(callee: &LinkedNode) -> Option<Value> {
     }
 }
 
-/// Signature de l'appel autour de `byte` dans `text`. `resolve` donne la valeur de la fonction appelée quand on la
-/// connaît mieux (fonctions du projet, analysées par le moteur) ; sinon, la bibliothèque de Typst.
+/// Signature of the call around `byte` in `text`. `resolve` gives the value of the called function when it is
+/// better known (project functions, analysed by the engine); otherwise, Typst's library.
 pub fn signature_at(text: &str, byte: usize, resolve: &dyn Fn(&LinkedNode) -> Option<Value>) -> Option<Signature> {
     let source = Source::detached(text);
     let root = LinkedNode::new(source.root());
     let byte = byte.min(text.len());
     let mut node = root.leaf_at(byte, Side::Before)?;
-    // On remonte jusqu'aux arguments d'un appel (ou d'une règle `set`) qui entourent le curseur.
+    // We go up to the arguments of a call (or of a `set` rule) surrounding the cursor.
     let (args, call) = loop {
         if matches!(node.kind(), SyntaxKind::Args | SyntaxKind::MathArgs) {
             if let Some(p) = node.parent() {
@@ -145,11 +146,11 @@ pub fn signature_at(text: &str, byte: usize, resolve: &dyn Fn(&LinkedNode) -> Op
         }
         node = node.parent()?.clone();
     };
-    // Après la parenthèse fermante, ou avant l'ouvrante : plus dans l'appel.
+    // After the closing parenthesis, or before the opening one: no longer in the call.
     let start = args.offset();
     let end = start + args.len();
     let closed = args.children().last().is_some_and(|c| c.kind() == SyntaxKind::RightParen);
-    // Parenthèse pas encore fermée : Typst en fait une erreur, mais le texte commence bien par « ( ».
+    // Parenthesis not closed yet: Typst makes it an error, but the text does start with "(".
     let opened = text[start..].starts_with('(');
     if !opened || byte <= start || (closed && byte >= end) {
         return None;
@@ -168,7 +169,7 @@ pub fn signature_at(text: &str, byte: usize, resolve: &dyn Fn(&LinkedNode) -> Op
         _ => return None,
     };
     let mut sig = describe(&func);
-    // Le morceau (entre virgules) où se trouve le curseur : nommé → ce nom ; sinon le n-ième positionnel.
+    // The piece (between commas) where the cursor is: named → that name; otherwise the n-th positional.
     let mut positional = 0usize;
     let mut seg_named: Option<String> = None;
     let mut seg_pos = false;

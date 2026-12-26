@@ -1,10 +1,21 @@
-import { formatCurrent } from "../actions";
+import { formatCurrent, insertItem, itemTitle } from "../actions";
+import { t } from "../i18n";
 import { editors } from "../lib/bridge";
+import { SLASH_ITEMS } from "../lib/slash-menu";
+import { MergePanel } from "../components/MergePanel";
+import { cx } from "../components/ui";
 import { toast, useStore, type Project } from "../store";
 
-type Item = { label: string; sample: string; hint: string; style?: string; run: (h: NonNullable<(typeof editors)[string]>, root: string) => void };
+type Item = { label: string; sample: string; hint: string; title?: () => string; style?: string; run: (h: NonNullable<(typeof editors)[string]>, root: string) => void };
 
 const wrap = (b: string, a: string, p: string) => (h: NonNullable<(typeof editors)[string]>) => h.wrap(b, a, p);
+
+/** Everything the "/" menu offers that does not already have its button higher up: a single list, the two cannot diverge. */
+const fromSlash = (group: "insert" | "slides"): Item[] =>
+  SLASH_ITEMS.filter((i) => i.group === group).map((i) => ({ label: i.label, sample: i.sample!, hint: i.hint!, title: () => itemTitle(i), run: (_h, root) => insertItem(root, i.id) }));
+
+/** German word too long for a button ("Durchgestrichen"): full width, rather than cut in the middle. */
+const longWord = (label: string) => label.split(/\s/).some((w) => w.length > 14);
 
 const GROUPS: { title: string; items: Item[] }[] = [
   {
@@ -45,16 +56,19 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Insérer",
     items: [
       { label: "Lien", sample: "🔗", hint: "Lien cliquable vers un site", run: (h) => h.wrap('#link("https://")[', "]", "texte du lien") },
-      { label: "Image", sample: "▣", hint: "Image avec légende (changez le nom du fichier)", run: (h) => h.insertSnippet('#figure(\n  image("${1:images/photo.png}", width: 80%),\n  caption: [${2:Légende}],\n) <fig:${3:nom}>') },
-      { label: "Tableau", sample: "▦", hint: "Grille à remplir, ou à coller depuis Excel", run: (_h, root) => useStore.setState({ modal: { type: "table-builder", root } }) },
-      { label: "Formule", sample: "∑", hint: "Fractions, racines, matrices, intégrales… en cliquant", run: (_h, root) => useStore.setState({ modal: { type: "math-builder", root } }) },
+      ...fromSlash("insert"),
     ],
+  },
+  {
+    title: "Présentation",
+    items: fromSlash("slides"),
   },
 ];
 
-/** Panneau pour débutants : mettre en forme sans connaître la syntaxe Typst. */
+/** Panel for beginners: formatting without knowing the Typst syntax. */
 export function FormatPanel({ project }: { project: Project }) {
   const root = project.root;
+  const slash = useStore((s) => s.settings.prefs["slashMenu"] !== false);
   const go = (it: Item) => {
     const h = editors[root];
     if (!h) return toast("info", "Ouvrez d'abord un fichier .typ pour mettre en forme.");
@@ -62,18 +76,21 @@ export function FormatPanel({ project }: { project: Project }) {
   };
   return (
     <div className="space-y-4 px-3 pb-4">
+      <MergePanel root={root} />
       <p className="text-[11px] text-dim">Sélectionnez du texte dans l'éditeur, puis cliquez. Sans sélection, un exemple est inséré : remplacez-le simplement.</p>
       {GROUPS.map((g) => (
         <div key={g.title}>
           <div className="mb-1 text-[11px] font-semibold uppercase text-dim">{g.title}</div>
-          <div className="grid grid-cols-2 gap-1">
+          {g.title === "Insérer" && slash && <p className="mb-1 text-[11px] text-dim">Au clavier : tapez « / » dans le texte, tout y est aussi.</p>}
+          <div className="grid grid-flow-row-dense grid-cols-2 gap-1">
             {g.items.map((it) => (
-              <button key={it.label} title={it.hint} onMouseDown={(e) => e.preventDefault()} onClick={() => go(it)} className="flex items-center gap-2 rounded bg-raise px-2 py-1.5 text-left hover:bg-line">
+              <button key={it.label} title={it.title?.() ?? it.hint} onMouseDown={(e) => e.preventDefault()} onClick={() => go(it)} className={cx("flex items-center gap-1.5 rounded bg-raise px-1.5 py-1.5 text-left hover:bg-line", longWord(t(it.label)) && "col-span-2")}>
                 <span className="grid h-6 w-7 shrink-0 place-items-center rounded bg-pane text-[13px]" style={it.style ? Object.fromEntries(it.style.split(";").map((d) => d.split(":") as [string, string])) : undefined} data-no-i18n>{it.sample}</span>
-                <span className="min-w-0 truncate text-[12px]">{it.label}</span>
+                <span className="min-w-0 break-words text-[12px] leading-tight">{it.label}</span>
               </button>
             ))}
           </div>
+          {g.title === "Présentation" && <button className="mt-1 w-full rounded bg-raise px-2 py-1.5 text-left text-[12px] hover:bg-line" title="Plein écran (F5). Ensuite, la touche P ouvre l'écran du présentateur, avec vos notes et le temps." onClick={() => useStore.setState({ presenting: true })}>▶ Présenter</button>}
         </div>
       ))}
       <div>

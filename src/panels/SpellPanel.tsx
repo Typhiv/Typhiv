@@ -11,7 +11,7 @@ export function SpellPanel({ project }: { project: Project }) {
   const active = project.active;
   const faults = useStore((s) => (active ? s.faults[root + "\0" + active] : undefined)) ?? [];
   const enabled = useStore((s) => s.settings.prefs["spellEnabled"] !== false);
-  // Texte joint (valeur simple) : un tableau neuf à chaque lecture ferait boucler l'affichage.
+  // Joined text (simple value): a new array at each read would make the display loop.
   const offJoined = useStore((s) => spellOffList(s.settings.prefs, root).join("\n"));
   const offList = useMemo(() => offJoined.split("\n").filter(Boolean), [offJoined]);
   const isTyp = !!active && /\.typ$/i.test(active);

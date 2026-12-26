@@ -1,29 +1,29 @@
-// Modifications proposées par l'IA : blocs
-//   <<<<<<< chemin/du/fichier.typ
-//   passage actuel
+// Changes suggested by the AI: blocks
+//   <<<<<<< path/of/the/file.typ
+//   current passage
 //   =======
-//   nouveau passage
+//   new passage
 //   >>>>>>>
-// Rien n'est appliqué sans l'accord de l'utilisateur (Accepter / Refuser, ou tout d'un coup).
+// Nothing is applied without the user's agreement (Accept / Reject, or all at once).
 
 export interface AiEdit {
   file: string; search: string; replace: string;
-  /** Pourquoi l'IA propose cette modification (la phrase écrite juste avant son bloc), si elle l'a dit. */
+  /** Why the AI suggests this change (the sentence written right before its block), if it said so. */
   why?: string;
 }
-/** todo : en attente ; ok : acceptée ; no : refusée ; missing / ambiguous : passage introuvable ou présent plusieurs fois. */
-/** undone : acceptée, puis annulée avec « Annuler ». */
+/** todo: pending; ok: accepted; no: rejected; missing / ambiguous: passage not found or present several times. */
+/** undone: accepted, then undone with "Undo". */
 export type EditState = "todo" | "ok" | "no" | "missing" | "ambiguous" | "undone";
 
 const BLOCK = /^<{7}[ \t]*([^\n]*?)[ \t]*\r?\n([\s\S]*?)^={7}[ \t]*\r?\n([\s\S]*?)^>{7}[^\n]*$/gm;
 
-/** Le nom désigne-t-il un dossier d'historique Git ? Windows ignore la casse et les points ou espaces finaux. */
+/** Does the name designate a Git history folder? Windows ignores case and trailing dots or spaces. */
 const isGitDir = (part: string) => part.replace(/[. ]+$/, "").toLowerCase() === ".git";
 
 /**
- * Chemin proposé par l'IA → chemin du projet, ou null s'il sort du projet ou vise un historique Git. Un `.git` est refusé
- * à n'importe quel niveau (un sous-dossier peut être lui-même un dépôt, par exemple un modèle cloné). Les deux-points
- * sont refusés : sous Windows ils désignent un lecteur (« c: ») ou un flux caché d'un fichier (« a.typ:x »).
+ * Path suggested by the AI → path in the project, or null if it leaves the project or targets a Git history. A `.git` is
+ * refused at any level (a subfolder may itself be a repository, for example a cloned template). Colons
+ * are refused: on Windows they designate a drive ("c:") or a hidden stream of a file ("a.typ:x").
  */
 export function cleanPath(raw: string): string | null {
   const p = raw.trim().replace(/^[`"'*]+|[`"'*]+$/g, "").replace(/\\/g, "/").replace(/^(\.\/)+/, "");
@@ -38,14 +38,14 @@ const dropLastNewline = (s: string) => s.replace(/\r?\n$/, "");
 const WHY = /^\s*(?:[-*]\s+)?(?:\*\*|__)?(?:pourquoi|raison|why|reason|warum|grund)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*/i;
 
 /**
- * Le « pourquoi » d'un bloc : le dernier paragraphe écrit juste avant lui (de préférence « Pourquoi : … »). Une phrase
- * d'introduction (« Voici les modifications : ») n'en est pas un. Renvoie aussi le texte restant, sans ce paragraphe ;
- * une ligne ``` juste avant le bloc (l'IA entoure parfois ses blocs de ```) est laissée en place.
+ * The "why" of a block: the last paragraph written right before it (preferably "Why: …"). An introductory
+ * sentence ("Here are the changes:") is not one. Also returns the remaining text, without that paragraph;
+ * a ``` line right before the block (the AI sometimes surrounds its blocks with ```) is left in place.
  */
 function takeWhy(before: string): { rest: string; why?: string } {
   const fence = /(\r?\n[ \t]*```[\w-]*[ \t]*)?\s*$/.exec(before)!;
   const core = before.slice(0, fence.index);
-  // Début du dernier paragraphe : après la dernière ligne vide ou la dernière ligne ``` (fin du bloc précédent).
+  // Start of the last paragraph: after the last empty line or the last ``` line (end of the previous block).
   let start = 0;
   for (const m of core.matchAll(/\r?\n[ \t]*\r?\n|^[ \t]*```[^\n]*$/gm)) start = m.index! + m[0].length;
   const last = core.slice(start).trim();
@@ -57,7 +57,7 @@ function takeWhy(before: string): { rest: string; why?: string } {
   return { rest: core.slice(0, start) + "\n" + before.slice(fence.index), why };
 }
 
-/** Sépare une réponse en texte d'explication et en modifications proposées (chacune avec son « pourquoi » s'il y en a un). */
+/** Splits an answer into explanatory text and suggested changes (each with its "why" if there is one). */
 export function parseEdits(src: string): { text: string; edits: AiEdit[] } {
   const edits: AiEdit[] = [];
   let text = "";
@@ -67,21 +67,21 @@ export function parseEdits(src: string): { text: string; edits: AiEdit[] } {
     const before = src.slice(last, m.index!);
     last = m.index! + all.length;
     const f = cleanPath(file);
-    if (!f) { text += before + all; continue; } // chemin refusé : le bloc reste affiché tel quel
+    if (!f) { text += before + all; continue; } // path refused: the block stays displayed as is
     const { rest, why } = takeWhy(before);
     text += rest;
     edits.push({ file: f, search: dropLastNewline(search), replace: dropLastNewline(replace), ...(why ? { why } : {}) });
   }
   text += src.slice(last);
-  // Blocs ``` restés vides (l'IA a entouré ses modifications de ```), lignes vides en trop.
+  // ``` blocks left empty (the AI surrounded its changes with ```), extra empty lines.
   const clean = text.replace(/^[ \t]*```[\w-]*[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*```[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   return { text: clean, edits };
 }
 
-/** Ajouté par le moteur à la fin d'une réponse coupée par le service (même texte que `CUT_MARK` dans ai.rs). */
+/** Added by the engine at the end of an answer cut by the service (same text as `CUT_MARK` in ai.rs). */
 export const CUT_MARK = "[[typhive:reponse-coupee]]";
 
-/** Réponse sans la marque « coupée » ni le bloc resté inachevé (il n'est pas valable), et l'était-elle ? */
+/** Answer without the "cut" mark or the unfinished block (it is not valid), and was it cut? */
 export function takeCut(reply: string): { text: string; cut: boolean } {
   const at = reply.lastIndexOf(CUT_MARK);
   if (at < 0 || reply.slice(at + CUT_MARK.length).trim()) return { text: reply, cut: false };
@@ -92,8 +92,8 @@ export function takeCut(reply: string): { text: string; cut: boolean } {
 }
 
 /**
- * Ligne comparée « à l'œil », comme la recopie une IA : espaces (même insécables) réduits à un seul, espaces autour de « » ignorés,
- * apostrophes et guillemets typographiques confondus avec les droits, « … » avec « ... ».
+ * Line compared "by eye", as an AI copies it: spaces (even non-breaking) reduced to a single one, spaces around « » ignored,
+ * typographic apostrophes and quotes treated as straight ones, "…" as "...".
  */
 export const looseLine = (l: string) => l
   .replace(/[\u00a0\u202f\u2007\u2009\t ]+/g, " ")
@@ -102,8 +102,8 @@ export const looseLine = (l: string) => l
   .trim();
 
 /**
- * Où se trouve le passage `search` dans `text`, du plus strict au plus tolérant : exact ; puis ligne à ligne sans les espaces
- * en bord de ligne ; puis « à l'œil » (voir `looseLine`) en ignorant les lignes vides. Seul un endroit unique est retenu.
+ * Where the passage `search` is in `text`, from the strictest to the most tolerant: exact; then line by line without the
+ * spaces at line edges; then "by eye" (see `looseLine`) ignoring empty lines. Only a unique place is accepted.
  */
 export function locate(text: string, search: string): { from: number; to: number } | "missing" | "ambiguous" {
   if (!search.trim()) return "missing";
@@ -128,7 +128,7 @@ export function locate(text: string, search: string): { from: number; to: number
     const i = hits[0]!;
     return { from: lines[i]!.start, to: lines[i + want.length - 1]!.end };
   }
-  // Dernier essai : l'IA a changé des espaces, des guillemets ou des lignes vides en recopiant.
+  // Last attempt: the AI changed spaces, quotes or empty lines while copying.
   const loose = want.map(looseLine).filter(Boolean);
   const full = lines.filter((l) => l.t).map((l) => ({ ...l, t: looseLine(l.t) }));
   const near: number[] = [];
@@ -142,8 +142,8 @@ export function locate(text: string, search: string): { from: number; to: number
 }
 
 /**
- * Chemin du projet le plus proche de celui donné par l'IA, quand celui-ci n'existe pas (l'IA devine parfois le dossier) :
- * même nom à la casse près, puis même nom de fichier dans un autre dossier s'il n'y en a qu'un. Sinon, inchangé.
+ * Project path closest to the one given by the AI, when the latter does not exist (the AI sometimes guesses the folder):
+ * same name except for case, then same file name in another folder if there is only one. Otherwise unchanged.
  */
 export function matchPath(file: string, files: string[]): string {
   if (files.includes(file)) return file;
@@ -156,8 +156,8 @@ export function matchPath(file: string, files: string[]): string {
 }
 
 /**
- * Fichier visé par une CRÉATION (première partie vide) : seulement le même chemin, à la casse près (Windows ne fait pas la différence).
- * Un fichier du même nom dans un autre dossier n'est pas celui que l'IA veut créer.
+ * File targeted by a CREATION (empty first part): only the same path, except for case (Windows makes no difference).
+ * A file of the same name in another folder is not the one the AI wants to create.
  */
 export function samePath(file: string, files: string[]): string {
   if (files.includes(file)) return file;
@@ -168,9 +168,9 @@ export function samePath(file: string, files: string[]): string {
 const appendAt = (text: string, add: string) => ({ from: text.length, to: text.length, insert: (text === "" || text.endsWith("\n") ? "" : "\n") + add });
 
 /**
- * Où placer une modification dans un texte. Première partie vide : ajout à la fin. Une suppression dont le passage est
- * introuvable reste « introuvable » : on n'écrit jamais dans le fichier un texte que l'IA voulait enlever. (Les blocs remplis à
- * l'envers par certains modèles sont réécrits en ajout avant l'affichage, par `correctEdits`.)
+ * Where to place a change in a text. Empty first part: added at the end. A deletion whose passage is
+ * not found stays "not found": a text the AI wanted to remove is never written into the file. (Blocks filled
+ * backwards by some models are rewritten as additions before display, by `correctEdits`.)
  */
 export function placeEdit(text: string, e: AiEdit): { from: number; to: number; insert: string } | "missing" | "ambiguous" {
   if (!e.search.trim()) return appendAt(text, e.replace);
@@ -179,25 +179,25 @@ export function placeEdit(text: string, e: AiEdit): { from: number; to: number; 
   return { from: r.from, to: r.to, insert: e.replace };
 }
 
-/** Texte utile d'une modification (à copier ou insérer à la main) : le nouveau passage, ou le seul passage donné. */
+/** Useful text of a change (to copy or insert by hand): the new passage, or the only passage given. */
 export const usefulText = (e: AiEdit) => (e.replace.trim() ? e.replace : e.search);
 
-/** Applique une modification à un texte (null : le fichier n'existe pas encore). */
+/** Applies a change to a text (null: the file does not exist yet). */
 export function applyEdit(text: string | null, e: AiEdit): { ok: true; text: string; from: number; to: number } | { ok: false; reason: "missing" | "ambiguous" } {
   if (text === null) return e.search.trim() ? { ok: false, reason: "missing" } : { ok: true, text: e.replace, from: 0, to: 0 };
-  // Première partie vide sur un fichier existant : ajout à la fin.
+  // Empty first part on an existing file: added at the end.
   const r = placeEdit(text, e);
   if (typeof r === "string") return { ok: false, reason: r };
   return { ok: true, text: text.slice(0, r.from) + r.insert + text.slice(r.to), from: r.from, to: r.to };
 }
 
-/** Résumé de modifications : fichiers touchés, lignes ajoutées et retirées. */
+/** Summary of changes: files touched, lines added and removed. */
 export function editStat(edits: AiEdit[]): { files: number; add: number; del: number } {
   const lines = edits.flatMap(editLines);
   return { files: new Set(edits.map((e) => e.file)).size, add: lines.filter((l) => l.kind === "add").length, del: lines.filter((l) => l.kind === "del").length };
 }
 
-/** Lignes à afficher pour une modification : retirées (−) puis ajoutées (+), sans les lignes identiques autour. */
+/** Lines to display for a change: removed (−) then added (+), without the identical lines around. */
 export function editLines(e: AiEdit): { kind: "del" | "add" | "same"; text: string }[] {
   const a = e.search ? e.search.split("\n") : [];
   const b = e.replace ? e.replace.split("\n") : [];
@@ -213,15 +213,15 @@ export function editLines(e: AiEdit): { kind: "del" | "add" | "same"; text: stri
   return out;
 }
 
-/** Une modification qui n'a pas pu être placée (passage absent ou présent plusieurs fois). */
+/** A change that could not be placed (passage absent or present several times). */
 export interface FailedEdit { file: string; search: string; state: "missing" | "ambiguous" | "inverted" }
 
 type Tr = (s: string, vars?: Record<string, string>) => string;
 const fill: Tr = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
 
 /**
- * Question renvoyée à l'IA pour qu'elle refasse ses modifications ratées (comme un agent qui se corrige).
- * L'IA reçoit de nouveau le contenu ACTUEL des fichiers avec la question : elle peut recopier le bon passage.
+ * Question sent back to the AI so that it redoes its failed changes (like an agent correcting itself).
+ * The AI receives the CURRENT content of the files again with the question: it can copy the right passage.
  */
 export function fixQuestion(failed: FailedEdit[], tr: Tr = fill): string {
   const lines = failed.map((f) => {
@@ -240,8 +240,9 @@ export function fixQuestion(failed: FailedEdit[], tr: Tr = fill): string {
 }
 
 /**
- * Où montrer une modification dans le texte actuel du fichier : le nouveau passage si elle a été acceptée,
- * sinon l'ancien. Si ce passage n'est plus là (ou s'y trouve plusieurs fois), son autre version ; sinon null.
+ * Where to show a change in the current text of the file: the new passage if it was accepted,
+ * otherwise the old one. If that passage is no longer there (or is there several times), its other version;
+ * otherwise null.
  */
 export function showAt(text: string, e: AiEdit, accepted: boolean): number | null {
   const tries = accepted ? [e.replace, e.search] : [e.search, e.replace];
@@ -253,9 +254,9 @@ export function showAt(text: string, e: AiEdit, accepted: boolean): number | nul
   return null;
 }
 
-// ───────────────────────── rattrapage des modifications mal placées par l'IA ─────────────────────────
+// ───────────────────────── recovery of changes misplaced by the AI ─────────────────────────
 
-/** Écart entre deux textes (nombre de caractères à changer), calculé sur deux lignes de mémoire seulement. */
+/** Distance between two texts (number of characters to change), computed on two rows of memory only. */
 function distance(a: string, b: string): number {
   if (a === b) return 0;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -268,8 +269,8 @@ function distance(a: string, b: string): number {
 }
 
 /**
- * Correction inutile : le passage « à corriger » n'est nulle part, mais le texte proposé est déjà dans le fichier (l'IA a inventé
- * une faute, ou mis le texte actuel à la place du nouveau). Un simple raccourci du passage cité ne compte pas.
+ * Useless correction: the passage "to correct" is nowhere, but the suggested text is already in the file (the AI made up
+ * a mistake, or put the current text in place of the new one). A mere shortening of the quoted passage does not count.
  */
 export function alreadyThere(text: string, e: AiEdit): boolean {
   const neu = looseLine(e.replace), old = looseLine(e.search);
@@ -279,16 +280,16 @@ export function alreadyThere(text: string, e: AiEdit): boolean {
 }
 
 /**
- * Le texte du haut est introuvable et celui du bas est déjà dans le fichier : l'IA a-t-elle mis les deux À L'ENVERS (« swapped » :
- * une vraie modification, à remettre dans le bon sens), ou inventé une faute (« useless ») ? Sa phrase « Pourquoi » le dit souvent :
- * « corriger « ancien » en « nouveau » ». Sinon « unsure » : on ne devine pas. null : rien de tout cela.
+ * The top text is not found and the bottom one is already in the file: did the AI put them BACKWARDS ("swapped":
+ * a real change, to turn the right way round), or make up a mistake ("useless")? Its "Why" sentence often says so:
+ * "correct "old" to "new"". Otherwise "unsure": we do not guess. null: none of this.
  */
 export function upsideDown(text: string, e: AiEdit): "swapped" | "useless" | "unsure" | null {
   if (!alreadyThere(text, e)) return null;
   const old = looseLine(e.search), neu = looseLine(e.replace);
   if (old === neu) return "useless";
   const quoted = [...looseLine(e.why ?? "").matchAll(/«([^»]+)»|"([^"]+)"|`([^`]+)`/g)].map((m) => (m[1] ?? m[2] ?? m[3])!.trim()).filter(Boolean);
-  // Mot entier : « se trouve » est aussi le début de « se trouvent ».
+  // Whole word: "se trouve" is also the start of "se trouvent".
   const has = (s: string, w: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(s);
   const side = quoted.map((w) => (has(old, w) && !has(neu, w) ? "top" : has(neu, w) && !has(old, w) ? "bottom" : "")).filter(Boolean);
   if (side[0] === "top" && side[1] === "bottom") return "useless";
@@ -297,8 +298,8 @@ export function upsideDown(text: string, e: AiEdit): "swapped" | "useless" | "un
 }
 
 /**
- * Blocs « ancien / nouveau » qui font passer un fichier de `before` à `after` : un par groupe de lignes changées (elles restent
- * à leur place : les corrections de Typhiv n'ajoutent presque jamais de ligne), chacun assez long pour n'exister qu'une fois.
+ * "Old / new" blocks taking a file from `before` to `after`: one per group of changed lines (they stay
+ * in place: Typhiv's fixes almost never add a line), each long enough to exist only once.
  */
 export function changeBlocks(file: string, before: string, after: string, why: string): string {
   const a = before.split("\n"), b = after.split("\n");
@@ -309,7 +310,7 @@ export function changeBlocks(file: string, before: string, after: string, why: s
     let s = 0, e = 0;
     while (s < a.length && s < b.length && a[s] === b[s]) s++;
     while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-    // Une ligne de plus : un ajout pur n'aurait rien à remplacer.
+    // One more line: a pure addition would have nothing to replace.
     if (s + e >= a.length) { if (s) s--; else e--; }
     groups.push([s, a.length - e, s, b.length - e]);
   }
@@ -320,7 +321,7 @@ export function changeBlocks(file: string, before: string, after: string, why: s
   }).join("\n\n");
 }
 
-/** Phrases d'une ligne, avec leur place. */
+/** Sentences of a line, with their position. */
 function sentences(line: string): { from: number; to: number }[] {
   const out: { from: number; to: number }[] = [];
   let at = 0;
@@ -329,21 +330,21 @@ function sentences(line: string): { from: number; to: number }[] {
   return out;
 }
 
-/** Ressemblance de 0 (rien à voir) à 1 (identiques). */
+/** Similarity from 0 (nothing in common) to 1 (identical). */
 export const similarity = (a: string, b: string) => (a || b ? 1 - distance(a, b) / Math.max(a.length, b.length) : 1);
 
 const words = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1));
 
 /**
- * Passage qui ressemble beaucoup à \`search\` (l'IA l'a mal recopié : une formule réécrite, un mot changé, une ligne en plus ou
- * en moins). Prudent : il faut au moins 80 % de ressemblance, et nettement plus que tout autre endroit du fichier.
+ * Passage very similar to \`search\` (the AI copied it wrongly: a rewritten formula, a changed word, one line more or
+ * less). Cautious: at least 80 % similarity is required, and clearly more than any other place of the file.
  */
 export function fuzzyLocate(text: string, search: string): { from: number; to: number } | null {
   const r = fuzzy(text, search);
   return r && !r.rival ? { from: r.from, to: r.to } : null;
 }
 
-/** Le passage le plus ressemblant ; `rival` : un autre endroit lui ressemble presque autant (on ne devine pas lequel). */
+/** The most similar passage; `rival`: another place is almost as similar (we do not guess which). */
 function fuzzy(text: string, search: string): { from: number; to: number; rival: boolean } | null {
   const want = search.replace(/\r/g, "").split("\n").map(looseLine).filter(Boolean);
   const target = want.join("\n");
@@ -356,7 +357,7 @@ function fuzzy(text: string, search: string): { from: number; to: number; rival:
     pos += raw.length + 1;
   }
   const wantWords = words(target);
-  // 1. Tri rapide par mots en commun, 2. vraie ressemblance caractère par caractère sur les meilleurs candidats.
+  // 1. Quick sort by common words, 2. real character-by-character similarity on the best candidates.
   const cands: { i: number; n: number; quick: number }[] = [];
   for (const n of [want.length, want.length - 1, want.length + 1]) {
     if (n < 1) continue;
@@ -372,21 +373,43 @@ function fuzzy(text: string, search: string): { from: number; to: number; rival:
   const scored = cands.slice(0, 6).map((c) => ({ ...c, sim: similarity(target, lines.slice(c.i, c.i + c.n).map((l) => l.t).join("\n")) }));
   scored.sort((a, b) => b.sim - a.sim);
   const best = scored[0];
-  // Une ligne Typst est souvent un paragraphe entier : l'IA n'en cite qu'une phrase ou deux.
+  // A Typst line is often a whole paragraph: the AI only quotes a sentence or two of it.
   const part = want.length === 1 ? fuzzySentence(text, lines, want[0]!) : null;
   if (part && part.sim > (best?.sim ?? 0)) return { from: part.from, to: part.to, rival: part.rival };
   if (!best || best.sim < 0.8) return null;
-  // Un autre endroit presque aussi ressemblant (et qui ne chevauche pas le premier) : on ne devine pas.
+  // Another place almost as similar (and not overlapping the first): we do not guess.
   const rival = scored.find((c) => c !== best && (c.i + c.n <= best.i || c.i >= best.i + best.n));
   return { from: lines[best.i]!.start, to: lines[best.i + best.n - 1]!.end, rival: !!rival && rival.sim > best.sim - 0.1 };
+}
+
+/**
+ * Place of the file that speaks most of the same thing as `search`: given back as is to the AI when it copied a passage wrongly, so
+ * that it copies it without reading the file again. Only a help for the AI: nothing is ever replaced based on this result.
+ */
+export function closest(text: string, search: string): string | null {
+  const want = words(search), lines = text.replace(/\r/g, "").split("\n");
+  const n = Math.min(search.trim().split("\n").length, 30);
+  if (want.size < 2) return null;
+  const sets = lines.map(words);
+  let best = 0, at = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const w = new Set(sets.slice(i, i + n).flatMap((s) => [...s]));
+    let common = 0;
+    for (const x of want) if (w.has(x)) common++;
+    const score = common / Math.max(1, want.size + w.size - common) + common / want.size;
+    if (score > best) { best = score; at = i; }
+  }
+  if (best < 0.5) return null;
+  const s = lines.slice(Math.max(0, at - 1), at + n + 1).join("\n");
+  return s.length <= 3000 ? s : null;
 }
 
 const REMOVAL = /supprim|suppression|enl[eè]v|retir|effac|en trop|inutile|superflu|redondan|doublon|en double|répét|\bdelet|\bremov|redundan|duplicat|unnecessary|lösch|entfern|überflüssig|doppelt/i;
 
 /**
- * Bloc sans nouveau texte dont le passage est introuvable : l'IA voulait-elle SUPPRIMER un passage (mal recopié, ou déjà parti),
- * plutôt qu'ajouter un texte mis du mauvais côté ? Oui si sa raison le dit, si un passage du fichier y ressemble, ou si au moins
- * la moitié de ces lignes y sont déjà.
+ * Block without new text whose passage is not found: did the AI want to DELETE a passage (copied wrongly, or already gone),
+ * rather than add a text put on the wrong side? Yes if its reason says so, if a passage of the file resembles it, or if at least
+ * half of these lines are already there.
  */
 export function isLostRemoval(text: string, e: AiEdit): boolean {
   if (REMOVAL.test(e.why ?? "") || fuzzy(text, e.search)) return true;
@@ -396,7 +419,7 @@ export function isLostRemoval(text: string, e: AiEdit): boolean {
   return size(want.filter((l) => here.has(l))) * 2 >= size(want);
 }
 
-/** Même recherche à l'intérieur des lignes : une ou plusieurs phrases qui se suivent (85 % de ressemblance au moins). */
+/** Same search inside lines: one or several consecutive sentences (at least 85 % similarity). */
 function fuzzySentence(text: string, lines: { start: number; end: number }[], want: string): { from: number; to: number; sim: number; rival: boolean } | null {
   const n = sentences(want).length;
   const wantWords = words(want);
@@ -418,7 +441,7 @@ function fuzzySentence(text: string, lines: { start: number; end: number }[], wa
   return { ...best, rival: scored.some((c) => c !== best && (c.to <= best.from || c.from >= best.to) && c.sim > best.sim - 0.1) };
 }
 
-/** Réponse de l'IA où le bloc de modification n° \`index\` vise un autre fichier et/ou cite un autre passage actuel. */
+/** AI answer where change block no. \`index\` targets another file and/or quotes another current passage. */
 export function rewriteEdit(src: string, index: number, patch: { file?: string; search?: string; replace?: string }): string {
   let n = -1;
   return src.replace(BLOCK, (all, file: string, search: string, replace: string) => {
@@ -431,7 +454,7 @@ export function rewriteEdit(src: string, index: number, patch: { file?: string; 
   });
 }
 
-/** Réponse de l'IA sans certaines de ses modifications (bloc et « Pourquoi : … » retirés). */
+/** AI answer without some of its changes (block and "Pourquoi : …" removed). */
 export function removeEdits(src: string, indexes: number[]): string {
   let out = "", last = 0, n = -1;
   for (const m of src.matchAll(BLOCK)) {
@@ -443,19 +466,19 @@ export function removeEdits(src: string, indexes: number[]): string {
   return (out + src.slice(last)).replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Ce que Typhiv a corrigé dans une réponse : modification déplacée vers le bon fichier, ou passage retrouvé à peu près. */
+/** What Typhiv corrected in an answer: change moved to the right file, or passage found approximately. */
 export interface EditFix { edit: number; kind: "moved" | "approx" | "reversed" | "swapped"; from?: string }
 
 /**
- * Corrige une réponse de l'IA avant de l'afficher, quand c'est sûr :
- * - passage absent du fichier nommé, mais présent une seule fois dans UN autre fichier du projet (l'IA a cru qu'il fallait modifier
- *   le fichier ouvert) : la modification vise ce fichier-là ;
- * - passage mal recopié mais très ressemblant à un seul endroit du fichier : le vrai texte remplace la copie (la partie rouge
- *   montre alors exactement ce qui sera remplacé, à vérifier avant d'accepter).
- * - bloc « à l'envers » (nouveau texte au-dessus de =======, rien en dessous, et rien de tel dans le fichier) : réécrit comme un
- *   ajout à la fin du fichier, pour que le panneau le montre en vert, comme l'éditeur, au lieu de le barrer en rouge. Une
- *   suppression mal recopiée n'en est pas un (voir `isLostRemoval`) : elle reste « introuvable », et l'IA peut la refaire.
- * Sinon, rien ne change (la modification sera marquée « introuvable »).
+ * Corrects an AI answer before displaying it, when it is certain:
+ * - passage absent from the named file, but present exactly once in ONE other file of the project (the AI thought it had to change
+ *   the open file): the change targets that file;
+ * - passage copied wrongly but very similar to a single place of the file: the real text replaces the copy (the red part
+ *   then shows exactly what will be replaced, to be checked before accepting).
+ * - "backwards" block (new text above =======, nothing below, and nothing like it in the file): rewritten as an
+ *   addition at the end of the file, so that the panel shows it in green, like the editor, instead of striking it through in red. A
+ *   deletion copied wrongly is not one (see `isLostRemoval`): it stays "not found", and the AI can redo it.
+ * Otherwise, nothing changes (the change will be marked "not found").
  */
 export async function correctEdits(content: string, files: string[], read: (file: string) => Promise<string | null>): Promise<{ content: string; fixes: EditFix[] }> {
   const cache = new Map<string, Promise<string | null>>();
@@ -468,9 +491,9 @@ export async function correctEdits(content: string, files: string[], read: (file
     if (!raw.search.trim()) continue;
     const e = { ...raw, file: matchPath(raw.file, files) };
     const text = files.includes(e.file) ? await get(e.file) : null;
-    // Trouvé (même plusieurs fois) dans le fichier nommé : rien à rattraper.
+    // Found (even several times) in the named file: nothing to recover.
     if (text !== null && locate(text, e.search) !== "missing") continue;
-    // Le texte proposé est déjà en place : rien à rattraper (et surtout pas « à peu près »).
+    // The suggested text is already in place: nothing to recover (and certainly not "approximately").
     if (text !== null && alreadyThere(text, e)) {
       if (upsideDown(text, e) === "swapped") {
         out = rewriteEdit(out, i, { file: e.file, search: e.replace, replace: e.search });
@@ -489,7 +512,7 @@ export async function correctEdits(content: string, files: string[], read: (file
       fixes.push({ edit: i, kind: "moved", from: e.file });
       continue;
     }
-    // Rien en dessous de ======= : jamais de rapprochement « à peu près » (il ferait supprimer un passage ressemblant).
+    // Nothing below =======: never an "approximate" match (it would delete a similar passage).
     if (!e.replace.trim()) {
       if (text !== null && !isLostRemoval(text, e)) {
         out = rewriteEdit(out, i, { file: e.file, search: "", replace: e.search });

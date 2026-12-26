@@ -8,7 +8,7 @@ import { cx } from "./ui";
 
 interface Item { kind: string; label: string; sub?: string; run: () => void }
 
-/** Ctrl+P : saute vers un fichier, un titre, une étiquette ou insère un snippet. */
+/** Ctrl+P: jumps to a file, a heading, a label or inserts a snippet. */
 export function QuickOpen() {
   const open = useStore((s) => s.quickOpen);
   const root = useStore((s) => s.panes[s.focus] ?? s.panes[0]);

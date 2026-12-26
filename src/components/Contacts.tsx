@@ -1,5 +1,5 @@
-// Carnet d'adresses : un surnom pour chaque identifiant GitHub. Page « Mes contacts » (barre de gauche) et panneau Partage.
-// Les surnoms s'affichent partout (membres, historique, discussions) et servent à citer quelqu'un avec « @ ».
+// Address book: a nickname for each GitHub login. "My contacts" page (left bar) and Sharing panel.
+// Nicknames are displayed everywhere (members, history, discussions) and are used to mention someone with "@".
 import { useEffect, useMemo, useState } from "react";
 import { closePages, loadPeople, setPref } from "../actions";
 import { t } from "../i18n";
@@ -16,7 +16,7 @@ export function ContactsEditor() {
   const contacts = useMemo(() => contactsOf({ contacts: raw }), [raw]);
   const [nick, setNick] = useState("");
   const [login, setLogin] = useState("");
-  // Les portraits des membres d'équipe déjà connus ; et ceux qui n'ont pas encore de surnom, proposés à l'ajout.
+  // The portraits of team members already known; and those without a nickname yet, offered for adding.
   const people = useMemo(() => new Map(Object.values(teamPeople).flatMap((p) => p.everyone).map((p) => [p.login.toLowerCase(), p])), [teamPeople]);
   const missing = useMemo(() => {
     const has = new Set([...contacts.map((c) => c.login.toLowerCase()), me?.toLowerCase()]);
@@ -58,11 +58,11 @@ export function ContactsEditor() {
   );
 }
 
-/** Page « Mes contacts », ouverte depuis la barre de gauche. */
+/** "My contacts" page, opened from the left bar. */
 export function ContactsPage() {
   const hasProject = useStore((s) => s.panes.length > 0);
   const teams = useStore((s) => s.teams);
-  // Les membres des équipes : pour leurs portraits, et pour proposer ceux qui n'ont pas encore de surnom.
+  // Team members: for their portraits, and to offer those without a nickname yet.
   useEffect(() => { for (const x of teams?.teams ?? []) void loadPeople(x.login); }, [teams]);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="contacts-page">

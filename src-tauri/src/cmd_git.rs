@@ -1,7 +1,8 @@
-//! Commandes Git : état, versions, étiquettes, envoi et récupération, conflits, entretien, réservations.
+//! Git commands: status, versions, tags, push and pull, conflicts, maintenance, claims.
 use super::*;
 
-/// Récupère l'état du dépôt distant (sans rien modifier ici) et renvoie les nouvelles versions des autres.
+/// Fetches the state of the remote repository (without modifying anything here) and returns other people's new
+/// versions.
 #[tauri::command]
 pub async fn git_incoming(state: S<'_>, root_path: String) -> Result<Vec<Commit>> {
     let g = git_net(&state, &root_path).await;
@@ -12,14 +13,14 @@ pub async fn git_incoming(state: S<'_>, root_path: String) -> Result<Vec<Commit>
     .await
 }
 
-/// Réservations « je travaille sur ce fichier » : relues en ligne (échec réseau ignoré : dernier état connu).
+/// "I am working on this file" claims: read online again (network failure ignored: last known state).
 #[tauri::command]
 pub async fn claims_load(state: S<'_>, root_path: String) -> Result<typhive_core::git::Claims> {
     let g = git_net(&state, &root_path).await;
     blocking(move || Ok(g.claims_load())).await
 }
 
-/// Pose (`claim` renseigné) ou retire (`null`) une réservation et la partage aussitôt, sans toucher au travail en cours.
+/// Sets (`claim` given) or removes (`null`) a claim and shares it at once, without touching the work in progress.
 #[tauri::command]
 pub async fn claims_set(state: S<'_>, root_path: String, path: String, claim: Option<typhive_core::git::Claim>, author: String, keep_others: Option<bool>) -> Result<typhive_core::git::Claims> {
     let g = git_net(&state, &root_path).await;
@@ -46,7 +47,7 @@ pub async fn git_stage_all(root_path: String) -> Result<Vec<String>> {
     blocking(move || Git::new(root(&root_path)).stage_all()).await
 }
 
-/// Envoi bloqué par un fichier de plus de 100 Mo : le retire des versions pas encore envoyées (il reste dans le dossier).
+/// Push blocked by a file over 100 MB: removes it from versions not sent yet (it stays in the folder).
 #[tauri::command]
 pub async fn git_repair_push(root_path: String) -> Result<typhive_core::git::Repaired> {
     blocking(move || Git::new(root(&root_path)).repair_big_files(typhive_core::git::GITHUB_MAX_FILE)).await
@@ -87,7 +88,7 @@ pub async fn git_delete_tag(root_path: String, name: String) -> Result<()> {
     blocking(move || Git::new(root(&root_path)).delete_tag(&name)).await
 }
 
-/// Envoie (ou retire, `remove`) une étiquette sur GitHub tout de suite.
+/// Sends (or removes, `remove`) a tag on GitHub at once.
 #[tauri::command]
 pub async fn git_share_tag(state: S<'_>, root_path: String, name: String, remove: bool) -> Result<()> {
     let g = git_net(&state, &root_path).await;
@@ -120,7 +121,7 @@ pub async fn git_fetch(state: S<'_>, root_path: String) -> Result<()> {
     blocking(move || g.fetch()).await
 }
 
-/// `fetched` : `git_fetch` vient d'être fait, il ne reste qu'à réunir les versions.
+/// `fetched`: `git_fetch` was just done, only merging the versions is left.
 #[tauri::command]
 pub async fn git_pull(state: S<'_>, root_path: String, fetched: bool) -> Result<PullOutcome> {
     let g = git_net(&state, &root_path).await;

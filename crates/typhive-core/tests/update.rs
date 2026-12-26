@@ -1,7 +1,7 @@
-//! Mise à jour de l'application : messages clairs et nouveaux essais seulement pour les coupures réseau.
+//! Application update: clear messages and new attempts only for network cuts.
 use typhive_core::update::{friendly_error, is_network_error, Stage, RETRY_DELAYS_MS};
 
-/// L'erreur exacte vue par l'utilisateur (capture d'écran du 6 décembre 2026).
+/// The exact error seen by the user (screenshot of 6 December 2026).
 const SEEN: &str = "error sending request for url (https://github.com/amaurywailliez2005/Typhiv_app/releases/latest/download/latest.json)";
 
 #[test]

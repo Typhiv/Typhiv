@@ -1,4 +1,4 @@
-// Fenêtre « Quoi de neuf » : nouveautés de la version (montrée une fois après une mise à jour, puis depuis la palette).
+// "What's new" window: news of the version (shown once after an update, then from the palette).
 import { t } from "../i18n";
 import type { News } from "../lib/whats-new";
 import { closeModal, Dialog } from "./Dialog";

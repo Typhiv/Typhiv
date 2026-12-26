@@ -1,6 +1,6 @@
-// Télécharge MinGit (Git for Windows, version minimale) dans src-tauri/resources/mingit pour l'embarquer
-// dans l'installateur Windows. Sur les autres systèmes, ne fait rien. Si le téléchargement échoue, le build
-// continue sans Git embarqué (l'application utilisera alors le Git installé).
+// Downloads MinGit (Git for Windows, minimal version) into src-tauri/resources/mingit to bundle it
+// in the Windows installer. Does nothing on other systems. If the download fails, the build
+// continues without bundled Git (the application will then use the installed Git).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// En production (GitHub Actions) on exige Git embarqué : TYPHIVE_REQUIRE_MINGIT=1 fait échouer le build au lieu de continuer sans.
+// In production (GitHub Actions) bundled Git is required: TYPHIVE_REQUIRE_MINGIT=1 makes the build fail instead of continuing
+// without it.
 const required = process.env.TYPHIVE_REQUIRE_MINGIT === "1";
 const here = dirname(fileURLToPath(import.meta.url));
 const dest = join(here, "..", "src-tauri", "resources", "mingit");
@@ -37,7 +38,7 @@ try {
   if (!zipRes.ok) throw new Error(`Téléchargement refusé (${zipRes.status})`);
   const zip = join(tmpdir(), asset.name);
   const bytes = Buffer.from(await zipRes.arrayBuffer());
-  // GitHub publie l'empreinte SHA-256 de chaque fichier d'une version (« digest ») : on la vérifie quand elle existe.
+  // GitHub publishes the SHA-256 fingerprint of each release file ("digest"): it is checked when it exists.
   const expected = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest ?? "")?.[1];
   if (expected) {
     const got = createHash("sha256").update(bytes).digest("hex");

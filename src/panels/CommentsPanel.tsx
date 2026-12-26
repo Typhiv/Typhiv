@@ -15,7 +15,7 @@ const TASK_RE = /^(todo|fixme|à faire|a faire)\b[\s:!-]*/i;
 const PALETTE = ["#3cc4c4", "#e5b567", "#f09483", "#7fb0ff", "#c792ea", "#7cc98f", "#e5718a"];
 const colorOf = (name: string) => PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length]!;
 
-/** Textes non enregistrés des fichiers .typ ouverts : le panneau reflète donc ce qui est tapé, sans attendre l'enregistrement. */
+/** Unsaved texts of the open .typ files: the panel thus reflects what is typed, without waiting for the save. */
 const typBuffers = (p: Project) => Object.fromEntries(Object.entries(p.buffers).filter(([k]) => /\.typ$/i.test(k)));
 
 export function CommentsPanel({ project }: { project: Project }) {
@@ -26,7 +26,7 @@ export function CommentsPanel({ project }: { project: Project }) {
   const login = useStore((s) => s.user?.login ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const names = useMemo(() => currentMentionNames(), [namesRaw, login]);
-  // Les personnes connues : un « @mot » qui n'est celui de personne n'est pas traité comme une personne.
+  // The known people: an "@word" that is nobody's is not treated as a person.
   const prefs = useStore((s) => s.settings.prefs);
   const teams = useStore((s) => s.teams);
   const teamPeople = useStore((s) => s.teamPeople);
@@ -51,7 +51,7 @@ export function CommentsPanel({ project }: { project: Project }) {
   const unknown = [...new Set(items.flatMap((i) => unknownIn(i, dir)))].sort();
   const todo = items.filter((i) => who(i) || isTask(i));
   const mine = items.filter((i) => isForMe(i, dir));
-  // Au départ : « Pour moi » s'il y a des commentaires qui vous visent, sinon « À traiter ».
+  // At first: "For me" if there are comments aimed at you, otherwise "To do".
   const filter = chosen ?? (mine.length ? "me" : "todo");
   const list = filter === "me" ? mine : filter === "all" ? items : filter === "tasks" ? items.filter(isTask) : filter === "other" ? items.filter((i) => !who(i) && !isTask(i)) : filter.startsWith("@") ? items.filter((i) => who(i)?.label === filter.slice(1)) : todo;
 

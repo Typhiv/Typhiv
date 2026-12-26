@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="Typhiv">
-<!-- Tout est dans ce dossier : aucune connexion n'est permise à cette page. -->
+<!-- Everything is in this folder: this page is not allowed any connection. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>__TITLE__</title>
 <style>
@@ -44,7 +44,7 @@ body.big #bar, body.big #help { display: none; }
   var $ = function (id) { return document.getElementById(id); };
   var stage = $("stage"), img = $("page"), cover = $("cover");
   var i = 0, screen = "", boxes = {}, kept = {}, big = null;
-  // Diapositives : les étapes qui se suivent avec le même numéro n'en font qu'une.
+  // Slides: consecutive steps with the same number make a single one.
   var slide = 0;
   P.forEach(function (p, k) { if (k && !(p.group !== null && P[k - 1].group === p.group)) slide++; p.slide = slide; });
 
@@ -106,7 +106,7 @@ body.big #bar, body.big #help { display: none; }
     var p = P[i], seen = {}, now = {};
     p.videos.forEach(function (m) {
       var n = seen[m.source] = (seen[m.source] || 0) + 1, key = p.slide + ":" + n + ":" + m.source, b = boxes[key];
-      // Même diapositive, étape suivante : le lecteur reste, la vidéo continue.
+      // Same slide, next step: the player stays, the video goes on.
       if (!b) {
         b = { mark: m, el: document.createElement("div") };
         b.el.className = "v";

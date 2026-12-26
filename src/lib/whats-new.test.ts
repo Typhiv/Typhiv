@@ -1,4 +1,4 @@
-// « Quoi de neuf » : quelles nouveautés montrer (lib/whats-new.ts), quand (showNewsIfUpdated) et la fenêtre elle-même.
+// "What's new": which news to show (lib/whats-new.ts), when (showNewsIfUpdated) and the window itself.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,13 +30,13 @@ describe("numéros de version et choix des nouveautés", () => {
     expect(versions(newsToShow("0.3.6", "0.4.0", true, list))).toEqual(["0.4.0", "0.3.10", "0.3.7"]);
     expect(versions(newsToShow("0.3.7", "0.3.10", true, list))).toEqual(["0.3.10"]);
     expect(newsToShow("0.4.0", "0.4.0", true, list)).toEqual([]);
-    expect(newsToShow("0.4.0", "0.3.7", true, list)).toEqual([]); // retour à une version plus ancienne : rien
+    expect(newsToShow("0.4.0", "0.3.7", true, list)).toEqual([]); // back to an older version: nothing
   });
 
   it("toute première installation : rien ; ancien utilisateur qui découvre la fenêtre : seulement la version installée", () => {
     expect(newsToShow(null, "0.4.0", false, list)).toEqual([]);
     expect(versions(newsToShow(null, "0.3.10", true, list))).toEqual(["0.3.10"]);
-    expect(newsToShow(null, "0.1.0", true, list)).toEqual([]); // version compilée sur l'ordinateur (0.1.0) : rien
+    expect(newsToShow(null, "0.1.0", true, list)).toEqual([]); // version compiled on the computer (0.1.0): nothing
   });
 
   it("les nouveautés sont rangées de la plus récente à la plus ancienne, et chaque phrase est traduite", () => {
@@ -64,7 +64,7 @@ describe("au démarrage", () => {
     expect(modal()?.type).toBe("whats-new");
     expect(versions(modal()!.news!)).toEqual([v]);
     expect(seen()).toBe(v);
-    expect(disk.calls).toContain("saveSettings"); // retenu pour les prochains démarrages
+    expect(disk.calls).toContain("saveSettings"); // remembered for the next starts
 
     useStore.setState({ modal: null });
     await showNewsIfUpdated(v);

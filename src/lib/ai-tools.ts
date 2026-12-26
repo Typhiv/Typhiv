@@ -1,51 +1,55 @@
-// Outils de l'IA (voir ai-agent.ts). Aucun n'écrit dans le projet : `propose_changes` prépare des modifications que
-// l'utilisateur accepte ou refuse. Seuls les fichiers permis par « Ce que l'IA peut lire » sont lisibles.
+// Tools of the AI (see ai-agent.ts). None writes in the project: `propose_changes` prepares changes that
+// the user accepts or rejects. Only the files allowed by "What the AI can read" are readable.
 import { readChanges } from "./ai-loose";
 import type { Commit, CompileOutput, CompileRequest, DocHeading, RefReport } from "../api";
 import { describe as describeError, makeTrial, type Verdict } from "./ai-check";
-import { FAILED, type AgentTool, type ToolResult } from "./ai-agent";
-import { alreadyThere, applyEdit, cleanPath, correctEdits, locate, matchPath, parseEdits, samePath, type EditFix } from "./ai-edits";
+import { BREAKS, FAILED, type AgentTool, type ToolResult } from "./ai-agent";
+import { alreadyThere, applyEdit, cleanPath, closest, correctEdits, locate, matchPath, parseEdits, removeEdits, samePath, type EditFix } from "./ai-edits";
 import { isReadable } from "./ai";
 
 export interface ToolEnv {
+  /** May the AI ask a question? Not if the user has just answered the previous one. */
+  mayAsk?: boolean;
   root: string;
   main: string | null;
-  /** Tous les fichiers du projet, et ceux que l'IA a le droit de lire. */
+  /** All the project files, and those the AI is allowed to read. */
   files: string[];
   readable: string[];
   unsaved: Record<string, string>;
   readOnly: boolean;
-  /** Texte actuel (non enregistré compris) ; null : illisible. */
+  /** Current text (unsaved included); null: unreadable. */
   read: (file: string) => Promise<string | null>;
   compile: (r: CompileRequest) => Promise<CompileOutput>;
   pageImage: (r: CompileRequest, page: number) => Promise<[string, number]>;
   docs: (query: string) => Promise<string | null>;
   guide: (topic: string) => Promise<string>;
-  /** Internet (préférence `aiWeb`) ; absent : réglage décoché ou pas de connexion, l'IA n'a pas ces outils. */
+  /** Internet (preference `aiWeb`); absent: setting unticked or no connection, the AI does not have these tools. */
   web?: { search: (query: string) => Promise<string>; read: (url: string, part: number, allowed: boolean) => Promise<{ ask: string | null; text: string }> };
   refs: () => Promise<RefReport | undefined>;
   outline: () => Promise<DocHeading[]>;
   /**
-   * Demande à l'utilisateur un accès pour cette question (`what` : phrase déjà traduite). Absent : toujours refusé.
+   * Asks the user for an access for this question (`what`: sentence already translated). Absent: always refused.
    */
   ask?: (what: string) => Promise<boolean>;
-  /** L'utilisateur a parlé lui-même d'anciennes versions : pas besoin de redemander. */
+  /** The user mentioned old versions themselves: no need to ask again. */
   pastAllowed?: boolean;
   versions?: (file?: string) => Promise<Commit[]>;
   fileAt?: (version: string, file: string) => Promise<string>;
   t: (fr: string, vars?: Record<string, string>) => string;
 }
-/** Proposition en attente : blocs au format habituel (ai-edits.ts), ajoutés à la fin de la réponse. */
+/** Pending suggestion: blocks in the usual format (ai-edits.ts), added at the end of the answer. */
 export interface Proposal { blocks: string; fixes: EditFix[] }
 
-/** Chapitres de crates/typhive-core/src/typst_guide.rs (un test vérifie que c'est la même liste). */
+/** Chapters of crates/typhive-core/src/typst_guide.rs (a test checks that it is the same list). */
 export const GUIDE_TOPICS = ["bases", "texte", "tableaux", "figures", "maths", "fonctions", "page", "titres", "bibliographie", "donnees", "modele"];
 
 const MAX_READ = 24_000;
 const MAX_HITS = 60;
+/** Few results: shown with their neighbouring lines, in full, so that the AI does not have to open the file afterwards. */
+const FULL_HITS = 8, AROUND = 3, MAX_FULL = 8_000;
 const MAX_VIEWS = 4;
 const MAX_WEB = 6;
-/** Essais de compilation en tout : le premier, puis 3 corrections. Ce qui ne compile toujours pas est retiré (AiPanel). */
+/** Compilation trials in all: the first, then 3 corrections. What still does not compile is removed (AiPanel). */
 const MAX_FIXES = 4;
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -54,7 +58,7 @@ const schema = (properties: Record<string, object>, required: string[] = []) => 
 const text = (description: string) => ({ type: "string", description });
 const number = (description: string) => ({ type: "integer", description });
 
-/** Lignes demandées d'un texte, coupées si elles sont trop longues. */
+/** Requested lines of a text, cut if they are too long. */
 function slice(name: string, whole: string, a: Record<string, unknown>): string {
   const lines = whole.split("\n");
   const from = int(a["from"]) ?? 1, to = Math.min(int(a["to"]) ?? lines.length, lines.length);
@@ -66,22 +70,32 @@ function slice(name: string, whole: string, a: Record<string, unknown>): string 
   return `${name}${from > 1 || to < lines.length ? `, lignes ${from} à ${to} sur ${lines.length}` : ""} :\n${s}`;
 }
 
-/** Une modification → le bloc que le panneau sait afficher, accepter et annuler. */
+/** A change → the block the panel can display, accept and undo. */
 export function toBlock(c: { file: string; old: string; new: string; why: string }): string {
   const why = c.why.replace(/\s+/g, " ").trim().slice(0, 500);
   const part = (s: string) => (s ? s.replace(/\n$/, "") + "\n" : "");
   return `${why ? `Pourquoi : ${why}\n` : ""}<<<<<<< ${c.file}\n${part(c.old)}=======\n${part(c.new)}>>>>>>>`;
 }
+export interface Question { text: string; choices: string[] }
+interface Change { file: string; old: string; new: string; why: string }
 const MARKS = /^(?:<{7}|={7}|>{7})/m;
 
-export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Proposal | null; /** Corrections encore permises. */ left: () => number } {
+/** What the AI must send again after a refusal. */
+const again = (kept: number) => (kept
+  ? `Les ${kept} autre(s) modification(s) sont gardées telles quelles : rappelle propose_changes avec SEULEMENT celles qui sont en cause, corrigées, et ta réponse complète dans \`message\`.`
+  : "Rien n'est gardé : rappelle propose_changes avec TOUTES les modifications.");
+
+export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Proposal | null; /** Corrections still allowed. */ left: () => number; /** Question asked to the user, with its suggested answers. */ question: () => Question | null } {
   let proposal: Proposal | null = null;
   let overlay: Record<string, string> = {};
+  let question: Question | null = null;
   let fails = 0, views = 0, visits = 0;
+  /** Flawless changes of a refused call: the AI only sends the others again (rewriting everything took up to a minute). */
+  let kept: Change[] = [];
   let tryIt: ((changed: Record<string, string>) => Promise<Verdict>) | null = null;
   const request = (o: Record<string, string>): CompileRequest => ({ root: x.root, main: x.main!, overlay: { ...x.unsaved, ...o } });
 
-  /** Accès déjà demandés pendant cette question : un refus n'est jamais redemandé. */
+  /** Accesses already requested during this question: a refusal is never asked again. */
   const answers = new Map<string, Promise<boolean>>();
   const permit = (key: string, what: string): Promise<boolean> => {
     if (!answers.has(key)) answers.set(key, x.ask ? x.ask(what).catch(() => false) : Promise.resolve(false));
@@ -90,7 +104,7 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
   const pastOk = async () => {
     if (!x.pastAllowed && !(await permit("versions", x.t("lire les anciennes versions (Git) de ce projet")))) throw new Error("l'utilisateur a refusé l'accès aux anciennes versions. N'insiste pas : continue sans, et dis ce qui te manque.");
   };
-  /** Fichier d'une ancienne version : permis, ou supprimé depuis (il n'est alors dans aucune liste). */
+  /** File of an old version: allowed, or deleted since (it is then in no list). */
   const pastFile = async (raw: unknown): Promise<string> => {
     const f = cleanPath(str(raw)) ?? "";
     if (!f || !isReadable(f)) throw new Error(`« ${str(raw)} » n'est pas un fichier texte du projet.`);
@@ -101,7 +115,7 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
   };
 
   const allowed = async (raw: unknown): Promise<string> => {
-    // L'IA cherchait longtemps un PDF joint : ses pages sont dans la discussion, ou nulle part.
+    // The AI searched a long time for an attached PDF: its pages are in the discussion, or nowhere.
     if (/\.(?:pdf|png|jpe?g|webp|gif)$/i.test(str(raw).trim())) {
       throw new Error(`« ${str(raw)} » n'est pas un fichier texte : aucun outil ne le lit. Une pièce jointe est déjà dans la question, avec ses commentaires : utilise-la. Si tu ne la vois pas, ne la cherche pas dans le projet : dis tout de suite à l'utilisateur de la joindre avec 📎.`);
     }
@@ -122,17 +136,26 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
 
   async function propose(args: Record<string, unknown>): Promise<string | ToolResult> {
     const message = str(args["message"]).trim();
-    const ready = (s: string) => (message ? { text: s, done: message } : s);
+    // Its answer would mention a removed correction: it writes another one, without redoing anything.
+    const ready = (s: string) => (useless.length ? `${s}\n${useless.map(nth).join(", ")} : retirée(s), le fichier contient déjà ce texte (la faute n'existe pas). Ne rappelle pas propose_changes : réponds maintenant à l'utilisateur en une à trois phrases, sans parler de ces corrections retirées.`
+      : message ? { text: s, done: message } : s);
     if (x.readOnly) throw new Error("ce projet est en lecture seule : aucune modification n'est possible. Dis-le à l'utilisateur.");
     const list = readChanges(args["changes"]);
     if (!list.length && typeof args["changes"] === "string" && args["changes"].trim()) throw new Error("`changes` est illisible : dans une valeur, écris \\\" pour chaque guillemet et \\n pour chaque retour à la ligne. Refais exactement les mêmes modifications, sans refaire l'analyse.");
     if (!list.length) throw new Error("`changes` est vide : donne au moins une modification { file, old, new, why }.");
-    const changes = list.map((c) => ({ file: cleanPath(str(c["file"])) ?? "", old: str(c["old"]).replace(/\r\n/g, "\n"), new: str(c["new"]).replace(/\r\n/g, "\n"), why: str(c["why"]) }));
-    const bad: string[] = [];
-    changes.forEach((c, i) => {
-      const say = (s: string) => bad.push(`modification ${i + 1} : ${s}`);
+    const fresh: Change[] = list.map((c) => ({ file: cleanPath(str(c["file"])) ?? "", old: str(c["old"]).replace(/\r\n/g, "\n"), new: str(c["new"]).replace(/\r\n/g, "\n"), why: str(c["why"]) }));
+    const waiting = kept;
+    kept = [];
+    const bad: string[] = [], wrong = new Set<Change>();
+    /** Refusal: what is good is kept, and the AI knows what to send again. */
+    const refuse = (all: Change[]): never => {
+      kept = all.filter((c) => !wrong.has(c));
+      throw new Error(`${bad.join("\n")}\n${again(kept.length)}`);
+    };
+    fresh.forEach((c, i) => {
+      const say = (s: string) => { wrong.add(c); bad.push(`modification ${i + 1} : ${s}`); };
       if (!c.file) return say(`chemin refusé (« ${str(list[i]!["file"])} »).`);
-      // Création : jamais redirigée vers un fichier du même nom rangé ailleurs.
+      // Creation: never redirected to a file of the same name stored elsewhere.
       c.file = c.old.trim() ? matchPath(c.file, x.files) : samePath(c.file, x.files);
       if (x.files.includes(c.file) && !x.readable.includes(c.file)) return say(isReadable(c.file) ? `l'utilisateur n'a pas permis de toucher à « ${c.file} » : lis-le d'abord avec read_file, l'accès lui sera demandé.` : `« ${c.file} » n'est pas un fichier texte.`);
       if (!isReadable(c.file)) return say(`« ${c.file} » n'est pas un fichier texte.`);
@@ -141,28 +164,53 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
       if (MARKS.test(c.old) || MARKS.test(c.new)) return say("une ligne ne peut pas commencer par <<<<<<<, ======= ou >>>>>>>.");
       if (c.old === c.new) say("`old` et `new` sont identiques.");
     });
-    if (bad.length) throw new Error(bad.join("\n"));
+    if (bad.length) refuse([...waiting, ...fresh]);
+
+    // A change sent again replaces the one that was kept at the same place.
+    const spot = async (c: Change) => { const s = c.old.trim() && x.files.includes(c.file) ? locate(await content(c.file), c.old) : "missing"; return typeof s === "string" ? null : s; };
+    const spots = await Promise.all(fresh.map(spot));
+    const still: Change[] = [];
+    for (const k of waiting) {
+      const a = await spot(k);
+      if (!fresh.some((c, i) => c.file === k.file && (c.old === k.old || (!!a && !!spots[i] && a.from < spots[i]!.to && spots[i]!.from < a.to)))) still.push(k);
+    }
+    const changes = [...still, ...fresh];
+    const nth = (i: number) => (i < still.length ? `modification gardée de « ${changes[i]!.file} »` : `modification ${i - still.length + 1}`);
 
     const fixed = await correctEdits(changes.map(toBlock).join("\n\n"), x.readable, x.read);
-    const edits = parseEdits(fixed.content).edits;
+    let edits = parseEdits(fixed.content).edits;
+    if (edits.length !== changes.length) throw new Error(`une modification n'a pas pu être lue.\n${again(0)}`);
     const texts: Record<string, string> = {};
+    const useless: number[] = [];
+    const no = (i: number, s: string) => { wrong.add(changes[i]!); bad.push(`${nth(i)} : ${s}`); };
     for (const [i, e] of edits.entries()) {
       const cur = texts[e.file] ?? (x.files.includes(e.file) ? await content(e.file) : null);
-      // Un passage « à l'envers » serait ajouté à la fin du fichier : ici, on préfère que l'IA le recopie correctement.
+      // A "backwards" passage would be added at the end of the file: here, we prefer the AI to copy it correctly.
       const reversed = fixed.fixes.some((f) => f.edit === i && f.kind === "reversed");
       const where = cur !== null && e.search.trim() ? locate(cur, e.search) : null;
-      if (cur !== null && alreadyThere(cur, e)) { bad.push(`modification ${i + 1} : inutile, « ${e.file} » contient déjà ton texte \`new\`. Retire-la (la faute n'existe pas) ; s'il ne reste rien, dis que le texte est déjà correct.`); continue; }
-      if (reversed || where === "missing") { bad.push(`modification ${i + 1} : \`old\` est introuvable dans « ${e.file} ». Relis le fichier et recopie le passage exactement.`); continue; }
-      if (where === "ambiguous") { bad.push(`modification ${i + 1} : \`old\` est présent plusieurs fois dans « ${e.file} ». Ajoute une ligne avant ou après.`); continue; }
+      if (cur !== null && alreadyThere(cur, e)) { useless.push(i); wrong.add(changes[i]!); continue; }
+      if (reversed || where === "missing") {
+        const near = cur === null ? null : closest(cur, e.search);
+        no(i, `\`old\` est introuvable dans « ${e.file} ». ${near ? `Voici le texte exact à cet endroit, recopie \`old\` depuis lui sans relire le fichier :\n${near}\n` : "Relis le fichier et recopie le passage exactement."}`);
+        continue;
+      }
+      if (where === "ambiguous") { no(i, `\`old\` est présent plusieurs fois dans « ${e.file} ». Ajoute une ligne avant ou après.`); continue; }
       const r = applyEdit(cur, e);
-      if (r.ok) texts[e.file] = r.text; else bad.push(`modification ${i + 1} : impossible à placer dans « ${e.file} ».`);
+      if (r.ok) texts[e.file] = r.text; else no(i, `impossible à placer dans « ${e.file} ».`);
     }
-    if (edits.length !== changes.length) bad.push("une modification n'a pas pu être lue.");
+    if (!bad.length && useless.length === edits.length) throw new Error("inutile : ces fichiers contiennent déjà ton texte `new`. Ces fautes n'existent pas : ne propose rien pour elles, et dis que le texte est déjà correct.");
     if (bad.length) {
-      // Au bout de quelques essais, on la montre quand même : l'utilisateur verra laquelle ne peut pas être placée.
+      // After a few attempts, it is shown anyway: the user will see which one cannot be placed.
       if (++fails >= MAX_FIXES) proposal = { blocks: fixed.content, fixes: fixed.fixes };
-      throw new Error(`${bad.join("\n")}\nRien n'a été proposé : rappelle propose_changes avec TOUTES les modifications.`);
+      refuse(changes);
     }
+    // Made-up mistakes: removed, without having the other changes redone.
+    if (useless.length) {
+      fixed.content = removeEdits(fixed.content, useless);
+      fixed.fixes = fixed.fixes.filter((f) => !useless.includes(f.edit)).map((f) => ({ ...f, edit: f.edit - useless.filter((u) => u < f.edit).length }));
+    }
+    const live = changes.filter((_, i) => !useless.includes(i));
+    edits = edits.filter((_, i) => !useless.includes(i));
     proposal = { blocks: fixed.content, fixes: fixed.fixes };
     overlay = texts;
     const ok = `${edits.length} modification(s) prête(s) : l'utilisateur les verra avec ta réponse et décidera.`;
@@ -177,7 +225,22 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
     }
     const shown = errs.slice(0, 6).map((d) => describeError(d, x.main!) + (d.hints.length ? ` (${d.hints.join(" ; ")})` : "")).join("\n");
     if (++fails >= MAX_FIXES) return `${ok} Mais il reste une erreur de compilation :\n${shown}\nLes modifications qui empêchent de compiler ne seront PAS montrées à l'utilisateur. N'essaie plus : réponds en disant clairement à l'utilisateur ce qui ne marche pas.`;
-    return `${FAILED}avec ces modifications, le document ne compile plus :\n${shown}\nLis le chapitre utile de typst_guide ou la documentation de la fonction (typst_docs), corrige, et rappelle propose_changes avec TOUTES les modifications (l'appel remplace celui-ci).`;
+    // All the errors are in the text of certain changes: the others do not have to be sent again.
+    const guilty = new Set<number>();
+    const placed = errs.every((d) => {
+      const f = d.file ?? x.main!;
+      const at = edits.flatMap((e, i) => {
+        const p = e.file === f && e.replace.trim() ? locate(texts[f]!, e.replace) : "missing";
+        if (typeof p === "string") return [];
+        const from = texts[f]!.slice(0, p.from).split("\n").length;
+        return d.line >= from && d.line <= from + texts[f]!.slice(p.from, p.to).split("\n").length - 1 ? [i] : [];
+      });
+      at.forEach((i) => guilty.add(i));
+      return at.length > 0;
+    });
+    kept = placed ? live.filter((_, i) => !guilty.has(i)) : [];
+    const which = kept.length ? `\nEn cause : ${[...guilty].map((i) => `celle de « ${edits[i]!.file} » qui commence par « ${edits[i]!.replace.trim().split("\n")[0]!.slice(0, 60)} »`).join(" ; ")}.` : "";
+    return `${FAILED}${BREAKS} :\n${shown}${which}\nSi la cause n'est pas évidente, lis le chapitre utile de typst_guide ou la documentation de la fonction (typst_docs). ${again(kept.length)}`;
   }
 
   const visit = (): NonNullable<ToolEnv["web"]> => {
@@ -221,20 +284,39 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
     },
     {
       name: "search_project",
-      description: "Cherche un mot ou un bout de code dans les fichiers lisibles du projet (majuscules ignorées). Renvoie fichier:ligne : texte.",
-      parameters: schema({ query: text("Texte cherché, tel quel") }, ["query"]),
+      description: "Cherche un mot ou un bout de code dans les fichiers lisibles du projet (majuscules ignorées). Peu de résultats : ils sont donnés avec les lignes autour, en texte exact (inutile d'ouvrir le fichier ensuite). Plusieurs mots en une fois : sépare-les par |.",
+      parameters: schema({ query: text("Texte cherché, tel quel ; ou plusieurs, séparés par |") }, ["query"]),
       label: (a) => x.t("Cherche « {query} » dans le projet", { query: str(a["query"]).slice(0, 60) }),
       run: async (a) => {
         const q = str(a["query"]).trim().toLowerCase();
         if (!q) throw new Error("`query` est vide.");
-        const hits: string[] = [];
-        for (const f of x.readable) {
-          const s = await x.read(f);
-          if (s === null || !s.toLowerCase().includes(q)) continue;
-          s.split("\n").forEach((l, i) => { if (l.toLowerCase().includes(q)) hits.push(`${f}:${i + 1} : ${l.trim().slice(0, 200)}`); });
-          if (hits.length > MAX_HITS) return `${hits.slice(0, MAX_HITS).join("\n")}\n(et d'autres : précise la recherche)`;
+        const find = async (all: string[]) => {
+          const hits: { f: string; i: number; lines: string[] }[] = [];
+          for (const f of x.readable) {
+            const s = await x.read(f);
+            if (s === null || !all.some((w) => s.toLowerCase().includes(w))) continue;
+            const lines = s.replace(/\r/g, "").split("\n");
+            lines.forEach((l, i) => { if (all.some((w) => l.toLowerCase().includes(w))) hits.push({ f, i, lines }); });
+            if (hits.length > MAX_HITS) break;
+          }
+          return hits;
+        };
+        // As is first: "|" may be part of the code searched for.
+        let hits = await find([q]);
+        const parts = q.split("|").map((w) => w.trim()).filter(Boolean);
+        if (!hits.length && parts.length > 1) hits = await find(parts);
+        if (!hits.length) return "Aucun résultat dans les fichiers lisibles.";
+        if (hits.length <= FULL_HITS) {
+          const blocks: { f: string; from: number; to: number; lines: string[] }[] = [];
+          for (const h of hits) {
+            const from = Math.max(0, h.i - AROUND), to = Math.min(h.lines.length, h.i + AROUND + 1), b = blocks.at(-1);
+            if (b && b.f === h.f && from <= b.to) b.to = to; else blocks.push({ f: h.f, from, to, lines: h.lines });
+          }
+          const full = `${hits.length} résultat(s) : ${hits.map((h) => `${h.f}:${h.i + 1}`).join(", ")}\n${blocks.map((b) => `\n${b.f}, lignes ${b.from + 1} à ${b.to} sur ${b.lines.length} (texte exact) :\n${b.lines.slice(b.from, b.to).join("\n")}`).join("\n")}`;
+          if (full.length <= MAX_FULL) return full;
         }
-        return hits.length ? hits.join("\n") : "Aucun résultat dans les fichiers lisibles.";
+        const list = hits.slice(0, MAX_HITS).map((h) => `${h.f}:${h.i + 1} : ${h.lines[h.i]!.trim().slice(0, 200)}`).join("\n");
+        return hits.length > MAX_HITS ? `${list}\n(et d'autres : précise la recherche)` : list;
       },
     },
     {
@@ -303,7 +385,7 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
     },
     {
       name: "propose_changes",
-      description: "Propose des modifications de fichiers à l'utilisateur, qui les accepte ou les refuse. Donne-les TOUTES dans un seul appel : un nouvel appel remplace le précédent. Le document est compilé avec elles et toute nouvelle erreur t'est renvoyée.",
+      description: "Propose des modifications de fichiers à l'utilisateur, qui les accepte ou les refuse. Donne-les TOUTES dans un seul appel. Après un refus, ne renvoie que ce qui t'est demandé ; après une réussite, un nouvel appel remplace tout. Le document est compilé avec elles et toute nouvelle erreur t'est renvoyée.",
       parameters: schema({ changes: { type: "array", description: "Les modifications", items: schema({
         file: text("Chemin depuis la racine du projet"),
         old: text("Passage actuel, recopié exactement, présent une seule fois (vide : ajoute à la fin du fichier, ou crée le fichier)"),
@@ -329,8 +411,28 @@ export function makeTools(x: ToolEnv): { tools: AgentTool[]; proposal: () => Pro
       },
     },
   ];
-  return { tools, proposal: () => proposal, left: () => MAX_FIXES - Math.max(1, fails) };
+  // They have just answered a question: the AI works, instead of asking another.
+  if (x.mayAsk) tools.unshift({
+    name: "ask_user",
+    description: "Pose UNE question courte à l'utilisateur, avec 2 à 4 réponses toutes prêtes qu'il choisit d'un clic. Termine ton tour : il répond, puis tu fais le travail. À appeler en premier, avant de lire ou de chercher, quand la demande est vague ou peut vouloir dire des choses très différentes. Jamais pour une demande claire, ni pour demander la permission.",
+    parameters: schema({
+      question: text("La question, une phrase simple, sans jargon"),
+      choices: { type: "array", items: { type: "string" }, description: "2 à 4 réponses courtes et concrètes, bien différentes ; la meilleure à ton avis en premier" },
+    }, ["question", "choices"]),
+    label: () => x.t("Vous demande une précision"),
+    run: async (a) => {
+      if (proposal) throw new Error("tes modifications sont déjà prêtes : réponds à l'utilisateur au lieu de poser une question.");
+      const q = str(a["question"]).trim().slice(0, 400);
+      const list = Array.isArray(a["choices"]) ? a["choices"] : [];
+      const choices = [...new Set(list.filter((c): c is string => typeof c === "string").map((c) => c.replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean))].slice(0, 4);
+      if (!q) throw new Error("`question` est vide.");
+      if (choices.length < 2) throw new Error("`choices` doit contenir 2 à 4 réponses différentes.");
+      question = { text: q, choices };
+      return { text: "Question posée.", done: q };
+    },
+  });
+  return { tools, question: () => question, proposal: () => proposal, left: () => MAX_FIXES - Math.max(1, fails) };
 }
 
-/** Réponse finale rangée dans la discussion : le texte, puis les modifications au format habituel. */
+/** Final answer stored in the discussion: the text, then the changes in the usual format. */
 export const withProposal = (textOut: string, p: Proposal | null, fallback: string) => (p ? `${textOut || fallback}\n\n${p.blocks}` : textOut);

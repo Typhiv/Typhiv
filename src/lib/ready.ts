@@ -1,13 +1,13 @@
-// « Prêt à rendre ? » : ce qu'on oublie souvent avant d'envoyer un rapport (boîtes à faire, surlignages, figures
-// sans légende, version d'une langue laissée vide, références cassées, erreurs de compilation).
+// "Ready to hand in?": what is often forgotten before sending a report (to-do boxes, highlights, figures
+// without a caption, a language version left empty, broken references, compilation errors).
 
 import type { VideoStatus } from "../api";
 
 export type ReadyKind = "error" | "todo" | "highlight" | "ref" | "caption" | "lang" | "video";
-/** `video` : la vidéo concernée (bouton « Copier dans le projet »…). */
+/** `video`: the video concerned ("Copy into the project" button…). */
 export interface ReadyIssue { kind: ReadyKind; file: string; line: number; text: string; video?: VideoStatus }
 
-/** Ordre d'affichage et titre de chaque groupe. */
+/** Display order and title of each group. */
 export const READY_GROUPS: [ReadyKind, string][] = [
   ["error", "Erreurs de compilation"],
   ["ref", "Références introuvables"],
@@ -25,7 +25,7 @@ const EMPTY_LANG = [/==\s*"(fr|en|de|it|es)"\s*\{?\s*\[\s*\]/, /(?:^|[(,\s])(fr|
 const isComment = (line: string) => line.trimStart().startsWith("//");
 const short = (s: string) => { const t = s.trim(); return t.length > 120 ? t.slice(0, 120) + " …" : t; };
 
-/** Arguments de premier niveau d'un appel qui commence à `open` (la parenthèse) : texte entre les parenthèses, ou null. */
+/** Top-level arguments of a call starting at `open` (the bracket): text between the brackets, or null. */
 function callArgs(text: string, open: number): string | null {
   let depth = 0;
   let str = false;
@@ -47,7 +47,7 @@ function callArgs(text: string, open: number): string | null {
   return null;
 }
 
-/** `caption:` au premier niveau des arguments (pas dans une image, un tableau ou un texte imbriqué). */
+/** `caption:` at the top level of the arguments (not in a nested image, table or text). */
 function hasTopLevelCaption(args: string): boolean {
   let depth = 0;
   let str = false;
@@ -62,19 +62,19 @@ function hasTopLevelCaption(args: string): boolean {
   return false;
 }
 
-/** Ce qui reste à faire dans un fichier .typ. */
+/** What is left to do in a .typ file. */
 export function scanText(file: string, text: string): ReadyIssue[] {
   const out: ReadyIssue[] = [];
   const lines = text.split("\n");
   lines.forEach((raw, i) => {
     const line = raw.replace(/\r$/, "");
-    // Définition d'une fonction (#let todo(body) = …) : pas un oubli.
+    // Definition of a function (#let todo(body) = …): not something forgotten.
     const def = /^\s*#let\s+[\w-]+\(/.test(line);
     if (!def && TODO.test(line)) out.push({ kind: "todo", file, line: i + 1, text: short(line) });
     if (!def && !isComment(line) && HIGHLIGHT.test(line)) out.push({ kind: "highlight", file, line: i + 1, text: short(line) });
     if (!isComment(line) && EMPTY_LANG.some((r) => r.test(line))) out.push({ kind: "lang", file, line: i + 1, text: short(line) });
   });
-  // Figures sans légende : #figure( … ) sans « caption: » au premier niveau.
+  // Figures without a caption: #figure( … ) without "caption:" at the top level.
   const re = /(^|[^\w.-])figure\(/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
@@ -88,7 +88,7 @@ export function scanText(file: string, text: string): ReadyIssue[] {
   return out;
 }
 
-/** Trie par groupe, puis par fichier et ligne. */
+/** Sorts by group, then by file and line. */
 export function sortIssues(list: ReadyIssue[]): ReadyIssue[] {
   const order = READY_GROUPS.map((g) => g[0]);
   return [...list].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.file.localeCompare(b.file) || a.line - b.line);

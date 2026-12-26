@@ -1,5 +1,5 @@
-//! Correction grammaticale en ligne via LanguageTool (service public ou serveur personnel).
-//! Le texte est envoyé au serveur : cette fonction n'est appelée que si l'utilisateur l'a activée.
+//! Online grammar checking through LanguageTool (public service or personal server).
+//! The text is sent to the server: this function is only called if the user enabled it.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +9,7 @@ pub const DEFAULT_URL: &str = "https://api.languagetool.org/v2/check";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct GrammarMatch {
-    /// position et longueur en unités UTF-16 (comme les chaînes JavaScript)
+    /// position and length in UTF-16 units (like JavaScript strings)
     pub offset: usize,
     pub length: usize,
     pub message: String,
@@ -56,7 +56,7 @@ pub fn parse_response(body: &str) -> Result<Vec<GrammarMatch>> {
         .collect())
 }
 
-/// L'adresse doit être http(s) ; les adresses locales sont permises (serveur LanguageTool personnel).
+/// The address must be http(s); local addresses are allowed (personal LanguageTool server).
 pub fn valid_url(u: &str) -> bool {
     u.starts_with("https://") || u.starts_with("http://")
 }

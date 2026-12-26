@@ -1,5 +1,5 @@
-//! Catalogue de snippets hébergé sur GitHub : un fichier `snippets.json` à la racine d'un dépôt.
-//! Copie gardée en cache pour fonctionner hors ligne.
+//! Snippet catalogue hosted on GitHub: a `snippets.json` file at the root of a repository.
+//! Copy kept in cache to work offline.
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -32,12 +32,12 @@ pub fn parse(text: &str, repo: &str) -> Result<Vec<CatalogItem>> {
     Ok(v)
 }
 
-/// Lit le cache local d'un dépôt (vide s'il n'existe pas).
+/// Reads the local cache of a repository (empty if it does not exist).
 pub fn cached(data: &Path, repo: &str) -> Vec<CatalogItem> {
     std::fs::read_to_string(cache_path(data, repo)).ok().and_then(|t| parse(&t, repo).ok()).unwrap_or_default()
 }
 
-/// Télécharge le catalogue d'un dépôt et met le cache à jour.
+/// Downloads a repository's catalogue and updates the cache.
 pub async fn refresh(data: &Path, repo: &str) -> Result<Vec<CatalogItem>> {
     if !crate::templates::valid_repo(repo) {
         return Err(Error::msg("Dépôt invalide : écrivez-le sous la forme « propriétaire/dépôt »."));

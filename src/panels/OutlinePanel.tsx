@@ -6,7 +6,7 @@ import { isTypst } from "../lib/tree";
 import { t } from "../i18n";
 import { type Project } from "../store";
 
-/** Plan du document : titres du fichier principal et, à l'endroit de chaque #include, ceux des fichiers inclus. */
+/** Outline of the document: headings of the main file and, in place of each #include, those of the included files. */
 export function OutlinePanel({ project }: { project: Project }) {
   const [heads, setHeads] = useState<DocHeading[]>([]);
   const [whole, setWhole] = useState(true);

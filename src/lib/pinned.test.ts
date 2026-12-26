@@ -1,5 +1,5 @@
-// Dossiers épinglés : règles de la liste (doublons, casse sous Windows, noms affichés) et parcours dans l'interface
-// (épingler, désépingler, réordonner, épingler un dossier choisi, ouvrir depuis le menu). Faux moteur : src/lib/fake-api.ts.
+// Pinned folders: list rules (duplicates, case on Windows, displayed names) and path through the interface
+// (pin, unpin, reorder, pin a chosen folder, open from the menu). Fake engine: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ open: [] as unknown[] }));
@@ -16,7 +16,7 @@ describe("liste des dossiers épinglés", () => {
   it("un même dossier écrit autrement reste le même (barres, « / » final, casse sous Windows)", () => {
     expect(samePath("C:\\Docs\\These", "c:/docs/these/")).toBe(true);
     expect(samePath("\\\\serveur\\Partage\\X", "//SERVEUR/partage/x")).toBe(true);
-    // Sous macOS et Linux, la casse compte : deux dossiers différents.
+    // On macOS and Linux, case matters: two different folders.
     expect(samePath("/home/cam/These", "/home/cam/these")).toBe(false);
     expect(samePath("/home/cam/these/", "/home/cam/these")).toBe(true);
     expect(pathKey("C:\\")).toBe("c:/");
@@ -36,7 +36,7 @@ describe("liste des dossiers épinglés", () => {
     expect(togglePinned(["C:/a", "C:/b"], "c:\\B")).toEqual(["C:/a"]);
     const full = Array.from({ length: MAX_PINNED }, (_, i) => `C:/p${i}`);
     expect(togglePinned(full, "C:/nouveau")).toBeNull();
-    expect(togglePinned(full, "C:/p3")).toHaveLength(MAX_PINNED - 1); // retirer reste possible
+    expect(togglePinned(full, "C:/p3")).toHaveLength(MAX_PINNED - 1); // removing is still possible
     expect(isPinned(["C:/a"], "c:/A/")).toBe(true);
   });
 
@@ -82,7 +82,7 @@ describe("épingler dans l'interface", () => {
     expect(pins()).toEqual(["C:/projets/memoire", "C:/projets/these"]);
     await unpinFolder("c:\\projets\\THESE");
     expect(pins()).toEqual(["C:/projets/memoire"]);
-    await unpinFolder("C:/jamais-epingle"); // rien à faire, aucune écriture inutile
+    await unpinFolder("C:/jamais-epingle"); // nothing to do, no useless write
     expect(pins()).toEqual(["C:/projets/memoire"]);
   });
 
@@ -101,12 +101,12 @@ describe("épingler dans l'interface", () => {
     expect(pins()).toEqual(["D:/Cours/memoire"]);
     expect(api.openProject).not.toHaveBeenCalled();
     expect(toasts()).toEqual(["success: Dossier épinglé : il est en tête de l'accueil."]);
-    // Le même dossier une deuxième fois : déjà là, on ne le retire pas par erreur.
+    // The same folder a second time: already there, it is not removed by mistake.
     dialogs.open = ["d:\\cours\\memoire\\"];
     await pinPickedFolder();
     expect(pins()).toEqual(["D:/Cours/memoire"]);
     expect(toasts().at(-1)).toBe("info: Ce dossier est déjà épinglé.");
-    // Fenêtre fermée sans choisir : rien ne change.
+    // Window closed without choosing: nothing changes.
     await pinPickedFolder();
     expect(pins()).toEqual(["D:/Cours/memoire"]);
   });
@@ -126,7 +126,7 @@ describe("épingler dans l'interface", () => {
   });
 });
 
-// ───────────── fichiers épinglés ─────────────
+// ───────────── pinned files ─────────────
 
 import { forgetPinnedFiles, isFilePinned, pinnedFileLabel, pinnedFiles, renamePinnedFiles, toggleFilePinned, MAX_PINNED_FILES, PINNED_FILES_PREF, type PinnedFile } from "./pinned";
 import { moveEntry, openPinnedFile, removeEntries, togglePinFile } from "../actions";
@@ -145,7 +145,7 @@ describe("liste des fichiers épinglés", () => {
     l = toggleFilePinned(l, "C:/projets/memoire", "intro.typ")!;
     expect(l).toHaveLength(2);
     expect(isFilePinned(l, "c:/projets/these/", "intro.typ")).toBe(true);
-    expect(isFilePinned(l, A, "Intro.typ")).toBe(false); // le chemin dans le projet garde sa casse
+    expect(isFilePinned(l, A, "Intro.typ")).toBe(false); // the path in the project keeps its case
     expect(toggleFilePinned(l, A, "intro.typ")).toEqual([{ root: "C:/projets/memoire", path: "intro.typ" }]);
     const full = Array.from({ length: MAX_PINNED_FILES }, (_, i) => ({ root: A, path: `f${i}.typ` }));
     expect(toggleFilePinned(full, A, "nouveau.typ")).toBeNull();
@@ -159,7 +159,7 @@ describe("liste des fichiers épinglés", () => {
   it("supprimer un fichier ou son dossier : l'épingle disparaît, seulement dans ce projet", () => {
     const l: PinnedFile[] = [{ root: A, path: "chap/intro.typ" }, { root: A, path: "chapitre.typ" }, { root: "C:/autre", path: "chap/intro.typ" }];
     expect(forgetPinnedFiles(l, A, "chap")).toEqual([{ root: A, path: "chapitre.typ" }, { root: "C:/autre", path: "chap/intro.typ" }]);
-    expect(forgetPinnedFiles(l, A, "cha")).toBe(l); // « cha » n'est pas le dossier « chap »
+    expect(forgetPinnedFiles(l, A, "cha")).toBe(l); // "cha" is not the folder "chap"
   });
   it("nom affiché : le fichier et son projet", () => {
     expect(pinnedFileLabel({ root: "C:\\projets\\these", path: "chap/intro.typ" })).toEqual({ name: "intro.typ", project: "these" });
@@ -217,10 +217,11 @@ describe("fichiers épinglés dans l'interface", () => {
   });
 });
 
-// ───────────── page d'accueil : section « Fichiers épinglés » (les dossiers sont en tête des couvertures, voir covers.test.ts) ─────────────
+// ───────────── home page: "Pinned files" section (folders are at the top of the covers, see covers.test.ts) ─────────────
 
 describe("page d'accueil : section « Épinglés »", { timeout: 30_000 }, () => {
-  // Affichage hors fenêtre (react-dom/server) : zustand y lit l'état de départ du magasin, on y place donc les réglages du test.
+  // Rendering outside a window (react-dom/server): zustand reads the store's initial state there, so the test's settings are
+  // placed in it.
   const init = useStore.getInitialState();
   const savedSettings = init.settings;
   const show = async () => {
@@ -245,7 +246,7 @@ describe("page d'accueil : section « Épinglés »", { timeout: 30_000 }, () =>
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain("these › chap/intro.typ");
     expect(html).toContain("Épingler un dossier…");
-    expect(html).not.toContain('role="menu"'); // plus un menu déroulant
+    expect(html).not.toContain('role="menu"'); // no longer a drop-down menu
     useStore.setState({ settings: { ...useStore.getState().settings, prefs: { ...useStore.getState().settings.prefs, welcomePinnedOpen: false } } });
     const folded = await show();
     expect(folded).toContain("(3)");
@@ -259,7 +260,7 @@ describe("page d'accueil : section « Épinglés »", { timeout: 30_000 }, () =>
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { ActivityBar } = await import("../components/Shell");
     const html = renderToStaticMarkup(createElement(ActivityBar));
-    expect(html).toContain('aria-label="Accueil"'); // la barre est bien affichée
+    expect(html).toContain('aria-label="Accueil"'); // the bar is displayed
     expect(html).not.toContain("📌");
     expect(html).not.toContain('aria-label="Épinglés"');
   });
@@ -280,7 +281,7 @@ describe("page d'accueil : section « Épinglés »", { timeout: 30_000 }, () =>
       const { renderToStaticMarkup } = await import("react-dom/server");
       const { Pane } = await import("../components/Pane");
       const html = renderToStaticMarkup(createElement(Pane, { index: 0, root }));
-      expect(html).toContain("Aide_C"); // l'en-tête est bien affiché
+      expect(html).toContain("Aide_C"); // the header is displayed
       expect(html).toContain("Fichier principal");
       expect(html).not.toContain("📌");
     } finally {

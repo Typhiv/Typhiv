@@ -1,4 +1,4 @@
-//! Réponse de l'IA au fil de l'eau, et PDF envoyé en images aux services qui ne lisent pas les PDF. Faux serveurs seulement.
+//! Streamed AI answer, and PDF sent as images to services that cannot read PDFs. Fake servers only.
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
@@ -9,7 +9,7 @@ use typhive_core::ai::*;
 type Seen = Arc<Mutex<Vec<(&'static str, String)>>>;
 type Log = Arc<Mutex<Vec<(String, Value)>>>;
 
-/// Faux service : (code, type de contenu, morceaux). Les morceaux partent un par un ; la connexion est ensuite fermée.
+/// Fake service: (code, content type, pieces). The pieces leave one by one; the connection is then closed.
 fn serve(replies: Vec<(u16, &'static str, Vec<Vec<u8>>)>) -> (String, Log) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -46,7 +46,7 @@ fn serve(replies: Vec<(u16, &'static str, Vec<Vec<u8>>)>) -> (String, Log) {
 fn sse(events: &[Value]) -> Vec<u8> {
     events.iter().map(|e| format!("event: x\ndata: {e}\n\n")).collect::<String>().into_bytes()
 }
-/// Coupé n'importe où, même au milieu d'une lettre accentuée.
+/// Cut anywhere, even in the middle of an accented letter.
 fn cut(bytes: Vec<u8>) -> Vec<Vec<u8>> {
     bytes.chunks(7).map(<[u8]>::to_vec).collect()
 }
@@ -62,7 +62,7 @@ fn ask() -> Vec<ChatMsg> {
     vec![ChatMsg { role: "user".into(), content: "Bonjour".into(), files: vec![] }]
 }
 
-/// La même réponse (réflexion, texte, outil), au fil de l'eau, pour chaque service.
+/// The same answer (thinking, text, tool), streamed, for each service.
 fn streams() -> Vec<(Kind, &'static str, Vec<u8>)> {
     let o = |d: Value| json!({ "choices": [{ "index": 0, "delta": d }] });
     let g = |p: Value| json!({ "candidates": [{ "content": { "role": "model", "parts": [p] } }] });
@@ -125,7 +125,7 @@ async fn every_service_is_shown_live_and_read_like_before() {
         assert_eq!(seen.lock().unwrap()[0].0, "start");
         let (path, body) = log.lock().unwrap()[0].clone();
         if kind == Kind::Gemini { assert_eq!(path, "/models/m:streamGenerateContent?alt=sse"); } else { assert_eq!(body["stream"], true, "{kind:?}"); }
-        // Ce qu'on rend au service à l'étape suivante reste propre (signatures gardées, rien d'ajouté).
+        // What is sent back to the service at the next step stays clean (signatures kept, nothing added).
         let raw = r.raw.to_string();
         assert!(!raw.contains("partial") && !raw.contains("\"index\""), "{raw}");
         if matches!(kind, Kind::Claude | Kind::Gemini) { assert!(raw.contains("SIG"), "{raw}"); }
@@ -138,7 +138,7 @@ async fn several_tools_are_not_mixed_up() {
     let call = |i: Option<u32>, id: &str, args: &str| { let mut v = json!({ "id": id, "function": { "name": "f", "arguments": args } }); if let Some(i) = i { v["index"] = json!(i); } v };
     for events in [
         vec![o(json!([call(Some(0), "a", "{\"n\":"), call(Some(1), "b", "{\"n\":")])), o(json!([{ "index": 1, "function": { "arguments": "2}" } }])), o(json!([{ "index": 0, "function": { "arguments": "1}" } }]))],
-        // Sans numéro : des outils entiers, l'un après l'autre.
+        // Without a number: whole tools, one after the other.
         vec![o(json!([call(None, "a", "{\"n\":1}")])), o(json!([call(None, "b", "{\"n\":2}")]))],
     ] {
         let mut a = Assembly::new(Kind::Openai);
@@ -154,7 +154,7 @@ async fn a_broken_or_refused_stream_never_gives_half_an_answer() {
     let part = |s: &str| sse(&[json!({ "choices": [{ "delta": { "content": s } }] })]);
     let end = |s: &str| { let mut b = part(s); b.extend(b"data: [DONE]\n\n"); b };
     let ev = "text/event-stream";
-    // Connexion coupée : réessayée ; l'affichage repart de zéro (« start »).
+    // Connection cut: retried; the display starts from scratch ("start").
     let (url, _) = serve(vec![(200, ev, vec![part("Moit")]), (200, ev, vec![end("Entière")])]);
     let (show, seen) = watch();
     let wait = [std::time::Duration::from_millis(1)];
@@ -163,17 +163,17 @@ async fn a_broken_or_refused_stream_never_gives_half_an_answer() {
     let (url, _) = serve(vec![(200, ev, vec![part("Moit")])]);
     let e = watched(watch().0, chat_with(Kind::Openai, Some(&url), "m", None, "", &ask(), &[])).await.unwrap_err().to_string();
     assert!(e.contains("arrêtée en route"), "{e}");
-    // Panne annoncée au milieu.
+    // Failure announced in the middle.
     let (url, _) = serve(vec![(200, ev, vec![sse(&[json!({ "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" } })])])]);
     let e = watched(watch().0, chat_with(Kind::Claude, Some(&url), "m", Some("k"), "", &ask(), &[])).await.unwrap_err().to_string();
     assert!(e.contains("surchargé") && e.contains("Overloaded"), "{e}");
-    // Service qui ne sait pas le faire : redemandé d'un bloc, une seule fois pour toutes.
+    // Service that cannot do it: asked again in one block, once and for all.
     let whole = || br#"{"choices":[{"message":{"content":"Bloc"},"finish_reason":"stop"}]}"#.to_vec();
     let json = "application/json";
     let (url, log) = serve(vec![(400, json, vec![br#"{"error":{"message":"stream is not supported"}}"#.to_vec()]), (200, json, vec![whole()]), (200, json, vec![whole()])]);
     for _ in 0..2 { assert_eq!(watched(watch().0, chat_with(Kind::Openai, Some(&url), "m", None, "", &ask(), &[])).await.unwrap(), "Bloc"); }
     assert_eq!(log.lock().unwrap().iter().map(|(_, b)| b["stream"] == true).collect::<Vec<_>>(), [true, false, false]);
-    // Service qui répond d'un bloc quand même ; et réponse coupée par le service.
+    // Service that answers in one block anyway; and answer cut by the service.
     let (url, _) = serve(vec![(200, "application/json; charset=utf-8", vec![whole()])]);
     assert_eq!(watched(watch().0, chat_with(Kind::Openai, Some(&url), "m", None, "", &ask(), &[])).await.unwrap(), "Bloc");
     let (url, _) = serve(vec![(200, ev, vec![sse(&[json!({ "choices": [{ "delta": { "content": "Long" }, "finish_reason": "length" }] })])])]);
@@ -200,7 +200,7 @@ async fn safety_filter_is_explained_and_not_asked_twice() {
     assert!(explain_status(400, "{}").starts_with("Le service d'IA n'a pas compris"));
 }
 
-/// Vrai PDF fabriqué par Typst.
+/// Real PDF made by Typst.
 fn pdf(dir: &std::path::Path, name: &str, pages: usize) -> String {
     let d = tempfile::tempdir().unwrap();
     std::fs::write(d.path().join("main.typ"), (1..=pages).map(|n| format!("= Page {n}\n")).collect::<Vec<_>>().join("#pagebreak()\n")).unwrap();
@@ -236,7 +236,7 @@ async fn a_pdf_is_sent_as_pictures_to_services_that_cannot_read_it() {
         }
         assert_ne!(parts[1], parts[2], "ce sont bien des pages différentes");
     }
-    // Gemini, Claude et OpenAI lisent les PDF : envoyés tels quels.
+    // Gemini, Claude and OpenAI read PDFs: sent as is.
     for (k, b) in [(Kind::Gemini, None), (Kind::Claude, None), (Kind::Openai, Some("https://api.openai.com/v1"))] {
         let (a, note) = attachments_for(k, b, &[file.clone()]).unwrap();
         assert_eq!((a.len(), a[0].mime, note.as_str()), (1, "application/pdf", ""));
@@ -258,7 +258,7 @@ fn long_or_unreadable_pdf_is_said_clearly() {
     assert!(e.starts_with("Ce PDF ne peut pas être ouvert") && e.contains("bad.pdf"), "{e}");
 }
 
-/// PDF d'une page A4 écrit à la main, avec un carré rouge dessiné par un commentaire, des notes, un lien et une note cachée.
+/// One-page A4 PDF written by hand, with a red square drawn by a comment, notes, a link and a hidden note.
 fn commented_pdf() -> Vec<u8> {
     let utf16: String = "Été : à revoir".encode_utf16().map(|u| format!("{u:04X}")).collect();
     let red = "1 0 0 rg 0 0 100 100 re f";
@@ -272,7 +272,7 @@ fn commented_pdf() -> Vec<u8> {
         "<< /Type /Annot /Subtype /Text /F 2 /Rect [0 0 9 9] /Contents (CACHE) >>".into(),
         format!("<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Length {} >>\nstream\n{red}\nendstream", red.len()),
         "<< /Type /Annot /Subtype /Highlight /Rect [1 1 9 9] >>".into(),
-        // Le mot « rendement » est écrit sans espace avant lui : seulement un trou.
+        // The word "rendement" is written without a space before it: only a gap.
         { let t = "BT /F1 8 Tf 102 52 Td [(Le) -300 (rendement vaut 12)] TJ 0 248 Td (Pertes fer) Tj 60 0 Td (ailleurs) Tj ET"; format!("<< /Length {} >>\nstream\n{t}\nendstream", t.len()) },
         "<< /Type /Annot /Subtype /StrikeOut /Rect [0 0 595 842] /QuadPoints [100 310 150 310 100 298 150 298] >>".into(),
     ];
@@ -297,14 +297,14 @@ fn comments_written_on_the_pdf_reach_the_ai() {
     let (pages, note) = attachments_for(Kind::Openai, Some("https://integrate.api.nvidia.com/v1"), &files).unwrap();
     assert!(note.contains("- page 1, en haut (note, Prof) : Figure 2 : axe manquant\n- page 1, en bas (surlignage) sur « Le rendement vaut 12 » : Été : à revoir\n- page 1, au milieu (texte barré) sur « Pertes fer » : (sans commentaire)\n]"), "{note}");
     assert!(!note.contains("LIEN") && !note.contains("CACHE"), "{note}");
-    // Ce que le commentaire dessine est bien sur l'image, au bon endroit.
+    // What the comment draws really is on the image, in the right place.
     use base64::Engine as _;
     let img = image::load_from_memory(&base64::engine::general_purpose::STANDARD.decode(&pages[0].data).unwrap()).unwrap().to_rgb8();
     let k = img.height() as f32 / 842.0;
     let at = |x: f32, y: f32| img.get_pixel((x * k) as u32, ((842.0 - y) * k) as u32).0;
     let (inside, outside) = (at(150.0, 750.0), at(300.0, 400.0));
     assert!(inside[0] > 200 && inside[1] < 60 && outside[1] > 240, "{inside:?} {outside:?}");
-    // Gemini et Claude reçoivent le PDF, et le texte des commentaires.
+    // Gemini and Claude receive the PDF, and the text of the comments.
     let (a, note) = attachments_for(Kind::Gemini, None, &files).unwrap();
     assert!(a.len() == 1 && a[0].mime == "application/pdf" && note.contains("axe manquant") && !note.contains("images"), "{note}");
 }
@@ -318,7 +318,7 @@ async fn a_pdf_refused_as_pictures_is_sent_as_text() {
     let msgs = [AgentMsg { role: "user".into(), content: "Corrige".into(), files: vec![file.clone()], ..Default::default() }];
     let no = |code, text: &str| (code, "application/json", vec![json!({ "error": { "message": text } }).to_string().into_bytes()]);
     let ok = || (200, "application/json", vec![br#"{"choices":[{"message":{"content":"Vu"}}]}"#.to_vec()]);
-    // Le vrai refus de nemotron-lightning, et celui du filtre avec minimax (16.12.2026).
+    // The real refusal of nemotron-lightning, and that of the filter with minimax (16 Dec 2026).
     let blind = "Received multimodal data but multimodal processing is not enabled. Use --enable-multimodal flag to enable multimodal processing.";
     for (model, code, why) in [("aveugle", 400, blind), ("filtre", 422, "input rejected by content safety screening")] {
         let (url, log) = serve(vec![no(code, why), ok(), ok()]);
@@ -326,7 +326,7 @@ async fn a_pdf_refused_as_pictures_is_sent_as_text() {
             assert_eq!(step(Kind::Openai, Some(&url), model, None, "S", &msgs, &[], &[]).await.unwrap().text, "Vu");
         }
         let log = log.lock().unwrap();
-        // Images une seule fois : ensuite, c'est retenu.
+        // Images only once: afterwards, it is remembered.
         assert_eq!(log.iter().map(|(_, b)| b.to_string().contains("image_url")).collect::<Vec<_>>(), [true, false, false], "{model}");
         let sent = log[1].1["messages"][1]["content"].to_string();
         for s in ["Corrige", "sous forme de TEXTE", "--- page 1 ---", "Le rendement vaut 12", "Figure 2 : axe manquant"] {
@@ -334,7 +334,7 @@ async fn a_pdf_refused_as_pictures_is_sent_as_text() {
         }
         assert!(!sent.contains("CACHE"), "{sent}");
     }
-    // Une autre erreur (clé refusée) n'est pas redemandée.
+    // Another error (refused key) is not asked again.
     let (url, log) = serve(vec![no(401, "bad key"), ok()]);
     assert!(chat_with(Kind::Openai, Some(&url), "m", None, "", &[ChatMsg { role: "user".into(), content: "?".into(), files: vec![file] }], &[]).await.is_err());
     assert_eq!(log.lock().unwrap().len(), 1);

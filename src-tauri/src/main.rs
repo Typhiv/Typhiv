@@ -1,4 +1,4 @@
-// Empêche l'ouverture d'une console sous Windows en version finale.
+// Prevents a console from opening on Windows in the final version.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {

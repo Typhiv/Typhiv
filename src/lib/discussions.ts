@@ -1,36 +1,37 @@
-// Discussions d'équipe : espaces (toute l'équipe ou une sous-équipe), sujets « non lus », sans effet de bord.
-// Les noms des dépôts techniques suivent exactement ceux du moteur (crates/typhive-core/src/team.rs : space_repo, topic_key).
+// Team discussions: spaces (the whole team or a sub-team), "unread" topics, without side effects.
+// The names of the technical repositories follow exactly those of the engine (crates/typhive-core/src/team.rs: space_repo,
+// topic_key).
 import type { Reminder, SubTeam, Team, TeamRepo, Topic } from "../api";
 import { canEnter, isInvolved } from "./team-tree";
 
 export const TEAM_REPO = "typhive-equipe";
 
-/** Dépôt technique d'un espace : toute l'équipe (`null`) ou une sous-équipe. */
+/** Technical repository of a space: the whole team (`null`) or a sub-team. */
 export function spaceRepo(sub: string | null | undefined): string {
   if (!sub) return TEAM_REPO;
   return `${TEAM_REPO}-${sub}`.slice(0, 100).replace(/[-.]+$/, "");
 }
 
-/** Clé d'un sujet (« equipe/depot#numero »), la même que celle du moteur. */
+/** Key of a topic ("team/repository#number"), the same as the engine's. */
 export function topicKey(org: string, sub: string | null | undefined, n: number): string {
   return `${org.toLowerCase()}/${spaceRepo(sub)}#${n}`;
 }
 
-/** Clé d'un espace, pour savoir si on l'a déjà lu au moins une fois. */
+/** Key of a space, to know whether it was read at least once. */
 export const spaceKey = (org: string, sub: string | null | undefined) => `space:${org.toLowerCase()}/${spaceRepo(sub)}`;
 
 export interface Space {
   org: string;
-  /** Sous-équipe (identifiant GitHub), `null` = toute l'équipe. */
+  /** Sub-team (GitHub identifier), `null` = the whole team. */
   sub: string | null;
-  /** Nom affiché de la sous-équipe (« Rédaction », « Rédaction › Figures »), `null` = toute l'équipe. */
+  /** Displayed name of the sub-team ("Rédaction", "Rédaction › Figures"), `null` = the whole team. */
   label: string | null;
   topics: Topic[];
 }
 
 export const subLabel = (s: SubTeam) => (s.parent ? `${s.parent} › ${s.name}` : s.name);
 
-/** Espaces de discussion qui concernent la personne : chaque organisation, puis les équipes dont elle fait partie. */
+/** Discussion spaces that concern the person: each organisation, then the teams they belong to. */
 export function allSpaces(teams: Team[]): Space[] {
   return teams.flatMap((t) => [
     { org: t.login, sub: null, label: null, topics: t.topics ?? [] },
@@ -38,12 +39,12 @@ export function allSpaces(teams: Team[]): Space[] {
   ]);
 }
 
-/** « Déjà lu » : clé d'un sujet → date de dernière activité vue ; clé d'un espace → date de première lecture. */
+/** "Already read": key of a topic → date of the last activity seen; key of a space → date of first read. */
 export type Seen = Record<string, string>;
 
 /**
- * Premier passage sur un espace : tous ses sujets existants sont considérés comme lus (on n'annonce pas d'un coup des
- * discussions anciennes). Renvoie `null` si rien n'a changé.
+ * First visit to a space: all its existing topics are considered read (old discussions are not
+ * announced all at once). Returns `null` if nothing changed.
  */
 export function baseline(seen: Seen, spaces: Space[], now: string): Seen | null {
   let out: Seen | null = null;
@@ -57,34 +58,34 @@ export function baseline(seen: Seen, spaces: Space[], now: string): Seen | null 
   return out;
 }
 
-/** Le sujet a-t-il bougé depuis la dernière fois qu'on l'a vu ? (Espace jamais lu : non, voir `baseline`.) */
+/** Has the topic moved since it was last seen? (Space never read: no, see `baseline`.) */
 export function isUnread(seen: Seen, org: string, sub: string | null, t: Topic): boolean {
   if (!seen[spaceKey(org, sub)]) return false;
   const last = seen[topicKey(org, sub, t.number)];
   return !last || t.updated > last;
 }
 
-/** Sujets non lus de tous les espaces (ouverts ou clos). */
+/** Unread topics of all the spaces (open or closed). */
 export function unreadTopics(seen: Seen, spaces: Space[]): { space: Space; topic: Topic }[] {
   return spaces.flatMap((space) => space.topics.filter((t) => isUnread(seen, space.org, space.sub, t)).map((topic) => ({ space, topic })));
 }
 
-/** Nombre de sujets non lus d'un espace. */
+/** Number of unread topics of a space. */
 export const unreadCount = (seen: Seen, space: Space) => space.topics.filter((t) => isUnread(seen, space.org, space.sub, t)).length;
 
-/** Marque un sujet comme lu jusqu'à sa date de dernière activité (jamais en arrière). */
+/** Marks a topic as read up to its date of last activity (never backwards). */
 export function markSeen(seen: Seen, org: string, sub: string | null, t: Topic): Seen {
   const k = topicKey(org, sub, t.number);
   if (seen[k] && seen[k]! >= t.updated) return seen;
   return { ...seen, [k]: t.updated };
 }
 
-/** Ajoute ou remplace un sujet, le plus récemment actif en premier (comme le moteur : upsert_topic). */
+/** Adds or replaces a topic, the most recently active first (like the engine: upsert_topic). */
 export function upsertTopic(list: Topic[], t: Topic): Topic[] {
   return [...list.filter((x) => x.number !== t.number), t].sort((a, b) => (a.updated === b.updated ? b.number - a.number : a.updated < b.updated ? 1 : -1));
 }
 
-/** Un espace affiché : toute l'équipe ou une sous-équipe, avec ses rappels, ses discussions et ses projets. */
+/** A displayed space: the whole team or a sub-team, with its reminders, discussions and projects. */
 export interface SpaceView extends Space {
   reminders: Reminder[];
   reminders_error: string | null;
@@ -92,7 +93,7 @@ export interface SpaceView extends Space {
   repos: TeamRepo[];
 }
 
-/** Espaces d'une organisation : tout le monde d'abord, puis chaque équipe où l'on peut entrer. */
+/** Spaces of an organisation: everyone first, then each team one can enter. */
 export function teamSpaces(team: Team): SpaceView[] {
   const byName = new Map(team.repos.map((r) => [r.full_name.toLowerCase(), r]));
   return [

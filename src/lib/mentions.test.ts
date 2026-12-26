@@ -1,5 +1,5 @@
-// Commentaires qui vous visent (« // @momo : relis ce paragraphe ») : qui est visé, vos noms, annonce unique dans la
-// cloche, rien d'annoncé pour les autres. Faux moteur : src/lib/fake-api.ts.
+// Comments aimed at you ("// @momo : relis ce paragraphe"): who is targeted, your names, a single announcement in
+// the bell, nothing announced for the others. Fake engine: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type CommentItem } from "../api";
 import { checkMentions, openMention, setMentionNames } from "../actions";
@@ -30,7 +30,7 @@ describe("qui est visé par un commentaire", () => {
   it("vos noms : le réglage et vos identifiants GitHub, sans casse ni « @ » ni doublon", () => {
     expect(myNames({ [MENTION_NAMES_PREF]: ["Momo", "@maurice", 3] }, ["Maurice", "mw-42"])).toEqual(["momo", "maurice", "mw-42"]);
     expect(myNames({}, [])).toEqual([]);
-    expect(myNames({ [MENTION_NAMES_PREF]: "momo" }, ["mw"])).toEqual(["mw"]); // réglage abîmé : ignoré
+    expect(myNames({ [MENTION_NAMES_PREF]: "momo" }, ["mw"])).toEqual(["mw"]); // damaged setting: ignored
   });
   it("ce que l'utilisateur tape dans « Mes pseudos » : noms valides seulement", () => {
     expect(parseNames(" momo, @maurice ;  Zoé\nmomo  ")).toEqual(["momo", "maurice", "Zoé"]);
@@ -52,7 +52,7 @@ describe("annoncer une seule fois", () => {
     const a = item("// @momo : relis", "momo", "relis");
     const seen = new Set([mentionKey(root, a)]);
     expect(newMentions(root, [{ ...a, line: 40, start: 900 }], dir(["momo"]), seen)).toEqual([]);
-    expect(newMentions("c:\\projets\\THESE", [a], dir(["momo"]), seen)).toEqual([]); // même projet écrit autrement (Windows)
+    expect(newMentions("c:\\projets\\THESE", [a], dir(["momo"]), seen)).toEqual([]); // same project written differently (Windows)
     expect(newMentions(root, [{ ...a, raw: "// @momo : relis vite" }], dir(["momo"]), seen)).toHaveLength(1);
     expect(newMentions(root, [{ ...a, file: "autre.typ" }], dir(["momo"]), seen)).toHaveLength(1);
   });

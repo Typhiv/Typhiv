@@ -1,9 +1,9 @@
-// Bulle des paramètres : pastilles, paramètre en cours, aide ; demande au moteur seulement dans un appel.
+// Parameter tooltip: badges, current parameter, help; the engine is asked only within a call.
 import { describe, expect, it } from "vitest";
 import type { Signature } from "../api";
 import { mayBeInCall, sigDom, typeKind } from "./signature-help";
 
-/** Petit document en mémoire : assez pour construire la bulle et la relire en texte. */
+/** Small in-memory document: enough to build the tooltip and read it back as text. */
 class Node_ {
   className = ""; children: (Node_ | string)[] = []; attrs: Record<string, string> = {};
   constructor(public tag: string) {}

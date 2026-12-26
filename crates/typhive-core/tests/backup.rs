@@ -21,8 +21,8 @@ fn backs_up_only_changes_and_restores() {
     assert!(restore(data.path(), r, "../x").is_err());
 }
 
-/// Liste pleine (20 sauvegardes) : restaurer la plus ancienne marche, même si la sauvegarde de l'état actuel, faite
-/// juste avant, la retire de la liste ; et l'état d'avant la restauration est bien gardé.
+/// Full list (20 backups): restoring the oldest works, even if the backup of the current state, made
+/// just before, removes it from the list; and the state before the restore really is kept.
 #[test]
 fn restaurer_la_plus_ancienne_quand_la_liste_est_pleine() {
     let data = tempfile::tempdir().unwrap();
@@ -40,12 +40,13 @@ fn restaurer_la_plus_ancienne_quand_la_liste_est_pleine() {
     assert_eq!(std::fs::read_to_string(r.join("main.typ")).unwrap(), "état numéro 0 ");
     let after = list(data.path(), r);
     assert_eq!(after.len(), KEEP);
-    // La sauvegarde la plus récente est l'état d'avant la restauration : on peut revenir en arrière
+    // The most recent backup is the state before the restore: one can go back
     restore(data.path(), r, &after[0].id).unwrap();
     assert_eq!(std::fs::read_to_string(r.join("main.typ")).unwrap(), "travail du jour");
 }
 
-/// Historique d'un fichier : une ligne par texte différent, à la date où ce texte est apparu, sans rien écrire dans le projet.
+/// History of a file: one line per different text, at the date when this text appeared, without writing anything in the
+/// project.
 #[test]
 fn versions_d_un_fichier_dans_les_sauvegardes() {
     let (data, dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

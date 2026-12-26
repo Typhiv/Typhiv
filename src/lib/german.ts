@@ -1,7 +1,7 @@
-// Dictionnaire allemand : nspell mélange les deux entrées d'un même mot (« gehen » et sa forme réservée aux mots composés, drapeau o :
-// le mot était refusé) et ne connaît pas les mots composés (« Rechtschreibprüfung »). Ici, le dictionnaire est séparé en deux avant nspell,
-// puis les mots composés sont vérifiés d'après les drapeaux de l'auteur : j = premier morceau, e = morceau du milieu, o + z = dernier morceau.
-export interface GermanDic { /** mots qui existent seuls */ words: string; /** derniers morceaux, en minuscules, avec leurs terminaisons */ ends: string; begins: Set<string>; middles: Set<string> }
+// German dictionary: nspell mixes the two entries of one word ("gehen" and its form reserved for compound words, flag o:
+// the word was rejected) and does not know compound words ("Rechtschreibprüfung"). Here, the dictionary is split in two before nspell,
+// then compound words are checked according to the author's flags: j = first piece, e = middle piece, o + z = last piece.
+export interface GermanDic { /** words that exist on their own */ words: string; /** last pieces, in lower case, with their endings */ ends: string; begins: Set<string>; middles: Set<string> }
 
 export function splitGerman(dic: string): GermanDic {
   const words: string[] = [], ends: string[] = [];
@@ -10,19 +10,19 @@ export function splitGerman(dic: string): GermanDic {
     const m = /^([^\s#/]+)(?:\/([^\s#]+))?/.exec(line);
     if (!m) continue;
     const word = m[1]!, flags = m[2] ?? "";
-    if (flags.includes("d")) { words.push(line); continue; } // mot interdit par l'auteur
+    if (flags.includes("d")) { words.push(line); continue; } // word forbidden by the author
     if (flags.includes("j")) begins.add(word);
     if (flags.includes("e")) middles.add(word);
     if (flags.includes("o")) { if (flags.includes("z")) ends.push(`${word}/${flags.replace(/[ozijkem]/g, "")}`); continue; }
     const own = flags.replace(/[ijke]/g, "");
-    if (flags.includes("h") && own === "h") continue; // morceau qui n'existe pas seul (« Arbeits »)
+    if (flags.includes("h") && own === "h") continue; // piece that does not exist on its own ("Arbeits")
     words.push(own ? `${word}/${own}` : word);
   }
   const text = (l: string[]) => `${l.length}\n${l.join("\n")}\n`;
   return { words: text(words), ends: text(ends), begins, middles };
 }
 
-/** Mot composé : un début, des morceaux du milieu, une fin connue. Chaque morceau a au moins deux lettres. */
+/** Compound word: a start, middle pieces, a known end. Each piece has at least two letters. */
 export function isGermanCompound(word: string, d: Pick<GermanDic, "begins" | "middles">, isEnd: (w: string) => boolean): boolean {
   const dead = new Set<number>();
   const rest = (at: number): boolean => {

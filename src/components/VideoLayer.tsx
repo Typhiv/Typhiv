@@ -1,6 +1,6 @@
-// Vrais lecteurs vidéo posés sur la diapositive, exactement à la place du cadre de `#video("…")` (place donnée par Typst).
-// Rien ne démarre tout seul (sauf `automatique: true`) : bouton ▶, touche K, ou l'écran du présentateur. Le lecteur disparaît
-// avec la diapositive (lecture et son arrêtés) et reste le même d'une étape à l'autre.
+// Real video players placed on the slide, exactly in place of the `#video("…")` frame (position given by Typst).
+// Nothing starts on its own (except `automatique: true`): ▶ button, K key, or the presenter screen. The player disappears
+// with the slide (playback and sound stopped) and stays the same from one step to the next.
 import { useEffect, useRef, useState } from "react";
 import { api, errMsg, type VideoMark, type VideoStatus } from "../api";
 import { openInBrowser, streamUrl } from "../actions";
@@ -10,25 +10,25 @@ import type { PlayerOp, PlayerState } from "../lib/second-window";
 import { EMBED_ORIGIN, embedUrl, parseEmbed, resumeAt, SITE_NAMES, siteNews, siteOrder, siteSet, stateOf, stateText, type Embed, type Placed, type SiteAnswers } from "../lib/videos";
 import { VideoActions } from "./VideoState";
 
-interface Common { id: string; mark: VideoMark; name: string; /** écran noir ou blanc : la vidéo se met en pause */ hidden: boolean; /** l'écran du présentateur est ouvert : les commandes y sont, le public ne voit que la vidéo */ bare: boolean }
+interface Common { id: string; mark: VideoMark; name: string; /** black or white screen: the video pauses */ hidden: boolean; /** the presenter screen is open: the controls are there, the audience only sees the video */ bare: boolean }
 
 const about = (mark: VideoMark, start: number): Pick<PlayerState, "source" | "start" | "box"> => ({ source: mark.source, start, box: { x: mark.x, y: mark.y, width: mark.width, height: mark.height } });
 
-/** Bouton posé sur l'image tant que la vidéo n'a pas été lancée (l'image de la diapositive montre déjà ▶). */
+/** Button placed on the image until the video was started (the slide's image already shows ▶). */
 const Cover = ({ name, run, wait }: { name: string; run: () => void; wait?: boolean }) => (
   <button className="absolute inset-0 cursor-pointer bg-transparent hover:bg-white/5" aria-label={t("Lancer la vidéo {name}", { name })} title={t("Lancer la vidéo (K)")} data-testid="video-start" onClick={run}>
     {wait && <span className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-0.5 text-[12px] text-white">{t("Chargement…")}</span>}
   </button>
 );
 
-/** Message sous l'image : jamais d'écran noir. */
+/** Message under the image: never a black screen. */
 const Notice = ({ text, children }: { text: string; children?: React.ReactNode }) => (
   <div className="absolute inset-x-0 bottom-0 max-h-full overflow-auto bg-black/80 p-2 text-[13px] leading-snug text-white" data-testid="video-notice">
     <p className="mb-1.5">{text}</p>{children}
   </div>
 );
 
-/** Fichier de l'ordinateur, lu en continu par le moteur. */
+/** File on the computer, streamed by the engine. */
 function FilePlayer({ root, id, mark, name, hidden, bare }: Common & { root: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ function FilePlayer({ root, id, mark, name, hidden, bare }: Common & { root: str
     }).catch((e) => live && setError(errMsg(e)));
     return () => { live = false; if (opened) void api.videoClose(opened).catch(() => {}); };
   }, [root, mark.source]);
-  // Le lecteur s'en va : il libère le fichier tout de suite (sinon le navigateur intégré garde la vidéo en mémoire un moment).
+  // The player goes away: it releases the file at once (otherwise the built-in browser keeps the video in memory for a while).
   useEffect(() => { const v = el.current; return () => { if (v) { v.pause(); v.removeAttribute("src"); v.load(); } }; }, []);
 
   const play = () => {
@@ -70,7 +70,7 @@ function FilePlayer({ root, id, mark, name, hidden, bare }: Common & { root: str
     const v = el.current;
     if (v) setPlayer({ key: id, name, ready: !error && !!url, paused: v.paused, muted: v.muted || v.volume === 0, t: Math.max(0, v.currentTime - start), d: Math.max(0, (end ?? (v.duration || 0)) - start), volume: v.volume, rate: v.playbackRate, started, ...about(mark, start) }, (op) => run.current(op));
   };
-  useEffect(() => { tell(); }); // chaque affichage : lecteur prêt, erreur…
+  useEffect(() => { tell(); }); // each display: player ready, error…
   useEffect(() => () => dropPlayer(id), [id]);
   useEffect(() => {
     const v = el.current;
@@ -96,10 +96,10 @@ function FilePlayer({ root, id, mark, name, hidden, bare }: Common & { root: str
   );
 }
 
-/** YouTube refuse la lecture hors de son site (vidéo privée, retirée, interdite ailleurs…). */
+/** YouTube refuses playback outside its site (video private, removed, forbidden elsewhere…). */
 const REFUSED = new Set(["2", "5", "100", "101", "150", "152", "153"]);
 
-/** YouTube ou Vimeo : leur page n'est chargée qu'au lancement de la vidéo, jamais avant. */
+/** YouTube or Vimeo: their page is only loaded when the video starts, never before. */
 function SitePlayer({ id, mark, name, hidden, bare, embed }: Common & { embed: Embed }) {
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +119,7 @@ function SitePlayer({ id, mark, name, hidden, bare, embed }: Common & { embed: E
   };
   const run = useRef<(op: PlayerOp) => void>(() => {});
   run.current = (op) => {
-    if (!src || error) { if (op === "toggle" || op === "restart") begin(); return; } // pas encore chargé : rien à régler
+    if (!src || error) { if (op === "toggle" || op === "restart") begin(); return; } // not loaded yet: nothing to adjust
     if (op === "toggle") send(st.current.paused ? "play" : "pause");
     else if (op === "mute") { st.current.muted = !st.current.muted; send(st.current.muted ? "mute" : "unmute"); tell(); }
     else if (op === "restart") { send("restart", mark.start || embed.start); send("play"); }
@@ -127,7 +127,7 @@ function SitePlayer({ id, mark, name, hidden, bare, embed }: Common & { embed: E
       const [what, value] = "volume" in op ? ["volume", op.volume] as const : "rate" in op ? ["rate", op.rate] as const : ["seek", op.seek] as const;
       frame.current?.contentWindow?.postMessage(siteSet(embed.site, what, value), EMBED_ORIGIN[embed.site]);
       if (what === "volume" && value > 0 && st.current.muted) { st.current.muted = false; send("unmute"); }
-      // Le site annonce lui-même la vitesse (il peut la refuser) ; le reste est montré tout de suite.
+      // The site itself announces the speed (it may refuse it); the rest is shown at once.
       if (what === "volume") st.current.volume = value; else if (what === "seek") st.current.t = value;
       tell();
     }
@@ -153,11 +153,11 @@ function SitePlayer({ id, mark, name, hidden, bare, embed }: Common & { embed: E
       tell();
     };
     window.addEventListener("message", on);
-    // Le lecteur du site ne parle qu'après un premier message ; on insiste le temps qu'il se charge.
+    // The site's player only speaks after a first message; we insist while it loads.
     const hello = setInterval(() => send("hello"), 400);
     return () => { window.removeEventListener("message", on); clearInterval(hello); };
   }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Aucune nouvelle du site : pas de cadre noir, l'image revient.
+  // No news from the site: no black frame, the image comes back.
   useEffect(() => {
     if (!src || heard) return;
     const id = setTimeout(() => { setSrc(null); st.current.paused = true; setError(t("{site} ne répond pas : vérifiez la connexion internet.", { site })); }, 12_000);
@@ -167,7 +167,8 @@ function SitePlayer({ id, mark, name, hidden, bare, embed }: Common & { embed: E
     if (!src) return;
     if (hidden) { resume.current = !st.current.paused; send("pause"); } else if (resume.current) { resume.current = false; send("play"); }
   }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Un clic dans le lecteur du site prend le clavier : on le rend aussitôt à la présentation (flèches, Échap, K, M).
+  // A click in the site's player takes the keyboard: it is given back at once to the presentation (arrows, Esc, K,
+  // M).
   useEffect(() => {
     if (!src) return;
     const back = setInterval(() => { if (document.activeElement === frame.current) { frame.current?.blur(); window.focus(); } }, 250);
@@ -185,7 +186,7 @@ function SitePlayer({ id, mark, name, hidden, bare, embed }: Common & { embed: E
 }
 
 export function VideoLayer({ root, placed, k, area, page, status, sites, reload, hidden, bare }: {
-  root: string; placed: Placed[]; /** pixels par point */ k: number; area: { w: number; h: number }; page: { w: number; h: number };
+  root: string; placed: Placed[]; /** pixels per point */ k: number; area: { w: number; h: number }; page: { w: number; h: number };
   status: Record<string, VideoStatus> | null; sites: SiteAnswers; reload: () => Promise<void>; hidden: boolean; bare: boolean;
 }) {
   const [big, setBig] = useState<string | null>(null);

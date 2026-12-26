@@ -11,12 +11,12 @@ struct Req {
     body: String,
 }
 
-/// Mini serveur HTTP : répond dans l'ordre aux requêtes et les enregistre.
+/// Small HTTP server: answers requests in order and records them.
 fn serve(responses: Vec<(u16, &'static str)>) -> (String, Arc<Mutex<Vec<Req>>>) {
     serve_h(responses.into_iter().map(|(s, b)| (s, b, "")).collect())
 }
 
-/// Comme `serve`, avec des en-têtes en plus dans chaque réponse (ex. « X-OAuth-Scopes: repo\r\n »).
+/// Like `serve`, with extra headers in each answer (e.g. "X-OAuth-Scopes: repo\r\n").
 fn serve_h(responses: Vec<(u16, &'static str, &'static str)>) -> (String, Arc<Mutex<Vec<Req>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -125,7 +125,7 @@ async fn invite_maps_roles_and_reports_pending() {
 
 #[tokio::test]
 async fn personal_repos_get_a_clear_message_instead_of_validation_failed() {
-    // Réponse réelle de GitHub (vue dans le journal de l'utilisateur) : 422 « Validation Failed ».
+    // Real GitHub answer (seen in the user's log): 422 "Validation Failed".
     let (api, log) = serve(vec![(422, r#"{"message":"Validation Failed"}"#), (422, r#"{"message":"Validation Failed","errors":[]}"#),
         (422, r#"{"message":"Validation Failed","errors":[{"message":"invitee is already invited"}]}"#),
         (422, r#"{"message":"Validation Failed","errors":[{"message":"invitee is already invited"}]}"#)]);
@@ -133,8 +133,8 @@ async fn personal_repos_get_a_clear_message_instead_of_validation_failed() {
     let e = gh.invite("amaury", "essai", "sofia", "read").await.unwrap_err().to_string();
     assert!(e.contains("compte personnel") && !e.contains("Validation Failed"), "{e}");
     assert!(gh.invite("amaury", "essai", "sofia", "admin").await.unwrap_err().to_string().contains("organisation"));
-    // Pour le rôle « écriture », toujours possible : on garde l'explication de GitHub.
-    // Une raison précise donnée par GitHub n'est jamais cachée derrière l'explication « dépôt personnel ».
+    // For the "write" role, always possible: GitHub's explanation is kept.
+    // A precise reason given by GitHub is never hidden behind the "personal repository" explanation.
     let e = gh.invite("labo", "essai", "sofia", "read").await.unwrap_err().to_string();
     assert!(e.contains("already invited") && !e.contains("compte personnel"), "{e}");
     let e = gh.invite("amaury", "essai", "sofia", "write").await.unwrap_err().to_string();
@@ -250,7 +250,7 @@ async fn invitations_to_join_a_team_are_read_but_teams_already_joined_are_not() 
     assert!(l[0].method == "GET" && l[0].path.starts_with("/user/memberships/orgs?state=pending"), "{}", l[0].path);
 }
 
-// ───────────────────────── revue du 3 décembre 2026 ─────────────────────────
+// ───────────────────────── review of 3 December 2026 ─────────────────────────
 
 fn repos_json(from: usize, n: usize) -> &'static str {
     let items: Vec<String> = (from..from + n)
@@ -259,7 +259,7 @@ fn repos_json(from: usize, n: usize) -> &'static str {
     Box::leak(format!("[{}]", items.join(",")).into_boxed_str())
 }
 
-/// 3.11 : plus de 100 dépôts → toutes les pages sont lues.
+/// 3.11: more than 100 repositories → all pages are read.
 #[tokio::test]
 async fn lists_every_page_of_repositories() {
     let (api, log) = serve(vec![(200, repos_json(0, 100)), (200, repos_json(100, 100)), (200, repos_json(200, 7))]);
@@ -303,7 +303,7 @@ async fn collaborators_and_received_invitations_are_paginated_too() {
     assert!(log.lock().unwrap()[1].path.contains("page=2"));
 }
 
-/// §4 : la suppression d'un dépôt est vérifiée côté moteur (pas seulement dans l'interface).
+/// §4: deleting a repository is checked on the engine side (not only in the interface).
 #[tokio::test]
 async fn deleting_someone_elses_repository_is_refused_before_any_delete_request() {
     let (api, log) = serve(vec![(200, r#"{"login":"cam","id":1,"avatar_url":"a"}"#)]);
@@ -314,7 +314,7 @@ async fn deleting_someone_elses_repository_is_refused_before_any_delete_request(
     assert_eq!((l[0].method.as_str(), l[0].path.as_str()), ("GET", "/user"));
 }
 
-/// Une seule connexion pour supprimer : Typhiv lit les droits déjà accordés au lieu de redemander à chaque fois.
+/// A single sign-in to delete: Typhiv reads the permissions already granted instead of asking again each time.
 #[tokio::test]
 async fn delete_permission_is_read_from_the_granted_scopes() {
     const ME: &str = r#"{"login":"cam","id":1,"avatar_url":"a"}"#;
@@ -348,7 +348,7 @@ async fn deleting_your_own_repository_works_and_ignores_case() {
     assert_eq!((l[1].method.as_str(), l[1].path.as_str()), ("DELETE", "/repos/cam/projet"));
 }
 
-/// 3.12 : une coupure passagère pendant l'attente du code ne fait plus échouer la connexion.
+/// 3.12: a temporary cut while waiting for the code no longer makes the sign-in fail.
 #[tokio::test]
 async fn device_wait_survives_a_transient_github_outage() {
     use std::sync::atomic::AtomicBool;

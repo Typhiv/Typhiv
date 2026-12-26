@@ -1,6 +1,6 @@
-//! Écritures de fichiers qui ne laissent jamais un fichier à moitié écrit : on écrit dans un fichier
-//! voisin au nom unique, puis on le renomme. Une coupure ou un plantage pendant l'écriture laisse
-//! donc l'ancienne version intacte (au lieu d'un fichier vide).
+//! File writes that never leave a half-written file: we write to a neighbouring file with a unique
+//! name, then rename it. A power cut or crash while writing therefore leaves
+//! the old version intact (instead of an empty file).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -12,6 +12,21 @@ fn temp_sibling(path: &Path) -> PathBuf {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "fichier".into());
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     path.with_file_name(format!(".{name}.{}-{n}.typhive-tmp", std::process::id()))
+}
+
+/// Reads a text we are about to change. `None`: the file does not exist. Windows sometimes locks a file for a moment
+/// (antivirus, indexing): we try again, then return the error, never an empty text that would be saved over the real one.
+pub fn read_kept(path: &Path) -> std::io::Result<Option<String>> {
+    let mut tries = 0;
+    loop {
+        match std::fs::read(path) {
+            Ok(b) => return Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) if tries >= 5 => return Err(e),
+            Err(_) => tries += 1,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(40));
+    }
 }
 
 fn write_temp(tmp: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
@@ -31,7 +46,7 @@ fn write_temp(tmp: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
 }
 
 fn write_inner(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> {
-    // Un lien symbolique doit rester un lien : on écrit alors à travers lui.
+    // A symbolic link must stay a link: we then write through it.
     if std::fs::symlink_metadata(path).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
         return std::fs::write(path, bytes);
     }
@@ -40,7 +55,8 @@ fn write_inner(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> 
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    // Garde les droits du fichier remplacé (script exécutable, lecture seule déjà refusée plus haut par le système).
+    // Keeps the permissions of the replaced file (executable script; read-only is already refused earlier by the
+    // system).
     if !private {
         if let Ok(m) = std::fs::metadata(path) {
             let _ = std::fs::set_permissions(&tmp, m.permissions());
@@ -49,7 +65,7 @@ fn write_inner(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> 
     match std::fs::rename(&tmp, path) {
         Ok(()) => Ok(()),
         Err(first) => {
-            // Windows : le fichier est parfois momentanément verrouillé (antivirus, indexation). Un nouvel essai, puis écriture directe.
+            // Windows: the file is sometimes briefly locked (antivirus, indexing). Another attempt, then direct write.
             std::thread::sleep(std::time::Duration::from_millis(40));
             if std::fs::rename(&tmp, path).is_ok() {
                 return Ok(());
@@ -63,7 +79,7 @@ fn write_inner(path: &Path, bytes: &[u8], private: bool) -> std::io::Result<()> 
     }
 }
 
-/// Écrit `bytes` dans `path` de façon atomique (le dossier parent est créé au besoin).
+/// Writes `bytes` to `path` atomically (the parent folder is created if needed).
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p)?;
@@ -71,8 +87,8 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     write_inner(path, bytes, false)
 }
 
-/// Comme `write_atomic`, mais le fichier est créé lisible par son seul propriétaire (jetons).
-/// Les droits sont posés dès la création : il n'y a jamais d'instant où le fichier est lisible par d'autres.
+/// Like `write_atomic`, but the file is created readable by its owner only (tokens).
+/// Permissions are set at creation: there is never a moment when the file is readable by others.
 pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p)?;
@@ -80,7 +96,7 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     write_inner(path, bytes, true)
 }
 
-/// Supprime les fichiers temporaires oubliés par un plantage dans ce dossier (hors sous-dossiers).
+/// Deletes temporary files left by a crash in this folder (not in subfolders).
 pub fn sweep_temp(dir: &Path) {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {

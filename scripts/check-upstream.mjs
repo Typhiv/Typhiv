@@ -1,11 +1,11 @@
-// Vérifie si Typst (crates.io) ou Git for Windows (MinGit) ont une nouvelle version.
-//   node scripts/check-upstream.mjs            → affiche le résultat
-//   node scripts/check-upstream.mjs --apply    → met à jour Cargo.toml (Typst) et upstream-state.json
-// Écrit aussi les sorties GITHUB_OUTPUT : typst_new, typst_version, git_new, git_version.
+// Checks whether Typst (crates.io) or Git for Windows (MinGit) have a new version.
+//   node scripts/check-upstream.mjs            → displays the result
+//   node scripts/check-upstream.mjs --apply    → updates Cargo.toml (Typst) and upstream-state.json
+// Also writes the GITHUB_OUTPUT outputs: typst_new, typst_version, git_new, git_version.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const CARGO = "crates/typhive-core/Cargo.toml";
-const LIB = "crates/typhive-core/src/lib.rs"; // contient TYPST_VERSION, affichée dans l'application
+const LIB = "crates/typhive-core/src/lib.rs"; // contains TYPST_VERSION, displayed in the application
 const STATE = "upstream-state.json";
 const CRATES = ["typst", "typst-kit", "typst-pdf", "typst-layout", "typst-svg", "typst-ide", "typst-syntax", "typst-render"];
 const apply = process.argv.includes("--apply");
@@ -21,7 +21,7 @@ if (!current) throw new Error("Version de Typst introuvable dans " + CARGO);
 let typstNew = false, typstVersion = current;
 const latest = (await get("https://crates.io/api/v1/crates/typst")).crate.max_stable_version;
 if (cmp(latest, current) > 0) {
-  // toutes les briques doivent exister dans cette version, sinon on attend
+  // all the building blocks must exist in this version, otherwise we wait
   const ready = (await Promise.all(CRATES.map(async (c) => { try { await get(`https://crates.io/api/v1/crates/${c}/${latest}`); return true; } catch { return false; } }))).every(Boolean);
   if (ready) { typstNew = true; typstVersion = latest; }
 }
@@ -37,7 +37,7 @@ console.log(`Git for Windows : ${state.git || "(jamais enregistré)"} → ${gitT
 if (apply) {
   if (typstNew) {
     writeFileSync(CARGO, cargo.replace(new RegExp(`"${current.replaceAll(".", "\\.")}"`, "g"), `"${typstVersion}"`));
-    // Sans cela, l'application afficherait « mise à jour de Typst disponible » en permanence après la montée de version.
+    // Without this, the application would permanently display "Typst update available" after the version bump.
     const lib = readFileSync(LIB, "utf8");
     const next = lib.replace(/(pub const TYPST_VERSION: &str = ")[^"]+(";)/, `$1${typstVersion}$2`);
     if (next === lib && !lib.includes(`"${typstVersion}"`)) throw new Error("TYPST_VERSION introuvable dans " + LIB);

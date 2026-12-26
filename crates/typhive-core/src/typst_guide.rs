@@ -1,13 +1,13 @@
-//! « Comment coder en Typst » : guide donné à l'assistant IA pour qu'il écrive du code juste du premier coup. Les pièges
-//! partent avec chaque question (courts) ; les chapitres sont lus par l'IA quand elle en a besoin (outil `typst_guide`).
-//! Chaque exemple est compilé par tests/typst_guide.rs avec le Typst embarqué : le guide ne peut pas enseigner une erreur.
+//! "How to code in Typst": guide given to the AI assistant so that it writes correct code the first time. The pitfalls
+//! go with each question (short); the chapters are read by the AI when it needs them (`typst_guide` tool).
+//! Each example is compiled by tests/typst_guide.rs with the bundled Typst: the guide cannot teach a mistake.
 
-/// Une habitude d'un autre langage (Markdown, LaTeX, Python…) et ce qu'il faut écrire en Typst.
+/// A habit from another language (Markdown, LaTeX, Python…) and what must be written in Typst.
 pub struct Pitfall {
     pub wrong: &'static str,
     pub right: &'static str,
     pub why: &'static str,
-    /// Typst refuse-t-il la mauvaise version ? (Sinon elle compile, mais s'affiche de travers.)
+    /// Does Typst refuse the wrong version? (Otherwise it compiles, but displays wrongly.)
     pub fails: bool,
 }
 
@@ -39,7 +39,7 @@ pub const PITFALLS: &[Pitfall] = &[
 ];
 
 pub struct Chapter {
-    /// Nom donné à l'IA (sans accents).
+    /// Name given to the AI (without accents).
     pub id: &'static str,
     pub title: &'static str,
     pub rules: &'static str,
@@ -194,7 +194,7 @@ qu'avec `#show figure: set block(breakable: true)`.",
     },
 ];
 
-/// Partie jointe à chaque question : les pièges, en une ligne chacun.
+/// Part attached to each question: the pitfalls, one line each.
 pub fn pitfalls_text() -> String {
     let one = |s: &str| s.replace('\n', " ⏎ ");
     let mut s = String::from("Pièges de Typst (n'écris PAS → écris ; ⏎ = retour à la ligne) :\n");
@@ -204,12 +204,12 @@ pub fn pitfalls_text() -> String {
     s
 }
 
-/// Liste des chapitres, pour l'outil `typst_guide`.
+/// List of chapters, for the `typst_guide` tool.
 pub fn topics() -> String {
     CHAPTERS.iter().map(|c| format!("{} ({})", c.id, c.title)).collect::<Vec<_>>().join(", ")
 }
 
-/// Un chapitre du guide ; nom inconnu : la liste des chapitres.
+/// A chapter of the guide; unknown name: the list of chapters.
 pub fn chapter(id: &str) -> String {
     let q = id.trim().to_lowercase();
     let Some(c) = CHAPTERS.iter().find(|c| c.id == q) else {

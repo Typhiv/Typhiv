@@ -1,6 +1,6 @@
-// Outils de l'administrateur d'une équipe : membres, sous-équipes, projets confiés à une sous-équipe.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».) GitHub vérifie les droits à
-// chaque demande ; l'autorisation « gérer l'équipe » est demandée une seule fois, au premier changement.
+// Tools of a team administrator: members, sub-teams, projects assigned to a sub-team.
+// (Part of src/actions.ts: components always import from "../actions".) GitHub checks permissions at
+// each request; the "manage the team" permission is asked for only once, at the first change.
 import { api, errMsg, type OrgDone, type OrgOp, type SubTeam } from "../api";
 import { t } from "../i18n";
 import { TRASH_DAYS } from "../lib/team-trash";
@@ -9,10 +9,10 @@ import { askConfirm, toast, useStore } from "../store";
 import { requireOnline } from "./base";
 import { loadPeople, loadTeams, openTeams, openTrash, sendOutbox } from "./team";
 
-export const SHOW_UP_MS = [1000, 2000, 4000]; // nouvelles lectures, si la sous-équipe n'apparaît pas encore
-const allowed = new Set<string>(); // comptes dont l'autorisation est déjà vérifiée
+export const SHOW_UP_MS = [1000, 2000, 4000]; // new reads, if the sub-team does not appear yet
+const allowed = new Set<string>(); // accounts whose permission was already checked
 
-/** L'autorisation GitHub est-elle là ? Sinon, explique et propose de la donner. */
+/** Is the GitHub permission there? Otherwise, explains and offers to grant it. */
 async function mayManage(): Promise<boolean> {
   const login = useStore.getState().user?.login;
   if (!login || !requireOnline()) return false;
@@ -29,7 +29,7 @@ async function mayManage(): Promise<boolean> {
   return false;
 }
 
-/** Relit l'équipe après un changement (une lecture déjà en cours a pu commencer avant : on en refait une). */
+/** Reads the team again after a change (a read already in progress may have started before: we do another one). */
 async function reread(org: string) {
   await loadTeams(false);
   await loadTeams(true);
@@ -37,15 +37,16 @@ async function reread(org: string) {
 }
 
 /**
- * Demande un changement à GitHub, puis relit l'équipe. `null` : rien n'a été fait (le message est déjà affiché).
- * `manage` faux : le changement ne touche qu'un projet, l'autorisation de gérer l'équipe n'est pas nécessaire.
+ * Requests a change from GitHub, then reads the team again. `null`: nothing was done (the message is already
+ * displayed). `manage` false: the change only affects a project, the permission to manage the team is not
+ * necessary.
  */
 export async function changeTeam(org: string, op: OrgOp, manage = true): Promise<OrgDone | null> {
   if (!(manage ? await mayManage() : requireOnline())) return null;
   const done = await api.teamAdmin(org, op).catch((e) => { toast("error", errMsg(e)); return null; });
   if (!done) return null;
   await reread(org);
-  // GitHub met parfois quelques secondes à montrer une sous-équipe neuve ou renommée : sans cela, la page la croyait disparue.
+  // GitHub sometimes takes a few seconds to show a new or renamed sub-team: without this, the page thought it was gone.
   if (op.kind === "create_team" || op.kind === "edit_team" || op.kind === "restore_team") {
     for (const wait of SHOW_UP_MS) {
       if (!done.sub || findSub(org, done.sub)) break;
@@ -59,7 +60,7 @@ export async function changeTeam(org: string, op: OrgOp, manage = true): Promise
 const findSub = (org: string, sub: string): SubTeam | undefined =>
   useStore.getState().teams?.teams.find((x) => x.login.toLowerCase() === org.toLowerCase())?.subteams.find((s) => s.slug === sub);
 
-/** Invite quelqu'un dans l'équipe (identifiant ou e-mail), ou l'ajoute à une sous-équipe. */
+/** Invites someone into the team (login or e-mail), or adds them to a sub-team. */
 export async function addMember(org: string, sub: string | null, who: string, admin = false): Promise<boolean> {
   const done = await changeTeam(org, sub ? { kind: "add_to_team", sub, login: who } : { kind: "set_member", who, admin });
   if (!done) return false;
@@ -72,7 +73,7 @@ export async function setAdmin(org: string, login: string, admin: boolean) {
   if (await changeTeam(org, { kind: "set_member", who: login, admin })) toast("success", "Rôle mis à jour");
 }
 
-/** Nomme (ou non) une personne responsable de la sous-équipe : elle en gère les modèles, et ses membres sur GitHub. */
+/** Makes a person a maintainer of the sub-team (or not): they manage its templates, and its members on GitHub. */
 export async function setManager(org: string, sub: string, who: string, manager: boolean) {
   if (await changeTeam(org, { kind: "set_team_role", sub, login: who, manager })) toast("success", "Rôle mis à jour");
 }
@@ -91,7 +92,7 @@ export async function cancelInvite(org: string, id: number) {
 
 export interface SubteamForm { name: string; description: string; parent: string | null; secret: boolean }
 
-/** Crée une sous-équipe, ou en change le nom, la description et la place. Renvoie `true` si tout est fait. */
+/** Creates a sub-team, or changes its name, description and place. Returns `true` if everything is done. */
 export async function saveSubteam(org: string, sub: string | null, f: SubteamForm): Promise<boolean> {
   const name = f.name.trim(), description = f.description.trim();
   if (!sub) {
@@ -105,7 +106,7 @@ export async function saveSubteam(org: string, sub: string | null, f: SubteamFor
   if (!old) { toast("error", "Cette sous-équipe n'existe plus : actualisez la liste."); return false; }
   let slug = sub;
   if (old.name !== name || (old.description ?? "") !== description) {
-    if (useStore.getState().outbox.some((x) => x.sub === sub && x.org.toLowerCase() === org.toLowerCase())) await sendOutbox(); // ce qui attend part sous l'ancien nom
+    if (useStore.getState().outbox.some((x) => x.sub === sub && x.org.toLowerCase() === org.toLowerCase())) await sendOutbox(); // what is pending leaves under the old name
     const done = await changeTeam(org, { kind: "edit_team", sub, name, description });
     if (!done) return false;
     slug = done.sub ?? sub;
@@ -134,7 +135,7 @@ export async function deleteSubteam(org: string, sub: string) {
   toast("success", t("La sous-équipe « {name} » est dans la corbeille", { name: s.name }), { label: "Voir la corbeille", run: () => openTrash() });
 }
 
-/** Confie un projet à une sous-équipe, ou change ce qu'elle peut y faire. */
+/** Assigns a project to a sub-team, or changes what it can do there. */
 export async function giveProject(org: string, sub: string, repo: string, write: boolean): Promise<boolean> {
   const done = await changeTeam(org, { kind: "give_project", sub, repo, write });
   if (done) toast("success", write ? "Projet confié à la sous-équipe (elle peut le modifier)" : "Projet confié à la sous-équipe (lecture seule)");

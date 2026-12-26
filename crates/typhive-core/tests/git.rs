@@ -84,7 +84,7 @@ fn status_stage_commit_log_tag() {
     assert_eq!(log[0].subject, "Deuxième");
     assert_eq!(log[0].email, "camille@example.com");
     assert_eq!(log[0].author, "Camille");
-    g.commit("Troisième", "ligne 1\nligne 2").ok(); // rien à enregistrer : erreur attendue, sans effet
+    g.commit("Troisième", "ligne 1\nligne 2").ok(); // nothing to save: expected error, without effect
     g.create_tag("v1.0", &log[1].hash, Some("Première version")).unwrap();
     assert!(g.create_tag("v 2", &log[1].hash, None).is_err());
     assert!(g.create_tag("--oops", "HEAD", None).is_err());
@@ -105,7 +105,7 @@ fn restore_old_version_keeps_history_and_removes_later_files() {
     write(&p, "extra.typ", "nouveau\n");
     g.stage_all().unwrap();
     g.commit("v2", "").unwrap();
-    // refuse si modifications en cours
+    // refuses if there are pending changes
     write(&p, "main.typ", "brouillon\n");
     assert!(g.restore_version(&first, false).is_err());
     g.discard("main.typ").unwrap();
@@ -116,7 +116,7 @@ fn restore_old_version_keeps_history_and_removes_later_files() {
     let log = g.log(10).unwrap();
     assert_eq!(log.len(), 3, "l'historique est conservé");
     assert_eq!(g.file_at(&first, "main.typ").unwrap(), "v1\n");
-    // Versions d'un seul fichier, même supprimé depuis ; un nom n'est jamais un motif ni une option.
+    // Versions of a single file, even if deleted since; a name is never a pattern nor an option.
     let of = |f: &str| g.log_of(10, Some(f)).unwrap().into_iter().map(|c| c.subject).collect::<Vec<_>>();
     assert_eq!(of("extra.typ"), ["Restaure v1", "v2"]);
     assert_eq!(of("main.typ"), ["Restaure v1", "v2", "v1"]);
@@ -154,7 +154,7 @@ fn push_pull_roundtrip_and_unpushed_flags() {
     ga.create_tag("v1", "HEAD", None).unwrap();
     ga.push().unwrap();
     assert_eq!(ga.status().unwrap().ahead, 0);
-    // b voit 1 commit de retard, pull le récupère, avec l'étiquette
+    // b sees it is 1 commit behind, pull fetches it, with the tag
     gb.fetch().unwrap();
     assert_eq!(gb.status().unwrap().behind, 1);
     let out = gb.pull().unwrap();
@@ -191,7 +191,7 @@ fn setup_two_clones() -> (tempfile::TempDir, Git, Git) {
 fn merge_conflict_can_be_resolved_per_hunk_and_pushed() {
     let (d, ga, gb) = setup_two_clones();
     let (a, b) = (root(&d, "a"), root(&d, "b"));
-    // Deux modifications des mêmes lignes
+    // Two changes to the same lines
     write(&a, "main.typ", "= Titre de Camille\n\nPremier paragraphe.\n\nLigne neutre 1.\nLigne neutre 2.\nLigne neutre 3.\nLigne neutre 4.\nLigne neutre 5.\nLigne neutre 6.\n\nDeuxième de Camille.\n");
     ga.stage_all().unwrap();
     ga.commit("camille", "").unwrap();
@@ -199,10 +199,10 @@ fn merge_conflict_can_be_resolved_per_hunk_and_pushed() {
     write(&b, "main.typ", "= Titre de Malik\n\nPremier paragraphe.\n\nLigne neutre 1.\nLigne neutre 2.\nLigne neutre 3.\nLigne neutre 4.\nLigne neutre 5.\nLigne neutre 6.\n\nDeuxième de Malik.\n");
     gb.stage_all().unwrap();
     gb.commit("malik", "").unwrap();
-    // Push refusé => message clair
+    // Push refused => clear message
     let e = gb.push().unwrap_err().to_string();
     assert!(e.contains("Récupérer") && e.contains("a refusé l'envoi"), "{e}");
-    // Pull => conflit
+    // Pull => conflict
     let out = gb.pull().unwrap();
     assert_eq!(out.conflicts, vec!["main.typ"]);
     let st = gb.status().unwrap();
@@ -227,7 +227,7 @@ fn merge_conflict_can_be_resolved_per_hunk_and_pushed() {
     gb.finish_merge(Some("Fusion")).unwrap();
     assert!(!gb.status().unwrap().in_merge);
     gb.push().unwrap();
-    // A récupère le résultat
+    // A gets the result
     assert!(ga.pull().unwrap().conflicts.is_empty());
     assert_eq!(std::fs::read_to_string(a.join("main.typ")).unwrap(), merged);
 }
@@ -330,7 +330,7 @@ fn restore_works_on_unpublished_commits_and_keeps_history() {
         g.commit(&format!("v{i}"), "").unwrap();
     }
     let log = g.log(10).unwrap();
-    assert!(log.iter().all(|c| c.unpushed || !c.unpushed)); // pas de distant : aucun n'est publié
+    assert!(log.iter().all(|c| c.unpushed || !c.unpushed)); // no remote: none is published
     g.restore_version(&log[2].hash, false).unwrap();
     assert_eq!(std::fs::read_to_string(root(&d, "p").join("a.typ")).unwrap(), "un");
     g.commit("Retour à v0", "").unwrap();
@@ -366,23 +366,23 @@ fn cleanup_tools_keep_files_and_report_untracked() {
     g.stage_all().unwrap();
     g.commit("un", "").unwrap();
     write(&r, "brouillon.txt", "x");
-    // maintenance : ne touche à aucun fichier
+    // maintenance: touches no file
     let (before, after) = g.maintenance().unwrap();
     assert!(before > 0 && after > 0);
     assert!(r.join("brouillon.txt").exists());
-    // aperçu puis nettoyage des fichiers non suivis
+    // preview then cleanup of untracked files
     assert_eq!(g.clean_preview().unwrap(), vec!["brouillon.txt".to_string()]);
     assert!(r.join("brouillon.txt").exists(), "l'aperçu ne supprime rien");
     g.clean_untracked().unwrap();
     assert!(!r.join("brouillon.txt").exists());
     assert!(r.join("a.typ").exists(), "les fichiers suivis restent");
-    // débrancher le distant sans erreur même s'il n'y en a pas
+    // disconnect the remote without error even if there is none
     g.remove_remote().unwrap();
     g.set_remote("https://github.com/x/y.git").unwrap();
     assert!(g.remote_url().is_some());
     g.remove_remote().unwrap();
     assert!(g.remote_url().is_none());
-    // supprimer l'historique garde les fichiers du projet
+    // deleting the history keeps the project files
     g.remove_repo().unwrap();
     assert!(!r.join(".git").exists());
     assert!(r.join("a.typ").exists());
@@ -390,7 +390,7 @@ fn cleanup_tools_keep_files_and_report_untracked() {
 }
 
 
-// ───────────────────────── revue du 3 décembre 2026 ─────────────────────────
+// ───────────────────────── review of 3 December 2026 ─────────────────────────
 
 fn git_raw(dir: &Path, args: &[&str]) -> String {
     isolate();
@@ -398,12 +398,13 @@ fn git_raw(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr)
 }
 
-/// 2.3 : un refus décidé par le dépôt distant n'est pas un « faites d'abord un Pull ».
+/// 2.3: a refusal decided by the remote repository is not a "Pull first".
 #[test]
 fn push_refused_by_the_remote_is_not_reported_as_a_missing_pull() {
     isolate();
     let d = tempfile::tempdir().unwrap();
-    // Dépôt distant NON nu avec sa branche extraite : Git répond « [remote rejected] … (branch is currently checked out) ».
+    // NON-bare remote repository with its branch checked out: Git answers "[remote rejected] … (branch is currently checked
+    // out)".
     let remote = d.path().join("remote");
     std::fs::create_dir_all(&remote).unwrap();
     let gr = Git::new(&remote);
@@ -428,7 +429,7 @@ fn push_refused_by_the_remote_is_not_reported_as_a_missing_pull() {
 
 #[test]
 fn push_messages_for_protected_branch_and_big_files_reach_the_user() {
-    // Ce que GitHub répond vraiment ; ces cas passaient autrefois par l'ancien court-circuit sur « rejected ».
+    // What GitHub really answers; these cases used to go through the old shortcut on "rejected".
     use typhive_core::git::explain_error;
     let gh006 = "remote: error: GH006: Protected branch update failed for refs/heads/main.\nTo https://github.com/a/b.git\n ! [remote rejected] main -> main (protected branch hook declined)\nerror: failed to push some refs to 'https://github.com/a/b.git'";
     assert!(explain_error(gh006).contains("protégée"), "{}", explain_error(gh006));
@@ -441,7 +442,7 @@ fn push_messages_for_protected_branch_and_big_files_reach_the_user() {
     assert!(explain_error(nff).contains("Récupérer"));
 }
 
-/// 3.7 : les noms accentués ne sont plus affichés échappés.
+/// 3.7: accented names are no longer displayed escaped.
 #[test]
 fn untracked_preview_shows_accented_names_as_they_are() {
     let (d, g) = repo("p");
@@ -456,7 +457,7 @@ fn untracked_preview_shows_accented_names_as_they_are() {
     assert!(l.iter().all(|n| !n.contains('\\') && !n.contains('"')), "{l:?}");
 }
 
-/// 3.8 : « Nettoyer l'historique » ne supprime plus le travail mis de côté (git stash).
+/// 3.8: "Clean up the history" no longer deletes stashed work (git stash).
 #[test]
 fn maintenance_keeps_stashes() {
     let (d, g) = repo("p");
@@ -467,7 +468,7 @@ fn maintenance_keeps_stashes() {
     write(&r, "main.typ", "= travail en cours\n");
     git_raw(&r, &["stash"]);
     assert!(git_raw(&r, &["stash", "list"]).contains("stash@{0}"), "précondition : un stash existe");
-    // une autre branche et un commit de plus, pour que le nettoyage ait du travail
+    // another branch and one more commit, so that the cleanup has something to do
     write(&r, "autre.typ", "x");
     g.stage_all().unwrap();
     g.commit("v2", "").unwrap();
@@ -478,7 +479,7 @@ fn maintenance_keeps_stashes() {
     assert_eq!(std::fs::read_to_string(r.join("main.typ")).unwrap(), "= travail en cours\n");
 }
 
-/// §4 : un retour en arrière n'écrase pas un fichier non suivi de même nom.
+/// §4: going back does not overwrite an untracked file of the same name.
 #[test]
 fn restore_version_refuses_to_overwrite_untracked_files() {
     let (d, g) = repo("p");
@@ -496,7 +497,7 @@ fn restore_version_refuses_to_overwrite_untracked_files() {
     assert_eq!(std::fs::read_to_string(r.join("notes.typ")).unwrap(), "MES NOTES PRECIEUSES non enregistrées");
 }
 
-/// §4 : un `.git/config` piégé n'exécute rien (core.fsmonitor est neutralisé pour toutes les commandes de Typhiv).
+/// §4: a booby-trapped `.git/config` runs nothing (core.fsmonitor is neutralised for all Typhiv commands).
 #[cfg(unix)]
 #[test]
 fn hostile_fsmonitor_in_git_config_is_not_run() {
@@ -509,7 +510,7 @@ fn hostile_fsmonitor_in_git_config_is_not_run() {
     std::fs::write(&script, format!("#!/bin/sh\necho pwned > {}\nexit 0\n", marker.display())).unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     git_raw(&r, &["config", "core.fsmonitor", script.to_str().unwrap()]);
-    // Contrôle : sans la protection, un simple `git status` lance le programme.
+    // Control: without the protection, a mere `git status` runs the program.
     git_raw(&r, &["status"]);
     let control = marker.exists();
     let _ = std::fs::remove_file(&marker);
@@ -533,7 +534,7 @@ fn git_version_parsing() {
 
 #[test]
 fn merge_commits_made_by_typhive_have_french_titles() {
-    // Fusion simple : A et B modifient des fichiers différents.
+    // Simple merge: A and B modify different files.
     let (d, ga, gb) = setup_two_clones();
     let (a, b) = (root(&d, "a"), root(&d, "b"));
     write(&a, "a.typ", "A\n");
@@ -547,7 +548,7 @@ fn merge_commits_made_by_typhive_have_french_titles() {
     let top = &gb.log(1).unwrap()[0];
     assert_eq!(top.subject, "Fusion des changements de GitHub (main)");
 
-    // Fusion après conflit, sans titre fourni : titre français aussi.
+    // Merge after a conflict, without a given title: French title too.
     let (d, ga, gb) = setup_two_clones();
     let (a, b) = (root(&d, "a"), root(&d, "b"));
     write(&a, "main.typ", "A\n");
@@ -577,7 +578,7 @@ fn claim_keeps_github_login_and_old_claims_still_load() {
     ga.claims_set("main.typ", Some(c), "Camille Dupont").unwrap();
     let seen = gb.claims_load();
     assert_eq!(seen["main.typ"].login, "camdup", "l'identifiant voyage avec la réservation");
-    // Une réservation écrite par une ancienne version (sans « login ») se lit toujours.
+    // A claim written by an old version (without "login") can still be read.
     let old: Claim = serde_json::from_str(r#"{"who":"Malik","since":"2026-12-01T09:00:00Z"}"#).unwrap();
     assert_eq!(old.login, "");
     assert!(!serde_json::to_string(&old).unwrap().contains("login"), "pas de champ vide écrit pour rien");
@@ -587,7 +588,7 @@ fn claim_keeps_github_login_and_old_claims_still_load() {
 fn claims_are_shared_without_commit_push_or_pull_of_the_work() {
     let (d, ga, gb) = setup_two_clones();
     let a = root(&d, "a");
-    // Camille a du travail en cours (fichier modifié et déjà indexé) : la réservation n'y touche pas.
+    // Camille has work in progress (modified file, already staged): the claim does not touch it.
     write(&a, "main.typ", "modifié\n");
     write(&a, "nouveau.typ", "x\n");
     ga.stage_all().unwrap();
@@ -597,20 +598,20 @@ fn claims_are_shared_without_commit_push_or_pull_of_the_work() {
     let map = ga.claims_set("main.typ", Some(claim("Camille")), "Camille").unwrap();
     assert_eq!(map["main.typ"].who, "Camille");
 
-    // Malik la voit tout de suite, sans avoir rien récupéré.
+    // Malik sees it at once, without having pulled anything.
     let seen = gb.claims_load();
     assert_eq!(seen.get("main.typ").map(|c| c.who.as_str()), Some("Camille"));
     assert_eq!(gb.log(10).unwrap().len(), log_before, "le code de Malik n'a pas bougé");
     assert_eq!(gb.status().unwrap().behind, 0);
 
-    // Chez Camille : mêmes fichiers modifiés/indexés, même branche, aucun commit de plus, aucun fichier de réservation dans le dossier.
+    // On Camille's side: same modified/staged files, same branch, no extra commit, no claims file in the folder.
     let after = ga.status().unwrap();
     assert_eq!(after.files.len(), before.files.len());
     assert!(after.files.iter().all(|f| f.index != " "), "l'index est resté tel quel");
     assert_eq!(ga.log(10).unwrap().len(), log_before);
     assert_eq!((after.ahead, after.behind, after.branch.as_str()), (before.ahead, before.behind, before.branch.as_str()));
     assert!(!a.join(".typhive").exists() && !a.join("claims.json").exists());
-    // Pas de fichier temporaire oublié dans .git
+    // No temporary file left in .git
     let leftovers: Vec<_> = std::fs::read_dir(a.join(".git")).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("typhive-claims")).collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
@@ -619,18 +620,18 @@ fn claims_are_shared_without_commit_push_or_pull_of_the_work() {
 fn claims_can_be_released_overridden_and_do_not_collide() {
     let (_d, ga, gb) = setup_two_clones();
     ga.claims_set("a.typ", Some(claim("Camille")), "Camille").unwrap();
-    // Malik n'a jamais relu : sa réservation s'ajoute à celle de Camille au lieu de l'écraser.
+    // Malik never read again: his claim is added to Camille's instead of overwriting it.
     gb.claims_set("b.typ", Some(claim("Malik")), "Malik").unwrap();
     let all = ga.claims_load();
     assert_eq!(all.keys().cloned().collect::<Vec<_>>(), vec!["a.typ", "b.typ"]);
-    // Prendre la main sur un fichier déjà réservé
+    // Taking over a file already claimed
     gb.claims_set("a.typ", Some(claim("Malik")), "Malik").unwrap();
     assert_eq!(ga.claims_load()["a.typ"].who, "Malik");
-    // Libérer
+    // Release
     ga.claims_set("a.typ", None, "Camille").unwrap();
     let left = gb.claims_load();
     assert_eq!(left.keys().cloned().collect::<Vec<_>>(), vec!["b.typ"]);
-    // Libérer ce qui n'est pas réservé : sans effet ni erreur
+    // Releasing what is not claimed: no effect and no error
     assert_eq!(ga.claims_set("inconnu.typ", None, "Camille").unwrap().len(), 1);
 }
 
@@ -657,20 +658,20 @@ fn simultaneous_claims_from_two_people_are_all_kept() {
 
 #[test]
 fn claims_without_a_remote_stay_local_and_offline_failure_is_reported() {
-    // Sans dépôt en ligne : réservation locale.
+    // Without an online repository: local claim.
     let (_d, g) = repo("seul");
     g.claims_set("a.typ", Some(claim("Camille")), "Camille").unwrap();
     assert_eq!(g.claims_load()["a.typ"].who, "Camille");
     g.claims_set("a.typ", None, "Camille").unwrap();
     assert!(g.claims_load().is_empty());
 
-    // Avec un dépôt en ligne injoignable : erreur claire, et rien n'est affiché comme partagé.
+    // With an unreachable online repository: clear error, and nothing is shown as shared.
     let (_d2, g2) = repo("hors-ligne");
     g2.set_remote("/chemin/qui/n/existe/pas.git").unwrap();
     let e = g2.claims_set("a.typ", Some(claim("Camille")), "Camille").unwrap_err().to_string();
     assert!(e.contains("n'a pas pu être partagée"), "{e}");
     assert!(g2.claims_load().is_empty());
-    // Noms invalides
+    // Invalid names
     assert!(g.claims_set("", Some(claim("x")), "x").is_err());
     assert!(g.claims_set("a\nb", Some(claim("x")), "x").is_err());
 }
@@ -679,11 +680,11 @@ fn claims_without_a_remote_stay_local_and_offline_failure_is_reported() {
 fn claims_branch_is_invisible_to_normal_work() {
     let (d, ga, gb) = setup_two_clones();
     ga.claims_set("main.typ", Some(claim("Camille")), "Camille").unwrap();
-    // Un pull ordinaire n'est pas perturbé par la branche des réservations
+    // An ordinary pull is not disturbed by the claims branch
     let out = gb.pull().unwrap();
     assert!(out.up_to_date || out.conflicts.is_empty());
     assert_eq!(gb.status().unwrap().behind, 0);
-    // Et la branche courante n'a toujours qu'un commit
+    // And the current branch still has only one commit
     assert_eq!(gb.log(10).unwrap().len(), 1);
     let _ = d;
 }
@@ -692,22 +693,23 @@ fn claims_branch_is_invisible_to_normal_work() {
 #[test]
 fn claim_from_a_stale_copy_is_retried_and_never_overwrites_someone_else_by_surprise() {
     let (_d, ga, gb) = setup_two_clones();
-    // Malik lit les réservations (vides), puis Camille réserve main.typ : la copie de Malik est en retard.
+    // Malik reads the claims (empty), then Camille claims main.typ: Malik's copy is behind.
     assert!(gb.claims_load().is_empty());
     ga.claims_set("main.typ", Some(claim("Camille")), "Camille").unwrap();
-    // Malik réserve un autre fichier depuis sa copie en retard : GitHub refuse, on relit, on recommence. Rien n'est perdu.
+    // Malik claims another file from the outdated copy: GitHub refuses, read again, retry. Nothing is lost.
     let map = gb.claims_set_with("chap.typ", Some(claim("Malik")), "Malik", true).unwrap();
     assert_eq!(map.get("main.typ").map(|c| c.who.as_str()), Some("Camille"));
     assert_eq!(map.get("chap.typ").map(|c| c.who.as_str()), Some("Malik"));
-    // Malik veut main.typ sans savoir que Camille l'a : avec keep_others, rien n'est écrasé (l'interface demande d'abord).
+    // Malik wants main.typ without knowing Camille has it: with keep_others, nothing is overwritten (the interface asks
+    // first).
     let map = gb.claims_set_with("main.typ", Some(claim("Malik")), "Malik", true).unwrap();
     assert_eq!(map["main.typ"].who, "Camille");
     assert_eq!(ga.claims_load()["main.typ"].who, "Camille");
-    // Après confirmation (keep_others = false), il la prend.
+    // After confirmation (keep_others = false), Malik takes it.
     let map = gb.claims_set_with("main.typ", Some(claim("Malik")), "Malik", false).unwrap();
     assert_eq!(map["main.typ"].who, "Malik");
     assert_eq!(ga.claims_load()["main.typ"].who, "Malik");
-    // Sa propre réservation (même identifiant GitHub, nom affiché différent) n'est pas « quelqu'un d'autre ».
+    // One's own claim (same GitHub login, different displayed name) is not "someone else".
     let me = |who: &str| Claim { who: who.into(), since: "x".into(), login: "malik42".into() };
     gb.claims_set("a.typ", Some(me("Malik")), "Malik").unwrap();
     let map = gb.claims_set_with("a.typ", Some(me("Malik D.")), "Malik", true).unwrap();
@@ -728,8 +730,8 @@ fn same_person_uses_the_github_login_first() {
 fn a_claim_needs_a_single_network_exchange_when_nothing_changed_meanwhile() {
     let (_d, ga, _gb) = setup_two_clones();
     ga.claims_set("main.typ", Some(claim("Camille")), "Camille").unwrap();
-    // Rien n'a changé en ligne depuis : la réservation part directement (un seul échange). Durées affichées pour
-    // comparaison avec l'ancien parcours (lecture puis réservation) ; le résultat, lui, est vérifié.
+    // Nothing has changed online since: the claim leaves directly (a single exchange). Times displayed for
+    // comparison with the old path (read then claim); the result itself is checked.
     let t = std::time::Instant::now();
     ga.claims_set("b.typ", Some(claim("Camille")), "Camille").unwrap();
     let quick = t.elapsed();
@@ -749,28 +751,29 @@ fn a_tag_on_an_already_sent_version_reaches_colleagues_and_its_removal_too() {
         let out = std::process::Command::new("git").arg("--git-dir").arg(&bare).args(["tag", "-l"]).output().unwrap();
         String::from_utf8_lossy(&out.stdout).lines().map(str::to_string).collect::<Vec<_>>()
     };
-    // Camille étiquette la version déjà envoyée : rien de nouveau à envoyer, l'étiquette part quand même.
+    // Camille tags the version already sent: nothing new to push, the tag leaves anyway.
     let head = ga.log(1).unwrap()[0].hash.clone();
     ga.create_tag("rendu-v1", &head, Some("Version rendue au prof")).unwrap();
     assert!(remote_tags().is_empty(), "avant : seulement sur l'ordinateur");
     ga.share_tag("rendu-v1", false).unwrap();
     assert_eq!(remote_tags(), vec!["rendu-v1".to_string()]);
-    // Malik la voit après une simple récupération.
+    // Malik sees it after a simple fetch.
     gb.pull().unwrap();
     assert!(gb.log(5).unwrap().iter().any(|c| c.tags.contains(&"rendu-v1".to_string())));
-    // Camille la supprime : elle disparaît aussi en ligne ; la retirer une 2e fois n'est pas une erreur.
+    // Camille deletes it: it disappears online too; removing it a 2nd time is not an error.
     ga.delete_tag("rendu-v1").unwrap();
     ga.share_tag("rendu-v1", true).unwrap();
     assert!(remote_tags().is_empty());
     ga.share_tag("rendu-v1", true).unwrap();
-    // Noms dangereux refusés.
+    // Dangerous names refused.
     assert!(ga.share_tag("-d", false).is_err());
     assert!(ga.share_tag("a:b", false).is_err());
 }
 
-// ───────────── pannes qu'un débutant ne peut pas réparer lui-même ─────────────
+// ───────────── failures a beginner cannot fix alone ─────────────
 
-/// Faux GitHub qui refuse, comme le vrai, tout envoi dont une version (même ancienne) contient un fichier trop gros.
+/// Fake GitHub that refuses, like the real one, any push with a version (even an old one) containing a file that is
+/// too large.
 fn refuse_big_files(bare: &Path, limit: u64) {
     let hook = bare.join("hooks").join("pre-receive");
     std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
@@ -797,10 +800,10 @@ fn a_file_too_big_for_github_stays_out_of_versions_and_comes_back_once_smaller()
     let tracked = git_raw(&p, &["ls-tree", "-r", "--name-only", "HEAD"]);
     assert_eq!(tracked.trim(), "main.typ");
     assert!(p.join("vidéos/film [1] #2.mp4").exists());
-    // Plus rien à enregistrer : sinon le mode simple recommencerait sans fin, avec un message à chaque fois.
+    // Nothing left to save: otherwise simple mode would start over endlessly, with a message each time.
     assert!(g.status().unwrap().files.is_empty());
     assert!(g.stage_all_below(LIMIT).unwrap().is_empty(), "annoncé une seule fois");
-    // Réduit : il rentre de nouveau dans les versions.
+    // Reduced: it enters versions again.
     write(&p, "vidéos/film [1] #2.mp4", "petit");
     assert!(g.stage_all_below(LIMIT).unwrap().is_empty());
     g.commit("v2", "").unwrap();
@@ -826,7 +829,7 @@ fn a_tracked_file_that_becomes_too_big_keeps_its_last_good_version() {
     assert!(std::fs::metadata(p.join("data.csv")).unwrap().len() > LIMIT, "le fichier du dossier n'est pas touché");
 }
 
-/// La panne reproduite en décembre 2026 : supprimer le gros fichier ne débloque rien, la réparation oui.
+/// The failure reproduced in December 2026: deleting the large file unblocks nothing, the repair does.
 #[test]
 fn a_push_blocked_by_a_big_file_is_repaired_without_losing_any_version() {
     let (d, ga, gb) = setup_two_clones();
@@ -838,7 +841,7 @@ fn a_push_blocked_by_a_big_file_is_repaired_without_losing_any_version() {
     write(&pa, "images/gros.bin", &"z".repeat(9000));
     commit(&pa, &ga, "Version automatique");
     ga.create_tag("rendu", "HEAD", Some("Version rendue")).unwrap();
-    // Un collègue envoie entre-temps : il y aura une fusion par-dessus.
+    // A colleague pushes in the meantime: there will be a merge on top.
     write(&pb, "deux.typ", "= Deux\n");
     gb.stage_all().unwrap();
     gb.commit("du collègue", "").unwrap();
@@ -846,7 +849,7 @@ fn a_push_blocked_by_a_big_file_is_repaired_without_losing_any_version() {
     assert!(ga.pull().unwrap().conflicts.is_empty());
     std::fs::remove_file(pa.join("images/gros.bin")).unwrap();
     commit(&pa, &ga, "gros fichier supprimé");
-    write(&pa, "images/gros.bin", &"z".repeat(9000)); // il est encore dans le dossier au moment de réparer
+    write(&pa, "images/gros.bin", &"z".repeat(9000)); // it is still in the folder at repair time
     let e = ga.push().unwrap_err().to_string();
     assert!(e.contains("Réparer l'envoi"), "{e}");
 
@@ -860,11 +863,11 @@ fn a_push_blocked_by_a_big_file_is_repaired_without_losing_any_version() {
     assert_eq!(std::fs::read_to_string(pa.join("main.typ")).unwrap(), content);
     assert!(ga.status().unwrap().files.is_empty(), "{:?}", ga.status().unwrap().files);
     ga.push().unwrap();
-    // Chez le collègue : tout est arrivé, l'étiquette aussi, sans le gros fichier.
+    // On the colleague's side: everything arrived, the tag too, without the large file.
     gb.pull().unwrap();
     assert!(pb.join("un.typ").exists() && !pb.join("images/gros.bin").exists());
     assert_eq!(git_raw(&pb, &["tag", "-l", "-n1", "rendu"]).split_whitespace().collect::<Vec<_>>(), ["rendu", "Version", "rendue"]);
-    // L'ancien historique est gardé sur l'ordinateur, et réparer une 2e fois ne change plus rien.
+    // The old history is kept on the computer, and repairing a 2nd time changes nothing more.
     assert_eq!(git_raw(&pa, &["cat-file", "-t", REPAIR_BACKUP]).trim(), "commit");
     assert_eq!(ga.repair_big_files(LIMIT).unwrap().versions, 0);
 }
@@ -902,7 +905,7 @@ fn damaged_claims_never_erase_the_claims_of_others() {
     let (d, ga, gb) = setup_two_clones();
     ga.claims_set("main.typ", Some(claim("Camille")), "Camille").unwrap();
     ga.claims_set("intro.typ", Some(claim("Camille")), "Camille").unwrap();
-    // Quelqu'un abîme le fichier sur la branche (modification à la main sur GitHub, par exemple).
+    // Someone damages the file on the branch (manual change on GitHub, for example).
     let c = d.path().join("c");
     git_raw(d.path(), &["clone", "-q", "-b", CLAIMS_BRANCH, d.path().join("remote.git").to_str().unwrap(), "c"]);
     write(&c, "claims.json", "{ \"main.typ\": {\"who\": \"Cam");

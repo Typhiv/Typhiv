@@ -102,22 +102,21 @@ Typhiv lässt Sie den Namen abtippen.
 
 == Wie weit ist das Projekt?
 
-#bouton[Ordner] → *Fortschritt der Kapitel…*: Geben Sie jedem Kapitel einen *Stand* und, wenn Sie möchten, eine *verantwortliche Person*.
+Jedes Projekt kann ein *Etikett* tragen. Klicken Sie auf #bouton[+ Etikett] auf dem Umschlag (Startseite) oder über der Dateiliste:
 
-#tableau(titres: ([Stand], [Bedeutung]),
+#tableau(titres: ([Etikett], [Bedeutung]),
   ([Zu schreiben], [Noch nicht begonnen.]),
-  ([In Arbeit], [Jemand arbeitet daran.]),
-  ([Zu prüfen], [Geschrieben; wartet auf die Meinung eines Kollegen.]),
+  ([Entwurf], [Wird gerade geschrieben.]),
+  ([Zu prüfen], [Geschrieben; wartet auf eine Meinung.]),
   ([Fertig], [Nichts mehr zu tun.]),
 )
 
-Neben der Datei erscheint ein farbiger Punkt und auf dem *Umschlag* des Projekts ein kleiner Balken: „5 von 8 fertig“.
-Ihre Kollegen sehen es mit der nächsten Version, die Sie senden. Es funktioniert auch allein, ohne Team und ohne Internet.
+Alle können es ändern oder entfernen. In einem geteilten Projekt sehen es Ihre Kollegen mit der nächsten Version, die Sie senden.
 
 == Um eine Prüfung bitten
 
 #etapes(
-  [In einem Teamprojekt: #bouton[Ordner] → *Um Prüfung bitten…* (oder 🔎 im Fortschrittsfenster).],
+  [In einem Teamprojekt: #bouton[Ordner] → *Um Prüfung bitten…*.],
   [Wählen Sie die Person, das Kapitel und, wenn Sie möchten, ein Datum. Typhiv kann zuerst Ihre letzten Änderungen senden.],
   [Ihr Kollege sieht die Anfrage in seiner Glocke. #bouton[Text öffnen] führt zur richtigen Datei, wo er *Korrekturen vorschlägt*.],
   [Er hakt die Anfrage ab: Sie werden benachrichtigt. Sie nehmen jede Korrektur im Bereich Kommentare an oder lehnen sie ab.],

@@ -1,25 +1,25 @@
-// Test de contrat entre l'interface (src/api.ts) et la coque Rust (src-tauri/src/lib.rs).
+// Contract test between the interface (src/api.ts) and the Rust shell (src-tauri/src/lib.rs).
 //
-// Une faute de frappe dans un nom de commande ou d'argument ne se voit pas au typage : Tauri la signale seulement quand
-// l'utilisateur clique sur le bouton concerné (« command not found » ou « missing required key »), et un argument en trop
-// est ignoré sans rien dire. Ce test relit les deux fichiers et vérifie, pour chaque commande :
-//   - qu'elle existe côté Rust et qu'elle est enregistrée dans `generate_handler!` ;
-//   - que chaque argument envoyé existe côté Rust (camelCase ici ⇄ snake_case là-bas) ;
-//   - qu'aucun argument obligatoire (non `Option`) n'est oublié ;
-//   - que les structures échangées ont les mêmes noms de champs des deux côtés.
+// A typo in a command or argument name does not show in type checking: Tauri only reports it when
+// the user clicks on the button concerned ("command not found" or "missing required key"), and an extra argument
+// is ignored silently. This test reads both files again and checks, for each command:
+//   - that it exists on the Rust side and is registered in `generate_handler!`;
+//   - that each argument sent exists on the Rust side (camelCase here ⇄ snake_case there);
+//   - that no mandatory argument (not `Option`) is forgotten;
+//   - that the structures exchanged have the same field names on both sides.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const API_TS = read("../api.ts");
-/** Toute la coque Tauri : lib.rs (liste des commandes) et les fichiers de commandes rangés par thème (cmd_*.rs…). */
+/** The whole Tauri shell: lib.rs (list of commands) and the command files sorted by theme (cmd_*.rs…). */
 const SHELL_DIR = new URL("../../src-tauri/src/", import.meta.url);
 const SHELL_FILES = readdirSync(SHELL_DIR).filter((f) => f.endsWith(".rs")).sort();
 const SHELL_RS = SHELL_FILES.map((f) => readFileSync(new URL(f, SHELL_DIR), "utf8")).join("\n");
 
 const camel = (s: string) => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
-/** Découpe sur les virgules de premier niveau (pas celles à l'intérieur de <…>, (…), […], {…}). */
+/** Splits at top-level commas (not those inside <…>, (…), […], {…}). */
 function splitTop(s: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -36,10 +36,10 @@ function splitTop(s: string): string[] {
   return out.map((x) => x.trim()).filter(Boolean);
 }
 
-/** Commandes appelées par l'interface : nom → clés des arguments envoyés. */
+/** Commands called by the interface: name → keys of the arguments sent. */
 function jsCommands(): Map<string, string[]> {
   const calls = new Map<string, string[]>();
-  // c<Type>("nom") ou c<Type>("nom", { a, b: x, c: y ?? null })
+  // c<Type>("name") or c<Type>("name", { a, b: x, c: y ?? null })
   const re = /\bc<[\s\S]*?>\("([a-z0-9_]+)"(?:,\s*\{([^}]*)\})?\)/g;
   for (const m of API_TS.matchAll(re)) {
     const keys = m[2] ? splitTop(m[2]).map((part) => part.split(":")[0]!.trim()) : [];
@@ -50,7 +50,7 @@ function jsCommands(): Map<string, string[]> {
 
 interface RustCommand { params: { name: string; optional: boolean }[] }
 
-/** Paramètres injectés par Tauri lui-même : jamais envoyés par l'interface. */
+/** Parameters injected by Tauri itself: never sent by the interface. */
 const INJECTED = /^(S<'_>|State<.*>|AppHandle|tauri::AppHandle|tauri::Window|Window)$/;
 
 function rustCommands(): Map<string, RustCommand> {
@@ -75,17 +75,17 @@ function registered(): Set<string> {
   return new Set(registeredList(block[1]!));
 }
 
-/** Noms de la liste `generate_handler![…]`, sans les commentaires de rangement ni le fichier (« cmd_git::git_status » → « git_status »). */
+/** Names of the `generate_handler![…]` list, without the sorting comments nor the file ("cmd_git::git_status" → "git_status"). */
 function registeredList(body: string): string[] {
   return registeredPaths(body).map((s) => s.replace(/^[a-z0-9_]+::/, ""));
 }
 
-/** Entrées de la liste telles qu'écrites (« cmd_git::git_status »). */
+/** Entries of the list as written ("cmd_git::git_status"). */
 function registeredPaths(body: string): string[] {
   return splitTop(body.replace(/\/\/[^\n]*/g, "")).map((s) => s.trim());
 }
 
-/** Fichier de la coque où chaque commande est écrite : nom de commande → module (« cmd_git »…). */
+/** File of the shell where each command is written: command name → module ("cmd_git"…). */
 function commandModules(): Map<string, string> {
   const out = new Map<string, string>();
   for (const f of SHELL_FILES) {
@@ -101,7 +101,7 @@ describe("contrat interface ⇄ Rust", () => {
   const reg = registered();
 
   it("trouve bien les commandes des deux côtés (garde-fou du test lui-même)", () => {
-    // Si ces nombres s'effondrent, c'est l'analyse du test qui ne marche plus, pas l'application.
+    // If these numbers collapse, it is the test's analysis that no longer works, not the application.
     expect(js.size).toBeGreaterThan(120);
     expect(rust.size).toBeGreaterThan(120);
     expect(js.get("rename_entry")).toEqual(["rootPath", "old", "new"]);
@@ -156,8 +156,8 @@ describe("contrat interface ⇄ Rust", () => {
 
   it("chaque évènement envoyé par Rust (connexion GitHub, avancement de la mise à jour) est écouté sous le même nom", () => {
     const emitted = [...SHELL_RS.matchAll(/\.emit\("([^"]+)"/g)].map((m) => m[1]).sort();
-    const listened = ["../components/Modals.tsx", "../actions/app.ts", "../lib/ai-live.ts"].flatMap((f) => [...read(f).matchAll(/listen<[^>]*>\("([^"]+)"/g)].map((m) => m[1]));
-    expect(emitted).toEqual(["ai-live", "github-login", "open-path", "open-path", "save-now", "update-progress"]);
+    const listened = ["../components/Modals.tsx", "../actions/app.ts", "../lib/ai-live.ts", "../components/MergePanel.tsx"].flatMap((f) => [...read(f).matchAll(/listen<[^>]*>\("([^"]+)"/g)].map((m) => m[1]));
+    expect(emitted).toEqual(["ai-live", "github-login", "merge-step", "open-path", "open-path", "save-now", "update-progress"]);
     for (const e of emitted) expect(listened).toContain(e);
   });
 
@@ -172,9 +172,9 @@ describe("contrat interface ⇄ Rust", () => {
   });
 });
 
-// ───────────── structures échangées ─────────────
+// ───────────── structures exchanged ─────────────
 
-/** Champs d'une structure Rust (`pub struct Nom { … }`), en tenant compte de `#[serde(rename_all = "camelCase")]`. */
+/** Fields of a Rust structure (`pub struct Name { … }`), taking `#[serde(rename_all = "camelCase")]` into account. */
 function rustFields(src: string, name: string): string[] {
   const m = new RegExp(`((?:#\\[[^\\]]*\\]\\s*)*)(?:pub(?:\\([a-z]+\\))?\\s+)?struct\\s+${name}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(src);
   if (!m) throw new Error(`struct ${name} introuvable`);
@@ -187,7 +187,7 @@ function rustFields(src: string, name: string): string[] {
   return fields.sort();
 }
 
-/** Champs de premier niveau d'une interface TypeScript de src/api.ts (pas ceux des objets imbriqués). */
+/** Top-level fields of a TypeScript interface of src/api.ts (not those of nested objects). */
 function tsFields(name: string): string[] {
   const start = API_TS.indexOf(`export interface ${name} {`);
   if (start < 0) throw new Error(`interface ${name} introuvable dans src/api.ts`);
@@ -205,8 +205,8 @@ function tsFields(name: string): string[] {
 }
 
 /**
- * Champs envoyés par Rust mais volontairement absents de l'interface (jamais lus). Un champ TS absent de Rust, lui, serait
- * un vrai bug (valeur toujours `undefined`) : il n'y a aucune exception possible dans ce sens.
+ * Fields sent by Rust but deliberately absent from the interface (never read). A TS field absent from Rust, on the other
+ * hand, would be a real bug (value always `undefined`): no exception is possible in that direction.
  */
 const UNUSED_BY_UI: Record<string, string[]> = {
   Repo: ["archived", "default_branch", "owner", "permissions", "pushed_at", "topics"],
@@ -222,7 +222,7 @@ function expectSameFields(ts: string, rustList: string[]) {
 
 const core = (f: string) => read(`../../crates/typhive-core/src/${f}`);
 
-/** [interface TS, fichier Rust, struct Rust] */
+/** [TS interface, Rust file, Rust struct] */
 const PAIRS: [string, string, string][] = [
   ["GitStatus", "git.rs", "Status"],
   ["FileStatus", "git.rs", "FileStatus"],

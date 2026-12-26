@@ -11,9 +11,10 @@ Sie vereint Ihre Projekte, die Vorlagen und die Werkzeuge, um neue Projekte anzu
 == Die Schaltflächen oben
 
 #tableau(
-  ([Projekt suchen], [Tippen Sie ein paar Buchstaben: Die Liste zeigt nur noch Projekte mit passendem Namen (Esc löscht die Suche).]),
+  ([Projekt suchen], [Tippen Sie ein paar Buchstaben: Die Liste zeigt nur noch Projekte mit passendem Namen, darunter die *Ihrer Teams* (Esc löscht die Suche).]),
   ([#bouton[Neues Projekt]], [Legt ein Projekt aus einer Vorlage an (siehe unten).]),
   ([#bouton[Ordner öffnen…]], [Öffnet einen Ordner, der schon `.typ`-Dateien enthält (Tastenkürzel #touche[Strg] + #touche[O]).]),
+  ([#bouton[Dokument importieren…]], [Macht aus einer Word-, PowerPoint-, Excel-, PDF- oder LaTeX-Datei ein Typst-Projekt (Kapitel „Exportieren“).]),
   ([#bouton[Von GitHub klonen…]], [Holt ein Projekt, das auf GitHub liegt (Ihres oder das eines Kollegen), auf Ihren Computer. Tastenkürzel #touche[Strg] + #touche[Umschalt] + #touche[O].]),
   ([#bouton[Git und GitHub verwalten…]], [Den Verlauf eines Projekts bereinigen, trennen oder löschen und Ihre GitHub-Repositorys ansehen.]),
   ([#bouton[⋯]], [Seltenere Aktionen: einen Ordner anheften, ohne ihn zu öffnen, die Liste der letzten Projekte leeren (Ihre Ordner bleiben unberührt).]),
@@ -54,7 +55,7 @@ oder klicken Sie in einem Projekt auf 📌 neben einer Datei. #bouton[Ordner anh
 #ecran("images-de/nouveau-projet.jpg", [Das Fenster „Neues Projekt“: links die Vorlage; rechts Vorschau des Umschlags, Name, Farbe und Speicherort.], largeur: 88%)
 
 #etapes(
-  [Wählen Sie eine *Vorlage*: Leeres Projekt, Bericht, Brief, Semesterarbeit, Laborbericht, Lebenslauf, Sitzungsprotokoll, Präsentation…
+  [Wählen Sie eine *Vorlage*: Leeres Projekt, Bericht, Brief, Semesterarbeit, Laborbericht, Lebenslauf, Sitzungsprotokoll, Präsentation, Demo-Präsentation…
    Vorlagen mit dem Hinweis *Enthalten* funktionieren ohne Internet; ihr Beispieltext steht in der Sprache der App.],
   [Geben Sie dem Projekt einen *Namen*. Die Vorschau des Umschlags passt sich an.],
   [Wählen Sie eine *Farbe* und den *Speicherort* (den Ordner, in dem das Projekt angelegt wird; #bouton[…] wählt einen anderen).],
@@ -64,7 +65,7 @@ oder klicken Sie in einem Projekt auf 📌 neben einer Datei. #bouton[Ordner anh
 == Vorlagen
 
 #tableau(titres: ([Abschnitt], [Was er enthält]),
-  ([Enthaltene Vorlagen], [Bericht, Semesterarbeit, Laborbericht, Lebenslauf, Sitzungsprotokoll, Präsentation, Brief: mit Typhiv geliefert, ohne Internet.]),
+  ([Enthaltene Vorlagen], [Bericht, Semesterarbeit, Laborbericht, Lebenslauf, Sitzungsprotokoll, Präsentation, Brief: mit Typhiv geliefert, ohne Internet. *Demo-Präsentation* zeigt jede Funktion auf neun Folien, mit einem echten Video: Ersetzen Sie den Text durch Ihren.]),
   ([Offizielle Vorlagen], [Die Vorlagen von *Typst Universe* (dem offiziellen Katalog von Typst), mit Vorschau der ersten Seite. Für das erste Herunterladen braucht es Internet.]),
   ([Meine Vorlagen], [Ihre eigenen Projekte, als Vorlagen gespeichert (in einem Projekt: #bouton[Werkzeuge] → *Als Vorlage speichern…*). Sie können sie umbenennen, bearbeiten und duplizieren.]),
   ([Team-Vorlagen], [In einem GitHub-Team werden die gemeinsamen Vorlagen zuerst angeboten (siehe Kapitel über Teams).]),

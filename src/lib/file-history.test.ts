@@ -21,13 +21,13 @@ describe("reprendre un ancien passage", () => {
     for (let i = 0; i < 2000; i++) {
       const old = some(), now = some();
       let text = now;
-      // Comme dans la fenêtre : la comparaison est refaite après chaque passage repris, pris au hasard.
+      // As in the window: the comparison is redone after each passage taken back, chosen at random.
       for (let k = 0; k < 20; k++) {
         const ps = passages(sideBySide(old, text));
         if (!ps.length) break;
         text = put(text, takeBack(text, ps[rnd(ps.length)]!));
       }
-      // Un fichier vide et un fichier d'une ligne vide ne se distinguent pas à l'écran.
+      // An empty file and a file with one empty line cannot be told apart on screen.
       expect(text, JSON.stringify([old, now])).toBe(old);
     }
   });

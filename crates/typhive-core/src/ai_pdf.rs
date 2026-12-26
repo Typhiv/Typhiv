@@ -1,6 +1,6 @@
-//! PDF joint à une question. Pour un service qui ne lit pas les PDF, ses pages sont envoyées en images, AVEC les commentaires
-//! ajoutés dessus (surlignages, encre, notes). Pour tous, le texte des commentaires est écrit dans la question : une bulle
-//! fermée ne se voit pas sur la page. Tout se fait sur l'ordinateur, avec le lecteur de PDF déjà contenu dans Typst (hayro).
+//! PDF attached to a question. For a service that cannot read PDFs, its pages are sent as images, WITH the comments added
+//! on top (highlights, ink, notes). For all, the text of the comments is written in the question: a closed bubble is not
+//! visible on the page. Everything happens on the computer, with the PDF reader already contained in Typst (hayro).
 use super::*;
 use hayro::hayro_interpret::font::{FontQuery, StandardFont};
 use hayro::hayro_interpret::font::Glyph;
@@ -13,17 +13,18 @@ use hayro::hayro_syntax::Pdf;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-/// Pages envoyées au plus, et poids total au plus (en lettres base64) : au-delà, les services refusent la demande.
+/// Maximum pages sent, and maximum total weight (in base64 letters): beyond this, services refuse the request.
 const MAX_PAGES: usize = 20;
 const MAX_TOTAL: usize = 12 * 1024 * 1024;
-/// Lettres de commentaires envoyées au plus.
+/// Maximum letters of comments sent.
 const MAX_COMMENTS: usize = 12_000;
-/// Lettres d'un PDF envoyé en texte, au plus (chaque étape de l'IA les renvoie).
+/// Maximum letters of a PDF sent as text (each AI step sends them again).
 const MAX_TEXT: usize = 60_000;
-/// Plus grand côté d'une image : assez fin pour lire le texte, assez petit pour ne pas coûter cher en jetons.
+/// Longest side of an image: fine enough to read the text, small enough not to cost many tokens.
 const SIDE: f32 = 1400.0;
 
-/// Ce service lit-il les PDF lui-même ? (D'après leur documentation ; NVIDIA les refuse, vu en décembre 2026.)
+/// Does this service read PDFs itself? (According to their documentation; NVIDIA refuses them, seen in December
+/// 2026.)
 pub fn reads_pdf(kind: Kind, base: Option<&str>) -> bool {
     match kind {
         Kind::Gemini | Kind::Claude => true,
@@ -34,7 +35,7 @@ pub fn reads_pdf(kind: Kind, base: Option<&str>) -> bool {
 
 type Key = (String, u64, Option<SystemTime>);
 type Pages = (Vec<Attachment>, String);
-/// Derniers PDF dessinés : l'IA travaille par étapes, et chacune renvoie leurs pages.
+/// Last PDFs drawn: the AI works in steps, and each one sends their pages again.
 static LAST: std::sync::Mutex<Vec<(Key, Pages)>> = std::sync::Mutex::new(vec![]);
 
 fn standard_font(f: StandardFont) -> &'static [u8] {
@@ -57,7 +58,7 @@ fn standard_font(f: StandardFont) -> &'static [u8] {
     }
 }
 
-fn settings(render_annotations: bool) -> InterpreterSettings {
+pub(crate) fn settings(render_annotations: bool) -> InterpreterSettings {
     InterpreterSettings {
         font_resolver: Arc::new(|q| {
             let f = match q { FontQuery::Standard(s) => *s, FontQuery::Fallback(f) => f.pick_standard_font() };
@@ -69,7 +70,7 @@ fn settings(render_annotations: bool) -> InterpreterSettings {
     }
 }
 
-/// Lettre écrite sur une page : où elle commence, où elle finit, et sa taille (en points, depuis le bas de la page).
+/// Letter written on a page: where it starts, where it ends, and its size (in points, from the bottom of the page).
 struct Letter {
     text: String,
     x: f64,
@@ -78,7 +79,7 @@ struct Letter {
     size: f64,
 }
 
-/// Relève les lettres d'une page au lieu de les dessiner.
+/// Collects the letters of a page instead of drawing them.
 #[derive(Default)]
 struct Letters(Vec<Letter>);
 
@@ -115,7 +116,7 @@ fn letters(page: &Page<'_>) -> Vec<Letter> {
     out.0
 }
 
-/// Lettres → texte : nouvelle ligne quand la hauteur change, espace quand il y a un trou (certains PDF n'écrivent pas les espaces).
+/// Letters → text: new line when the height changes, space when there is a gap (some PDFs do not write spaces).
 fn join<'l>(letters: impl Iterator<Item = &'l Letter>) -> String {
     let (mut out, mut before): (String, Option<&Letter>) = (String::new(), None);
     for l in letters {
@@ -133,7 +134,7 @@ fn join<'l>(letters: impl Iterator<Item = &'l Letter>) -> String {
     out.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// Texte sous un surlignage (un rectangle par ligne surlignée).
+/// Text under a highlight (one rectangle per highlighted line).
 fn marked(a: &Dict<'_>, letters: &[Letter]) -> String {
     let n: Vec<f64> = a.get::<Array<'_>>("QuadPoints").map(|q| q.iter::<f32>().map(f64::from).collect()).unwrap_or_default();
     let mut boxes: Vec<[f64; 4]> = n
@@ -155,7 +156,7 @@ fn marked(a: &Dict<'_>, letters: &[Letter]) -> String {
     if s.chars().count() > 300 { format!("{}…", s.chars().take(300).collect::<String>()) } else { s }
 }
 
-/// Texte de tout le document, page par page. "" : aucune lettre (pages scannées).
+/// Text of the whole document, page by page. "": no letters (scanned pages).
 fn whole_text(pdf: &Pdf) -> String {
     let (mut out, mut some) = (String::new(), false);
     for (n, page) in pdf.pages().iter().enumerate() {
@@ -170,14 +171,14 @@ fn whole_text(pdf: &Pdf) -> String {
     if some { out } else { String::new() }
 }
 
-/// Une page en image : PNG, ou JPEG quand c'est plus léger (page scannée).
+/// A page as an image: PNG, or JPEG when lighter (scanned page).
 fn draw(page: &Page<'_>) -> Option<(&'static str, String)> {
     let (w, h) = page.render_dimensions();
     let scale = (SIDE / w.max(h).max(1.0)).clamp(0.02, 4.0);
     let (pw, ph) = (((w * scale).round() as u16).max(1), ((h * scale).round() as u16).max(1));
     let render = hayro::RenderSettings { x_scale: scale, y_scale: scale, width: Some(pw), height: Some(ph), bg_color: hayro::vello_cpu::color::palette::css::WHITE };
     let pix = hayro::render(page, &hayro::RenderCache::new(), &settings(true), &render);
-    // Fond blanc : aucune transparence, les couleurs sont directement les bonnes.
+    // White background: no transparency, the colours are directly right.
     let rgb: Vec<u8> = pix.take().into_iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     let img = image::RgbImage::from_raw(pw as u32, ph as u32, rgb)?;
     let (mut png, mut jpg) = (vec![], vec![]);
@@ -188,7 +189,7 @@ fn draw(page: &Page<'_>) -> Option<(&'static str, String)> {
     Some(if smaller { ("image/jpeg", b64.encode(jpg)) } else { ("image/png", b64.encode(png)) })
 }
 
-/// Texte écrit dans un PDF : UTF-16 ou UTF-8 annoncé au début, sinon une lettre par octet.
+/// Text written in a PDF: UTF-16 or UTF-8 announced at the start, otherwise one letter per byte.
 fn pdf_text(b: &[u8]) -> String {
     let wide = |le: bool| String::from_utf16_lossy(&b[2..].chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect::<Vec<_>>());
     let s = match b {
@@ -200,7 +201,7 @@ fn pdf_text(b: &[u8]) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Commentaires écrits sur les pages (notes, surlignages commentés…), avec leur place.
+/// Comments written on the pages (notes, commented highlights…), with their position.
 fn comments(pdf: &Pdf) -> String {
     let mut out = String::new();
     for (n, page) in pdf.pages().iter().enumerate() {
@@ -208,12 +209,13 @@ fn comments(pdf: &Pdf) -> String {
         let mut written: Option<Vec<Letter>> = None;
         for a in list.iter::<Dict<'_>>() {
             let kind = a.get::<Name<'_>>("Subtype").map(|s| String::from_utf8_lossy(s.as_ref()).into_owned()).unwrap_or_default();
-            // Liens, champs de formulaire, fenêtre d'une note (le texte est dans la note) ; et ce qui est caché.
+            // Links, form fields, note window (the text is in the note); and whatever is hidden.
             if ["Link", "Widget", "Popup"].contains(&kind.as_str()) || a.get::<u32>("F").unwrap_or(0) & 2 != 0 {
                 continue;
             }
             let text = a.get::<PdfString<'_>>("Contents").map(|s| pdf_text(s.as_bytes())).unwrap_or_default();
-            // Passage surligné, barré ou souligné : il dit de quoi parle le commentaire, et compte même sans commentaire.
+            // Highlighted, struck or underlined passage: it tells what the comment is about, and counts even without a
+            // comment.
             let on = if ["Highlight", "StrikeOut", "Underline", "Squiggly"].contains(&kind.as_str()) { marked(&a, written.get_or_insert_with(|| letters(page))) } else { String::new() };
             if text.is_empty() && on.is_empty() {
                 continue;
@@ -235,7 +237,7 @@ fn comments(pdf: &Pdf) -> String {
     out
 }
 
-/// Pages d'un PDF en images (aucune si `draw_pages` est faux), et le texte qui les présente à l'IA, commentaires compris.
+/// Pages of a PDF as images (none if `draw_pages` is false), and the text presenting them to the AI, comments included.
 pub fn pdf_pages(path: &str, draw_pages: bool) -> Result<Pages> {
     let meta = std::fs::metadata(path)?;
     let key: Key = (path.to_string(), meta.len(), meta.modified().ok());
@@ -246,7 +248,7 @@ pub fn pdf_pages(path: &str, draw_pages: bool) -> Result<Pages> {
     }
     let name = Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let bytes = std::fs::read(path)?;
-    // Un PDF abîmé ne doit jamais faire tomber l'application.
+    // A damaged PDF must never bring the application down.
     let made = std::panic::catch_unwind(|| {
         let pdf = Pdf::new(bytes).ok()?;
         let all = pdf.pages().len();
@@ -282,7 +284,7 @@ pub fn pdf_pages(path: &str, draw_pages: bool) -> Result<Pages> {
     Ok((pages, note))
 }
 
-/// PDF envoyé en texte : pour un modèle qui ne voit pas les images, ou dont le filtre les a refusées.
+/// PDF sent as text: for a model that cannot see images, or whose filter refused them.
 fn pdf_as_text(path: &str) -> Result<String> {
     let name = Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let bytes = std::fs::read(path)?;
@@ -295,7 +297,8 @@ fn pdf_as_text(path: &str) -> Result<String> {
     Ok(format!("\n\n[PDF « {name} » joint sous forme de TEXTE seulement : tu ne vois ni ses figures, ni sa mise en page. Si la demande en dépend, dis-le à l'utilisateur au lieu de deviner.\n{body}]{said}"))
 }
 
-/// Comme `attachments_for`, sans aucune image : le texte des PDF, et le nom des images (que le modèle ne verra pas).
+/// Like `attachments_for`, without any image: the text of PDFs, and the name of images (which the model will not
+/// see).
 pub fn attachments_as_text(files: &[String]) -> Result<Pages> {
     let mut notes = String::new();
     for f in files {
@@ -309,18 +312,18 @@ pub fn attachments_as_text(files: &[String]) -> Result<Pages> {
     Ok((vec![], notes))
 }
 
-/// Pièces jointes d'un message, dans une forme que le service sait lire, et le texte à ajouter au message.
+/// Attachments of a message, in a form the service can read, and the text to add to the message.
 pub fn attachments_for(kind: Kind, base: Option<&str>, files: &[String]) -> Result<Pages> {
     let read = load_attachments(files)?;
     if kind == Kind::Ollama {
-        return Ok((read, String::new())); // refus des PDF expliqué par `prepare_with`
+        return Ok((read, String::new())); // refusal of PDFs explained by `prepare_with`
     }
     let (mut out, mut notes) = (vec![], String::new());
     for (a, f) in read.into_iter().zip(files) {
         if a.mime != "application/pdf" {
             out.push(a);
         } else if reads_pdf(kind, base) {
-            // Le service lit le PDF : on ajoute seulement ses commentaires (PDF illisible ici : il se débrouillera).
+            // The service reads the PDF: only its comments are added (PDF unreadable here: it will manage).
             notes.push_str(&pdf_pages(f, false).map(|p| p.1).unwrap_or_default());
             out.push(a);
         } else {

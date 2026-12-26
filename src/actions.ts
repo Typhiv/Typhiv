@@ -1,34 +1,34 @@
-// Toute la logique de l'application (ouvrir un projet, enregistrer, compiler, Git…).
-// Les composants restent fins : ils lisent le store et appellent ces fonctions.
+// All the application's logic (open a project, save, compile, Git…).
+// Components stay thin: they read the store and call these functions.
 //
-// Ce fichier est le sommaire : le code est rangé par thème dans le dossier actions/ :
-//   base       outils communs (erreurs affichées, réglages, hors ligne)
-//   app        démarrage, fermeture, thème, langue, mises à jour, signalement d'un problème
-//   projects   ouvrir / fermer / dupliquer un projet, archives zip, modèles
-//   mark-template « Ce projet est un modèle » : pour moi, ou pour l'équipe du projet
-//   files      fichiers et onglets, enregistrement, renommage, import
-//   disk       fichiers modifiés en dehors de Typhiv : relus, et jamais écrasés sans demander
-//   compile    compilation, aperçu, export, liens aperçu ⇄ code
-//   access     projets « lecture seule » : droits sur GitHub, verrou, copie modifiable
-//   git        versions, envoi et récupération, étiquettes, conflits, sauvegardes
-//   auto       ce que Typhiv fait tout seul (mode simple, versions et sauvegardes automatiques)
-//   github     comptes GitHub
-//   claims     réservations « ✋ je travaille sur ce fichier »
-//   mentions   commentaires qui vous visent (« // @vous : … ») annoncés dans la cloche
-//   suggestions relecture : corrections proposées par un collègue
-//   ai-remarks relecture de tout le document par l'IA
-//   relocate   renommer un projet partout (ordinateur et GitHub), déplacer son dossier, le mettre à la corbeille
-//   annotations annotations de la présentation, calque annotations.typ
-//   videos     vidéos d'une présentation : accords, copie dans le projet, vidéo retrouvée, ajout au document
-//   team-admin administrateur d'une équipe : membres, sous-équipes, projets confiés
-//   team-trash corbeille de l'équipe : projets et sous-équipes supprimés
-//   team-work  à plusieurs dans un projet : avancement par chapitre, relecture demandée, fichiers communs
-//   pinned     dossiers épinglés (en tête de la page d’accueil)
-//   team       espace « Équipe » (organisations GitHub) : projets communs et rappels internes
-//   snippets   snippets de l'application et du projet
-//   fixes      corriger une erreur en un clic (hors ligne) ou avec l'IA
-//   editing    images collées, bibliographie et étiquettes, mise en forme du code
-//   windows    deuxième fenêtre : aperçu seul (deuxième écran), écran du présentateur
+// This file is the table of contents: the code is arranged by topic in the actions/ folder:
+//   base       shared tools (errors displayed, settings, offline)
+//   app        startup, closing, theme, language, updates, reporting a problem
+//   projects   open / close / duplicate a project, zip archives, templates
+//   mark-template "This project is a template": for me, or for the project's team
+//   files      files and tabs, saving, renaming, import
+//   disk       files modified outside Typhiv: read again, and never overwritten without asking
+//   compile    compilation, preview, export, preview ⇄ code links
+//   access     "read-only" projects: permissions on GitHub, lock, editable copy
+//   git        versions, push and pull, tags, conflicts, backups
+//   auto       what Typhiv does on its own (simple mode, automatic versions and backups)
+//   github     GitHub accounts
+//   claims     "✋ I am working on this file" claims
+//   mentions   comments aimed at you ("// @you : …") announced in the bell
+//   suggestions review: corrections suggested by a colleague
+//   ai-remarks review of the whole document by the AI
+//   relocate   rename a project everywhere (computer and GitHub), move its folder, send it to the trash
+//   annotations annotations of the presentation, annotations.typ layer
+//   videos     videos of a presentation: consents, copy into the project, video found again, adding to the document
+//   team-admin team administrator: members, sub-teams, assigned projects
+//   team-trash team trash: deleted projects and sub-teams
+//   team-work  several people in a project: project label, requested review, shared files
+//   pinned     pinned folders (at the top of the home page)
+//   team       "Team" space (GitHub organisations): shared projects and internal reminders
+//   snippets   snippets of the application and of the project
+//   fixes      fix an error in one click (offline) or with the AI
+//   editing    pasted images, bibliography and labels, code formatting
+//   windows    second window: preview alone (second screen), presenter screen
 export * from "./actions/base";
 export * from "./actions/app";
 export * from "./actions/projects";
@@ -48,12 +48,18 @@ export * from "./actions/team-templates";
 export * from "./actions/team-work";
 export * from "./actions/relocate";
 export * from "./actions/annotations";
+export * from "./actions/insert";
+export * from "./actions/text-box";
+export * from "./actions/proposal-view";
 export * from "./actions/notes";
 export * from "./actions/videos";
 export * from "./actions/web-export";
+export * from "./actions/convert";
+export * from "./actions/data";
 export * from "./actions/pinned";
 export * from "./actions/mentions";
 export * from "./actions/suggestions";
+export * from "./actions/next-edit";
 export * from "./actions/ai-remarks";
 export * from "./actions/snippets";
 export * from "./actions/editing";

@@ -2,7 +2,7 @@ import { currentLang, t } from "../i18n";
 import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-/** Point rouge d'un fichier modifié mais pas encore enregistré (Ctrl+S). */
+/** Red dot of a file modified but not saved yet (Ctrl+S). */
 export const UnsavedDot = () => <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-bad" role="img" aria-label="Pas encore enregistré" title="Pas encore enregistré (Ctrl+S)" data-unsaved />;
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
@@ -17,7 +17,7 @@ export function Btn({ kind = "plain", className, ...p }: ButtonHTMLAttributes<HT
   return <button {...p} className={cx("rounded px-2.5 py-1 text-[12px] font-medium transition-colors disabled:opacity-40", k, className)} />;
 }
 
-/** Bouton qui demande un second clic pour confirmer (la fenêtre reste ouverte, contrairement à une boîte de confirmation). */
+/** Button asking for a second click to confirm (the window stays open, unlike a confirmation box). */
 export function Armed({ label, armedLabel, danger, onRun, disabled }: { label: string; armedLabel: string; danger?: boolean; onRun: () => void | Promise<void>; disabled?: boolean }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 5000); return () => clearTimeout(t); }, [armed]);

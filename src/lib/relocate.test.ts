@@ -1,5 +1,5 @@
-// Renommer ou déplacer un projet : tout ce que Typhiv retient au sujet du dossier suit, le projet ouvert est enregistré,
-// fermé puis rouvert, et rien ne change si le disque ou GitHub refuse. Faux moteur : src/lib/fake-api.ts.
+// Renaming or moving a project: everything Typhiv remembers about the folder follows, the open project is saved,
+// closed then reopened, and nothing changes if the disk or GitHub refuses. Fake engine: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { open as openDialog } from "./dialog";
 import { api, type TeamRepo } from "../api";
@@ -20,7 +20,7 @@ describe("le chemin suit partout", () => {
     expect(movedPath("C:/Projets/these/img/a", A, B)).toBe("C:\\Projets\\Mémoire\\img\\a");
     for (const p of ["C:\\Projets\\these2", "C:\\Projets", "these", "dark", "", "D:\\Projets\\these"]) expect(movedPath(p, A, B)).toBe(p);
     expect(movedPath("/home/a/x", "/home/a", "/srv/b")).toBe("/srv/b/x");
-    expect(movedPath("/home/A/x", "/home/a", "/srv/b")).toBe("/home/A/x"); // la casse compte hors de Windows
+    expect(movedPath("/home/A/x", "/home/a", "/srv/b")).toBe("/home/A/x"); // case matters outside Windows
   });
   it("dans tous les réglages, quelle que soit leur forme", () => {
     const prefs = {
@@ -66,7 +66,7 @@ describe("parcours", () => {
     await openProjectAt("D:\\autre");
     await openProjectAt(A, 1);
     setBuffer(A, "main.typ", "= Thèse modifiée\n");
-    useStore.setState((s) => ({ panes: [...s.panes].reverse() })); // le projet est à gauche
+    useStore.setState((s) => ({ panes: [...s.panes].reverse() })); // the project is on the left
     const run = renameProject(A);
     expect((await answerModal("Mémoire de fin d'études")).type).toBe("prompt");
     const q = (await answerModal("all")) as { message?: string };
@@ -75,7 +75,7 @@ describe("parcours", () => {
     const to = "C:\\Projets\\Mémoire de fin d'études";
     expect(api.projectRelocate).toHaveBeenCalledExactlyOnceWith(A, { name: "Mémoire de fin d'études", repoName: "Memoire-de-fin-d-etudes" });
     expect(disk.files.get("main.typ")).toBe("= Thèse modifiée\n");
-    expect(vi.mocked(api.writeText).mock.invocationCallOrder.at(-1)!).toBeLessThan(vi.mocked(api.projectRelocate).mock.invocationCallOrder[0]!); // enregistré avant
+    expect(vi.mocked(api.writeText).mock.invocationCallOrder.at(-1)!).toBeLessThan(vi.mocked(api.projectRelocate).mock.invocationCallOrder[0]!); // saved before
     const s = useStore.getState();
     expect(s.panes).toEqual([to, "D:\\autre"]);
     expect(s.focus).toBe(0);
@@ -90,7 +90,7 @@ describe("parcours", () => {
     expect(api.projectRelocate).toHaveBeenLastCalledWith(A, { name: "Mémoire" });
     vi.mocked(api.projectRenameRight).mockResolvedValue(null);
     run = renameProject(B);
-    await answerModal("Autre"); await run; // aucune question sur GitHub
+    await answerModal("Autre"); await run; // no question about GitHub
     expect(api.projectRelocate).toHaveBeenLastCalledWith(B, { name: "Autre" });
   });
 
@@ -150,7 +150,7 @@ describe("parcours", () => {
     await moveProject(A);
     expect(api.projectRelocate).toHaveBeenCalledExactlyOnceWith(A, { parent: "D:\\Cours" });
     expect(useStore.getState().settings.recent_projects).toContain("D:\\Cours\\these");
-    expect(useStore.getState().panes).toEqual([]); // il n'était pas ouvert : il ne s'ouvre pas
+    expect(useStore.getState().panes).toEqual([]); // it was not open: it does not open
   });
 
   it("projet d'équipe absent de l'ordinateur : renommé sur GitHub seulement", async () => {

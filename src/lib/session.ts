@@ -1,5 +1,5 @@
-// Mémorise, pour chaque dossier, ce qui était ouvert (onglets, fichier actif, mode d'affichage…)
-// afin de le retrouver à la réouverture. Les dossiers, eux, s'ouvrent toujours tous fermés (demandé par l'utilisateur). Stocké sur l'ordinateur, jamais dans le projet (donc jamais partagé).
+// Remembers, for each folder, what was open (tabs, active file, display mode…)
+// to find it again on reopening. The folders themselves always open all closed (requested by the user). Stored on the computer, never in the project (hence never shared).
 
 export interface Session {
   tabs: string[];
@@ -43,11 +43,11 @@ export function saveSession(root: string, s: Session) {
     }
     localStorage.setItem(KEY, JSON.stringify(all));
   } catch {
-    /* stockage indisponible : on perd seulement la mémoire des onglets */
+    /* storage unavailable: only the memory of the tabs is lost */
   }
 }
 
-/** Ne garde que les onglets dont le fichier existe encore. */
+/** Keeps only the tabs whose file still exists. */
 export function restorable(s: Session, existing: Set<string>): Session {
   const tabs = s.tabs.filter((t) => existing.has(t));
   return {

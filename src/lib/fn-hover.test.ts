@@ -6,7 +6,7 @@ describe("bulle d'aide des fonctions du projet", () => {
     const l = '#code-fichier(read("a.py"), [Titre])';
     expect(wordAt(l, 3)).toBe("code-fichier");
     expect(wordAt(l, 1)).toBe("code-fichier");
-    expect(wordAt(l, 13)).toBe("code-fichier"); // juste avant la parenthèse
+    expect(wordAt(l, 13)).toBe("code-fichier"); // right before the bracket
     expect(wordAt("#photo(x)", 2)).toBe("photo");
     expect(wordAt("a + b", 2)).toBeNull();
     expect(wordAt("12pt", 1)).toBeNull();

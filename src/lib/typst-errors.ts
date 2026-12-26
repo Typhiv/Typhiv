@@ -1,11 +1,11 @@
-// Traduction (au mieux) des messages d'erreur de Typst, qui sont en anglais.
-// Chaque règle reconnaît une forme de message ; les messages inconnus restent en anglais.
-// Dans une règle : $1 = repris tel quel (un nom, du code), %1 = mots de Typst traduits (WORDS).
+// (Best-effort) translation of Typst's error messages, which are in English.
+// Each rule recognises a form of message; unknown messages stay in English.
+// In a rule: $1 = taken as is (a name, code), %1 = translated Typst words (WORDS).
 import type { UiLang } from "../i18n";
 
 /**
- * Mots de Typst dans ses messages (« expected colon, found string ») : [français, allemand], avec le signe quand il y en a un.
- * Un mot absent reste en anglais. Noms repris de typst-syntax (kind.rs) et des types de Typst.
+ * Typst words in its messages ("expected colon, found string"): [French, German], with the sign when there is one.
+ * A missing word stays in English. Names taken from typst-syntax (kind.rs) and from Typst's types.
  */
 export const WORDS: Record<string, [string, string]> = {
   "end of tokens": ["fin du texte", "Textende"], "syntax error": ["erreur de syntaxe", "Syntaxfehler"],
@@ -38,7 +38,7 @@ export const WORDS: Record<string, [string, string]> = {
   "function call": ["appel de fonction", "Funktionsaufruf"], "call arguments": ["arguments", "Argumente"], argument: ["argument", "Argument"], "argument list": ["liste d'arguments", "Argumentliste"], block: ["bloc", "Block"],
   spread: ["étalement (..)", "Entpacken (..)"], closure: ["fonction", "Funktion"], pattern: ["modèle de variables", "Muster"], "destructuring pattern": ["modèle de variables", "Muster"],
   "import items": ["éléments à importer", "zu importierende Elemente"], "semicolon or line break": ["point-virgule (;) ou retour à la ligne", "Semikolon (;) oder Zeilenumbruch"],
-  // Types de valeurs
+  // Types of values
   boolean: ["vrai / faux (true, false)", "Wahrheitswert (true, false)"], integer: ["nombre entier", "ganze Zahl"], float: ["nombre à virgule", "Kommazahl"], number: ["nombre", "Zahl"],
   decimal: ["nombre décimal exact", "exakte Dezimalzahl"], length: ["longueur (2cm, 10pt…)", "Länge (2cm, 10pt …)"], "relative length": ["longueur ou pourcentage (2cm, 50%…)", "Länge oder Prozentwert (2cm, 50% …)"],
   ratio: ["pourcentage", "Prozentwert"], fraction: ["fraction (1fr)", "Bruchteil (1fr)"], angle: ["angle (90deg)", "Winkel (90deg)"], string: ['texte entre guillemets ("…")', 'Text in Anführungszeichen ("…")'],
@@ -49,7 +49,7 @@ export const WORDS: Record<string, [string, string]> = {
   or: ["ou", "oder"], and: ["et", "und"],
 };
 
-/** « comma, integer, or `none` » mot à mot ; ce qui est entre ` ou " est du code : gardé tel quel. */
+/** "comma, integer, or `none`" word for word; what is between ` or " is code: kept as is. */
 export function things(s: string, lang: "fr" | "de"): string {
   const word = (w: string) => WORDS[w]?.[lang === "fr" ? 0 : 1];
   const whole = word(s.trim());
@@ -68,7 +68,7 @@ interface Rule { re: RegExp; fr: string; de: string }
 const R = (re: RegExp, fr: string, de: string): Rule => ({ re, fr, de });
 
 const RULES: Rule[] = [
-  // Messages de Typhiv (guard.rs) : document qui dévore la mémoire.
+  // Typhiv's messages (guard.rs): document eating up the memory.
   R(/^document stopped: it was using too much memory.*$/, "document arrêté : il utilisait trop de mémoire (un tableau, un texte ou une fonction qui grandit sans fin)", "Dokument angehalten: Es verbrauchte zu viel Speicher (eine Tabelle, ein Text oder eine Funktion, die endlos wächst)"),
   R(/^document not compiled: last time, it filled the memory.*$/, "document pas compilé : la dernière fois, il a rempli la mémoire et Typhiv a dû se relancer. Modifiez le passage en cause pour réessayer", "Dokument nicht kompiliert: Beim letzten Mal füllte es den Speicher, und Typhiv musste neu starten. Ändern Sie die betreffende Stelle, um es erneut zu versuchen"),
   R(/^unknown variable: (.+)$/, "variable inconnue : $1", "unbekannte Variable: $1"),
@@ -131,7 +131,7 @@ const RULES: Rule[] = [
   R(/^no such (.+)$/, "introuvable : %1", "nicht gefunden: %1"),
 ];
 
-/** Astuces. Une phrase à moitié traduite (« essaie adding a space ») se lit plus mal que l'original : seulement des formes entières. */
+/** Hints. A half-translated sentence ("essaie adding a space") reads worse than the original: only whole forms. */
 const HINTS: Rule[] = [
   R(/^if you meant to display multiple (.+), try wrapping them in `\[\]`$/, "si tu voulais afficher plusieurs $1, entoure-les de crochets [ ]", "wenn du mehrere $1 anzeigen wolltest, setze sie in eckige Klammern [ ]"),
   R(/^did you mean (.+)\?$/, "voulais-tu dire $1 ?", "meintest du $1?"),
@@ -167,12 +167,12 @@ function apply(rules: Rule[], msg: string, lang: UiLang): string | null {
 
 export interface Translated { text: string; original: string | null }
 
-/** Message d'erreur dans la langue de l'application. `original` n'est renseigné que si une traduction a été trouvée. */
-/** Document arrêté ou mis en pause parce qu'il remplissait la mémoire (guard.rs). */
+/** Error message in the application's language. `original` is only filled in if a translation was found. */
+/** Document stopped or paused because it was filling the memory (guard.rs). */
 export const isGreedy = (msg: string) => /^document (stopped: it was using too much memory|not compiled: last time, it filled)/.test(msg);
 
 export function translateDiag(msg: string, lang: UiLang): Translated {
-  // Calque d'annotations laissé de côté par le moteur (LAYER_IGNORED, engine.rs) : l'erreur de Typst suit, traduite aussi.
+  // Annotation layer left aside by the engine (LAYER_IGNORED, engine.rs): Typst's error follows, translated too.
   const layer = /^annotations ignored: ([\s\S]*)$/.exec(msg);
   if (layer) {
     const why = translateDiag(layer[1]!, lang);

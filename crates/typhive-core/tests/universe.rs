@@ -4,7 +4,7 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use typhive_core::universe::*;
 
-/// Mini serveur : une table chemin → (statut, octets) ; enregistre les chemins demandés.
+/// Small server: a table path → (status, bytes); records the requested paths.
 fn serve(routes: HashMap<&'static str, (u16, Vec<u8>)>) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}/preview", listener.local_addr().unwrap());
@@ -72,7 +72,7 @@ async fn refresh_then_search_cache_then_create_project() {
     assert_eq!(c.items[0].version, "1.2.0");
     assert!(!c.stale && c.fetched.is_some());
 
-    // aperçus : petite image pour la liste, grande sur demande ; rien n'est rangé sur le disque (ancien dossier nettoyé)
+    // previews: small image for the list, large on request; nothing is stored on disk (old folder cleaned up)
     let old = data.path().join("templates").join("universe").join("thumbs");
     std::fs::create_dir_all(&old).unwrap();
     std::fs::write(old.join("vieux.img"), b"x").unwrap();
@@ -90,18 +90,18 @@ async fn refresh_then_search_cache_then_create_project() {
     assert!(thumb(data.path(), &base, "absent", "1.0.0", false).await.is_err(), "aperçu manquant : erreur, pas de plantage");
     assert_eq!(thumb_url("https://packages.typst.org/preview/", "aatts", "0.2.0", false), "https://packages.typst.org/preview/thumbnails/aatts-0.2.0-small.webp");
 
-    // création : seul le dossier du modèle, fichier principal différent de main.typ → config
+    // creation: only the template folder, main file other than main.typ → config
     let parent = tempfile::tempdir().unwrap();
     let root = instantiate(data.path(), &base, "lettre", "1.2.0", parent.path(), "Ma lettre").await.unwrap();
     assert!(std::fs::read_to_string(root.join("letter.typ")).unwrap().contains("Café"));
     assert!(root.join("refs.bib").is_file() && !root.join("typst.toml").exists());
     assert_eq!(typhive_core::project::main_file(&root).as_deref(), Some("letter.typ"));
-    // le dossier existe déjà → refus, sans rien casser
+    // the folder already exists → refusal, without breaking anything
     assert!(instantiate(data.path(), &base, "lettre", "1.2.0", parent.path(), "Ma lettre").await.unwrap_err().to_string().contains("existe déjà"));
-    // l'archive n'est téléchargée qu'une fois
+    // the archive is only downloaded once
     let _ = instantiate(data.path(), &base, "lettre", "1.2.0", parent.path(), "Autre").await.unwrap();
     assert_eq!(log.lock().unwrap().iter().filter(|p| p.ends_with(".tar.gz")).count(), 1);
-    // noms invalides / modèle absent du catalogue
+    // invalid names / template missing from the catalogue
     assert!(instantiate(data.path(), &base, "lettre", "1.2.0", parent.path(), "a/b").await.is_err());
     assert!(instantiate(data.path(), &base, "inconnu", "1.0.0", parent.path(), "x").await.unwrap_err().to_string().contains("introuvable"));
 }
@@ -116,24 +116,24 @@ async fn failures_leave_cache_and_disk_clean() {
     refresh(data.path(), &base).await.unwrap();
     let before = std::fs::read_to_string(data.path().join("templates/universe/index.json")).unwrap();
 
-    // un second chargement qui échoue (404) ne touche pas au cache
+    // a second load that fails (404) does not touch the cache
     let (bad, _) = serve(HashMap::new());
     assert!(refresh(data.path(), &bad).await.is_err());
     assert_eq!(std::fs::read_to_string(data.path().join("templates/universe/index.json")).unwrap(), before);
-    // une réponse qui n'est pas un index
+    // an answer that is not an index
     let mut r2: HashMap<&'static str, (u16, Vec<u8>)> = HashMap::new();
     r2.insert("/preview/index.json", (200, b"<html>captcha</html>".to_vec()));
     let (html, _) = serve(r2);
     assert!(refresh(data.path(), &html).await.is_err());
     assert_eq!(std::fs::read_to_string(data.path().join("templates/universe/index.json")).unwrap(), before);
 
-    // archive corrompue : erreur claire, aucun dossier de projet laissé derrière
+    // corrupted archive: clear error, no project folder left behind
     let parent = tempfile::tempdir().unwrap();
     let e = instantiate(data.path(), &base, "lettre", "1.2.0", parent.path(), "P").await.unwrap_err().to_string();
     assert!(e.contains("illisible"), "{e}");
     assert!(!parent.path().join("P").exists());
     assert!(!data.path().join("templates/universe/pkgs/lettre-1.2.0.tar.gz").exists());
-    // hors ligne (port fermé)
+    // offline (closed port)
     let e = refresh(data.path(), "http://127.0.0.1:9/preview").await.unwrap_err().to_string();
     assert!(e.contains("Réseau indisponible"), "{e}");
 }

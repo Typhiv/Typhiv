@@ -1,12 +1,12 @@
-// Les fichiers de actions/ s'appellent les uns les autres. C'est sans danger tant qu'aucun d'eux n'utilise, au moment
-// où il est chargé, une valeur d'un autre fichier pas encore chargé (erreur « Cannot access … before initialization »
-// qui empêcherait l'application de démarrer). Ce test charge chaque fichier en premier, à tour de rôle, dans un
-// environnement neuf : ainsi tous les ordres de départ possibles sont essayés.
+// The files of actions/ call one another. This is harmless as long as none of them uses, at the moment
+// it is loaded, a value from another file not loaded yet ("Cannot access … before initialization" error
+// which would prevent the application from starting). This test loads each file first, in turn, in a
+// fresh environment: all possible starting orders are thus tried.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 const DIR = new URL(".", import.meta.url);
-// Charger toute l'application dans un environnement neuf prend plusieurs secondes quand les autres tests tournent en même temps.
+// Loading the whole application in a fresh environment takes several seconds when the other tests run at the same time.
 const SLOW = 60_000;
 const MODULES = readdirSync(DIR).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => f.replace(/\.ts$/, ""));
 
@@ -22,7 +22,7 @@ describe("modules de actions/", () => {
     const mod = await import(`./${first}.ts`);
     expect(Object.keys(mod).length).toBeGreaterThan(0);
     const all = await import("../actions");
-    // Toutes les fonctions sont disponibles, quel que soit l'ordre de chargement.
+    // All the functions are available, whatever the loading order.
     for (const [name, value] of Object.entries(all)) expect(value, name).not.toBeUndefined();
   }, SLOW);
 
@@ -40,7 +40,7 @@ describe("modules de actions/", () => {
 
   it("garde toutes les fonctions publiques de l'ancien actions.ts", async () => {
     const all = await import("../actions");
-    // Échantillon des noms importés par les composants et les tests.
+    // Sample of the names imported by components and tests.
     for (const name of ["init", "openProjectAt", "openFile", "saveAll", "setBuffer", "requestCompile", "ensurePage", "followJump", "gitCommit", "gitPull", "syncNow", "switchAccount", "verifyGithub", "toggleClaim", "insertSnippet", "imageCode", "loadRefs", "setPref", "guard", "sleep", "dirname", "SUPPORT_EMAIL", "DEFAULT_IMAGE_TEMPLATE", "NOT_SIGNED_IN"]) {
       expect(all, name).toHaveProperty(name);
     }

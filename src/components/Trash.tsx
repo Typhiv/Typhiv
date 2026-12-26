@@ -1,5 +1,5 @@
-// Page « Corbeille » (barre de gauche). Sur l'accueil : projets supprimés en entier, puis fichiers supprimés des projets récents et épinglés ; projet ouvert :
-// seulement ceux de ce projet. Ils sont lus dans la corbeille de l'ordinateur. Les remettre à leur place, ou les effacer pour de bon.
+// "Trash" page (left bar). On the home page: projects deleted as a whole, then deleted files of recent and pinned projects; project open:
+// only those of this project. They are read from the system trash. Put them back in place, or erase them for good.
 import { useCallback, useEffect, useState } from "react";
 import { closePages, loadTeams, purgeProject, purgeTeamTrash, purgeTrash, restoreProject, restoreSubteam, restoreTeamProject, restoreTrash, sweepTeamTrash } from "../actions";
 import { api, errMsg, type Team, type Trashed } from "../api";
@@ -10,7 +10,7 @@ import { trashDaysLeft } from "../lib/team-trash";
 import { useStore } from "../store";
 import { Armed, Btn, timeAgo } from "./ui";
 
-/** Dossiers regardés : projets récents, puis épinglés, sans doublon. */
+/** Folders looked at: recent projects, then pinned ones, without duplicates. */
 export function trashRoots(recent: string[], prefs: Record<string, unknown>): string[] {
   const seen = new Set<string>();
   return [...recent, ...pinnedFolders(prefs)].filter((r) => { const k = rootKey(r); return !seen.has(k) && !!seen.add(k); });
@@ -20,7 +20,7 @@ export function TrashPage() {
   const recent = useStore((s) => s.settings.recent_projects);
   const pinned = useStore((s) => s.settings.prefs[PINNED_PREF]);
   const open = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
-  // Corbeille des équipes : sur l'accueil, pour leurs administrateurs seulement.
+  // Team trash: on the home page, for their administrators only.
   const user = useStore((s) => s.user);
   const online = useStore((s) => s.online);
   const teams = useStore((s) => s.teams);
@@ -39,7 +39,7 @@ export function TrashPage() {
       setErr("");
     } catch (e) { setGroups([]); setWhole([]); setErr(errMsg(e)); }
   }, [recent, pinned, open]);
-  // Relue aussi au retour dans Typhiv : la corbeille a pu être vidée depuis Windows.
+  // Also read again when returning to Typhiv: the trash may have been emptied from Windows.
   useEffect(() => {
     const look = () => void load();
     look();
@@ -105,7 +105,7 @@ export function TrashPage() {
   );
 }
 
-/** Projets et sous-équipes supprimés d'une équipe : seuls ses administrateurs voient cette liste. */
+/** Deleted projects and sub-teams of a team: only its administrators see this list. */
 function TeamBin({ team, busy, run }: { team: Team; busy: boolean; run: (f: () => Promise<unknown>) => Promise<void> }) {
   const rows = [
     ...(team.trash ?? []).map((r) => ({ id: r.name, name: r.name, icon: "📄", kind: "projet", day: r.trashed ?? "", back: () => restoreTeamProject(r) })),

@@ -1,4 +1,4 @@
-// Avant d'enregistrer ou d'envoyer une version : si le document ne compile pas, Typhiv demande « êtes-vous sûr ? ».
+// Before saving or pushing a version: if the document does not compile, Typhiv asks "are you sure?".
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Diag } from "../api";
 import { autoSyncTick, compileAgain, compileErrorCount, gitPush, gitSync, okDespiteErrors, requestCompile } from "../actions";
@@ -73,7 +73,7 @@ describe("version d'un document qui ne compile pas", () => {
   it("le réglage « synchroniser toutes les N minutes » passe par le chemin automatique (sans question)", async () => {
     setup([diag("error")]);
     useStore.setState((s) => ({ panes: [ROOT], settings: { ...s.settings, auto_sync_minutes: 5, prefs: { ...s.settings.prefs, gitSimple: false } } }));
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 24 * 3600_000); // délai largement écoulé
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 24 * 3600_000); // delay largely elapsed
     vi.spyOn(api, "gitFetch").mockResolvedValue(undefined);
     vi.spyOn(api, "gitPull").mockResolvedValue({ up_to_date: true, conflicts: [], message: "" } as never);
     vi.spyOn(api, "gitStatus").mockResolvedValue({ is_repo: true, has_remote: true, ahead: 1, files: [] } as never);

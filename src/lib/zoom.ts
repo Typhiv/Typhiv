@@ -5,15 +5,15 @@ export const clampZoom = (z: number) => (Number.isFinite(z) ? Math.min(ZOOM_MAX,
 
 export interface Pan { x: number; y: number }
 
-/** Garde la page dans la fenêtre : à zoom 1 (page entière) elle est centrée, sinon on ne peut pas la faire sortir. */
+/** Keeps the page in the window: at zoom 1 (whole page) it is centred, otherwise it cannot be taken out of view. */
 export function clampPan(p: Pan, zoom: number, w: number, h: number): Pan {
   const mx = Math.max(0, ((zoom - 1) * w) / 2);
   const my = Math.max(0, ((zoom - 1) * h) / 2);
-  const fix = (v: number) => (v === 0 ? 0 : v); // évite -0
+  const fix = (v: number) => (v === 0 ? 0 : v); // avoids -0
   return { x: fix(Math.min(mx, Math.max(-mx, p.x))), y: fix(Math.min(my, Math.max(-my, p.y))) };
 }
 
-/** Nouveau zoom autour d'un point (cx, cy) de la fenêtre, pour que ce point reste sous le curseur. */
+/** New zoom around a point (cx, cy) of the window, so that this point stays under the cursor. */
 export function zoomAt(zoom: number, pan: Pan, next: number, cx: number, cy: number, w: number, h: number): { zoom: number; pan: Pan } {
   const z = clampZoom(next);
   const k = z / zoom;
@@ -21,11 +21,12 @@ export function zoomAt(zoom: number, pan: Pan, next: number, cx: number, cy: num
   return { zoom: z, pan: clampPan({ x: dx - (dx - pan.x) * k, y: dy - (dy - pan.y) * k }, z, w, h) };
 }
 
-// ───────── zoom à deux doigts (pavé tactile) et Ctrl + molette ─────────
-// Sous Windows (WebView2), écarter ou rapprocher deux doigts arrive comme une molette avec Ctrl enfoncé :
-// petits deltaY pour le pavé tactile, ±100 environ par cran de molette. On borne l'écart pour qu'un cran ne saute pas trop.
+// ───────── two-finger zoom (touchpad) and Ctrl + wheel ─────────
+// On Windows (WebView2), spreading or pinching two fingers arrives as a wheel with Ctrl pressed:
+// small deltaY for the touchpad, about ±100 per wheel notch. The difference is bounded so that a notch does not jump too
+// far.
 
-/** Facteur multiplicatif pour un événement de molette avec Ctrl (deltaY < 0 : agrandir). */
+/** Multiplying factor for a wheel event with Ctrl (deltaY < 0: enlarge). */
 export function pinchFactor(deltaY: number): number {
   if (!Number.isFinite(deltaY)) return 1;
   const d = Math.max(-40, Math.min(40, deltaY));
@@ -34,33 +35,33 @@ export function pinchFactor(deltaY: number): number {
 
 export const PREVIEW_ZOOM_MIN = 40;
 export const PREVIEW_ZOOM_MAX = 250;
-/** Nouveau zoom de l'aperçu (en %), gardé entre 40 et 250 %. */
+/** New zoom of the preview (in %), kept between 40 and 250 %. */
 export const nextPreviewZoom = (zoom: number, deltaY: number) =>
   Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, zoom * pinchFactor(deltaY)));
 
-/** Défilement à appliquer après un zoom de rapport k pour garder sous les doigts le même point (position c dans la fenêtre). */
+/** Scrolling to apply after a zoom of ratio k to keep the same point under the fingers (position c in the window). */
 export const keepUnder = (scroll: number, c: number, k: number) => Math.max(0, (scroll + c) * k - c);
 
 export const CODE_SIZE = 13;
 export const CODE_SIZE_MIN = 9;
 export const CODE_SIZE_MAX = 32;
-/** Taille de lecture du code (pixels) après un geste, gardée entre 9 et 32. */
+/** Reading size of the code (pixels) after a gesture, kept between 9 and 32. */
 export const nextCodeSize = (size: number, deltaY: number) =>
   Math.min(CODE_SIZE_MAX, Math.max(CODE_SIZE_MIN, size * pinchFactor(deltaY)));
-/** Taille enregistrée dans les réglages (valeur invalide : taille normale). */
+/** Size saved in the settings (invalid value: normal size). */
 export const codeSizeOf = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(CODE_SIZE_MAX, Math.max(CODE_SIZE_MIN, v)) : CODE_SIZE;
 
-/** Zoom de l'aperçu multiplié par `f` (geste), gardé entre 40 et 250 %. */
+/** Preview zoom multiplied by `f` (gesture), kept between 40 and 250 %. */
 export const scalePreviewZoom = (zoom: number, f: number) =>
   Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, zoom * (Number.isFinite(f) && f > 0 ? f : 1)));
-/** Taille du code multipliée par `f` (geste), gardée entre 9 et 32 px. */
+/** Code size multiplied by `f` (gesture), kept between 9 and 32 px. */
 export const scaleCodeSize = (size: number, f: number) =>
   Math.min(CODE_SIZE_MAX, Math.max(CODE_SIZE_MIN, size * (Number.isFinite(f) && f > 0 ? f : 1)));
 
 /**
- * Raccourci clavier de zoom : Ctrl + « + » (ou « = »), Ctrl + « - », Ctrl + 0 (aussi pavé numérique et clavier AZERTY,
- * où le 0 de la rangée du haut donne « à »). Renvoie null pour toute autre touche.
+ * Zoom keyboard shortcut: Ctrl + "+" (or "="), Ctrl + "-", Ctrl + 0 (also numeric keypad and AZERTY keyboard,
+ * where the 0 of the top row gives "à"). Returns null for any other key.
  */
 export function zoomKey(e: { key: string; code?: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): "in" | "out" | "reset" | null {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;

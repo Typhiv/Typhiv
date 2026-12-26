@@ -47,12 +47,24 @@ Tapez *`/`* en début de ligne (ou après une espace) : un menu propose ce que v
   [Deux colonnes], [`#columns(2)[…]`],
   [Saut de page], [`#pagebreak()`],
   [Schéma], [La fenêtre des schémas, comme les SmartArt (chapitre suivant)],
+  [Graphique], [Courbes, barres, points ou secteurs depuis Excel (voir plus bas)],
   [Note du présentateur], [`#notes[…]` : visible seulement par vous en présentation],
   [Apparition pas à pas], [`#pas-a-pas` et `#apparait(2)[…]`],
   [Table des matières], [`#outline()`],
 )
 
-#savoir[Le menu « / » se désactive dans les Réglages si vous préférez taper vos barres obliques tranquillement.]
+Sur une ligne vide, un texte gris rappelle ce menu ; il n'est jamais dans le document. Les mêmes éléments sont en boutons dans le panneau #bouton[Format].
+
+#savoir[Le menu « / » et son rappel gris se désactivent dans les Réglages si vous préférez taper vos barres obliques tranquillement.]
+
+== La suite de vos modifications
+
+Faites la même retouche sur deux lignes : un « / » à la fin, du gras, un tiret au début, un mot remplacé… Typhiv propose les suivantes, en vert.
+- #bouton[Tab] accepte la proposition et montre la suivante. Si elle est loin, le premier #bouton[Tab] vous y emmène.
+- #bouton[Alt] + #bouton[Entrée] les accepte toutes ; un seul #bouton[Ctrl] + #bouton[Z] les annule.
+- #bouton[Échap] refuse. Continuer à écrire la fait disparaître aussi.
+
+Tout se passe sur votre ordinateur, sans IA. L'IA peut aussi proposer une suite moins évidente : à activer dans ses réglages, car elle reçoit alors d'elle-même le passage que vous retouchez.
 
 == Les tableaux sans effort
 
@@ -69,6 +81,23 @@ Tapez *`/`* en début de ligne (ou après une espace) : un menu propose ce que v
 - Une *légende* et une *étiquette* (par exemple `tab:mesures`) permettent d'écrire ensuite « voir `@tab:mesures` ».
 - L'*aperçu* montre le vrai résultat pendant que vous tapez, puis #bouton[Insérer le tableau].
 
+== Les graphiques depuis Excel
+
+Menu « / » → *Graphique*, ou le même bouton dans le panneau #bouton[Format].
+
+#ecran("images/graphique.jpg", [La fenêtre « Graphique ».], largeur: 92%)
+
+#etapes(
+  [Choisissez un fichier *Excel* ou *CSV*, ou collez un tableau copié.],
+  [Cliquez sur un dessin : barres, barres couchées, barres empilées, courbes, points ou secteurs. L'aperçu est le vrai résultat.],
+  [Cochez les colonnes à dessiner, ajoutez une légende si vous voulez, puis #bouton[Insérer le graphique].],
+)
+
+Les données sont copiées dans le dossier `donnees/` du projet ; votre fichier Excel n'est pas modifié.
+*Le tableau a changé ?* Rouvrez la fenêtre avec le même fichier : Typhiv propose de *mettre à jour les graphiques existants*.
+
+#savoir[Des nombres trop serrés ne sont pas écrits sur le dessin, et au-delà de 10 parts un graphique en secteurs regroupe les plus petites dans « Autres ».]
+
 == Les formules en cliquant
 
 #ecran("images/formule.jpg", [La fenêtre « Formule ».], largeur: 92%)
@@ -83,11 +112,19 @@ La formule est *dessinée en direct* pendant que vous la construisez ; s'il manq
 
 == Le panneau « Mise en forme » (Format)
 
-#ecran("images/panneau-format.jpg", [Le panneau « Mise en forme ».], largeur: 42%)
+#ecran("images/panneau-format.jpg", [Le panneau « Mise en forme ».], largeur: 36%)
 
 Sélectionnez du texte puis cliquez : *Gras, Italique, Souligné, Barré, Surligné, Exposant, Indice, Couleur, Code* ;
 *Titre 1 à 4* ; *Liste à puces, Liste numérotée, Citation, Centrer, Note de bas de page, Ligne de séparation, Saut de page* ;
-*Lien, Image, Tableau, Formule*. Sans sélection, un exemple est inséré : remplacez-le simplement. En bas, #bouton[Mettre le code au propre].
+
+*Insérer* contient tout ce que propose le menu « / » : lien, tableau, image, vidéo, formules, bloc de code, référence, encadré, deux colonnes,
+schéma, table des matières. *Présentation* ajoute une diapositive, une note du présentateur ou une apparition pas à pas.
+Laissez la souris sur un bouton : une bulle dit à quoi il sert et comment l'obtenir au clavier.
+
+#bouton[Bloc de texte] ouvre une fenêtre déjà remplie : taille du texte, position, largeur, hauteur, fond, bordure. L'aperçu est votre vraie page :
+*tirez dessus* pour déplacer le bloc. Dans le code, chaque réglage a sa ligne et son nom en clair ; changez les chiffres quand vous voulez.
+
+Sans sélection, un exemple est inséré : remplacez-le simplement. En bas, #bouton[Mettre le code au propre].
 
 == Les symboles
 

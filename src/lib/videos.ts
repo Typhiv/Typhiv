@@ -1,17 +1,17 @@
-// Vidéos d'une présentation (`#video("…")`) : reconnaître les liens YouTube et Vimeo, retrouver les vidéos écrites dans le
-// texte, garder le même lecteur d'une étape à l'autre, dire ce qui ne va pas. Règles sans effet de bord, testées seules.
-// Les fichiers (droits, réseau, vrai MP4…) sont contrôlés par le moteur : crates/typhive-core/src/video.rs.
+// Videos of a presentation (`#video("…")`): recognise YouTube and Vimeo links, find the videos written in the
+// text, keep the same player from one step to the next, say what is wrong. Rules without side effects, tested alone.
+// Files (permissions, network, real MP4…) are checked by the engine: crates/typhive-core/src/video.rs.
 import type { VideoMark, VideoStatus } from "../api";
 import { t } from "../i18n";
 import { slideAt, type Slide } from "./slides";
 
-// ───────────────────────── liens internet ─────────────────────────
+// ───────────────────────── internet links ─────────────────────────
 
 export type Site = "youtube" | "vimeo";
 export const SITE_NAMES: Record<Site, string> = { youtube: "YouTube", vimeo: "Vimeo" };
-export interface Embed { site: Site; id: string; /** clé d'une vidéo Vimeo non répertoriée */ key?: string; /** départ écrit dans le lien, en secondes */ start: number }
+export interface Embed { site: Site; id: string; /** key of an unlisted Vimeo video */ key?: string; /** start written in the link, in seconds */ start: number }
 
-/** « 90 », « 90s », « 1m30s », « 1h2m3s » → secondes. */
+/** "90", "90s", "1m30s", "1h2m3s" → seconds. */
 export function linkSeconds(s: string | null): number {
   if (!s) return 0;
   if (/^\d+s?$/.test(s)) return parseInt(s, 10);
@@ -19,7 +19,7 @@ export function linkSeconds(s: string | null): number {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
 }
 
-/** Vidéo YouTube ou Vimeo désignée par le lien ; null : autre site (il s'ouvre dans le navigateur). Le nom du site est comparé en entier. */
+/** YouTube or Vimeo video designated by the link; null: another site (it opens in the browser). The site name is compared in full. */
 export function parseEmbed(url: string): Embed | null {
   let u: URL;
   try { u = new URL(url.trim()); } catch { return null; }
@@ -42,7 +42,7 @@ export function parseEmbed(url: string): Embed | null {
   return null;
 }
 
-/** Adresse du lecteur du site. Il démarre à l'ouverture : elle n'est chargée qu'au moment où l'on lance la vidéo. */
+/** Address of the site's player. It starts on opening: it is only loaded when the video is started. */
 export function embedUrl(e: Embed, v: Pick<VideoMark, "start" | "end" | "looped" | "muted">, origin: string): string {
   const start = Math.floor(v.start || e.start);
   if (e.site === "youtube") {
@@ -63,7 +63,7 @@ export function embedUrl(e: Embed, v: Pick<VideoMark, "start" | "end" | "looped"
 
 export const EMBED_ORIGIN: Record<Site, string> = { youtube: "https://www.youtube-nocookie.com", vimeo: "https://player.vimeo.com" };
 
-/** Ce que le lecteur du site annonce, dans un même format (`error` : lecture refusée). */
+/** What the site's player announces, in a single format (`error`: playback refused). */
 export interface SiteNews { t?: number; d?: number; paused?: boolean; muted?: boolean; volume?: number; rate?: number; error?: string }
 export function siteNews(site: Site, data: unknown): SiteNews | null {
   let m: Record<string, unknown>;
@@ -97,7 +97,7 @@ export function siteNews(site: Site, data: unknown): SiteNews | null {
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
 
-/** Ordres envoyés au lecteur du site. */
+/** Orders sent to the site's player. */
 export function siteOrder(site: Site, order: "hello" | "play" | "pause" | "mute" | "unmute" | "restart", start = 0): string[] {
   if (site === "youtube") {
     const f = (func: string, ...args: unknown[]) => JSON.stringify({ event: "command", func, args });
@@ -109,7 +109,7 @@ export function siteOrder(site: Site, order: "hello" | "play" | "pause" | "mute"
   return [order === "play" ? f("play") : order === "pause" ? f("pause") : order === "mute" ? f("setMuted", true) : order === "unmute" ? f("setMuted", false) : f("setCurrentTime", start)];
 }
 
-/** Volume (0 à 1), vitesse ou instant (secondes) demandés au lecteur du site. Vimeo n'accepte la vitesse que si l'auteur l'a permise. */
+/** Volume (0 to 1), speed or time (seconds) requested from the site's player. Vimeo only accepts the speed if the author allowed it. */
 export function siteSet(site: Site, what: "volume" | "rate" | "seek", value: number): string {
   if (site === "youtube") {
     const [func, args] = what === "volume" ? ["setVolume", [Math.round(value * 100)]] : what === "rate" ? ["setPlaybackRate", [value]] : ["seekTo", [value, true]];
@@ -118,20 +118,20 @@ export function siteSet(site: Site, what: "volume" | "rate" | "seek", value: num
   return JSON.stringify({ method: what === "volume" ? "setVolume" : what === "rate" ? "setPlaybackRate" : "setCurrentTime", value });
 }
 
-/** Image du présentateur : faut-il la recaler sur celle du public ? (`loose` : lecteur d'un site, moins précis) */
+/** Presenter's picture: must it be realigned with the audience's? (`loose`: a site's player, less precise) */
 export const adrift = (mine: number, theirs: number, paused: boolean, loose = false) => Math.abs(mine - theirs) > (paused ? 0.05 : loose ? 1.5 : 0.4);
 
-// ───────────────────────── vidéos écrites dans le texte ─────────────────────────
+// ───────────────────────── videos written in the text ─────────────────────────
 
-export interface VideoCall { source: string; line: number; /** place de la chaîne, guillemets compris */ from: number; to: number }
+export interface VideoCall { source: string; line: number; /** place of the string, quotes included */ from: number; to: number }
 
 const unescape = (s: string) => s.replace(/\\(u\{([0-9a-fA-F]+)\}|.)/g, (_, c: string, hex?: string) => (hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "\r" : c));
 export const typstString = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
-/** Chaque `video("…")` du fichier (pas dans un commentaire, une chaîne ou un bloc de code). */
+/** Each `video("…")` of the file (not in a comment, a string or a code block). */
 export function videoCalls(text: string): VideoCall[] {
   const out: VideoCall[] = [];
-  // Ce qui ne compte pas est avalé d'abord (dans l'ordre du texte) : code, commentaires (« // » d'une adresse excepté), chaînes.
+  // What does not count is swallowed first (in text order): code, comments (except the "//" of an address), strings.
   const re = /(`{3,})[\s\S]*?\1|`[^`\n]*`|\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*|(?<![\w-])video\(\s*("(?:[^"\\]|\\[\s\S])*")|\(\s*"(?:[^"\\]|\\[\s\S])*"/g;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     if (!m[2]) continue;
@@ -141,14 +141,14 @@ export function videoCalls(text: string): VideoCall[] {
   return out;
 }
 
-/** `#import "video.typ": video` à ajouter en haut du fichier (null : déjà là). */
+/** `#import "video.typ": video` to add at the top of the file (null: already there). */
 export function videoImport(text: string, file = "main.typ"): { at: number; insert: string } | null {
   if (/^\s*#import\s+"[^"\n]*\bvideo\.typ"/m.test(text)) return null;
   const imports = /^(?:\/\/[^\n]*\n)*(?:#import[^\n]*\n)*/.exec(text);
   return { at: imports ? imports[0].length : 0, insert: `#import "${/[\\/]/.test(file) ? "/" : ""}video.typ": video\n` };
 }
 
-/** Chemin d'un fichier du projet dans `#video` : depuis la racine, avec « / » devant si le fichier `.typ` est dans un sous-dossier. */
+/** Path of a project file in `#video`: from the root, with a leading "/" if the `.typ` file is in a subfolder. */
 export const projectSource = (rel: string, file: string) => (/[\\/]/.test(file) ? "/" : "") + rel.replace(/^\/+/, "");
 
 export interface VideoOptions { apercu?: string | null; width?: number; autoplay?: boolean; looped?: boolean; muted?: boolean }
@@ -162,13 +162,13 @@ export function videoCode(source: string, o: VideoOptions = {}): string {
   return `#video(${args.join(", ")})`;
 }
 
-// ───────────────────────── pendant la présentation ─────────────────────────
+// ───────────────────────── during the presentation ─────────────────────────
 
 export interface Placed { key: string; mark: VideoMark }
 
 /**
- * Vidéos de la page `i`, chacune avec un nom qui reste le même d'une étape à l'autre de la diapositive : le lecteur est
- * gardé, la vidéo continue sans repartir de zéro. La même vidéo sur une autre diapositive est un autre lecteur.
+ * Videos of page `i`, each with a name that stays the same from one step of the slide to the next: the player is
+ * kept, the video goes on without starting again. The same video on another slide is another player.
  */
 export function placedVideos(pages: { videos?: VideoMark[] }[], slides: Slide[], i: number): Placed[] {
   const slide = slides[slideAt(slides, i)]?.first ?? i;
@@ -180,29 +180,29 @@ export function placedVideos(pages: { videos?: VideoMark[] }[], slides: Slide[],
   });
 }
 
-/** Toutes les vidéos du document, sans doublon, dans l'ordre. */
+/** All the videos of the document, without duplicates, in order. */
 export const allSources = (pages: { videos?: VideoMark[] }[]) => [...new Set(pages.flatMap((p) => (p.videos ?? []).map((v) => v.source)))];
 
-/** Instant à reprendre quand on relance : le début du passage si on est à la fin (ou hors du passage), sinon là où on en est. */
+/** Time to resume from when starting again: the start of the passage if at the end (or outside the passage), otherwise where we are. */
 export function resumeAt(t: number, d: number, start: number, end: number | null): number {
   const stop = end ?? d;
   return t < start - 0.05 || (stop > 0 && t >= stop - 0.15) ? start : t;
 }
 
-// ───────────────────────── ce qui ne va pas ─────────────────────────
+// ───────────────────────── what is wrong ─────────────────────────
 
 export type SiteAnswers = Partial<Record<Site, boolean>>;
-/** État vu par l'interface : celui du moteur, ou, pour un site, l'accord donné à ce projet. */
+/** State seen by the interface: the engine's, or, for a site, the consent given to this project. */
 export type VideoState = VideoStatus["state"] | "site" | "site-ask" | "site-denied";
 export function stateOf(s: VideoStatus, sites: SiteAnswers): VideoState {
   const e = s.state === "web" ? parseEmbed(s.source) : null;
   return !e ? s.state : sites[e.site] === true ? "site" : sites[e.site] === false ? "site-denied" : "site-ask";
 }
 
-/** À régler avant de commencer (le reste est jouable, ou déjà décidé). */
+/** To be settled before starting (the rest is playable, or already decided). */
 export const needsAttention = (st: VideoState) => ["ask", "choose", "missing", "online", "refused", "site-ask"].includes(st);
 
-/** Phrase montrée sous l'image, ou dans la liste d'avant la présentation (null : rien à dire). */
+/** Sentence shown under the picture, or in the list before the presentation (null: nothing to say). */
 export function stateText(s: VideoStatus, st: VideoState): string | null {
   const site = parseEmbed(s.source)?.site;
   switch (st) {
@@ -224,7 +224,7 @@ export function stateText(s: VideoStatus, st: VideoState): string | null {
 export const GITHUB_MAX = 100 * 1024 * 1024;
 export const megabytes = (n: number) => t("{n} Mo", { n: n >= 10_485_760 ? Math.round(n / 1_048_576) : Math.max(0.1, Math.round(n / 104_857.6) / 10) });
 
-/** « ✓ Prêt ? » : ce qu'il faut dire d'une vidéo (null : rien). */
+/** "✓ Ready?": what must be said about a video (null: nothing). */
 export function readyText(s: VideoStatus): string | null {
   const web = s.state === "web";
   if (web) return parseEmbed(s.source) ? t("a besoin d'internet pendant la présentation") : t("s'ouvre dans le navigateur, pas dans la diapositive (besoin d'internet)");

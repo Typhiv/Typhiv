@@ -1,9 +1,9 @@
-//! Modèles de projet : 7 modèles inclus (hors ligne), des dépôts GitHub de modèles (liste mise en cache),
-//! et les modèles personnels (« Enregistrer comme modèle »).
+//! Project templates: 7 bundled templates (offline), GitHub template repositories (cached list),
+//! and personal templates ("Save as template").
 //!
-//! Un dépôt de modèles contient un dossier par modèle ; chaque dossier a un `template.json`
-//! (`{"name": "…", "description": "…"}`), éventuellement un `preview.png`, et les fichiers du projet.
-//! Dans les fichiers texte, `{{name}}` est remplacé par le nom du projet.
+//! A template repository contains one folder per template; each folder has a `template.json`
+//! (`{"name": "…", "description": "…"}`), possibly a `preview.png`, and the project files.
+//! In text files, `{{name}}` is replaced by the project name.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -18,20 +18,20 @@ pub const DEFAULT_REPO: &str = "typhive-app/templates";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct TemplateInfo {
-    /// `bundled:x`, `mine:x`, `repo:propriétaire/dépôt:dossier` ou `team:équipe/dépôt:dossier` (voir team_templates.rs)
+    /// `bundled:x`, `mine:x`, `repo:owner/repo:folder` or `team:team/repo:folder` (see team_templates.rs)
     pub id: String,
     pub name: String,
     pub description: String,
-    /// « Inclus », « Mes modèles » ou « propriétaire/dépôt »
+    /// "Inclus" (bundled), "Mes modèles" (my templates) or "owner/repo"
     pub source: String,
-    /// image PNG en data URL
+    /// PNG image as a data URL
     pub preview: Option<String>,
-    /// Identifiant GitHub de la personne qui l'a partagé (modèles d'équipe seulement).
+    /// GitHub login of the person who shared it (team templates only).
     pub author: Option<String>,
 }
 
 impl TemplateInfo {
-    /// Modèle d'un dépôt partagé : le nom du dossier sert de nom s'il n'en a pas.
+    /// Template from a shared repository: the folder name is used as the name if it has none.
     pub(crate) fn shared(id: String, folder: &str, meta: Meta, source: &str, preview: Option<Vec<u8>>) -> Self {
         TemplateInfo {
             id,
@@ -60,7 +60,7 @@ pub(crate) fn meta_json(name: &str, description: &str, author: &str) -> Result<V
 
 pub type Files = BTreeMap<String, Vec<u8>>;
 
-/// Fichier d'un modèle inclus dans la langue demandée : `templates/…` (français), `templates/en/…`, `templates/de/…`.
+/// File of a bundled template in the requested language: `templates/…` (French), `templates/en/…`, `templates/de/…`.
 macro_rules! in_lang {
     ($lang:expr, $file:literal) => {
         match $lang {
@@ -71,7 +71,7 @@ macro_rules! in_lang {
     };
 }
 
-/// Modèles inclus. `lang` : langue du texte d'exemple (« fr », « en », « de ») ; les noms et descriptions sont traduits par l'interface.
+/// Bundled templates. `lang`: language of the sample text ("fr", "en", "de"); names and descriptions are translated by the interface.
 fn bundled(lang: &str) -> Vec<(TemplateInfo, Files)> {
     let mk = |id: &str, name: &str, desc: &str, files: &[(&str, &str)]| {
         (
@@ -109,6 +109,20 @@ fn bundled(lang: &str) -> Vec<(TemplateInfo, Files)> {
             ("diapo.typ", crate::slides::DIAPO_TYP),
             ("images/.gitkeep", ""),
         ]),
+        {
+            let mut t = mk("demo", "Présentation de démonstration", "Neuf diapositives prêtes à modifier, qui montrent chaque fonction : notes, points un par un, schéma, vidéo, tableau.", &[
+                ("main.typ", in_lang!(lang, "demo/main.typ")),
+                ("diapo.typ", crate::slides::DIAPO_TYP),
+                (crate::slides::VIDEO_FILE, crate::slides::VIDEO_TYP),
+            ]);
+            for (path, text) in crate::slides::schema_files("schema-cycle").unwrap_or_default() {
+                t.1.insert(path, text.into_bytes());
+            }
+            // Small video and its image, drawn for Typhiv.
+            t.1.insert("videos/demo.mp4".into(), include_bytes!("../templates/demo-media/demo.mp4").to_vec());
+            t.1.insert("videos/demo.png".into(), include_bytes!("../templates/demo-media/demo.png").to_vec());
+            t
+        },
     ]
 }
 
@@ -135,12 +149,12 @@ pub fn valid_repo(r: &str) -> bool {
     matches!((p.next(), p.next(), p.next()), (Some(a), Some(b), None) if ok(a) && ok(b))
 }
 
-/// Place maximale occupée en mémoire par le contenu décompressé d'un dépôt de modèles.
+/// Maximum memory taken by the decompressed content of a template repository.
 const MAX_UNPACKED: u64 = 120_000_000;
 
-/// Remplace `{{name}}` par le nom du projet en tenant compte de l'endroit : dans un commentaire il est laissé tel quel,
-/// entre guillemets il est protégé comme une chaîne, ailleurs comme du texte Typst (« Prix $5 » ou « Cours @maths »
-/// ne doivent pas être lus comme du code).
+/// Replaces `{{name}}` with the project name, taking the place into account: in a comment it is left as is,
+/// in quotes it is escaped as a string, elsewhere as Typst text ("Prix $5" or "Cours @maths"
+/// must not be read as code).
 pub fn fill_name(text: &str, name: &str) -> String {
     const TAG: &str = "{{name}}";
     let plain: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -170,9 +184,9 @@ pub fn fill_name(text: &str, name: &str) -> String {
     out
 }
 
-/// Lit un zip de dépôt : { dossier -> (meta, fichiers) }. Avec `with_files = false`, seuls les noms, les
-/// métadonnées et les aperçus sont lus (suffisant pour afficher la liste). `inside` : les modèles sont dans ce dossier du
-/// dépôt, et non à sa racine.
+/// Reads a repository zip: { folder -> (meta, files) }. With `with_files = false`, only names,
+/// metadata and previews are read (enough to display the list). `inside`: the templates are in this folder of the
+/// repository, not at its root.
 pub(crate) fn read_repo_zip(path: &Path, with_files: bool, inside: Option<&str>) -> Result<BTreeMap<String, (Meta, Option<Vec<u8>>, Files)>> {
     let mut za = zip::ZipArchive::new(std::fs::File::open(path)?).map_err(|e| Error::msg(format!("Archive de modèles : {e}")))?;
     let mut out: BTreeMap<String, (Meta, Option<Vec<u8>>, Files)> = BTreeMap::new();
@@ -190,7 +204,7 @@ pub(crate) fn read_repo_zip(path: &Path, with_files: bool, inside: Option<&str>)
             }
             parts.remove(1);
         }
-        // parts[0] = dossier racine du zipball, parts[1] = dossier du modèle
+        // parts[0] = root folder of the zipball, parts[1] = template folder
         if parts.len() < 3 || parts[1].starts_with('.') {
             continue;
         }
@@ -251,7 +265,7 @@ pub fn list(data: &Path, repos: &[String]) -> Vec<TemplateInfo> {
     v
 }
 
-/// Télécharge (ou met à jour) la copie locale d'un dépôt de modèles.
+/// Downloads (or updates) the local copy of a template repository.
 pub async fn refresh_repo(data: &Path, repo: &str, token: Option<&str>) -> Result<()> {
     if !valid_repo(repo) {
         return Err(Error::msg("Dépôt de modèles invalide : écrivez-le sous la forme « propriétaire/dépôt »."));
@@ -277,7 +291,7 @@ pub async fn refresh_repo(data: &Path, repo: &str, token: Option<&str>) -> Resul
     std::fs::create_dir_all(dest.parent().unwrap())?;
     let tmp = dest.with_extension("part");
     std::fs::write(&tmp, &bytes)?;
-    read_repo_zip(&tmp, false, None)?; // vérifie avant de remplacer la copie précédente
+    read_repo_zip(&tmp, false, None)?; // check before replacing the previous copy
     std::fs::rename(&tmp, &dest)?;
     Ok(())
 }
@@ -286,7 +300,7 @@ fn files_of(data: &Path, id: &str) -> Result<Files> {
     files_in(data, id, "fr")
 }
 
-/// Fichiers d'un modèle ; `lang` ne compte que pour les modèles inclus.
+/// Files of a template; `lang` only matters for bundled templates.
 fn files_in(data: &Path, id: &str, lang: &str) -> Result<Files> {
     if id.starts_with("team:") {
         return crate::team_templates::files(data, id);
@@ -319,7 +333,7 @@ fn files_in(data: &Path, id: &str, lang: &str) -> Result<Files> {
     Err(Error::msg("Modèle inconnu."))
 }
 
-/// Écrit les fichiers d'un modèle dans un dossier (`name` : le nom du projet à mettre à la place de `{{name}}`).
+/// Writes a template's files into a folder (`name`: the project name to put in place of `{{name}}`).
 fn write_files(root: &Path, files: &Files, name: Option<&str>) -> Result<()> {
     std::fs::create_dir_all(root)?;
     for (rel, bytes) in files {
@@ -337,12 +351,12 @@ fn write_files(root: &Path, files: &Files, name: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// Crée `parent/name` à partir d'un modèle, avec le texte d'exemple en français.
+/// Creates `parent/name` from a template, with the sample text in French.
 pub fn instantiate(data: &Path, id: &str, parent: &Path, name: &str) -> Result<PathBuf> {
     instantiate_in(data, id, parent, name, "fr")
 }
 
-/// Crée `parent/name` à partir d'un modèle ; un modèle inclus est écrit dans la langue de l'interface.
+/// Creates `parent/name` from a template; a bundled template is written in the interface language.
 pub fn instantiate_in(data: &Path, id: &str, parent: &Path, name: &str, lang: &str) -> Result<PathBuf> {
     let name = name.trim();
     let root = crate::project::new_project_dir(parent, name)?;
@@ -353,41 +367,73 @@ pub fn instantiate_in(data: &Path, id: &str, parent: &Path, name: &str, lang: &s
     Ok(root)
 }
 
-/// Enregistre le projet comme modèle personnel.
+/// Saves the project as a personal template.
 pub fn save_mine(data: &Path, project: &Path, name: &str, description: &str) -> Result<String> {
     let id = slug(name);
     if id.is_empty() {
         return Err(Error::msg("Donnez un nom au modèle."));
     }
     let dest = dir(data).join("mine").join(&id);
-    // Mise à jour d'un modèle existant : sans nouvelle description, on garde l'ancienne.
+    // Update of an existing template: without a new description, the old one is kept.
     let description = if description.trim().is_empty() {
         std::fs::read_to_string(dest.join("template.json")).ok().and_then(|s| serde_json::from_str::<Meta>(&s).ok()).map(|m| m.description).unwrap_or_default()
     } else {
         description.to_string()
     };
     let description = description.as_str();
-    if dest.exists() {
-        std::fs::remove_dir_all(&dest)?;
+    // The new version is written entirely beside the old one, which only leaves once everything is there: a full disk or
+    // a locked file must not cost the template.
+    let new = dir(data).join(format!("nouveau-{id}"));
+    let _ = std::fs::remove_dir_all(&new); // leftover of an interrupted attempt
+    let made = copy_project(project, &new).and_then(|_| Ok(std::fs::write(new.join("template.json"), meta_json(name, description, "")?)?)).and_then(|_| swap(&new, &dest));
+    if made.is_err() {
+        let _ = std::fs::remove_dir_all(&new);
     }
-    std::fs::create_dir_all(&dest)?;
+    made.map(|_| format!("mine:{id}"))
+}
+
+fn copy_project(project: &Path, to: &Path) -> Result<()> {
+    std::fs::create_dir_all(to)?;
     for e in walkdir::WalkDir::new(project).into_iter().filter_map(|e| e.ok()) {
         let Ok(rel) = e.path().strip_prefix(project) else { continue };
         if rel.as_os_str().is_empty() || crate::tools::is_skipped(rel, false) {
             continue;
         }
-        let out = dest.join(rel);
+        let out = to.join(rel);
         if e.file_type().is_dir() {
             std::fs::create_dir_all(&out)?;
         } else if e.file_type().is_file() {
             std::fs::copy(e.path(), &out)?;
         }
     }
-    std::fs::write(dest.join("template.json"), meta_json(name, description, "")?)?;
-    Ok(format!("mine:{id}"))
+    Ok(())
 }
 
-/// Ajoute un modèle personnel à partir de fichiers déjà lus, sans jamais remplacer un modèle existant.
+/// Puts the folder `new` in the place of `dest`; if that fails, `dest` comes back as it was.
+fn swap(new: &Path, dest: &Path) -> Result<()> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let old = new.with_extension("ancien");
+    if old.exists() {
+        // Interrupted between the two renames last time: the old one is then the only good copy.
+        if dest.exists() { std::fs::remove_dir_all(&old)? } else { std::fs::rename(&old, dest)? }
+    }
+    let had = dest.exists();
+    if had {
+        std::fs::rename(dest, &old)?;
+    }
+    if let Err(e) = std::fs::rename(new, dest) {
+        if had {
+            let _ = std::fs::rename(&old, dest);
+        }
+        return Err(e.into());
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
+}
+
+/// Adds a personal template from files already read, never replacing an existing template.
 pub fn add_mine(data: &Path, name: &str, description: &str, files: &Files) -> Result<String> {
     let id = free_id(data, &slug(name));
     let dest = dir(data).join("mine").join(&id);
@@ -396,7 +442,7 @@ pub fn add_mine(data: &Path, name: &str, description: &str, files: &Files) -> Re
     Ok(format!("mine:{id}"))
 }
 
-/// Les fichiers d'un projet, tels qu'ils iraient dans un modèle (sans l'historique Git ni les fichiers fabriqués).
+/// A project's files, as they would go into a template (without the Git history or generated files).
 pub fn project_files(project: &Path) -> Result<Files> {
     let mut files = Files::new();
     for e in walkdir::WalkDir::new(project).into_iter().filter_entry(|e| !e.path().strip_prefix(project).is_ok_and(|r| crate::tools::is_skipped(r, false))) {
@@ -414,7 +460,7 @@ pub fn project_files(project: &Path) -> Result<Files> {
     Ok(files)
 }
 
-/// Un de « mes modèles », avec ses fichiers et son aperçu s'il a déjà été fait.
+/// One of "my templates", with its files and its preview if already made.
 pub fn mine_files(data: &Path, id: &str) -> Result<Files> {
     mine_dir(data, id)?;
     files_of(data, id)
@@ -431,7 +477,7 @@ pub fn delete_mine(data: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Dossier d'un modèle personnel (identifiant `mine:x`), après vérification du nom.
+/// Folder of a personal template (identifier `mine:x`), after checking the name.
 pub fn mine_dir(data: &Path, id: &str) -> Result<PathBuf> {
     let Some(m) = id.strip_prefix("mine:") else { return Err(Error::msg("Seuls vos modèles personnels peuvent être modifiés.")) };
     if m.is_empty() || m.contains(['/', '\\']) || m.contains("..") {
@@ -445,7 +491,7 @@ fn read_meta(d: &Path) -> Meta {
     std::fs::read_to_string(d.join("template.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
-/// Un identifiant libre dans `mine/` à partir de `base` (« base », « base-2 », « base-3 »…).
+/// A free identifier in `mine/` based on `base` ("base", "base-2", "base-3"…).
 fn free_id(data: &Path, base: &str) -> String {
     let root = dir(data).join("mine");
     let base = if base.is_empty() { "modele".to_string() } else { base.to_string() };
@@ -455,7 +501,7 @@ fn free_id(data: &Path, base: &str) -> String {
     (2..).map(|n| format!("{base}-{n}")).find(|c| !root.join(c).exists()).unwrap()
 }
 
-/// Change le nom et/ou la description d'un modèle personnel. Renvoie son (nouvel) identifiant.
+/// Changes the name and/or description of a personal template. Returns its (new) identifier.
 pub fn rename_mine(data: &Path, id: &str, name: &str, description: &str) -> Result<String> {
     let name = name.trim();
     if name.is_empty() {
@@ -481,7 +527,7 @@ pub fn rename_mine(data: &Path, id: &str, name: &str, description: &str) -> Resu
     Ok(format!("mine:{}", target.file_name().unwrap().to_string_lossy()))
 }
 
-/// Copie un modèle personnel sous le nom « … (copie) ». Renvoie l'identifiant de la copie.
+/// Copies a personal template under the name "… (copie)". Returns the copy's identifier.
 pub fn duplicate_mine(data: &Path, id: &str) -> Result<String> {
     let src = mine_dir(data, id)?;
     let meta = read_meta(&src);
@@ -504,14 +550,14 @@ pub fn duplicate_mine(data: &Path, id: &str) -> Result<String> {
     Ok(format!("mine:{new_id}"))
 }
 
-/// À appeler quand le contenu d'un modèle a changé : l'aperçu enregistré n'est plus à jour.
+/// To be called when a template's content has changed: the saved preview is no longer up to date.
 pub fn touch_mine(data: &Path, id: &str) -> Result<()> {
     let d = mine_dir(data, id)?;
     let _ = std::fs::remove_file(d.join("preview.png"));
     Ok(())
 }
 
-/// Aperçu (première page) d'un modèle, en data URL PNG. Les modèles personnels gardent leur aperçu en cache.
+/// Preview (first page) of a template, as a PNG data URL. Personal templates keep their preview in cache.
 pub fn preview_of(data: &Path, id: &str, engine: &crate::engine::Engine) -> Result<String> {
     let cache = id.starts_with("mine:").then(|| mine_dir(data, id).map(|d| d.join("preview.png"))).transpose()?;
     if let Some(c) = &cache {
@@ -526,7 +572,7 @@ pub fn preview_of(data: &Path, id: &str, engine: &crate::engine::Engine) -> Resu
     Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
-/// Image PNG de la première page d'un modèle, avec « Aperçu » comme nom de projet.
+/// PNG image of a template's first page, with "Aperçu" as the project name.
 pub fn first_page(files: &Files, engine: &crate::engine::Engine) -> Result<Vec<u8>> {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let tmp = std::env::temp_dir().join(format!("typhive-apercu-{}-{nanos}", std::process::id()));

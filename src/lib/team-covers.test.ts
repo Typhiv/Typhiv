@@ -1,4 +1,4 @@
-// Page Équipes : les projets en couvertures, comme à l'accueil (ou en liste si on le préfère).
+// Teams page: projects as covers, as on the home page (or as a list if one prefers).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ const space = (repos: ReturnType<typeof repo>[]) => ({ org: "equipe", sub: null,
 describe("projets d'une équipe", { timeout: 30_000 }, () => {
   const draw = (prefs: Record<string, unknown>) => {
     useStore.setState({ settings: { ...useStore.getState().settings, prefs } });
-    // Le rendu « serveur » lit l'état initial du magasin.
+    // "Server" rendering reads the store's initial state.
     Object.assign(useStore.getInitialState(), { settings: useStore.getState().settings });
     return renderToStaticMarkup(createElement(Projects, { team: team as never, space: space([repo("Astori-test", { local_path: "C:/p/Astori-test" }), repo("essai_2", { can_write: false })]) as never }));
   };

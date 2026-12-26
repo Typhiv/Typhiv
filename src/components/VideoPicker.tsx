@@ -1,4 +1,4 @@
-// Menu « / » → « Vidéo » : choisir un fichier ou coller un chemin ou un lien, le lier ou le copier, choisir l'image d'aperçu.
+// "/" menu → "Video": choose a file or paste a path or link, link or copy it, choose the preview image.
 import { useEffect, useRef, useState } from "react";
 import { api, errMsg, type VideoPicked } from "../api";
 import { addVideo, grabFrame, pickVideo, streamUrl } from "../actions";

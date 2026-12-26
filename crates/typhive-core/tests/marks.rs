@@ -1,4 +1,5 @@
-//! Gras et italique au clavier (src/lib/marks.ts) : chaque texte obtenu est compilé, sans erreur ni avertissement.
+//! Bold and italics from the keyboard (src/lib/marks.ts): each resulting text is compiled, without error or
+//! warning.
 use typhive_core::engine::{CompileRequest, Engine};
 
 #[test]

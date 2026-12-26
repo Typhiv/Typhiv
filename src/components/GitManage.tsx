@@ -83,10 +83,10 @@ function RemoteTab({ pendingDelete }: { pendingDelete?: string }) {
   const [del, setDel] = useState<{ repo: Repo; typed: string } | null>(null);
   const load = useCallback(() => { setRepos(null); api.githubListRepos().then(setRepos).catch((e) => { toast("error", errMsg(e)); setRepos([]); }); }, []);
   useEffect(() => { if (user && online) load(); }, [user, online, load]);
-  // La connexion a-t-elle déjà le droit de supprimer ? (null = on ne sait pas encore : GitHub décidera)
+  // Does the sign-in already have the right to delete? (null = not known yet: GitHub will decide)
   const [canDelete, setCanDelete] = useState<boolean | null>(null);
   useEffect(() => { if (user && online) api.githubCanDelete().then(setCanDelete).catch(() => setCanDelete(null)); }, [user, online]);
-  // Retour de l’autorisation : la confirmation du dépôt choisi s’ouvre d’elle-même.
+  // Back from the authorisation: the confirmation of the chosen repository opens by itself.
   const reopened = useRef(false);
   useEffect(() => {
     if (reopened.current || !pendingDelete || !repos) return;

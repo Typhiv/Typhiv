@@ -1,4 +1,4 @@
-//! Les trois guides (docs/guide) compilent, avec les mêmes chapitres et les mêmes fonctions de schémas que l'application.
+//! The three guides (docs/guide) compile, with the same chapters and the same diagram functions as the application.
 use std::collections::HashMap;
 use std::path::PathBuf;
 use typhive_core::engine::{CompileRequest, Engine};

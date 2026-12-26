@@ -1,5 +1,5 @@
-// Mise à jour de Typhiv : le message « Mettre à jour » reste affiché, le téléchargement montre son avancement,
-// un échec réseau donne un message clair avec « Réessayer », et fermer pendant le téléchargement demande d'abord.
+// Typhiv update: the "Update" message stays displayed, the download shows its progress,
+// a network failure gives a clear message with "Try again", and closing during the download asks first.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const win = vi.hoisted(() => ({ destroyed: 0 }));
@@ -36,7 +36,7 @@ afterEach(() => {
 
 const toasts = () => useStore.getState().toasts;
 const installCalls = () => (api.updaterInstall as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
-/** Attend que le téléchargement ait vraiment commencé (écoute posée ET demande envoyée). */
+/** Waits until the download has really started (listener set AND request sent). */
 const started = (n = 1) => until(() => events.handlers.has("update-progress") && installCalls() === n, "téléchargement lancé");
 
 describe("mise à jour de Typhiv", () => {
@@ -45,23 +45,23 @@ describe("mise à jour de Typhiv", () => {
     await checkAppUpdate(true);
     const offer = toasts().find((t) => t.text === "Typhiv 0.3.3 est disponible");
     expect(offer?.action?.label).toBe("Mettre à jour et redémarrer");
-    releaseToast(offer!.id); // la souris quitte le message
+    releaseToast(offer!.id); // the mouse leaves the message
     vi.advanceTimersByTime(TOAST_MS * 20);
     expect(toasts().some((t) => t.id === offer!.id)).toBe(true);
-    // un message ordinaire, lui, s'en va
+    // an ordinary message does go away
     useStore.setState({ toasts: [] });
   });
 
   it("téléchargement : avancement affiché, 2e clic sans effet ; à la fin l'écoute est retirée", async () => {
     const run = installAppUpdate();
     await started();
-    await installAppUpdate(); // 2e clic pendant le téléchargement
+    await installAppUpdate(); // 2nd click during the download
     expect(api.updaterInstall).toHaveBeenCalledTimes(1);
     events.handlers.get("update-progress")!({ payload: { percent: 42 } });
     expect(toasts().some((t) => t.text === "Téléchargement de la mise à jour… 42 %" && t.sticky)).toBe(true);
-    events.handlers.get("update-progress")!({ payload: { percent: null } }); // taille inconnue : le texte ne bouge pas
+    events.handlers.get("update-progress")!({ payload: { percent: null } }); // unknown size: the text does not move
     expect(toasts().some((t) => t.text === "Téléchargement de la mise à jour… 42 %")).toBe(true);
-    finishInstall.resolve(); // aucune mise à jour trouvée finalement (sinon Typhiv aurait redémarré)
+    finishInstall.resolve(); // no update found in the end (otherwise Typhiv would have restarted)
     await run;
     expect(events.unlistened).toBe(1);
     expect(toasts().some((t) => t.text.startsWith("Téléchargement"))).toBe(false);

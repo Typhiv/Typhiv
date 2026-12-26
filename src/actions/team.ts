@@ -1,6 +1,6 @@
-// Espace « Équipe » : projets d'une organisation GitHub et de ses sous-équipes, copie en un clic, création d'un projet
-// dans l'équipe, rappels et discussions internes. `sub` = une sous-équipe (identifiant GitHub), `null` = toute l'équipe.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// "Team" space: projects of a GitHub organisation and its sub-teams, one-click copy, creating a project
+// in the team, internal reminders and discussions. `sub` = a sub-team (GitHub identifier), `null` = the whole team.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, errMsg, type Message, type People, type Reminder, type ReminderOp, type Team, type TeamRepo, type Topic } from "../api";
 import { t } from "../i18n";
 import { allSpaces, baseline, markSeen, upsertTopic, type Seen } from "../lib/discussions";
@@ -14,27 +14,27 @@ import { openProjectAt } from "./projects";
 
 let loading: Promise<void> | null = null;
 
-// ───────────── page « Équipes » ─────────────
+// ───────────── "Teams" page ─────────────
 
-/** Ouvre la page « Équipes », sur une organisation et une sous-équipe si on les donne (sinon : le dernier choix). */
+/** Opens the "Teams" page, on an organisation and a sub-team if given (otherwise: the last choice). */
 export function openTeams(org?: string | null, sub: string | null = null) {
   useStore.setState((s) => ({ teamsPage: { open: true, org: org ?? s.teamsPage.org, sub: org ? sub : s.teamsPage.sub }, contactsOpen: false, trashOpen: false, noticesOpen: false }));
 }
 
-/** Ouvre la page « Mes contacts ». */
+/** Opens the "My contacts" page. */
 export const openContacts = () => useStore.setState((s) => ({ contactsOpen: true, trashOpen: false, teamsPage: { ...s.teamsPage, open: false }, noticesOpen: false }));
 
-/** Ouvre la page « Corbeille » (accueil). */
+/** Opens the "Trash" page (home page). */
 export const openTrash = () => useStore.setState((s) => ({ trashOpen: true, contactsOpen: false, teamsPage: { ...s.teamsPage, open: false }, noticesOpen: false }));
 
-/** Referme la page ouverte par-dessus les projets (« Équipes », « Mes contacts » ou « Corbeille »). */
+/** Closes the page opened over the projects ("Teams", "My contacts" or "Trash"). */
 export const closePages = () => useStore.setState((s) => ({ contactsOpen: false, trashOpen: false, teamsPage: { ...s.teamsPage, open: false } }));
 
-/** Les membres changent rarement : relus sur GitHub au plus toutes les 10 minutes (sauf « Actualiser »). */
+/** Members rarely change: read again on GitHub at most every 10 minutes (except "Refresh"). */
 const PEOPLE_MS = 10 * 60_000;
 const peopleAt = new Map<string, number>();
 
-/** Membres d'une organisation et de ses sous-équipes : d'abord ceux gardés sur l'ordinateur, puis ceux de GitHub. */
+/** Members of an organisation and its sub-teams: first those kept on the computer, then GitHub's. */
 export async function loadPeople(org: string, force = false) {
   const login = useStore.getState().user?.login;
   if (!login) return;
@@ -47,11 +47,11 @@ export async function loadPeople(org: string, force = false) {
   const last = peopleAt.get(stamp);
   if (!useStore.getState().online || (!force && last !== undefined && Date.now() - last < PEOPLE_MS)) return;
   peopleAt.set(stamp, Date.now());
-  // Les portraits sont un plus : s'ils ne peuvent pas être lus, la page marche sans eux.
+  // Portraits are a bonus: if they cannot be read, the page works without them.
   put(await api.teamPeople(org, true).catch(() => { peopleAt.delete(stamp); return null; }));
 }
 
-/** Contenu d'une sous-équipe ouverte par un administrateur qui n'en est pas membre. */
+/** Content of a sub-team opened by an administrator who is not a member. */
 export async function readSubteam(org: string, sub: string) {
   const login = useStore.getState().user?.login;
   const fresh = await api.teamSubteam(org, sub).catch((e) => { toast("error", errMsg(e)); return null; });
@@ -62,17 +62,17 @@ export async function readSubteam(org: string, sub: string) {
   });
 }
 
-// ───────────── « déjà lu » (gardé sur l'ordinateur, pour chaque compte) ─────────────
+// ───────────── "already read" (kept on the computer, for each account) ─────────────
 
 let seenLogin: string | null = null;
 const seenStorage = (login: string) => `typhive-seen-topics:${login.toLowerCase()}`;
 const outboxStorage = (login: string) => `typhive-team-outbox:${login.toLowerCase()}`;
 
-/** Recharge les discussions déjà lues et la boîte d'envoi quand le compte change. */
+/** Reloads the discussions already read and the outbox when the account changes. */
 function syncSeenAccount() {
   const login = useStore.getState().user?.login ?? null;
   if (login === seenLogin) return;
-  // Les équipes, membres et modèles affichés étaient ceux que voyait l'autre compte.
+  // The teams, members and templates displayed were those seen by the other account.
   if (seenLogin) useStore.setState({ teams: null });
   useStore.setState({ teamPeople: {}, teamTemplates: {}, teamCommons: {} });
   seenLogin = login;
@@ -88,10 +88,10 @@ function syncSeenAccount() {
 function saveSeen(seen: Seen) {
   useStore.setState({ seenTopics: seen });
   if (!seenLogin) return;
-  try { localStorage.setItem(seenStorage(seenLogin), JSON.stringify(seen)); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(seenStorage(seenLogin), JSON.stringify(seen)); } catch { /* storage unavailable */ }
 }
 
-/** Premier passage sur un espace : ses discussions existantes ne sont pas annoncées comme nouvelles. */
+/** First visit to a space: its existing discussions are not announced as new. */
 function applyBaseline() {
   const teams = useStore.getState().teams?.teams;
   if (!teams) return;
@@ -99,7 +99,7 @@ function applyBaseline() {
   if (next) saveSeen(next);
 }
 
-/** Marque un sujet comme lu (jusqu'à sa dernière activité). */
+/** Marks a topic as read (up to its last activity). */
 export function markTopicSeen(org: string, sub: string | null, topic: Topic) {
   syncSeenAccount();
   const cur = useStore.getState().seenTopics;
@@ -107,17 +107,17 @@ export function markTopicSeen(org: string, sub: string | null, topic: Topic) {
   if (next !== cur) saveSeen(next);
 }
 
-// ───────────── équipes et projets ─────────────
+// ───────────── teams and projects ─────────────
 
 /**
- * Lit les équipes du compte connecté. D'abord la dernière liste connue (instantané, marche hors ligne), puis, si on est
- * en ligne et que `refresh` est demandé, la liste à jour sur GitHub. Deux appels en même temps n'en font qu'un.
+ * Reads the teams of the signed-in account. First the last known list (instant, works offline), then, if we are
+ * online and `refresh` is requested, the up-to-date list on GitHub. Two calls at the same time make only one.
  */
 const login = () => useStore.getState().user?.login ?? null;
 let loadingFor: string | null = null;
 export function loadTeams(refresh = true): Promise<void> {
   if (loading) {
-    // Compte changé pendant la lecture : sa réponse sera jetée, il faut relire pour le nouveau.
+    // Account changed during the read: its answer will be thrown away, we must read again for the new one.
     if (loadingFor === login()) return loading;
     return loading.then(() => loadTeams(refresh));
   }
@@ -139,8 +139,8 @@ export function loadTeams(refresh = true): Promise<void> {
 }
 
 /**
- * Ouvre un projet de l'équipe : la copie déjà présente sur l'ordinateur, sinon on la télécharge d'abord en un clic
- * (dans Documents\Typhiv, sous un nom libre).
+ * Opens a team project: the copy already on the computer, otherwise it is first downloaded in one click
+ * (into Documents\Typhiv, under a free name).
  */
 export async function openTeamProject(repo: TeamRepo) {
   if (repo.local_path) {
@@ -160,12 +160,12 @@ export async function openTeamProject(repo: TeamRepo) {
   if (!root) return;
   const u = useStore.getState().user;
   if (u) await rememberAccount(root, u.login);
-  markLocal(repo.full_name, root); // ses droits (lecture seule ou non) sont ainsi connus dès l'ouverture
+  markLocal(repo.full_name, root); // its permissions (read-only or not) are thus known on opening
   await openProjectAt(root);
   void loadTeams(false).then(() => markLocal(repo.full_name, root!));
 }
 
-/** Note tout de suite qu'un projet de l'équipe est maintenant sur l'ordinateur (sans attendre GitHub). */
+/** Records at once that a team project is now on the computer (without waiting for GitHub). */
 function markLocal(fullName: string, root: string) {
   const cur = useStore.getState().teams;
   if (!cur) return;
@@ -175,8 +175,9 @@ function markLocal(fullName: string, root: string) {
 }
 
 /**
- * Met un projet déjà créé sur l'ordinateur dans une équipe (et, si `sub` est donné, le confie à une sous-équipe) : le
- * dépôt est créé chez l'équipe (privé) et le projet y est envoyé. En cas d'échec, le projet reste intact sur l'ordinateur.
+ * Puts a project already created on the computer into a team (and, if `sub` is given, assigns it to a sub-team): the
+ * repository is created in the team (private) and the project is pushed there. On failure, the project stays intact on the
+ * computer.
  */
 export async function publishToTeam(root: string, org: string, name: string, sub: string | null = null): Promise<boolean> {
   if (!requireOnline()) return false;
@@ -204,11 +205,11 @@ export async function publishToTeam(root: string, org: string, name: string, sub
   }
 }
 
-// ───────────── espaces : rappels et discussions ─────────────
+// ───────────── spaces: reminders and discussions ─────────────
 
 interface SpacePatch { reminders?: Reminder[]; reminders_error?: string | null; topics?: (list: Topic[]) => Topic[] }
 
-/** Change un espace (toute l'équipe ou une sous-équipe) dans la liste affichée. */
+/** Changes a space (the whole team or a sub-team) in the displayed list. */
 function patchSpace(org: string, sub: string | null, p: SpacePatch) {
   const cur = useStore.getState().teams;
   if (!cur) return;
@@ -225,20 +226,20 @@ function patchSpace(org: string, sub: string | null, p: SpacePatch) {
   useStore.setState({ teams: { ...cur, teams } });
 }
 
-/** Trouve un sujet dans la liste affichée. */
+/** Finds a topic in the displayed list. */
 export function findTopic(org: string, sub: string | null, number: number): Topic | undefined {
   const tm = useStore.getState().teams?.teams.find((x) => x.login.toLowerCase() === org.toLowerCase());
   const list = sub ? tm?.subteams?.find((s) => s.slug === sub)?.topics : tm?.topics;
   return list?.find((x) => x.number === number);
 }
 
-/** Rappels ou discussions d'un espace, tels que GitHub les connaît (sans ce qui attend dans la boîte d'envoi). */
+/** Reminders or discussions of a space, as GitHub knows them (without what is waiting in the outbox). */
 function spaceOf(org: string, sub: string | null) {
   const tm = useStore.getState().teams?.teams.find((x) => x.login.toLowerCase() === org.toLowerCase());
   return sub ? tm?.subteams?.find((s) => s.slug === sub) : tm;
 }
 
-// ───────────── boîte d'envoi : ce qui est écrit hors ligne part au retour d'internet ─────────────
+// ───────────── outbox: what is written offline leaves when the internet is back ─────────────
 
 function saveOutbox(list: OutboxItem[]) {
   useStore.setState({ outbox: list });
@@ -246,15 +247,15 @@ function saveOutbox(list: OutboxItem[]) {
   try {
     if (list.length) localStorage.setItem(outboxStorage(seenLogin), JSON.stringify(list));
     else localStorage.removeItem(outboxStorage(seenLogin));
-  } catch { /* stockage indisponible : la boîte reste en mémoire jusqu'à la fermeture */ }
+  } catch { /* storage unavailable: the outbox stays in memory until closing */ }
 }
 
 const QUEUED_OFFLINE = "Hors ligne : c'est gardé sur l'ordinateur et partira vers l'équipe au retour d'internet.";
 const QUEUED_UNREACHABLE = "GitHub ne répond pas : c'est gardé sur l'ordinateur et sera renvoyé tout seul un peu plus tard.";
 
 /**
- * Met un envoi dans la boîte. `current` = l'état connu de GitHub (coché / ouvert), pour qu'un double changement
- * revienne à « rien à envoyer ». `why` = message à afficher (aucun si null). Renvoie faux si ce n'est pas possible.
+ * Puts an item in the outbox. `current` = the known GitHub state (ticked / open), so that a double change
+ * comes back to "nothing to send". `why` = message to display (none if null). Returns false if it is not possible.
  */
 function queue(org: string, sub: string | null, op: OutboxOp, current?: boolean, why: string | null = QUEUED_OFFLINE): boolean {
   syncSeenAccount();
@@ -270,9 +271,9 @@ function queue(org: string, sub: string | null, op: OutboxOp, current?: boolean,
 }
 
 /**
- * Fait une action d'équipe : tout de suite si on est en ligne et que rien n'attend avant elle ; sinon elle passe par la
- * boîte d'envoi (dans l'ordre). Si GitHub ne répond pas, elle y est gardée pour plus tard. Renvoie le résultat de GitHub,
- * « queued » si c'est gardé pour plus tard, ou null en cas de refus (message déjà affiché).
+ * Performs a team action: at once if we are online and nothing is waiting before it; otherwise it goes through the
+ * outbox (in order). If GitHub does not answer, it is kept there for later. Returns GitHub's result,
+ * "queued" if kept for later, or null if refused (message already displayed).
  */
 async function act<T>(org: string, sub: string | null, op: OutboxOp, run: () => Promise<T>, current?: boolean): Promise<T | "queued" | null> {
   syncSeenAccount();
@@ -295,7 +296,7 @@ async function act<T>(org: string, sub: string | null, op: OutboxOp, run: () => 
   }
 }
 
-/** Fait un envoi de la boîte et met l'affichage à jour avec la réponse de GitHub. */
+/** Performs one item of the outbox and updates the display with GitHub's answer. */
 async function deliver(it: OutboxItem) {
   const { org, sub, op } = it;
   switch (op.kind) {
@@ -318,9 +319,9 @@ function whatOf(op: OutboxOp): string {
 let sending: Promise<number> | null = null;
 
 /**
- * Envoie la boîte d'envoi, dans l'ordre. S'arrête dès que GitHub ne répond pas (on réessaiera : retour d'internet,
- * toutes les minutes, après chaque actualisation). Un refus de GitHub (droits…) est signalé et l'envoi reste dans la boîte,
- * marqué ⚠, sans bloquer les suivants : l'utilisateur choisit « Réessayer » ou « Annuler ». Renvoie le nombre d'envois faits.
+ * Sends the outbox, in order. Stops as soon as GitHub does not answer (we will retry: internet back,
+ * every minute, after each refresh). A refusal by GitHub (permissions…) is reported and the item stays in the outbox,
+ * marked ⚠, without blocking the following ones: the user chooses "Try again" or "Cancel". Returns the number of items sent.
  */
 export function sendOutbox(): Promise<number> {
   if (sending) return sending;
@@ -350,13 +351,13 @@ export function sendOutbox(): Promise<number> {
   return sending;
 }
 
-/** « Annuler » : l'envoi en attente est oublié (rien ne part vers GitHub). */
+/** "Cancel": the pending item is forgotten (nothing goes to GitHub). */
 export function cancelOutbox(id: string) {
   syncSeenAccount();
   saveOutbox(cancel(useStore.getState().outbox, id));
 }
 
-/** « Réessayer » un envoi refusé par GitHub. */
+/** "Try again" an item refused by GitHub. */
 export async function retryOutbox(id: string) {
   syncSeenAccount();
   saveOutbox(useStore.getState().outbox.map((x) => (x.id === id ? { ...x, error: null } : x)));
@@ -365,11 +366,11 @@ export async function retryOutbox(id: string) {
 }
 
 /**
- * Ajoute, coche, décoche ou supprime un rappel. Hors ligne (ou GitHub injoignable), le changement est gardé et part plus
- * tard. Renvoie vrai si c'est fait ou gardé.
+ * Adds, ticks, unticks or deletes a reminder. Offline (or GitHub unreachable), the change is kept and leaves
+ * later. Returns true if done or kept.
  */
 export async function changeReminder(org: string, sub: string | null, op: ReminderOp): Promise<boolean> {
-  // Rappel ajouté hors ligne, pas encore envoyé : le supprimer = annuler son ajout.
+  // Reminder added offline, not sent yet: deleting it = cancelling its addition.
   if (op.kind !== "add" && isLocalId(op.id)) {
     if (op.kind === "delete") cancelOutbox(op.id);
     return op.kind === "delete";
@@ -382,8 +383,8 @@ export async function changeReminder(org: string, sub: string | null, op: Remind
 }
 
 /**
- * Ouvre une discussion. Renvoie le sujet créé (déjà marqué comme lu), « queued » si elle est gardée pour plus tard
- * (hors ligne), ou null.
+ * Opens a discussion. Returns the topic created (already marked as read), "queued" if kept for later
+ * (offline), or null.
  */
 export async function startTopic(org: string, sub: string | null, title: string, body: string): Promise<Topic | "queued" | null> {
   const topic = await act(org, sub, { kind: "topic", title, body }, () => api.teamTopicNew(org, sub, title, body));
@@ -394,16 +395,16 @@ export async function startTopic(org: string, sub: string | null, title: string,
 }
 
 /**
- * Réponses d'un sujet : `refresh` = relire sur GitHub (sinon celles gardées sur l'ordinateur). Lève une erreur si
- * GitHub ne répond pas et que rien n'est gardé.
+ * Replies of a topic: `refresh` = read again on GitHub (otherwise those kept on the computer). Throws an error if
+ * GitHub does not answer and nothing is kept.
  */
 export function topicMessages(org: string, sub: string | null, number: number, refresh: boolean): Promise<Message[]> {
   return api.teamMessages(org, sub, number, refresh && useStore.getState().online);
 }
 
 /**
- * Répond dans un sujet. Renvoie le message envoyé, « queued » s'il est gardé pour plus tard (hors ligne), ou null.
- * Sa propre réponse n'est pas annoncée comme nouvelle.
+ * Replies in a topic. Returns the message sent, "queued" if kept for later (offline), or null.
+ * One's own reply is not announced as new.
  */
 export async function replyTopic(org: string, sub: string | null, number: number, body: string): Promise<Message | "queued" | null> {
   const r = await act(org, sub, { kind: "reply", number, body }, () => api.teamReply(org, sub, number, body));
@@ -413,7 +414,7 @@ export async function replyTopic(org: string, sub: string | null, number: number
   return r.message;
 }
 
-/** Clôt (open = false) ou rouvre une discussion ; hors ligne, c'est gardé et part plus tard. */
+/** Closes (open = false) or reopens a discussion; offline, it is kept and leaves later. */
 export async function setTopicOpen(org: string, sub: string | null, number: number, open: boolean): Promise<boolean> {
   const known = spaceOf(org, sub)?.topics?.find((x) => x.number === number);
   const topic = await act(org, sub, { kind: "topic_open", number, open }, () => api.teamTopicOpen(org, sub, number, open), known?.open);

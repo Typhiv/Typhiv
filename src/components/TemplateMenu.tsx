@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errMsg, type TemplateInfo } from "../api";
 import { toast, useStore } from "../store";
 
-/** Menu du clic droit sur un modèle : créer un projet, ou supprimer (seulement les modèles personnels, en deux clics). */
+/** Right-click menu on a template: create a project, or delete (only personal templates, in two clicks). */
 export function TemplateMenu({ menu, onClose, onUse, onChanged }: {
   menu: { x: number; y: number; t: TemplateInfo };
   onClose: () => void; onUse: (t: TemplateInfo) => void; onChanged: () => void;

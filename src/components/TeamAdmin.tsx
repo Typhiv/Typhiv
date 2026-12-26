@@ -1,5 +1,5 @@
-// Outils de l'administrateur sur la page « Équipes » : gérer les membres, créer, modifier ou supprimer une sous-équipe,
-// lui confier un projet. Montrés seulement au propriétaire de l'organisation, et en ligne.
+// Administrator tools on the "Teams" page: manage members, create, change or delete a sub-team,
+// assign a project to it. Shown only to the organisation owner, and online.
 import { useMemo, useState } from "react";
 import { addMember, cancelInvite, deleteSubteam, giveProject, openExternal, removeMember, saveSubteam, setAdmin, setManager } from "../actions";
 import type { People, Person, SubTeam, Team } from "../api";
@@ -12,7 +12,7 @@ import { toast, useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
 import { Avatar, Btn, Field, cx } from "./ui";
 
-/** Attend la fin d'un changement en grisant les boutons (GitHub met une à trois secondes). */
+/** Waits for the end of a change with greyed-out buttons (GitHub takes one to three seconds). */
 function useBusy() {
   const [busy, setBusy] = useState(false);
   const run = async <T,>(f: () => Promise<T>): Promise<T> => { setBusy(true); try { return await f(); } finally { setBusy(false); } };
@@ -21,7 +21,7 @@ function useBusy() {
 
 const newSubteam = (org: string, parent?: string) => useStore.setState({ modal: { type: "subteam", org, parent } });
 
-/** Boutons sous le titre de l'équipe ou de la sous-équipe choisie. */
+/** Buttons under the title of the chosen team or sub-team. */
 export function AdminBar({ team, sub }: { team: Team; sub: SubTeam | null }) {
   const online = useStore((s) => s.online);
   const [busy, run] = useBusy();
@@ -39,7 +39,7 @@ export function AdminBar({ team, sub }: { team: Team; sub: SubTeam | null }) {
 
 const MEMBERS_SHOWN = 12;
 
-/** Membres de l'équipe ou de la sous-équipe : portraits pour tous, gestion pour l'administrateur. */
+/** Members of the team or sub-team: portraits for everyone, management for the administrator. */
 export function Members({ team, sub, people }: { team: Team; sub: SubTeam | null; people: People }) {
   const prefs = useStore((s) => s.settings.prefs);
   const online = useStore((s) => s.online);
@@ -121,7 +121,7 @@ function AddMember({ team, sub, people, busy, run }: { team: Team; sub: SubTeam 
   const [who, setWho] = useState("");
   const [admin, setAdminRole] = useState(false);
   const here = new Set((sub ? people.subteams[sub.slug] ?? [] : people.everyone).map((p) => p.login.toLowerCase()));
-  // D'abord les membres de l'équipe (pour une sous-équipe), puis le carnet d'adresses.
+  // First the team members (for a sub-team), then the address book.
   const known = [...(sub ? people.everyone.map((p) => p.login) : []), ...contactsOf(prefs).map((c) => c.login)];
   const choices = [...new Map(known.map((l) => [l.toLowerCase(), l])).values()].filter((l) => !here.has(l.toLowerCase()));
   const id = `people-${team.login}-${sub?.slug ?? ""}`;
@@ -135,7 +135,7 @@ function AddMember({ team, sub, people, busy, run }: { team: Team; sub: SubTeam 
   );
 }
 
-/** Confier un projet de l'équipe à la sous-équipe. */
+/** Assign a team project to the sub-team. */
 export function GiveProject({ team, sub }: { team: Team; sub: SubTeam }) {
   const online = useStore((s) => s.online);
   const [open, setOpen] = useState(false);
@@ -158,7 +158,7 @@ export function GiveProject({ team, sub }: { team: Team; sub: SubTeam }) {
   );
 }
 
-/** Fenêtre « Nouvelle sous-équipe » / « Modifier la sous-équipe ». */
+/** "New sub-team" / "Edit the sub-team" window. */
 export function SubteamModal({ org, sub, parent }: { org: string; sub?: string; parent?: string }) {
   const team = useStore((s) => s.teams?.teams.find((x) => x.login.toLowerCase() === org.toLowerCase()));
   const [old] = useState(() => team?.subteams.find((s) => s.slug === sub));
@@ -166,7 +166,7 @@ export function SubteamModal({ org, sub, parent }: { org: string; sub?: string; 
   const [busy, run] = useBusy();
   if (!team || (sub && !old)) return null;
   const places = possibleParents(buildTeamTree(team.subteams), sub ?? null);
-  // Refusé par GitHub (nom déjà pris…) : la fenêtre reste ouverte avec ce qui a été écrit.
+  // Refused by GitHub (name already taken…): the window stays open with what was written.
   const save = () => void run(async () => {
     const ok = await saveSubteam(org, sub ?? null, { ...f, parent: f.parent || null });
     if (ok && useStore.getState().modal?.type === "subteam") closeModal();

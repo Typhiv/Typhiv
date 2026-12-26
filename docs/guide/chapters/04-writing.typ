@@ -47,12 +47,24 @@ Type *`/`* at the start of a line (or after a space): a menu offers what you can
   [Two columns], [`#columns(2)[…]`],
   [Page break], [`#pagebreak()`],
   [Diagram], [The diagram window, like SmartArt (next chapter)],
+  [Chart], [Lines, bars, points or pie from Excel (see below)],
   [Speaker note], [`#notes[…]`: visible only to you while presenting],
   [Step-by-step reveal], [`#pas-a-pas` and `#apparait(2)[…]`],
   [Table of contents], [`#outline()`],
 )
 
-#savoir[The "/" menu can be turned off in the Settings if you prefer to type your slashes in peace.]
+On an empty line, a grey text reminds you of this menu; it is never in the document. The same items are buttons in the #bouton[Format] panel.
+
+#savoir[The "/" menu and its grey reminder can be turned off in the Settings if you prefer to type your slashes in peace.]
+
+== The rest of your changes
+
+Make the same change on two lines: a "/" at the end, bold, a dash at the start, a replaced word… Typhiv suggests the next ones, in green.
+- #bouton[Tab] accepts the suggestion and shows the next one. If it is far away, the first #bouton[Tab] takes you there.
+- #bouton[Alt] + #bouton[Enter] accepts them all; a single #bouton[Ctrl] + #bouton[Z] undoes them.
+- #bouton[Esc] refuses. Typing on also makes it disappear.
+
+Everything happens on your computer, without AI. The AI can also suggest less obvious changes: turn it on in its settings, because it then automatically receives the passage you are changing.
 
 == Effortless tables
 
@@ -69,6 +81,23 @@ Type *`/`* at the start of a line (or after a space): a menu offers what you can
 - A *caption* and a *label* (for example `tab:measurements`) let you then write "see `@tab:measurements`".
 - The *preview* shows the real result while you type, then #bouton[Insert table].
 
+== Charts from Excel
+
+"/" menu → *Chart*, or the same button in the #bouton[Format] panel.
+
+#ecran("images-en/graphique.jpg", [The "Chart" window.], largeur: 92%)
+
+#etapes(
+  [Choose an *Excel* or *CSV* file, or paste a copied table.],
+  [Click a drawing: bars, horizontal bars, stacked bars, lines, points or pie. The preview is the real result.],
+  [Tick the columns to draw, add a caption if you like, then #bouton[Insert the chart].],
+)
+
+The data is copied into the project's `donnees/` folder; your Excel file is not changed.
+*Has the table changed?* Open the window again with the same file: Typhiv offers to *update the existing charts*.
+
+#savoir[Numbers that would be too crowded are not written on the drawing, and beyond 10 slices a pie chart groups the smallest ones together.]
+
 == Formulas by clicking
 
 #ecran("images-en/formule.jpg", [The "Formula" window.], largeur: 92%)
@@ -83,11 +112,19 @@ The formula is *drawn live* while you build it; if something is missing, the err
 
 == The "Formatting" panel (Format)
 
-#ecran("images-en/panneau-format.jpg", [The "Formatting" panel.], largeur: 42%)
+#ecran("images-en/panneau-format.jpg", [The "Formatting" panel.], largeur: 36%)
 
 Select some text, then click: *bold, italic, underline, strikethrough, highlight, superscript, subscript, colour, code*;
 *headings 1 to 4*; *bulleted list, numbered list, quotation, center, footnote, separator line, page break*;
-*link, image, table, formula*. With no selection, an example is inserted: simply replace it. At the bottom, #bouton[Tidy up the code].
+
+*Insert* holds everything the "/" menu offers: link, table, image, video, formulas, code block, reference, box, two columns,
+diagram, table of contents. *Presentation* adds a slide, a presenter note or a step-by-step reveal.
+Rest the mouse on a button: a bubble says what it does and how to get it from the keyboard.
+
+#bouton[Text box] opens a window that is already filled in: text size, position, width, height, background, border. The preview is your real page:
+*drag on it* to move the box. In the code, each setting has its own line and a plain name; change the numbers whenever you like.
+
+With no selection, an example is inserted: simply replace it. At the bottom, #bouton[Tidy up the code].
 
 == Symbols
 

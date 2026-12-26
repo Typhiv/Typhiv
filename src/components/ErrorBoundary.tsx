@@ -2,12 +2,12 @@ import { Component, type ReactNode } from "react";
 import { SUPPORT_EMAIL, reportProblem } from "../actions";
 import { translate } from "../i18n";
 
-/** Évite l'écran blanc : en cas d'erreur d'affichage, on explique et on propose de prévenir. */
+/** Avoids the white screen: on a display error, we explain and offer to report it. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
-    try { void import("../api").then(({ api }) => api.logEvent("ERROR", `Erreur d'affichage : ${error.message}\n${(info.componentStack ?? "").slice(0, 1500)}`)); } catch { /* ignoré */ }
+    try { void import("../api").then(({ api }) => api.logEvent("ERROR", `Erreur d'affichage : ${error.message}\n${(info.componentStack ?? "").slice(0, 1500)}`)); } catch { /* ignored */ }
   }
   render() {
     if (!this.state.error) return this.props.children;
@@ -29,8 +29,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 }
 
 /**
- * Filet local : si un panneau, un dossier ouvert ou une fenêtre plante à l'affichage, seul cet endroit affiche un message
- * (avec « Réessayer ») ; le reste de Typhiv continue de fonctionner. `resetKey` : un changement (autre panneau…) réessaie.
+ * Local safety net: if a panel, an open folder or a window crashes while displaying, only that place shows a message
+ * (with "Try again"); the rest of Typhiv keeps working. `resetKey`: a change (other panel…) tries again.
  */
 export class LocalBoundary extends Component<{ children: ReactNode; label: string; resetKey?: string; onClose?: () => void }, { error: Error | null; key?: string }> {
   state = { error: null as Error | null, key: this.props.resetKey };
@@ -39,12 +39,12 @@ export class LocalBoundary extends Component<{ children: ReactNode; label: strin
     return p.resetKey !== s.key ? { error: null, key: p.resetKey } : null;
   }
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
-    try { void import("../api").then(({ api }) => api.logEvent("ERROR", `Erreur d'affichage (${this.props.label}) : ${error.message}\n${(info.componentStack ?? "").slice(0, 1500)}`)); } catch { /* ignoré */ }
+    try { void import("../api").then(({ api }) => api.logEvent("ERROR", `Erreur d'affichage (${this.props.label}) : ${error.message}\n${(info.componentStack ?? "").slice(0, 1500)}`)); } catch { /* ignored */ }
   }
   render() {
     if (!this.state.error) return this.props.children;
     const { onClose } = this.props;
-    // Fenêtre (onClose) : message flottant au centre, avec « Fermer » ; sinon message à la place du panneau.
+    // Window (onClose): floating message in the centre, with "Close"; otherwise message in place of the panel.
     const box: React.CSSProperties = onClose
       ? { position: "fixed", zIndex: 90, left: "50%", top: "30%", transform: "translateX(-50%)", maxWidth: 420, padding: 16, fontSize: 12, borderRadius: 8, background: "var(--pane, #181c25)", color: "var(--fg, #dde2ee)", border: "1px solid var(--line, #2b3140)", boxShadow: "0 10px 40px rgba(0,0,0,.4)" }
       : { padding: 12, fontSize: 12 };

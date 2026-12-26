@@ -1,6 +1,6 @@
-//! Le « monde » Typst : où le compilateur va chercher les fichiers, les polices et les paquets.
-//! Les fichiers ouverts dans l'éditeur mais pas encore sauvegardés (`overlay`) sont servis
-//! en priorité, ce qui permet la compilation à la frappe sans écrire sur le disque.
+//! The Typst "world": where the compiler fetches files, fonts and packages.
+//! Files open in the editor but not saved yet (`overlay`) are served
+//! first, which allows compiling while typing without writing to disk.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ use typst_syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 
 use crate::error::{Error, Result};
 
-/// Ressources lourdes partagées par toutes les compilations.
+/// Heavy resources shared by all compilations.
 struct Shared {
     library: LazyHash<Library>,
     fonts: FontStore,
@@ -45,39 +45,39 @@ fn shared() -> &'static Shared {
     })
 }
 
-/// À appeler au démarrage (dans un thread) : charge les polices pour que la première
-/// compilation soit instantanée.
+/// To be called at startup (in a thread): loads the fonts so that the first
+/// compilation is instantaneous.
 pub fn warm_up() {
     let _ = shared();
 }
 
-/// Nombre de polices disponibles (utile pour le diagnostic).
+/// Number of available fonts (useful for diagnosis).
 pub fn font_count() -> usize {
     shared().fonts.book().families().count()
 }
 
-// ───────────── mémoire des fichiers entre deux compilations ─────────────
-// Une compilation part toujours d'un « monde » neuf (l'ancien sert encore à l'aperçu affiché), mais relire sur le disque
-// toutes les images et tous les paquets à chaque lettre tapée coûtait bien plus que Typst lui-même (mesuré en décembre 2026 :
-// 200 ms pour 4 pages). On garde donc ici ce qui n'a pas changé. Idée reprise de DBV Typst Editor : réutiliser aussi le
-// texte déjà analysé, dont Typst ne réanalyse que le morceau modifié.
+// ───────────── file memory between two compilations ─────────────
+// A compilation always starts from a new "world" (the old one is still used by the displayed preview), but reading all the
+// images and packages from disk again at each letter typed cost much more than Typst itself (measured in December 2026:
+// 200 ms for 4 pages). So what has not changed is kept here. Idea taken from DBV Typst Editor: also reuse the
+// text already parsed, of which Typst only parses the modified piece again.
 
-/// Fichier lu, avec sa taille et sa date au moment de la lecture.
+/// File read, with its size and date at the time of reading.
 struct Kept {
     len: u64,
     modified: std::time::SystemTime,
     bytes: Bytes,
 }
 
-/// Au-delà, on repart de zéro : la mémoire reste bornée même après une longue journée sur de nombreux projets.
+/// Beyond this, start from scratch: memory stays bounded even after a long day on many projects.
 const KEEP_MAX_BYTES: usize = 256 * 1024 * 1024;
 const KEEP_MAX_SOURCES: usize = 4000;
 
 #[derive(Default)]
 struct FileMemory {
-    /// Fichiers du projet et paquets personnels : repris seulement si taille et date n'ont pas bougé.
+    /// Project files and personal packages: reused only if size and date have not moved.
     disk: HashMap<PathBuf, Kept>,
-    /// Paquets officiels (`@preview`) : une version publiée ne change jamais.
+    /// Official packages (`@preview`): a published version never changes.
     published: HashMap<FileId, Bytes>,
     total: usize,
 }
@@ -96,14 +96,14 @@ fn file_memory() -> std::sync::MutexGuard<'static, FileMemory> {
     M.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Textes déjà analysés, par projet (dossier vide pour un paquet).
+/// Texts already parsed, by project (empty folder for a package).
 type SourceMemory = HashMap<(PathBuf, FileId), Source>;
 fn source_memory() -> std::sync::MutexGuard<'static, SourceMemory> {
     static M: OnceLock<std::sync::Mutex<SourceMemory>> = OnceLock::new();
     M.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Lit un fichier du disque, ou reprend ce qu'on en a gardé s'il n'a pas changé.
+/// Reads a file from disk, or reuses what was kept of it if it has not changed.
 fn load_kept(root: &FsRoot, id: FileId) -> FileResult<Bytes> {
     let stamp = || -> Option<(PathBuf, u64, std::time::SystemTime)> {
         let path = root.resolve(id.vpath()).ok()?;
@@ -115,7 +115,7 @@ fn load_kept(root: &FsRoot, id: FileId) -> FileResult<Bytes> {
         return Ok(k.bytes.clone());
     }
     let bytes = root.load(id.vpath())?;
-    // Écrit pendant qu'on le lisait, ou à l'instant (une seconde écriture pourrait porter la même date) : on ne le garde pas.
+    // Written while being read, or just now (a second write could carry the same date): not kept.
     let settled = modified.elapsed().is_ok_and(|age| age > std::time::Duration::from_millis(50));
     if settled && bytes.len() as u64 == len {
         let mut m = file_memory();
@@ -157,7 +157,7 @@ impl FileLoader for ProjectLoader {
     }
 }
 
-/// Polices du dossier `fonts/` du projet, ajoutées à celles du système.
+/// Fonts of the project's `fonts/` folder, added to the system's.
 struct ProjectFonts {
     book: LazyHash<FontBook>,
     fonts: Vec<Font>,
@@ -167,8 +167,8 @@ struct ProjectFonts {
 type FontSignature = Vec<(PathBuf, u64, u128)>;
 type FontCache = std::collections::HashMap<PathBuf, (FontSignature, Option<Arc<ProjectFonts>>)>;
 
-/// Polices du projet déjà analysées : tant que les fichiers de `fonts/` ne changent pas (nom, taille, date),
-/// elles ne sont ni relues ni réanalysées à chaque compilation.
+/// Project fonts already parsed: as long as the files in `fonts/` do not change (name, size, date),
+/// they are neither read nor parsed again at each compilation.
 fn font_cache() -> &'static std::sync::Mutex<FontCache> {
     static C: OnceLock<std::sync::Mutex<FontCache>> = OnceLock::new();
     C.get_or_init(Default::default)
@@ -233,7 +233,7 @@ fn parse_project_fonts(sig: &FontSignature) -> Option<ProjectFonts> {
     Some(ProjectFonts { book: LazyHash::new(book), fonts, base })
 }
 
-/// Familles de polices disponibles : (nom, vient du dossier fonts/ du projet).
+/// Available font families: (name, comes from the project's fonts/ folder).
 pub fn font_families(root: &Path) -> Vec<(String, bool)> {
     let mut out: Vec<(String, bool)> = shared().fonts.book().families().map(|(n, _)| (n.to_string(), false)).collect();
     if let Some(pf) = load_project_fonts(root) {
@@ -256,11 +256,13 @@ pub struct ProjectWorld {
     main: FileId,
     files: FileStore<ProjectLoader>,
     root: PathBuf,
-    /// Textes de CETTE compilation : ils ne bougent plus, même si l'on continue à taper (clics dans l'aperçu, infobulles…).
+    /// Texts of THIS compilation: they no longer move, even if typing goes on (clicks in the preview, tooltips…).
     sources: std::sync::Mutex<HashMap<FileId, Source>>,
-    /// Autres fichiers lus par CETTE compilation (images, bibliographies, données).
+    /// Other files read by THIS compilation (images, bibliographies, data).
     data: std::sync::Mutex<std::collections::HashSet<FileId>>,
     time: Time,
+    /// Compilation to HTML (Word and Excel exports): `html.*` functions allowed.
+    html: bool,
 }
 
 impl ProjectWorld {
@@ -276,20 +278,26 @@ impl ProjectWorld {
             sources: Default::default(),
             data: Default::default(),
             time: Time::system(),
+            html: false,
         })
     }
 
-    /// Contenus en mémoire donnés à la compilation (à la place de ceux du disque).
+    pub(crate) fn for_html(mut self) -> Self {
+        self.html = true;
+        self
+    }
+
+    /// In-memory contents given to the compilation (instead of those on disk).
     pub fn overlay(&self) -> &HashMap<String, String> {
         &self.files.loader().overlay
     }
 
-    /// Texte analysé d'un fichier, en repartant de la dernière analyse connue.
+    /// Parsed text of a file, starting from the last known parse.
     fn load_source(&self, id: FileId) -> FileResult<Source> {
         let bytes = self.files.file(id)?;
         let raw: &[u8] = &bytes;
         let Ok(text) = std::str::from_utf8(raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(raw)) else {
-            return self.files.source(id); // pas du texte : l'erreur habituelle de Typst
+            return self.files.source(id); // not text: Typst's usual error
         };
         let home = if matches!(id.root(), VirtualRoot::Project) { self.root.clone() } else { PathBuf::new() };
         let known = source_memory().get(&(home.clone(), id)).cloned();
@@ -309,7 +317,7 @@ impl ProjectWorld {
         Ok(source)
     }
 
-    /// Fichiers du projet que Typst a lus (document principal, `#include`, `#import`, bibliographies, données, images).
+    /// Project files Typst read (main document, `#include`, `#import`, bibliographies, data, images).
     pub fn read_files(&self) -> Vec<String> {
         let mut ids: Vec<FileId> = self.sources.lock().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
         ids.extend(self.data.lock().unwrap_or_else(|e| e.into_inner()).iter().copied());
@@ -319,7 +327,7 @@ impl ProjectWorld {
         out
     }
 
-    /// Identifiant d'un fichier du projet à partir de son chemin relatif (`a/b.typ`).
+    /// Identifier of a project file from its relative path (`a/b.typ`).
     pub fn project_file(&self, rel: &str) -> Option<FileId> {
         let vpath = VirtualPath::new(rel).ok()?;
         Some(RootedPath::new(VirtualRoot::Project, vpath).intern())
@@ -328,6 +336,18 @@ impl ProjectWorld {
 
 impl World for ProjectWorld {
     fn library(&self) -> &LazyHash<Library> {
+        if self.html {
+            static HTML: OnceLock<LazyHash<Library>> = OnceLock::new();
+            return HTML.get_or_init(|| {
+                use typst::foundations::{NativeElement, Smart, Target};
+                use typst::layout::{Abs, BlockElem, LayoutElem};
+                let mut lib = <Library as typst::LibraryExt>::builder().with_features([typst::Feature::Html].into_iter().collect()).build();
+                // `layout(…)` (diagrams, videos): typst-html does nothing with it; here, a drawing as wide as the
+                // text.
+                lib.rules.register::<LayoutElem>(Target::Html, |elem, _, _| Ok(typst_html::FrameElem::new(BlockElem::new().with_width(Smart::Custom(Abs::pt(450.0).into())).with_body(Some(typst::layout::BlockBody::Content(elem.clone().pack()))).pack()).pack()));
+                LazyHash::new(lib)
+            });
+        }
         &shared().library
     }
 
@@ -376,7 +396,7 @@ impl IdeWorld for ProjectWorld {
     }
 }
 
-/// Libellé lisible d'un fichier : chemin relatif pour le projet, `@preview/x:1.0/lib.typ` pour un paquet.
+/// Readable label of a file: relative path for the project, `@preview/x:1.0/lib.typ` for a package.
 pub fn file_label(id: FileId) -> String {
     match id.root() {
         VirtualRoot::Project => id.vpath().get_without_slash().to_string(),
@@ -391,9 +411,9 @@ fn _assert_send_sync() {
     let _ = FileError::IsDirectory;
 }
 
-// ───────────── paquets Typst à l'avance (mode hors ligne) ─────────────
+// ───────────── Typst packages in advance (offline mode) ─────────────
 
-/// Paquets populaires proposés au téléchargement préalable (la dernière version est résolue au moment du clic).
+/// Popular packages offered for download in advance (the latest version is resolved when clicking).
 pub const POPULAR_PACKAGES: &[&str] = &[
     "@preview/cetz", "@preview/fletcher", "@preview/touying", "@preview/polylux", "@preview/codly",
     "@preview/showybox", "@preview/gentle-clues", "@preview/ctheorems", "@preview/physica",
@@ -405,12 +425,12 @@ pub const POPULAR_PACKAGES: &[&str] = &[
 pub struct PackageFetch {
     pub spec: String,
     pub ok: bool,
-    /// déjà présent sur l'ordinateur avant la demande
+    /// already on the computer before the request
     pub cached: bool,
     pub error: Option<String>,
 }
 
-/// Paquets `@espace/nom:version` cités dans un texte Typst.
+/// `@namespace/name:version` packages mentioned in a Typst text.
 pub fn packages_in(text: &str) -> Vec<typst_syntax::package::PackageSpec> {
     use typst_syntax::{parse, LinkedNode, SyntaxKind};
     let root = parse(text);
@@ -442,7 +462,7 @@ fn all_typ_texts(dir: &Path, out: &mut Vec<String>) {
     }
 }
 
-/// Télécharge (si besoin) les paquets utilisés par le projet et leurs dépendances, plus éventuellement la liste populaire.
+/// Downloads (if needed) the packages used by the project and their dependencies, plus optionally the popular list.
 pub fn prefetch_packages(root: Option<&Path>, popular: bool) -> Vec<PackageFetch> {
     use std::collections::{HashSet, VecDeque};
     use typst_syntax::package::{PackageSpec, VersionlessPackageSpec};

@@ -6,6 +6,15 @@
 Typhiv affiche votre document *en plein écran, page par page*, comme un diaporama. Avec un document au format présentation,
 vous avez tout ce qu'il faut : notes, apparition pas à pas, écran du présentateur, stylo, laser.
 
+== Préparer les diapositives
+
+Tout est dans le panneau *Format*, à gauche. La section *Présentation* contient #bouton[Diapositive], #bouton[Note du présentateur],
+#bouton[Apparition pas à pas] et #bouton[▶ Présenter] ; la section *Insérer* contient #bouton[Schéma], #bouton[Vidéo], #bouton[Formule visuelle] et #bouton[Tableau].
+Ce que vous insérez arrive à l'endroit du curseur.
+
+Le plus simple pour commencer : le modèle *Présentation de démonstration* (nouveau projet). Chaque diapositive y montre une fonction ; gardez celles
+qui vous servent.
+
 == Lancer la présentation
 
 #bouton[▶ Présenter] en haut, ou #touche[F5]. #touche[Échap] arrête.
@@ -32,9 +41,9 @@ Le menu « / » propose *Note du présentateur* et *Apparition pas à pas*. Il a
 ```typ
 #import "diapo.typ": *
 
-= Trois types d'éruptions
-#notes[Commencer par la photo de l'Etna.]
 #pas-a-pas[
+  = Trois types d'éruptions
+  #notes[Commencer par la photo de l'Etna.]
   - Effusives : la lave coule
   #apparait(2)[- Explosives : cendres et bombes]
   #apparait(3)[- Mixtes : un peu des deux]
@@ -42,6 +51,8 @@ Le menu « / » propose *Note du présentateur* et *Apparition pas à pas*. Il a
 ```
 
 - `#notes[…]` : visible *seulement par vous*, sur l'écran du présentateur. Rien dans le PDF.
+- `#pas-a-pas[…]` entoure *toute la diapositive*, titre compris : chaque étape est une page, et seul ce qui est dedans est répété.
+  Le bouton #bouton[Apparition pas à pas] le fait pour vous, et ajoute un point à la suite à chaque clic.
 - `#apparait(2)[…]` : ce morceau n'apparaît qu'à la *2#super[e] étape*. Le PDF exporté montre la diapositive complète.
 
 #ecran("images/presentation-etape.jpg", [La même diapositive, à la première étape.], largeur: 70%)

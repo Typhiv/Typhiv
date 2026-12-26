@@ -1,10 +1,10 @@
-// Extensions CodeMirror propres à Typhiv.
+// CodeMirror extensions specific to Typhiv.
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
 export interface Highlight { query: string; caseSensitive: boolean }
 
-/** Définit (ou efface avec `null`) le texte à surligner partout dans le fichier. */
+/** Sets (or clears with `null`) the text to highlight everywhere in the file. */
 export const setHighlight = StateEffect.define<Highlight | null>();
 
 const hlField = StateField.define<Highlight | null>({

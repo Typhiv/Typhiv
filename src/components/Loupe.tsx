@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LOUPE_HOLD_MS, LOUPE_SIZE, LOUPE_SLIP, loupeView, type LoupeView } from "../lib/loupe";
 
-/** Loupe de l'aperçu `box`. Renvoie aussi `swallow()` : vrai si le clic qui arrive est la fin d'un appui long (à ignorer). */
+/** Magnifier of the preview `box`. Also returns `swallow()`: true if the coming click is the end of a long press (to be ignored). */
 export function useLoupe(box: React.RefObject<HTMLDivElement | null>) {
   const [view, setView] = useState<LoupeView | null>(null);
   const used = useRef(false);

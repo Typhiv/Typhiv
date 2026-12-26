@@ -1,12 +1,12 @@
-//! Clic dans l'aperçu : remonter jusqu'à l'endroit où l'utilisateur a écrit ce qu'il voit.
+//! Click in the preview: go back to where the user wrote what they see.
 //!
-//! Typst indique l'endroit qui a *dessiné* le texte. Quand c'est l'intérieur d'une fonction (`#let chant(…) = …`), ce
-//! n'est pas là qu'on veut corriger des paroles. Typst ne garde pas la suite des appels : on la retrouve en cherchant
-//! 1. où le texte affiché (ou le nom de l'image) est écrit dans le projet ;
-//! 2. sinon, où la fonction ou la variable est utilisée ;
+//! Typst gives the place that *drew* the text. When it is inside a function (`#let song(…) = …`), that is
+//! not where one wants to correct lyrics. Typst does not keep the chain of calls: we recover it by looking for
+//! 1. where the displayed text (or the image name) is written in the project;
+//! 2. otherwise, where the function or variable is used;
 //!
-//! et, s'il y a plusieurs endroits, celui dont les voisins à l'écran sont aussi ses voisins dans le code.
-//! En cas de doute, rien n'est deviné : plusieurs endroits sont rendus, ou aucun (le clic fait alors comme avant).
+//! and, if there are several places, the one whose neighbours on screen are also its neighbours in the code.
+//! When in doubt, nothing is guessed: several places are returned, or none (the click then behaves as before).
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -19,37 +19,37 @@ use typst_syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, SyntaxNod
 
 use crate::world::{file_label, ProjectWorld};
 
-/// Un endroit du projet : fichier et position en octets.
+/// A place in the project: file and position in bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Place {
     pub file: FileId,
     pub offset: usize,
 }
 
-/// Au-delà, choisir dans une liste n'aide plus.
+/// Beyond this, choosing from a list no longer helps.
 const MAX_CHOICES: usize = 12;
-/// Voisins regardés de chaque côté, sur la page.
+/// Neighbours examined on each side, on the page.
 const NEIGHBOURS: usize = 8;
-/// Distance (en octets) à partir de laquelle deux endroits n'ont plus rien à voir.
+/// Distance (in bytes) beyond which two places are unrelated.
 const FAR: usize = 20_000;
-/// Un mot présent partout ne renseigne sur rien : on arrête de compter.
+/// A word found everywhere tells nothing: stop counting.
 const MAX_FOUND: usize = 3000;
 
-/// Ce qui est dessiné sur la page, dans l'ordre.
+/// What is drawn on the page, in order.
 struct Shown {
     text: String,
     image: Option<Bytes>,
     span: Span,
-    /// Sous le clic : position (en octets) du caractère touché dans `text`.
+    /// Under the click: position (in bytes) of the character hit in `text`.
     hit: Option<usize>,
 }
 
-/// `jump` : l'endroit donné par Typst. Liste vide : rien de mieux à proposer que cet endroit.
+/// `jump`: the place given by Typst. Empty list: nothing better to offer than that place.
 pub(crate) fn climb(world: &ProjectWorld, page: &Frame, click: Point, jump: Option<Place>) -> Vec<Place> {
     let texts = Texts::of(world);
     let inside = match jump {
         Some(at) => match texts.enclosing(at) {
-            // Écrit directement dans le document : c'est déjà le bon endroit.
+            // Written directly in the document: it is already the right place.
             None if texts.get(at.file).is_some() => return vec![],
             found => found,
         },
@@ -57,7 +57,7 @@ pub(crate) fn climb(world: &ProjectWorld, page: &Frame, click: Point, jump: Opti
     };
     let mut shown = vec![];
     collect(page, Some(click), &mut shown);
-    // Le dernier dessiné est au-dessus. Si Typst a désigné autre chose (un fond, un trait), son texte n'est pas en cause.
+    // The last one drawn is on top. If Typst pointed at something else (a background, a line), its text is not concerned.
     let hit = shown.iter().rposition(|s| s.hit.is_some()).filter(|&i| match jump {
         Some(at) => texts.at_span(world, shown[i].span).is_some_and(|(id, r)| id == at.file && r.start <= at.offset && at.offset <= r.end),
         None => true,
@@ -70,7 +70,7 @@ pub(crate) fn climb(world: &ProjectWorld, page: &Frame, click: Point, jump: Opti
             Some(data) => (texts.image_places(world, data), true),
             None => texts.text_places(&item.text, item.hit.unwrap_or(0)),
         };
-        // Un texte très court (« 1. », « A1 ») se trouve n'importe où : il faut que les voisins le confirment.
+        // A very short text ("1.", "A1") is found anywhere: the neighbours must confirm it.
         let best = choose(written, &near, sure);
         if !best.is_empty() {
             return best;
@@ -123,7 +123,7 @@ fn collect(frame: &Frame, click: Option<Point>, out: &mut Vec<Shown>) {
     }
 }
 
-/// Les fichiers `.typ` du projet lus par le document.
+/// The project's `.typ` files read by the document.
 struct Texts {
     sources: Vec<Source>,
     plain: Vec<(String, Vec<u32>)>,
@@ -145,20 +145,20 @@ impl Texts {
         self.sources.iter().find(|s| s.id() == id)
     }
 
-    /// Fichier et étendue du code qui a produit un élément de la page.
+    /// File and range of the code that produced an element of the page.
     fn at_span(&self, world: &ProjectWorld, span: Span) -> Option<(FileId, Range<usize>)> {
         let id = span.id()?;
         Some((id, world.source(id).ok()?.find(span)?.range()))
     }
 
-    /// `None` : l'endroit est dans le document lui-même. `Some(nom)` : dans la définition `#let nom` (sans nom si elle en
-    /// définit plusieurs à la fois).
+    /// `None`: the place is in the document itself. `Some(name)`: in the `#let name` definition (without a name if it
+    /// defines several at once).
     fn enclosing(&self, at: Place) -> Option<Option<String>> {
         let leaf = LinkedNode::new(self.get(at.file)?.root()).leaf_at(at.offset, Side::After)?;
         enclosing_let(&leaf)
     }
 
-    /// Endroits où ce texte est écrit (hors commentaires et noms). Écrit dans un `#let` : là où ce `#let` est utilisé.
+    /// Places where this text is written (outside comments and names). Written in a `#let`: where this `#let` is used.
     fn find(&self, needle: &str, lower: bool, strings_only: bool) -> Vec<(Place, Option<String>)> {
         let mut out = vec![];
         if needle.is_empty() {
@@ -194,7 +194,7 @@ impl Texts {
         out
     }
 
-    /// Remplace ce qui est écrit dans un `#let` par les endroits où ce `#let` est utilisé.
+    /// Replaces what is written in a `#let` with the places where this `#let` is used.
     fn follow(&self, found: Vec<(Place, Option<String>)>) -> Vec<Place> {
         let mut out = vec![];
         let mut seen = HashSet::new();
@@ -207,7 +207,8 @@ impl Texts {
         out
     }
 
-    /// Endroits du texte affiché, au caractère cliqué, et si le texte est assez long pour être reconnu sans ses voisins.
+    /// Places of the displayed text, at the clicked character, and whether the text is long enough to be recognised
+    /// without its neighbours.
     fn text_places(&self, text: &str, hit: usize) -> (Vec<Place>, bool) {
         let clean = simplify(text, false).0;
         let needle = clean.trim();
@@ -217,7 +218,7 @@ impl Texts {
         }
         let mut found = self.find(needle, false, false);
         if found.is_empty() {
-            // Mot coupé en fin de ligne, puis titre mis en majuscules par la mise en page.
+            // Word split at the end of a line, then heading put in capitals by the layout.
             let shorter = needle.trim_end_matches(['-', '\u{ad}', '\u{2010}']);
             if shorter.len() < needle.len() {
                 found = self.find(shorter, false, false);
@@ -226,7 +227,7 @@ impl Texts {
         if found.is_empty() {
             found = self.find(simplify(needle, true).0.trim(), true, false);
         }
-        // Du début du passage au caractère cliqué.
+        // From the start of the passage to the clicked character.
         let lead = clean.len() - clean.trim_start().len();
         let before = simplify(text.get(..hit).unwrap_or(""), false).0.len().saturating_sub(lead);
         for (place, name) in &mut found {
@@ -242,7 +243,7 @@ impl Texts {
         (self.follow(found), letters >= 4)
     }
 
-    /// Endroits où le nom de cette image est écrit.
+    /// Places where the name of this image is written.
     fn image_places(&self, world: &ProjectWorld, data: &Bytes) -> Vec<Place> {
         let mut out = vec![];
         for file in world.read_files() {
@@ -253,7 +254,7 @@ impl Texts {
             let name = file.rsplit('/').next().unwrap_or(&file);
             let mut found = self.find(name, false, true);
             if found.is_empty() {
-                // `photo("montagne")`, dont la fonction ajoute « .jpg ».
+                // `photo("montagne")`, whose function adds ".jpg".
                 let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
                 found = self.find(&format!("\"{stem}\""), false, true);
             }
@@ -262,7 +263,7 @@ impl Texts {
         out
     }
 
-    /// Endroits où une fonction ou une variable est utilisée dans le document, en remontant par les autres `#let`.
+    /// Places where a function or variable is used in the document, going up through the other `#let`s.
     fn uses(&self, name: &str, defined_in: FileId) -> Vec<Place> {
         let mut out = vec![];
         self.uses_from(name, defined_in, &mut HashSet::new(), &mut out);
@@ -292,7 +293,7 @@ impl Texts {
                 }
             });
             if other {
-                continue; // le même nom, défini autrement dans ce fichier
+                continue; // the same name, defined differently in this file
             }
             for leaf in found {
                 if out.len() >= MAX_FOUND {
@@ -307,7 +308,7 @@ impl Texts {
         }
     }
 
-    /// Ce qui entoure le clic sur la page, avec les endroits du projet où c'est écrit.
+    /// What surrounds the click on the page, with the places in the project where it is written.
     fn neighbours(&self, world: &ProjectWorld, shown: &[Shown], hit: usize) -> Vec<Neighbour> {
         let same = &shown[hit].text;
         let mut out = vec![];
@@ -342,7 +343,8 @@ struct Neighbour {
     by_file: HashMap<FileId, Vec<usize>>,
 }
 
-/// L'endroit le mieux entouré ; plusieurs s'ils se valent ; aucun s'il y en a trop, ou si `sure` est faux et que rien ne le confirme.
+/// The place with the best surroundings; several if they tie; none if there are too many, or if `sure` is false and nothing confirms
+/// it.
 fn choose(mut places: Vec<Place>, near: &[Neighbour], sure: bool) -> Vec<Place> {
     places.sort_by_cached_key(|p| (file_label(p.file), p.offset));
     places.dedup();
@@ -374,8 +376,8 @@ fn choose(mut places: Vec<Place>, near: &[Neighbour], sure: bool) -> Vec<Place> 
     }
 }
 
-/// Même texte à l'écran et dans le code : apostrophes et guillemets typographiques, espaces insécables, retours à la ligne.
-/// Avec, pour chaque octet du résultat, sa position dans le texte d'origine.
+/// Same text on screen and in the code: typographic apostrophes and quotes, non-breaking spaces, line breaks.
+/// With, for each byte of the result, its position in the original text.
 fn simplify(text: &str, lower: bool) -> (String, Vec<u32>) {
     let mut out = String::with_capacity(text.len());
     let mut map = Vec::with_capacity(text.len());
@@ -422,7 +424,7 @@ enum Role {
     Other,
 }
 
-/// Ce mot est-il l'utilisation du nom, sa définition, ou autre chose qui s'écrit pareil ?
+/// Is this word the use of the name, its definition, or something else spelled the same?
 fn role(leaf: &LinkedNode, module: &str) -> Role {
     let first = leaf.prev_sibling().is_none();
     let Some(parent) = leaf.parent() else { return Role::Other };
@@ -433,11 +435,11 @@ fn role(leaf: &LinkedNode, module: &str) -> Role {
         }
         SyntaxKind::Params | SyntaxKind::Destructuring => return Role::Other,
         SyntaxKind::Named if first => return Role::Other,
-        // `info.titre` est un champ ; `mise-en-page.titre` est bien la fonction du fichier mise-en-page.typ.
+        // `info.titre` is a field; `mise-en-page.titre` really is the function of the file mise-en-page.typ.
         SyntaxKind::FieldAccess if !first && !parent.children().next().is_some_and(|m| m.leaf_text() == module) => return Role::Other,
         _ => {}
     }
-    // `#import` ne montre rien ; `#show: carnet` s'applique à tout : y aller n'aiderait pas.
+    // `#import` shows nothing; `#show: carnet` applies to everything: going there would not help.
     let mut up = Some(parent);
     while let Some(n) = up {
         if matches!(n.kind(), SyntaxKind::ModuleImport | SyntaxKind::ImportItems | SyntaxKind::ShowRule) || shadows(n, leaf.leaf_text()) {
@@ -448,7 +450,7 @@ fn role(leaf: &LinkedNode, module: &str) -> Role {
     Role::Use
 }
 
-/// Un `let` à l'intérieur d'un bloc ne redéfinit pas le nom pour tout le fichier.
+/// A `let` inside a block does not redefine the name for the whole file.
 fn defined(binding: &LinkedNode) -> Role {
     if enclosing_let(binding).is_some() && !inside_let(binding) { Role::Definition } else { Role::Other }
 }
@@ -464,7 +466,7 @@ fn inside_let(binding: &LinkedNode) -> bool {
     false
 }
 
-/// Ce nom désigne-t-il ici autre chose : un paramètre de la fonction, la variable d'une boucle, un `let` du même bloc ?
+/// Does this name refer to something else here: a function parameter, a loop variable, a `let` of the same block?
 fn shadows(around: &LinkedNode, name: &str) -> bool {
     let names = |n: &SyntaxNode| match n.kind() {
         SyntaxKind::Ident => n.leaf_text() == name,
@@ -477,7 +479,7 @@ fn shadows(around: &LinkedNode, name: &str) -> bool {
         SyntaxKind::ForLoop => around.get().children().take_while(|c| c.kind() != SyntaxKind::In).any(|p| {
             if p.kind() == SyntaxKind::Destructuring { p.children().any(names) } else { names(p) }
         }),
-        // Le contenu d'un bloc { } ou [ ] ; pas celui du fichier, dont les `#let` sont ceux qu'on cherche.
+        // The content of a { } or [ ] block; not that of the file, whose `#let`s are the ones we look for.
         SyntaxKind::Code | SyntaxKind::Markup if around.parent().is_some() => around.get().children().filter(|c| c.kind() == SyntaxKind::LetBinding).any(|l| {
             l.children().any(|c| match c.kind() {
                 SyntaxKind::Closure => c.children().next().is_some_and(names),
@@ -489,8 +491,8 @@ fn shadows(around: &LinkedNode, name: &str) -> bool {
     }
 }
 
-/// Le `#let` le plus extérieur autour d'un endroit, s'il définit quelque chose pour tout le fichier (un `let` à l'intérieur
-/// d'un bloc du document fait partie du document).
+/// The outermost `#let` around a place, if it defines something for the whole file (a `let` inside
+/// a block of the document is part of the document).
 fn enclosing_let(leaf: &LinkedNode) -> Option<Option<String>> {
     let mut found: Option<&LinkedNode> = None;
     let mut local = false;

@@ -1,4 +1,4 @@
-// Fenêtres « Tableau » et « Formule » : ce qu'on voit à l'ouverture (tableau collé depuis Excel, boutons de formules).
+// "Table" and "Formula" windows: what is seen on opening (table pasted from Excel, formula buttons).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";

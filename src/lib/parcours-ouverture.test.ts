@@ -1,4 +1,4 @@
-// Ouverture d'un projet : une seule compilation, aperçu gardé montré tout de suite, durée réelle ; double-clic sur un .typ.
+// Opening a project: a single compilation, kept preview shown at once, real duration; double-click on a .typ.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { countTrash, openProjectAt, openRequested, requestCompile } from "../actions";
 import { api } from "../api";
@@ -31,7 +31,7 @@ it("trois onglets rouverts : une seule compilation, et le temps affiché est cel
   await sleep(60);
   expect(getProject(ROOT)!.tabs).toHaveLength(3);
   expect(api.compile).toHaveBeenCalledTimes(1);
-  expect(c().ms).toBe(4); // sert à régler le départ de la compilation suivante
+  expect(c().ms).toBe(4); // used to set the start of the next compilation
   expect(c().waited).toBeGreaterThanOrEqual(140);
 });
 

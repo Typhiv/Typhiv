@@ -1,5 +1,5 @@
-// Projets « lecture seule » : savoir si l'on peut modifier un projet, le verrouiller, et en faire sa propre copie.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».) Règles : src/lib/readonly.ts.
+// "Read-only" projects: know whether a project can be modified, lock it, and make one's own copy of it.
+// (Part of src/actions.ts: components always import from "../actions".) Rules: src/lib/readonly.ts.
 import { api } from "../api";
 import { isReadOnly, mustLock, READ_ONLY, rootKey, sameRoot, setLocked } from "../lib/readonly";
 import { t } from "../i18n";
@@ -8,7 +8,7 @@ import { guard } from "./base";
 import { saveAll } from "./files";
 import { openProjectAt } from "./projects";
 
-// ───────────── mémoire : un projet verrouillé le reste hors ligne et au prochain lancement ─────────────
+// ───────────── memory: a locked project stays so offline and at the next launch ─────────────
 
 const STORAGE = "typhive-readonly";
 const readMemory = (): Record<string, string> => {
@@ -21,10 +21,10 @@ function remember(root: string, repo: string | null) {
   const all = readMemory();
   if (repo) all[rootKey(root)] = repo;
   else delete all[rootKey(root)];
-  try { localStorage.setItem(STORAGE, JSON.stringify(all)); } catch { /* stockage indisponible : revérifié à la prochaine ouverture */ }
+  try { localStorage.setItem(STORAGE, JSON.stringify(all)); } catch { /* storage unavailable: checked again at the next opening */ }
 }
 
-/** Verrouille (`repo` = son nom sur GitHub) ou déverrouille (`null`) un projet. */
+/** Locks (`repo` = its name on GitHub) or unlocks (`null`) a project. */
 export function setReadOnly(root: string, repo: string | null) {
   setLocked(root, !!repo);
   remember(root, repo);
@@ -37,30 +37,30 @@ export function setReadOnly(root: string, repo: string | null) {
   });
 }
 
-/** Le projet, s'il fait partie d'une équipe du compte connecté. */
+/** The project, if it belongs to a team of the signed-in account. */
 const teamRepoAt = (root: string) => useStore.getState().teams?.teams.flatMap((x) => x.repos).find((r) => r.local_path && sameRoot(r.local_path, root));
-/** Sait-on déjà que ce projet n'est pas à renommer par nous ? (Le bouton est alors retiré ; sinon GitHub est interrogé au clic.) */
+/** Do we already know that this project is not ours to rename? (The button is then removed; otherwise GitHub is asked on click.) */
 export const renameBlocked = (s: Pick<ReturnType<typeof useStore.getState>, "teams" | "readOnly">, root: string): boolean =>
   !!s.readOnly[root] || !!s.teams?.teams.some((x) => x.repos.some((r) => !r.can_admin && !!r.local_path && sameRoot(r.local_path, root)));
 const inTeams = (fullName: string) => !!useStore.getState().teams?.teams.some((x) => x.repos.some((r) => r.full_name.toLowerCase() === fullName.toLowerCase()));
 
-/** À l'ouverture, sans attendre GitHub : ce que l'on sait déjà (dernière vérification, ou liste des équipes). */
+/** On opening, without waiting for GitHub: what we already know (last check, or list of teams). */
 export function restoreAccess(root: string) {
   const known = teamRepoAt(root);
   setReadOnly(root, known ? (known.can_write ? null : known.full_name) : readMemory()[rootKey(root)] ?? null);
 }
 
-/** Pose le verrou sur un projet ouvert : ce qui vient d'être tapé est d'abord enregistré. */
+/** Locks an open project: what was just typed is saved first. */
 async function lock(root: string, repo: string) {
   if (!isReadOnly(root)) {
     await saveAll(root);
     const p = getProject(root);
-    if (p && dirtyPaths(p).length) return; // le disque a refusé : on ne bloque pas un texte qui n'est enregistré nulle part
+    if (p && dirtyPaths(p).length) return; // the disk refused: we do not lock a text that is saved nowhere
   }
   setReadOnly(root, repo);
 }
 
-/** Demande à GitHub si le compte connecté peut modifier ce projet. Sans réponse (hors ligne…), rien ne change. */
+/** Asks GitHub whether the signed-in account can modify this project. Without an answer (offline…), nothing changes. */
 export async function checkAccess(root: string) {
   const login = useStore.getState().user?.login;
   if (!login || !useStore.getState().online) return;
@@ -71,7 +71,7 @@ export async function checkAccess(root: string) {
   else setReadOnly(root, null);
 }
 
-/** La liste des équipes vient d'être relue : les droits des projets ouverts ont pu changer. */
+/** The list of teams was just read again: the permissions of open projects may have changed. */
 function applyTeamRights() {
   for (const root of new Set(useStore.getState().panes)) {
     const r = teamRepoAt(root);
@@ -81,7 +81,7 @@ function applyTeamRights() {
   }
 }
 
-/** Revérifie les projets ouverts quand le compte change ou qu'internet revient. */
+/** Checks open projects again when the account changes or the internet comes back. */
 export function watchAccess() {
   return useStore.subscribe((s, before) => {
     if (s.teams !== before.teams) applyTeamRights();
@@ -90,7 +90,7 @@ export function watchAccess() {
 }
 
 let saidAt = 0;
-/** Dit (au plus toutes les 4 secondes) pourquoi rien ne se passe. Renvoie `true` si le projet est en lecture seule. */
+/** Says (at most every 4 seconds) why nothing happens. Returns `true` if the project is read-only. */
 export function refuseIfReadOnly(root: string | null | undefined): boolean {
   if (!root || !isReadOnly(root)) return false;
   if (Date.now() - saidAt > 4000) {
@@ -100,7 +100,7 @@ export function refuseIfReadOnly(root: string | null | undefined): boolean {
   return true;
 }
 
-/** Copie indépendante du projet (sans lien avec GitHub), que l'on peut modifier, rangée avec les autres projets. */
+/** Independent copy of the project (without a link to GitHub), which can be modified, stored with the other projects. */
 export async function copyToEdit(root: string) {
   const name = await askText({ title: "Faire ma copie modifiable", label: "Nom de la copie (elle est à vous : rien ne change dans le projet d'origine)", initial: t("{name} (ma copie)", { name: getProject(root)?.name ?? "" }), confirm: "Créer la copie" });
   if (!name?.trim()) return;
@@ -110,7 +110,7 @@ export async function copyToEdit(root: string) {
   await openProjectAt(dest);
 }
 
-/** « Récupérer » n'a pas pu aboutir dans un projet en lecture seule : des changements faits ici gênent. */
+/** "Pull" could not complete in a read-only project: changes made here are in the way. */
 export const explainPullConflict = (root: string) =>
   toast("error", "D'anciennes modifications faites sur cet ordinateur empêchent de récupérer la dernière version. Faites votre copie modifiable pour les garder, puis téléchargez à nouveau le projet depuis la page « Équipes ».",
     { label: "Faire ma copie modifiable", run: () => void copyToEdit(root) }, { sticky: true });

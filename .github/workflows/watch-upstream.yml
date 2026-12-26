@@ -1,8 +1,8 @@
-# Surveille les nouvelles versions de Typst et de Git for Windows (MinGit), chaque lundi.
-# Si Typst change : met à jour, lance les tests et ouvre une « pull request » (ou une « issue » si les tests échouent).
-# Si Git change : ouvre une pull request pour republier (MinGit est téléchargé à chaque build).
-# Il suffit ensuite de fusionner la PR puis de pousser une étiquette (git tag v0.2.0 && git push origin v0.2.0) :
-# le workflow « Publier une version » fabrique le .exe, et les utilisateurs reçoivent la mise à jour dans Typhiv.
+# Watches for new versions of Typst and Git for Windows (MinGit), every Monday.
+# If Typst changes: updates, runs the tests and opens a pull request (or an issue if the tests fail).
+# If Git changes: opens a pull request to republish (MinGit is downloaded at each build).
+# Then just merge the PR and push a tag (git tag v0.2.0 && git push origin v0.2.0):
+# the release workflow builds the .exe, and users receive the update in Typhiv.
 name: Surveiller Typst et Git
 
 on:

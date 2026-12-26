@@ -31,10 +31,10 @@ fn compiles_and_renders_svg_on_demand() {
     let page = e.render_page(&root, 0, h, 800).unwrap();
     assert_eq!(page.kind, "svg");
     assert!(page.data.starts_with("<svg"));
-    // Une empreinte périmée ne renvoie rien : l'interface redemandera après la compilation suivante
+    // An outdated fingerprint returns nothing: the interface will ask again after the next compilation
     assert!(e.render_page(&root, 0, h ^ 1, 800).is_none());
     assert!(e.render_page(&root, 5, h, 800).is_none());
-    // Même contenu → même empreinte ; contenu modifié → empreinte différente
+    // Same content → same fingerprint; modified content → different fingerprint
     let again = e.compile(&req(d.path(), "main.typ", HashMap::new()));
     assert_eq!(again.pages[0].hash, p.hash);
     let mut ov = HashMap::new();
@@ -102,7 +102,7 @@ fn exports_pdf() {
     assert_eq!(&std::fs::read(&dest).unwrap()[..5], b"%PDF-");
 }
 
-/// Cherche un texte brut dans un PDF (métadonnées XMP et dictionnaire Info ne sont pas compressés).
+/// Looks for raw text in a PDF (XMP metadata and the Info dictionary are not compressed).
 fn pdf_has(bytes: &[u8], needle: &str) -> bool {
     bytes.windows(needle.len()).any(|w| w == needle.as_bytes())
 }
@@ -112,13 +112,13 @@ fn exports_standard_pdf_with_date_and_pdfa_on_request() {
     let d = project();
     let e = Engine::new();
     let r = req(d.path(), "main.typ", HashMap::new());
-    // PDF normal : date de création renseignée, pas de déclaration PDF/A.
+    // Normal PDF: creation date set, no PDF/A declaration.
     let normal = d.path().join("build/normal.pdf");
     e.export(&r, &normal, "pdf", 150).unwrap();
     let b = std::fs::read(&normal).unwrap();
     assert!(pdf_has(&b, "CreationDate"), "date de création absente");
     assert!(!pdf_has(&b, "pdfaid:part"));
-    // PDF/A-2b : déclaré dans les métadonnées, toujours un vrai PDF.
+    // PDF/A-2b: declared in the metadata, still a real PDF.
     let archive = d.path().join("build/archive.pdf");
     let files = e.export(&r, &archive, "pdfa", 150).unwrap();
     assert_eq!(files.len(), 1);
@@ -135,7 +135,7 @@ fn click_in_preview_jumps_to_source_and_back() {
     let r = req(d.path(), "main.typ", HashMap::new());
     assert!(e.compile(&r).ok);
     let root = r.root.clone();
-    // Le titre est en haut à gauche de la page (marge 10pt)
+    // The heading is at the top left of the page (10pt margin)
     let mut found = None;
     'o: for y in (10..60).step_by(4) {
         for x in (12..80).step_by(4) {
@@ -168,14 +168,14 @@ fn searches_text_in_rendered_preview() {
     assert_eq!(e.search_preview(&r.root, "CHALEUR", false).len(), 1);
 }
 
-/// PNG non compressé 600x500 (~900 Ko) : une « photo » plus lourde que le seuil des pages lourdes.
+/// Uncompressed 600x500 PNG (~900 kB): a "photo" heavier than the heavy-page threshold.
 fn big_png() -> Vec<u8> {
     let (w, h) = (600usize, 500usize);
     let mut data = Vec::new();
     for row in 0..h {
         data.push(0u8);
         for col in 0..w * 3 {
-            data.push(((row / 8 + col / 24) % 256) as u8); // dégradé : se compresse bien, comme une vraie photo
+            data.push(((row / 8 + col / 24) % 256) as u8); // gradient: compresses well, like a real photo
         }
     }
     let mut z = vec![0x78, 0x01];
@@ -270,7 +270,7 @@ fn counts_words_and_exports_png_svg() {
     let d = project();
     let e = Engine::new();
     let out = e.compile(&req(d.path(), "main.typ", HashMap::new()));
-    // « Titre principal » + « Bonjour le monde de la chaleur. » + « Intro » + « Texte d'introduction. »
+    // "Titre principal" + "Bonjour le monde de la chaleur." + "Intro" + "Texte d'introduction."
     assert!(out.words >= 11 && out.words <= 13, "mots = {}", out.words);
     let png = d.path().join("out/doc.png");
     let files = e.export(&req(d.path(), "main.typ", HashMap::new()), &png, "png", 100).unwrap();
@@ -296,16 +296,16 @@ fn trial_compile_finds_broken_references_and_imports_without_touching_the_previe
     let first = e.compile(&req(d.path(), "main.typ", HashMap::new()));
     assert!(first.ok);
     let h = u64::from_str_radix(&first.pages[0].hash, 16).unwrap();
-    // Une modification d'essai qui cite un tableau inexistant et importe un fichier absent : erreurs trouvées…
+    // A trial change that references a non-existent table and imports a missing file: errors found…
     let mut ov = HashMap::new();
     ov.insert("chapitres/intro.typ".to_string(), "#import \"outils.typ\": joli\n== Intro\nVoir @tab:absent.\n".to_string());
     let bad = e.check(&req(d.path(), "main.typ", ov));
     assert!(!bad.ok);
     let msgs: Vec<_> = bad.diagnostics.iter().filter(|d| d.severity == "error").map(|d| (d.file.clone(), d.message.clone())).collect();
     assert!(msgs.iter().any(|(f, m)| f.as_deref() == Some("chapitres/intro.typ") && m.contains("outils.typ")), "{msgs:?}");
-    // … et l'aperçu garde la dernière vraie compilation.
+    // … and the preview keeps the last real compilation.
     assert!(e.render_page(&root, 0, h, 400).is_some());
-    // Un tableau qui existe vraiment dans le projet : l'essai passe.
+    // A table that really exists in the project: the trial passes.
     let mut ov = HashMap::new();
     ov.insert(
         "chapitres/intro.typ".to_string(),
@@ -313,7 +313,7 @@ fn trial_compile_finds_broken_references_and_imports_without_touching_the_previe
     );
     let good = e.check(&req(d.path(), "main.typ", ov));
     assert!(good.ok, "{:?}", good.diagnostics);
-    // Une référence à une étiquette absente est aussi une erreur.
+    // A reference to a missing label is an error too.
     let mut ov = HashMap::new();
     ov.insert("chapitres/intro.typ".to_string(), "== Intro\nVoir @tab:absent.\n".to_string());
     let missing = e.check(&req(d.path(), "main.typ", ov));
@@ -321,8 +321,8 @@ fn trial_compile_finds_broken_references_and_imports_without_touching_the_previe
     assert!(missing.diagnostics.iter().any(|d| d.message.contains("tab:absent")), "{:?}", missing.diagnostics);
 }
 
-/// L'essai dit quels fichiers Typst a lus : l'interface n'a plus besoin d'une compilation de plus pour savoir si le fichier
-/// modifié sert vraiment au document.
+/// The trial tells which files Typst read: the interface no longer needs one more compilation to know whether the
+/// modified file is really used by the document.
 #[test]
 fn trial_compile_says_which_files_were_read() {
     let d = tempfile::tempdir().unwrap();
@@ -332,12 +332,12 @@ fn trial_compile_says_which_files_were_read() {
     let e = Engine::new();
     let files = |ov: &[(&str, &str)]| e.check(&req(d.path(), "main.typ", ov.iter().map(|(f, t)| (f.to_string(), t.to_string())).collect())).files;
     assert_eq!(files(&[]), ["a.typ", "b.typ", "c.typ", "main.typ"]);
-    // Deuxième fois (résultats gardés en mémoire par Typst) : même réponse.
+    // Second time (results kept in memory by Typst): same answer.
     assert_eq!(files(&[]), ["a.typ", "b.typ", "c.typ", "main.typ"]);
-    // Un fichier qui n'est plus inclus n'est plus annoncé, même si les essais d'avant le lisaient.
+    // A file that is no longer included is no longer announced, even if earlier trials read it.
     assert_eq!(files(&[("main.typ", "#include \"b.typ\"\n")]), ["b.typ", "main.typ"]);
     assert_eq!(files(&[("a.typ", "sans import"), ("seul.typ", "changé")]), ["a.typ", "b.typ", "main.typ"]);
-    // Bibliographies et données aussi, même la deuxième fois : sinon une modification de ces fichiers ne serait jamais prouvée.
+    // Bibliographies and data too, even the second time: otherwise a change to these files would never be proven.
     std::fs::write(d.path().join("refs.bib"), "@book{a, title={T}, author={A}, year={2020}}").unwrap();
     std::fs::write(d.path().join("seul.csv"), "1,2").unwrap();
     for _ in 0..2 {
@@ -346,13 +346,13 @@ fn trial_compile_says_which_files_were_read() {
     assert!(e.compile(&req(d.path(), "main.typ", HashMap::new())).files.is_empty(), "rien de plus à envoyer à chaque lettre tapée");
 }
 
-// ───────────── mémoire des fichiers entre deux compilations (world.rs) ─────────────
+// ───────────── file memory between two compilations (world.rs) ─────────────
 
 fn hashes(out: &typhive_core::engine::CompileOutput) -> Vec<String> {
     out.pages.iter().map(|p| p.hash.clone()).collect()
 }
 
-/// Après beaucoup de petites modifications, le résultat est celui d'un moteur qui découvre le projet (contenu, erreurs, places).
+/// After many small changes, the result is that of an engine discovering the project (content, errors, positions).
 #[test]
 fn typing_many_edits_gives_the_same_document_as_a_fresh_start() {
     let d = project();
@@ -368,7 +368,7 @@ fn typing_many_edits_gives_the_same_document_as_a_fresh_start() {
             text.push_str(s);
         }
         let out = e.compile(&req(d.path(), "main.typ", HashMap::from([("main.typ".to_string(), text.clone())])));
-        // Le même texte dans un dossier jamais vu : rien n'est repris de ce qui précède.
+        // The same text in a folder never seen: nothing is reused from before.
         let other = project();
         let fresh = Engine::new().compile(&req(other.path(), "main.typ", HashMap::from([("main.typ".to_string(), text.clone())])));
         let root = |p: &std::path::Path| p.to_string_lossy().to_string();
@@ -382,7 +382,7 @@ fn typing_many_edits_gives_the_same_document_as_a_fresh_start() {
         }
     }
     assert!(good > 5, "trop peu d'étapes compilent pour que l'essai compte : {good}");
-    // Une erreur est signalée à la bonne ligne, même juste après une réparation
+    // An error is reported on the right line, even right after a repair
     let text = "= Fin\nTexte.\n".to_string();
     let bad = format!("{text}\n#inconnu\n");
     let line = bad.lines().position(|l| l == "#inconnu").unwrap() + 1;
@@ -393,7 +393,7 @@ fn typing_many_edits_gives_the_same_document_as_a_fresh_start() {
     assert!(out.ok);
 }
 
-/// Un fichier changé en dehors de Typhiv (image remplacée, chapitre récupéré d'un collègue) est vu, même à taille égale.
+/// A file changed outside Typhiv (replaced image, chapter pulled from a colleague) is seen, even at equal size.
 #[test]
 fn files_changed_on_disk_are_always_seen() {
     let d = project();
@@ -405,14 +405,14 @@ fn files_changed_on_disk_are_always_seen() {
     let go = || { let o = e.compile(&req(d.path(), "main.typ", HashMap::new())); assert!(o.ok, "{:?}", o.diagnostics); hashes(&o) };
     let mut seen = vec![go()];
     for c in ["#00ff00", "#0000ff", "#00ffff"] {
-        std::fs::write(&img, svg(c)).unwrap(); // même nombre d'octets, quelques millisecondes plus tard
+        std::fs::write(&img, svg(c)).unwrap(); // same number of bytes, a few milliseconds later
         let h = go();
         assert!(!seen.contains(&h), "l'ancienne image est restée ({c})");
         seen.push(h);
     }
     std::fs::write(d.path().join("chapitres/intro.typ"), "== Intro\nTexte d'introductiom.\n").unwrap();
     assert!(!seen.contains(&go()));
-    // Fichier supprimé, puis remis
+    // File deleted, then put back
     std::thread::sleep(std::time::Duration::from_millis(80));
     let h = go();
     std::fs::remove_file(&img).unwrap();
@@ -421,7 +421,7 @@ fn files_changed_on_disk_are_always_seen() {
     assert_eq!(go(), h);
 }
 
-/// Deux projets qui ont des fichiers de même nom ne se mélangent pas.
+/// Two projects with files of the same name do not get mixed up.
 #[test]
 fn two_projects_with_the_same_file_names_stay_apart() {
     let (a, b) = (project(), project());

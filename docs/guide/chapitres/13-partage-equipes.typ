@@ -102,22 +102,21 @@ Typhiv demande de recopier le nom.
 
 == Où en est le projet ?
 
-#bouton[Dossier] → *Avancement des chapitres…* : donnez à chaque chapitre un *état* et, si vous voulez, un *responsable*.
+Chaque projet peut porter une *étiquette*. Cliquez sur #bouton[+ Étiquette] sur sa couverture (page d'accueil) ou au-dessus de la liste des fichiers :
 
-#tableau(titres: ([État], [Ce qu'il veut dire]),
+#tableau(titres: ([Étiquette], [Ce qu'elle veut dire]),
   ([À écrire], [Pas encore commencé.]),
-  ([En cours], [Quelqu'un y travaille.]),
-  ([À relire], [Écrit ; attend l'avis d'un collègue.]),
+  ([Brouillon], [En cours d'écriture.]),
+  ([À relire], [Écrit ; attend l'avis de quelqu'un.]),
   ([Fini], [Plus rien à faire.]),
 )
 
-Une pastille de couleur apparaît à côté du fichier, et une petite barre sur la *couverture* du projet : « 5 sur 8 finis ».
-Vos collègues le voient avec la prochaine version que vous envoyez. Cela marche aussi seul, sans équipe et sans internet.
+Tout le monde peut la changer ou l'enlever. Dans un projet partagé, vos collègues la voient avec la prochaine version que vous envoyez.
 
 == Demander une relecture
 
 #etapes(
-  [Dans un projet d'équipe : #bouton[Dossier] → *Demander une relecture…* (ou 🔎 dans la fenêtre d'avancement).],
+  [Dans un projet d'équipe : #bouton[Dossier] → *Demander une relecture…*.],
   [Choisissez la personne, le chapitre et, si vous voulez, une date. Typhiv peut envoyer d'abord vos dernières modifications.],
   [Votre collègue voit la demande dans sa cloche. #bouton[Ouvrir le texte] l'amène au bon fichier, où il *propose ses corrections*.],
   [Il coche la demande : vous êtes prévenu. Vous acceptez ou refusez chaque correction dans le panneau Commentaires.],

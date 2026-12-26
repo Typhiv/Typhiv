@@ -1,27 +1,27 @@
-// Coloration du code à l'intérieur des blocs ```langage … ``` d'un document Typst (C, Python, Java…).
-// Version légère, sans dépendance, avec LES MÊMES COULEURS que l'aperçu : celles du thème « Typst Light »
-// (typst-library, src/text/raw.rs) — rouge pour mots-clés, types de base et opérateurs, bleu pour les fonctions
-// et les types de bibliothèque, vert pour les chaînes, framboise pour les nombres, gris pour les commentaires.
-// Un langage inconnu garde la couleur unie des blocs de code.
+// Code highlighting inside ```language … ``` blocks of a Typst document (C, Python, Java…).
+// Light version, without dependencies, with THE SAME COLOURS as the preview: those of the "Typst Light" theme
+// (typst-library, src/text/raw.rs) — red for keywords, basic types and operators, blue for functions
+// and library types, green for strings, raspberry for numbers, grey for comments.
+// An unknown language keeps the plain colour of code blocks.
 import type { StringStream } from "@codemirror/language";
 
 export interface CodeLang {
   keywords: Set<string>;
-  /** Types de base (`int`, `void`…) : en rouge, comme les mots-clés (storage.type). */
+  /** Basic types (`int`, `void`…): in red, like keywords (storage.type). */
   types: Set<string>;
-  /** Types de bibliothèque (`uint8_t`, `str`…) : en bleu, comme les fonctions (support.type). */
+  /** Library types (`uint8_t`, `str`…): in blue, like functions (support.type). */
   support?: Set<string>;
-  /** true, false, null… : en rouge, comme les mots-clés (constant.language). */
+  /** true, false, null…: in red, like keywords (constant.language). */
   atoms: Set<string>;
   line: string[];
   block?: [string, string];
-  /** `#include`, `#define`… en début de ligne (famille C). */
+  /** `#include`, `#define`… at the start of a line (C family). */
   preprocessor?: boolean;
-  /** Guillemets simples = un seul caractère ('a'), pas une chaîne (Rust : évite de casser sur 'a lifetime). */
+  /** Single quotes = a single character ('a'), not a string (Rust: avoids breaking on 'a lifetimes). */
   charQuote?: boolean;
-  /** Mots-clés en majuscules ou minuscules indifféremment (SQL). */
+  /** Keywords in capitals or lower case indifferently (SQL). */
   caseless?: boolean;
-  /** Un nom qui commence par une majuscule est un type de bibliothèque, en bleu (Java, Rust, Swift…). */
+  /** A name starting with a capital is a library type, in blue (Java, Rust, Swift…). */
   capitalTypes?: boolean;
 }
 
@@ -106,21 +106,21 @@ const LANGS: Record<string, CodeLang> = {
   sh: shell, bash: shell, shell, zsh: shell, console: shell, sql, json, kotlin, kt: kotlin, swift, php,
 };
 
-/** Description du langage d'un bloc de code (`C`, `py`, `rust`…), ou `null` s'il n'est pas connu. */
+/** Description of a code block's language (`C`, `py`, `rust`…), or `null` if it is not known. */
 export function codeLang(tag: string): CodeLang | null {
   return LANGS[tag.toLowerCase()] ?? null;
 }
 
-/** État de la coloration dans un bloc de code (commentaire sur plusieurs lignes, chaîne coupée par un \n). */
+/** Highlighting state in a code block (comment over several lines, string cut by a \n). */
 export interface CodeState { codeComment: boolean; codeQuote: string }
 
 /**
- * Noms des jetons d'un bloc de code (un par couleur du thème « Typst Light ») ; typst-lang.ts les relie à leurs
- * étiquettes et index.css à leurs couleurs.
+ * Names of the tokens of a code block (one per colour of the "Typst Light" theme); typst-lang.ts links them to
+ * their tags and index.css to their colours.
  */
 export type CodeTokenName = "rawKeyword" | "rawConstant" | "rawString" | "rawEscape" | "rawComment" | "rawFunc";
 
-/** Avance tant qu'on n'est pas en fin de ligne ni devant la fin du bloc (`fence`). */
+/** Moves on until the end of the line or the end of the block (`fence`). */
 function eatUntil(stream: StringStream, fence: string, stop?: string): boolean {
   while (!stream.eol()) {
     if (stop && stream.match(stop)) return true;
@@ -130,22 +130,22 @@ function eatUntil(stream: StringStream, fence: string, stop?: string): boolean {
   return false;
 }
 
-/** Suite d'une chaîne : texte jusqu'au prochain \ ou au guillemet fermant (inclus). */
+/** Rest of a string: text up to the next \ or the closing quote (included). */
 function stringPart(stream: StringStream, st: CodeState, fence: string): CodeTokenName {
   if (stream.match(/^\\./)) return "rawEscape";
   while (!stream.eol()) {
     if (stream.match(fence, false) || stream.peek() === "\\") return "rawString";
     if (stream.next() === st.codeQuote) { st.codeQuote = ""; return "rawString"; }
   }
-  st.codeQuote = ""; // une chaîne ne continue pas à la ligne suivante
+  st.codeQuote = ""; // a string does not continue on the next line
   return "rawString";
 }
 
 const OPERATOR = /^(?:[=+\-*/%&|^~!<>?]+|:(?!:))/;
 
 /**
- * Lit un jeton de code (le bloc ne se ferme pas ici : l'appelant vérifie la fin ``` avant).
- * Renvoie le nom du jeton, ou null pour un texte sans couleur (noms, ponctuation).
+ * Reads a code token (the block does not close here: the caller checks the ``` end first).
+ * Returns the token's name, or null for a text without colour (names, punctuation).
  */
 export function codeToken(stream: StringStream, st: CodeState, lang: CodeLang, fence: string): CodeTokenName | null {
   if (stream.sol()) st.codeQuote = "";
@@ -165,7 +165,7 @@ export function codeToken(stream: StringStream, st: CodeState, lang: CodeLang, f
   const before = stream.string.slice(0, stream.start);
   if (lang.preprocessor) {
     if (/^\s*$/.test(before) && stream.match(/^#\s*[A-Za-z]+/)) return "rawKeyword";
-    // #include <stdio.h> : le nom du fichier est une chaîne ; #define NOM : le nom est en bleu
+    // #include <stdio.h>: the file name is a string; #define NAME: the name is in blue
     if (/^\s*#\s*include\s*$/.test(before) && stream.match(/^<[^>\n]*>/)) return "rawString";
     if (/^\s*#\s*define\s+$/.test(before) && stream.match(/^[A-Za-z_]\w*/)) return "rawFunc";
   }
@@ -188,7 +188,7 @@ export function codeToken(stream: StringStream, st: CodeState, lang: CodeLang, f
     if (lang.capitalTypes && /^[A-Z][a-z]/.test(w)) return "rawFunc";
     return null;
   }
-  // Opérateurs (= == << |= & …) en rouge, comme dans l'aperçu ; `->`, `::` et `.` restent sans couleur.
+  // Operators (= == << |= & …) in red, as in the preview; `->`, `::` and `.` stay without colour.
   if (stream.match("->") || stream.match("::")) return null;
   if (stream.match(OPERATOR)) return "rawKeyword";
   stream.next();

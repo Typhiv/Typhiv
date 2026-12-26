@@ -2,7 +2,7 @@ import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import type { Fault } from "./spell";
 
-/** Remplace la liste des fautes affichées dans l'éditeur. */
+/** Replaces the list of mistakes displayed in the editor. */
 export const setFaults = StateEffect.define<Fault[]>();
 
 const mark = Decoration.mark({ class: "cm-spell" });
@@ -19,7 +19,7 @@ const faultField = StateField.define<{ deco: DecorationSet; faults: Fault[] }>({
       }
     }
     if (tr.docChanged) {
-      // entre deux vérifications, les soulignements suivent le texte ; ceux qu'on est en train de retaper disparaissent
+      // between two checks, the underlines follow the text; those being retyped disappear
       const deco = v.deco.map(tr.changes);
       const touched: number[] = [];
       tr.changes.iterChangedRanges((_a, _b, fromB, toB) => touched.push(fromB, toB));
@@ -35,7 +35,7 @@ const faultField = StateField.define<{ deco: DecorationSet; faults: Fault[] }>({
   provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
 });
 
-/** Faute sous la position donnée (position dans le document). */
+/** Mistake under the given position (position in the document). */
 export function faultAt(view: EditorView, pos: number): { from: number; to: number } | null {
   const v = view.state.field(faultField);
   const cursor = v.deco.iter(Math.max(0, pos - 1));
@@ -48,7 +48,7 @@ export function faultAt(view: EditorView, pos: number): { from: number; to: numb
 }
 
 export interface SpellHooks {
-  /** Appelé quand l'utilisateur clique (ou clic droit) sur un mot souligné. */
+  /** Called when the user clicks (or right-clicks) on an underlined word. */
   onFault(view: EditorView, from: number, to: number, x: number, y: number): void;
 }
 

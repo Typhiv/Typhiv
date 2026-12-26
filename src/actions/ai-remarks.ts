@@ -1,6 +1,6 @@
-// Relecture de tout le document par l'IA : phrases incompréhensibles, passages hors contexte, soucis de logique, contradictions.
-// Elle laisse des remarques, comme un collègue ; rien ne change dans le texte sans « Accepter ».
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Review of the whole document by the AI: incomprehensible sentences, out-of-context passages, logic issues, contradictions.
+// It leaves remarks, like a colleague; nothing changes in the text without "Accept".
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, errMsg } from "../api";
 import { currentLang, t } from "../i18n";
 import { aiConfig, otherModel, pickedFiles, scopeOf, siblingModel } from "../lib/ai";
@@ -16,7 +16,7 @@ import { forgetAiRemarks, showAiRemarks, textOf } from "./suggestions";
 
 type Zone = { from: number; to: number };
 interface Job { parts: Piece[][]; next: number; texts: Record<string, string>; zones: Record<string, Zone[] | null>; outline: string[]; summaries: string[]; model: string }
-/** Relecture en cours ou arrêtée en route, par projet (pour « Continuer »). */
+/** Review in progress or stopped midway, by project (for "Continue"). */
 const jobs = new Map<string, Job>();
 const running = new Map<string, { id: string; calls: Set<string> }>();
 let count = 0;
@@ -30,7 +30,7 @@ const unsavedOf = (root: string) => {
   return p ? Object.fromEntries(Object.entries(p.buffers).filter(([k, v]) => p.saved[k] !== v)) : {};
 };
 
-/** Fichiers à relire, dans l'ordre du document, parmi ceux que l'utilisateur laisse lire à l'IA. */
+/** Files to review, in document order, among those the user lets the AI read. */
 async function filesToRead(root: string): Promise<{ files: string[]; outline: string[] }> {
   const p = getProject(root)!, prefs = useStore.getState().settings.prefs, scope = scopeOf(prefs);
   const all = p.tree.filter((x) => !x.is_dir && /\.typ$/i.test(x.path)).map((x) => x.path);
@@ -41,7 +41,7 @@ async function filesToRead(root: string): Promise<{ files: string[]; outline: st
   else if (scope === "tabs") files = all.filter((f) => p.tabs.includes(f));
   else if (scope === "picked") { const ok = pickedFiles(prefs, root, all); files = all.filter((f) => ok.includes(f)); }
   else {
-    // Tout le projet : seulement ce que le document utilise (pas les modèles ni les essais qui traînent dans le dossier).
+    // Whole project: only what the document uses (not the templates or trials lying around in the folder).
     const used = main ? (await api.checkCompile({ root, main, overlay: unsaved }).catch(() => null))?.files ?? [] : [];
     const doc = new Set([...(main ? [main] : []), ...used, ...heads.map((h) => h.file)]);
     files = doc.size > 1 || main ? all.filter((f) => doc.has(f)) : all;
@@ -49,14 +49,14 @@ async function filesToRead(root: string): Promise<{ files: string[]; outline: st
   const order = [...new Set(heads.map((h) => h.file))];
   const rank = (f: string) => { const i = order.indexOf(f); return i < 0 ? order.length : i; };
   files.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  // Plan : seulement les titres des fichiers permis.
+  // Outline: only the headings of allowed files.
   return { files, outline: heads.filter((h) => files.includes(h.file)).map((h) => `${"  ".repeat(h.level - 1)}- ${h.title}`) };
 }
 
-/** Moins de lettres que cela : un fichier de réglages, sans texte à relire. */
+/** Fewer letters than this: a settings file, with no text to review. */
 const PROSE_MIN = 40;
 
-/** Bouton « Relire tout le document » : dit ce qui sera envoyé, puis relit partie par partie. */
+/** "Review the whole document" button: says what will be sent, then reviews part by part. */
 export async function startAiReview(root: string) {
   const s = useStore.getState(), prefs = s.settings.prefs, cfg = aiConfig(prefs, root);
   if (!cfg.enabled) return toast("info", "L'assistant IA est désactivé : activez-le dans Réglages → Assistant IA.");
@@ -88,7 +88,7 @@ export async function startAiReview(root: string) {
   });
   if (!ok || !getProject(root) || running.has(root)) return;
   jobs.set(root, { parts, next: 0, texts, zones, outline, summaries: [], model: cfg.model });
-  // Vieilles remarques dont le passage a disparu : elles ne servent plus.
+  // Old remarks whose passage has disappeared: they are no longer useful.
   const old = loadRemarks(root).list, gone: string[] = [];
   for (const r of old) { const text = await textOf(root, r.file); if (text === null || typeof placeSuggestion(text, r) === "string") gone.push(r.id); }
   if (gone.length) forgetAiRemarks(root, gone);
@@ -96,18 +96,18 @@ export async function startAiReview(root: string) {
   await work(root);
 }
 
-/** Reprend une relecture arrêtée (ou coupée par une panne) là où elle en était. */
+/** Resumes a review that was stopped (or cut by a failure) where it left off. */
 export async function continueAiReview(root: string) {
   const job = jobs.get(root), run = useStore.getState().aiReview[root];
   if (!job || !run || running.has(root)) return;
   const cfg = aiConfig(useStore.getState().settings.prefs, root);
   if (cfg.preset.kind === "web") return toast("info", "La relecture du document ne marche pas en copier-coller : choisissez un autre service dans l'assistant IA.");
-  job.model = cfg.model; // l'utilisateur a pu changer de service entre-temps
+  job.model = cfg.model; // the user may have changed service in the meantime
   setRun(root, { ...run, state: "running", error: undefined, since: Date.now() });
   await work(root);
 }
 
-/** Arrête la relecture ; les remarques déjà trouvées restent. */
+/** Stops the review; the remarks already found stay. */
 export function stopAiReview(root: string) {
   const r = running.get(root), run = useStore.getState().aiReview[root];
   running.delete(root);
@@ -115,7 +115,7 @@ export function stopAiReview(root: string) {
   if (run?.state === "running") setRun(root, { ...run, state: "stopped" });
 }
 
-/** Ferme le message de fin. */
+/** Closes the final message. */
 export function closeAiReview(root: string) {
   if (running.has(root)) return;
   jobs.delete(root);
@@ -133,7 +133,7 @@ async function work(root: string) {
       setRun(root, { ...run(), part: job.next + 1, since: Date.now() });
       const out = await readPart(root, job, me, alive);
       if (!alive()) return;
-      if (!getProject(root)) { running.delete(root); jobs.delete(root); return setRun(root, null); } // projet fermé entre-temps
+      if (!getProject(root)) { running.delete(root); jobs.delete(root); return setRun(root, null); } // project closed in the meantime
       job.summaries[job.next] = out.summary;
       setRun(root, { ...run(), dropped: run().dropped + out.dropped });
     }
@@ -152,9 +152,9 @@ async function work(root: string) {
 
 type Msg = { role: string; content: string };
 
-/** Une demande. Service surchargé ou en panne : l'autre modèle du même service, puis deux pauses. Jamais deux demandes en même temps. */
+/** One request. Service overloaded or down: the same service's other model, then two pauses. Never two requests at the same time. */
 async function askModel(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean, messages: Msg[], onText: (soFar: string) => void): Promise<string> {
-  // Texte reçu jusqu'ici, par appel (un deuxième essai recommence le sien à zéro).
+  // Text received so far, by call (a second attempt starts its own from zero).
   const written = new Map<string, string>();
   const quiet = onAiLive((e) => {
     if (!me.calls.has(e.id) || !alive()) return;
@@ -193,8 +193,8 @@ async function ask(root: string, job: Job, me: { id: string; calls: Set<string> 
 }
 
 /**
- * Relit une partie : remarques dont le passage est retrouvé, et corrections qui compilent. Chaque remarque est montrée dès qu'elle est
- * écrite en entier (réponse en direct) ; à la fin, la réponse complète est relue, et seules celles qui manquent sont ajoutées.
+ * Reviews a part: remarks whose passage is found, and corrections that compile. Each remark is shown as soon as it is
+ * fully written (live answer); at the end, the complete answer is read again, and only the missing ones are added.
  */
 async function readPart(root: string, job: Job, me: { id: string; calls: Set<string> }, alive: () => boolean): Promise<{ summary: string; dropped: number }> {
   const pieces = job.parts[job.next]!, last = job.parts[job.next - 1]?.at(-1);
@@ -209,14 +209,14 @@ async function readPart(root: string, job: Job, me: { id: string; calls: Set<str
     const fresh = raws.filter((r) => !seen.has(key(r)) && !!seen.add(key(r)));
     if (!fresh.length) return;
     try { dropped += await place(root, job, pieces, fresh, found, alive); }
-    catch (e) { fresh.forEach((r) => seen.delete(key(r))); throw e; } // reprises avec la réponse complète
+    catch (e) { fresh.forEach((r) => seen.delete(key(r))); throw e; } // taken up with the complete answer
   };
-  // Une remarque à la fois : pendant un essai de compilation, l'IA continue d'écrire, et seul le dernier état compte.
+  // One remark at a time: during a trial compilation, the AI keeps writing, and only the last state counts.
   const onText = (soFar: string) => {
     latest = soFar;
     busy ??= (async () => {
       try { while (latest !== null && alive()) { const s = latest; latest = null; await take(parseRemarks(s, true).remarks); } }
-      catch { /* la réponse complète sera relue à la fin */ } finally { busy = null; }
+      catch { /* the complete answer will be read again at the end */ } finally { busy = null; }
     })();
   };
   let reply = await askModel(root, job, me, alive, [question], onText);
@@ -232,21 +232,21 @@ async function readPart(root: string, job: Job, me: { id: string; calls: Set<str
   return { summary: said.summary, dropped };
 }
 
-/** `orig` : place dans le texte envoyé à l'IA (elle ne bouge pas) ; `at` : place dans le texte d'aujourd'hui. */
+/** `orig`: position in the text sent to the AI (it does not move); `at`: position in today's text. */
 interface Found { r: AiRemark; orig: { file: string } & Zone; at: Zone; text: string }
 
-/** Retrouve le passage de ces remarques, essaie leurs corrections, puis les montre. Renvoie le nombre de remarques écartées. */
+/** Finds the passage of these remarks, tries their corrections, then shows them. Returns the number of remarks dropped. */
 async function place(root: string, job: Job, pieces: Piece[], raws: RawRemark[], found: Found[], alive: () => boolean): Promise<number> {
   const kept = loadRemarks(root), known = new Set([...kept.list.map(sameAs), ...kept.no, ...found.map((x) => sameAs(x.r))]);
   const added: Found[] = [];
   let dropped = 0;
   for (const raw of raws) {
     const at = findExcerpt(job.texts, pieces, raw.excerpt), file = at?.file;
-    // Introuvable, à deux endroits, ou dans du code : l'IA a inventé ou mal recopié, on ne devine pas.
+    // Not found, in two places, or in code: the AI made it up or copied it wrongly, we do not guess.
     const zones = file ? job.zones[file] : null;
     if (!file || !at || (zones && !zones.some((z) => z.from < at.to && z.to > at.from))) { dropped++; continue; }
     const was = job.texts[file]!, before = was.slice(at.from, at.to);
-    // Texte retouché pendant la relecture : la remarque vise le texte d'aujourd'hui, ou disparaît.
+    // Text edited during the review: the remark targets today's text, or disappears.
     const p = passageAt(was, at.from, at.to)!, now = await textOf(root, file);
     const here = now === null ? "missing" : placeSuggestion(now, { before, after: before, pre: p.pre, post: p.post });
     if (typeof here === "string") continue;
@@ -254,7 +254,7 @@ async function place(root: string, job: Job, pieces: Piece[], raws: RawRemark[],
     if (known.has(sameAs(r))) continue;
     known.add(sameAs(r));
     const fix = usableFix(before, raw.fix);
-    // Deux corrections ne se disputent jamais les mêmes mots (comparés dans le texte envoyé : celui d'aujourd'hui a pu bouger).
+    // Two corrections never compete for the same words (compared in the text sent: today's may have moved).
     if (fix !== null && ![...found, ...added].some((x) => x.orig.file === file && x.r.after !== x.r.before && x.orig.from < at.to && x.orig.to > at.from)) r.after = fix;
     added.push({ r, orig: at, at: here, text: now! });
   }
@@ -267,7 +267,7 @@ async function place(root: string, job: Job, pieces: Piece[], raws: RawRemark[],
   return dropped;
 }
 
-/** Une correction montrée doit compiler : sinon il ne reste que la remarque. Toutes ensemble d'abord (une compilation suffit presque toujours). */
+/** A correction shown must compile: otherwise only the remark stays. All together first (one compilation is almost always enough). */
 async function keepCompiling(root: string, found: Found[]) {
   const fixes = found.filter((x) => x.r.after !== x.r.before), p = getProject(root);
   if (!fixes.length || !p) return;
@@ -282,7 +282,7 @@ async function keepCompiling(root: string, found: Found[]) {
   for (const x of fixes) if (fixes.length === 1 || !(await good([x]))) x.r.after = x.r.before;
 }
 
-/** Retire toutes les remarques de l'IA (sans les retenir comme refusées : une nouvelle relecture peut les redonner). */
+/** Removes all the AI's remarks (without remembering them as rejected: a new review may give them again). */
 export function clearAiRemarks(root: string) {
   const before = loadRemarks(root);
   const ids = (useStore.getState().suggestions[root] ?? []).filter(isAiRemark).map((s) => s.id);

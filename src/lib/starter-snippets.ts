@@ -1,5 +1,5 @@
-// Les cinq snippets de départ (store.rs, default_snippets) dans la langue de l'interface.
-// Seuls les textes d'origine sont traduits : un nom ou un code changé par l'utilisateur reste tel qu'il l'a écrit.
+// The five starter snippets (store.rs, default_snippets) in the interface language.
+// Only the original texts are translated: a name or code changed by the user stays as they wrote it.
 import type { Snippet } from "../api";
 import type { UiLang } from "../i18n";
 

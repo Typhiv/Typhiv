@@ -1,7 +1,7 @@
-//! Assistant IA facultatif (désactivé par défaut). Une seule requête par message, sans flux, pour rester léger.
-//! Quatre familles de services : Ollama (sur l'ordinateur, gratuit, hors ligne), Google Gemini, Claude (Anthropic)
-//! et tout service « compatible OpenAI » (Groq, OpenRouter, DeepSeek, Grok, Mistral…).
-//! L'IA ne lit que les fichiers texte du projet ouvert, et ne modifie jamais rien elle-même.
+//! Optional AI assistant (off by default). A single request per message, no streaming, to stay light.
+//! Four families of services: Ollama (on the computer, free, offline), Google Gemini, Claude (Anthropic)
+//! and any "OpenAI-compatible" service (Groq, OpenRouter, DeepSeek, Grok, Mistral…).
+//! The AI only reads the text files of the open project, and never changes anything itself.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -24,28 +24,28 @@ pub enum Kind {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ChatMsg {
-    /// « user » ou « assistant »
+    /// "user" or "assistant"
     pub role: String,
     pub content: String,
-    /// Pièces jointes (chemins complets de PDF ou d'images choisis par l'utilisateur), envoyées avec ce message seulement.
+    /// Attachments (full paths of PDFs or images chosen by the user), sent with this message only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
 }
 
-/// Une pièce jointe lue et prête à partir.
+/// An attachment read and ready to go.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Attachment {
     pub name: String,
     pub mime: &'static str,
-    /// Contenu en base64.
+    /// Content in base64.
     pub data: String,
 }
 
-/// Taille maximale d'une pièce jointe (les services refusent au-delà) et nombre maximal par question.
+/// Maximum size of an attachment (services refuse beyond) and maximum number per question.
 pub const MAX_ATTACHMENT_BYTES: u64 = 15 * 1024 * 1024;
 pub const MAX_ATTACHMENTS: usize = 5;
 
-/// Type d'une pièce jointe acceptée, d'après son extension.
+/// Type of an accepted attachment, from its extension.
 pub fn attachment_mime(path: &str) -> Option<&'static str> {
     match path.rsplit('.').next()?.to_ascii_lowercase().as_str() {
         "pdf" => Some("application/pdf"),
@@ -57,7 +57,7 @@ pub fn attachment_mime(path: &str) -> Option<&'static str> {
     }
 }
 
-/// Lit les pièces jointes d'un message (PDF et images seulement, taille limitée).
+/// Reads the attachments of a message (PDF and images only, limited size).
 pub fn load_attachments(files: &[String]) -> Result<Vec<Attachment>> {
     use base64::Engine as _;
     if files.len() > MAX_ATTACHMENTS {
@@ -78,7 +78,7 @@ pub fn load_attachments(files: &[String]) -> Result<Vec<Attachment>> {
         .collect()
 }
 
-/// Une requête prête à partir : adresse, en-têtes et corps JSON.
+/// A request ready to go: address, headers and JSON body.
 #[derive(Debug, Clone)]
 pub struct Prepared {
     pub url: String,
@@ -89,16 +89,17 @@ pub struct Prepared {
 pub const OLLAMA_BASE: &str = "http://localhost:11434";
 pub const GEMINI_BASE: &str = "https://generativelanguage.googleapis.com/v1beta";
 pub const CLAUDE_BASE: &str = "https://api.anthropic.com/v1";
-/// Réponse longue possible (un chapitre réécrit) sans flux : 16 000 jetons au plus.
+/// A long answer is possible (a rewritten chapter) without streaming: 16,000 tokens at most.
 const MAX_TOKENS: u32 = 16000;
 
 fn base_or(base: Option<&str>, default: &str) -> String {
     base.map(str::trim).filter(|b| !b.is_empty()).unwrap_or(default).trim_end_matches('/').to_string()
 }
 
-/// Place demandée à Ollama. Sans ce réglage, il n'en garde que 4 096 jetons et oublie le reste SANS LE DIRE : l'IA répondrait
-/// sans avoir vu le document. Adaptée à la demande (1 jeton ≈ 3 lettres, plus la réponse), par paliers : changer de taille
-/// oblige Ollama à recharger le modèle. Le plafond protège la mémoire de l'ordinateur (voir `OLLAMA_BUDGET`).
+/// Context requested from Ollama. Without this setting it keeps only 4,096 tokens and forgets the rest WITHOUT SAYING SO:
+/// the AI would answer without having seen the document. Adapted to the request (1 token ≈ 3 letters, plus the answer), in
+/// steps:
+/// changing size forces Ollama to reload the model. The cap protects the computer's memory (see `OLLAMA_BUDGET`).
 pub(crate) fn ollama_ctx(messages: &[Value], tools: Option<&Value>) -> u64 {
     let chars = |v: &Value| v.as_str().map_or_else(|| if v.is_null() { 0 } else { v.to_string().chars().count() }, |s| s.chars().count());
     let images: usize = messages.iter().map(|m| m["images"].as_array().map_or(0, Vec::len)).sum();
@@ -107,16 +108,16 @@ pub(crate) fn ollama_ctx(messages: &[Value], tools: Option<&Value>) -> u64 {
     [16_384, 32_768].into_iter().find(|&n| n >= need).unwrap_or(OLLAMA_CTX_MAX) as u64
 }
 const OLLAMA_CTX_MAX: usize = 32_768;
-/// Contenu du projet joint au plus à une question pour Ollama (en lettres) : avec les consignes et la réponse, tout tient dans
-/// `OLLAMA_CTX_MAX`. Les fichiers laissés de côté sont nommés à l'IA, au lieu d'être coupés en silence.
+/// Maximum project content attached to a question for Ollama (in letters): with the instructions and the answer, everything
+/// fits in `OLLAMA_CTX_MAX`. Files left out are named to the AI, instead of being cut silently.
 pub const OLLAMA_BUDGET: usize = 45_000;
 
-/// Construit la requête pour un service. `base` remplace l'adresse par défaut (Ollama ailleurs, service compatible OpenAI).
+/// Builds the request for a service. `base` replaces the default address (Ollama elsewhere, OpenAI-compatible service).
 pub fn prepare(kind: Kind, base: Option<&str>, model: &str, key: Option<&str>, system: &str, msgs: &[ChatMsg]) -> Result<Prepared> {
     prepare_with(kind, base, model, key, system, msgs, &[])
 }
 
-/// Contenu d'un message pour un service : texte seul, ou texte + pièces jointes dans le format du service.
+/// Content of a message for a service: text only, or text + attachments in the service's format.
 fn content_of(kind: Kind, text: &str, atts: &[Attachment]) -> Result<Value> {
     if atts.is_empty() {
         return Ok(json!(text));
@@ -143,12 +144,12 @@ fn content_of(kind: Kind, text: &str, atts: &[Attachment]) -> Result<Value> {
             }
             Value::Array(parts)
         }
-        // Gemini et Ollama : traités à part (format différent).
+        // Gemini and Ollama: handled separately (different format).
         Kind::Gemini | Kind::Ollama => json!(text),
     })
 }
 
-/// Comme `prepare`, avec les pièces jointes de chaque message (`atts[i]` pour `msgs[i]` ; liste plus courte = aucune).
+/// Like `prepare`, with the attachments of each message (`atts[i]` for `msgs[i]`; shorter list = none).
 pub fn prepare_with(kind: Kind, base: Option<&str>, model: &str, key: Option<&str>, system: &str, msgs: &[ChatMsg], atts: &[Vec<Attachment>]) -> Result<Prepared> {
     let none: Vec<Attachment> = vec![];
     let att = |i: usize| atts.get(i).unwrap_or(&none);
@@ -190,7 +191,7 @@ pub fn prepare_with(kind: Kind, base: Option<&str>, model: &str, key: Option<&st
                 .collect();
             Prepared {
                 url: format!("{}/models/{}:generateContent", base_or(base, GEMINI_BASE), model),
-                // La clé passe dans un en-tête, jamais dans l'adresse (qui peut finir dans un journal).
+                // The key goes in a header, never in the address (which may end up in a log).
                 headers: vec![("x-goog-api-key".into(), need_key()?.to_string())],
                 body: json!({ "systemInstruction": { "parts": [{ "text": system }] }, "contents": contents }),
             }
@@ -203,7 +204,7 @@ pub fn prepare_with(kind: Kind, base: Option<&str>, model: &str, key: Option<&st
                 headers: vec![
                     ("x-api-key".into(), need_key()?.to_string()),
                     ("anthropic-version".into(), "2026-10-21".into()),
-                    // Si un modèle refuse une demande, Anthropic la confie automatiquement à un autre modèle.
+                    // If a model refuses a request, Anthropic automatically hands it to another model.
                     ("anthropic-beta".into(), "server-side-fallback-2026-07-01".into()),
                 ],
                 body: json!({ "model": model, "max_tokens": MAX_TOKENS, "system": system, "messages": messages, "fallbacks": "default" }),
@@ -224,11 +225,11 @@ pub fn prepare_with(kind: Kind, base: Option<&str>, model: &str, key: Option<&st
     })
 }
 
-/// Ajouté à la fin d'une réponse coupée par le service (trop longue) : l'interface l'enlève et prévient l'utilisateur
-/// (même texte que `CUT_MARK` dans src/lib/ai-edits.ts).
+/// Added at the end of an answer cut by the service (too long): the interface removes it and warns the user
+/// (same text as `CUT_MARK` in src/lib/ai-edits.ts).
 pub const CUT_MARK: &str = "\n\n[[typhive:reponse-coupee]]";
 
-/// Le service a-t-il arrêté la réponse avant la fin, faute de place ?
+/// Did the service stop the answer before the end, for lack of room?
 pub(crate) fn was_cut(kind: Kind, v: &Value) -> bool {
     match kind {
         Kind::Ollama => v["done_reason"] == "length",
@@ -238,7 +239,7 @@ pub(crate) fn was_cut(kind: Kind, v: &Value) -> bool {
     }
 }
 
-/// Lit le texte de la réponse d'un service. Réponse coupée : `CUT_MARK` est ajouté à la fin.
+/// Reads the text of a service's answer. Answer cut short: `CUT_MARK` is added at the end.
 pub fn parse_reply(kind: Kind, v: &Value) -> Result<String> {
     let text = match kind {
         Kind::Ollama => v["message"]["content"].as_str().map(str::to_string),
@@ -265,7 +266,7 @@ pub fn parse_reply(kind: Kind, v: &Value) -> Result<String> {
     }
 }
 
-/// Message d'erreur écrit par le service, s'il en donne un (`error.message`, `message` ou `error`).
+/// Error message written by the service, if it gives one (`error.message`, `message` or `error`).
 pub fn service_message(body: &str) -> Option<String> {
     let v: Value = serde_json::from_str(body).ok()?;
     let v = if v.is_array() { v[0].clone() } else { v };
@@ -274,20 +275,20 @@ pub fn service_message(body: &str) -> Option<String> {
     (!m.is_empty()).then(|| m.chars().take(400).collect())
 }
 
-/// Le filtre de sécurité du service a refusé la demande (vu avec NVIDIA : « input rejected by content safety screening »).
+/// The service's safety filter refused the request (seen with NVIDIA: "input rejected by content safety screening").
 pub fn filtered(body: &str) -> bool {
     let low = body.to_ascii_lowercase();
     ["content safety", "safety screening", "content_filter", "content management policy", "flagged by moderation", "moderation_blocked"].iter().any(|s| low.contains(s))
 }
 
-/// Le modèle ne sait pas regarder d'images.
+/// The model cannot look at images.
 fn no_images(low: &str) -> bool {
     (low.contains("image") || low.contains("multimodal") || low.contains("vision")) && ["not support", "unsupported", "does not accept", "no endpoints found", "not a multimodal", "not enabled", "at most 0"].iter().any(|s| low.contains(s))
 }
 
-/// Erreur HTTP → phrase claire. Le texte d'origine du service reste en détail technique.
+/// HTTP error → clear sentence. The service's original text stays as a technical detail.
 pub fn explain_status(status: u16, body: &str) -> String {
-    // Détail technique : le message du service s'il est lisible, sinon le début de sa réponse.
+    // Technical detail: the service's message if readable, otherwise the start of its answer.
     let short: String = service_message(body).unwrap_or_else(|| body.chars().take(400).collect());
     let low = body.to_ascii_lowercase();
     if low.contains("unavailable for free") || (status == 404 && low.contains("paid version")) {
@@ -295,7 +296,7 @@ pub fn explain_status(status: u16, body: &str) -> String {
             "Ce modèle n'est plus gratuit sur ce service. Choisissez un autre modèle gratuit : Réglages → Assistant IA → « Modèles disponibles ».\n--\nHTTP {status} : {short}"
         );
     }
-    // Gemini répond 400 (et non 401) à une clé invalide ; d'autres disent « invalid api key » avec un autre code.
+    // Gemini answers 400 (not 401) to an invalid key; others say "invalid api key" with another code.
     let bad_key = low.contains("api key not valid") || low.contains("api_key_invalid") || low.contains("invalid api key") || low.contains("incorrect api key");
     let main = match status {
         400..=499 if filtered(&low) => "Le filtre de sécurité de ce service a refusé la demande. Cela arrive aussi par erreur, avec un texte ou un PDF tout à fait normal. Choisissez un autre service avec ⚙ (Gemini lit les PDF), ou posez la question sans la pièce jointe.",
@@ -316,7 +317,8 @@ pub fn explain_status(status: u16, body: &str) -> String {
     format!("{main}\n--\nHTTP {status} : {short}")
 }
 
-/// Un seul client pour toute l'application : la connexion sécurisée au service reste ouverte d'une étape à l'autre.
+/// A single client for the whole application: the secure connection to the service stays open from one step to the
+/// next.
 fn client() -> &'static reqwest::Client {
     static CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(new_client);
     &CLIENT
@@ -325,34 +327,34 @@ fn client() -> &'static reqwest::Client {
 fn new_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(concat!("typhive/", env!("CARGO_PKG_VERSION")))
-        // Une IA sur l'ordinateur peut être lente : on lui laisse le temps.
+        // An AI on the computer may be slow: give it time.
         .timeout(WAIT)
         .connect_timeout(Duration::from_secs(10))
         .build()
         .expect("client HTTP")
 }
 
-// ───────────── bouton « Arrêter » ─────────────
+// ───────────── "Stop" button ─────────────
 
-/// Message renvoyé quand l'utilisateur arrête une réponse en cours.
+/// Message returned when the user stops an answer in progress.
 pub const STOPPED: &str = "Réponse arrêtée.";
 
-/// Questions en cours, qu'on peut arrêter (bouton « Arrêter » du panneau) : chacune a un numéro choisi par l'interface.
+/// Questions in progress that can be stopped ("Stop" button of the panel): each has a number chosen by the interface.
 #[derive(Default)]
 pub struct Running(std::sync::Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>);
 
 impl Running {
-    /// Note une question qui part ; le récepteur se déclenche si on l'arrête.
+    /// Records a question being sent; the receiver fires if it is stopped.
     pub fn start(&self, id: &str) -> tokio::sync::oneshot::Receiver<()> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string(), tx);
         rx
     }
-    /// Arrête une question en cours (false si elle est déjà finie ou inconnue).
+    /// Stops a question in progress (false if already finished or unknown).
     pub fn stop(&self, id: &str) -> bool {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id).is_some_and(|tx| tx.send(()).is_ok())
     }
-    /// La question est finie (réponse ou erreur) : on l'oublie.
+    /// The question is over (answer or error): forget it.
     pub fn done(&self, id: &str) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
     }
@@ -364,7 +366,7 @@ impl Running {
     }
 }
 
-/// Attend `fut`, sauf si l'utilisateur l'arrête avant : la connexion au service est alors fermée (la requête abandonnée).
+/// Waits for `fut`, unless the user stops it first: the connection to the service is then closed (the request dropped).
 pub async fn until_stopped<T>(fut: impl std::future::Future<Output = Result<T>>, stop: tokio::sync::oneshot::Receiver<()>) -> Result<T> {
     tokio::select! {
         r = fut => r,
@@ -377,9 +379,10 @@ mod live;
 pub use live::{streaming, watched, Assembly, Watcher};
 #[path = "ai_pdf.rs"]
 mod pdf;
+pub(crate) use pdf::settings as pdf_settings;
 pub use pdf::{attachments_as_text, attachments_for, pdf_pages, reads_pdf};
 
-/// Pièces jointes de chaque message, et les messages complétés (voir `attachments_for`). Dessiner un PDF prend du temps : à part.
+/// Attachments of each message, and the completed messages (see `attachments_for`). Drawing a PDF takes time: done separately.
 async fn with_files<M: Send + 'static>(kind: Kind, base: Option<&str>, mut msgs: Vec<M>, files: fn(&M) -> &[String], text: fn(&mut M) -> &mut String, as_text: bool) -> Result<(Vec<M>, Vec<Vec<Attachment>>)> {
     if msgs.iter().all(|m| files(m).is_empty()) {
         return Ok((msgs, vec![]));
@@ -398,11 +401,11 @@ async fn with_files<M: Send + 'static>(kind: Kind, base: Option<&str>, mut msgs:
     .map_err(|_| Error::msg("La pièce jointe n'a pas pu être préparée."))?
 }
 
-/// PDF déjà refusés en images : (service et modèle) ou (service, modèle et fichiers). Retenu jusqu'à la fermeture de Typhiv.
+/// PDFs already refused as images: (service and model) or (service, model and files). Remembered until Typhiv closes.
 static TEXT_ONLY: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
 
-/// Envoie une demande avec ses pièces jointes. Pages d'un PDF refusées en images (le modèle ne les voit pas, ou le filtre de
-/// sécurité du service s'est trompé) : redemandé une fois avec le texte du PDF. `send(true)` : en texte.
+/// Sends a request with its attachments. PDF pages refused as images (the model cannot see them, or the service's safety
+/// filter got it wrong): asked once more with the text of the PDF. `send(true)`: as text.
 async fn pictures_or_text<T, F: std::future::Future<Output = Result<T>>>(kind: Kind, base: Option<&str>, model: &str, files: Vec<&String>, send: impl Fn(bool) -> F) -> Result<T> {
     let drawn = kind == Kind::Openai && !reads_pdf(kind, base) && files.iter().any(|f| attachment_mime(f) == Some("application/pdf"));
     if !drawn {
@@ -427,12 +430,12 @@ async fn pictures_or_text<T, F: std::future::Future<Output = Result<T>>>(kind: K
 mod agent;
 pub use agent::{agent_context, build_agent_system, parse_step, prepare_step, step, step_with, AgentMsg, AgentStep, ToolCall, ToolSpec, FAILED};
 
-/// Envoie la conversation et renvoie la réponse. Un service surchargé (erreur 5xx) est réessayé deux fois.
+/// Sends the conversation and returns the answer. An overloaded service (5xx error) is tried twice more.
 pub async fn chat(kind: Kind, base: Option<&str>, model: &str, key: Option<&str>, system: &str, msgs: &[ChatMsg]) -> Result<String> {
     chat_with(kind, base, model, key, system, msgs, &[Duration::from_secs(3), Duration::from_secs(8)]).await
 }
 
-/// Comme `chat`, avec les pauses voulues entre les essais (les tests en mettent de très courtes).
+/// Like `chat`, with chosen pauses between attempts (tests use very short ones).
 pub async fn chat_with(kind: Kind, base: Option<&str>, model: &str, key: Option<&str>, system: &str, msgs: &[ChatMsg], retries: &[Duration]) -> Result<String> {
     pictures_or_text(kind, base, model, msgs.iter().flat_map(|m| &m.files).collect(), |as_text| async move {
         let (msgs, atts) = with_files(kind, base, msgs.to_vec(), |m| &m.files, |m| &mut m.content, as_text).await?;
@@ -442,25 +445,25 @@ pub async fn chat_with(kind: Kind, base: Option<&str>, model: &str, key: Option<
     .await
 }
 
-/// Temps laissé à un service pour répondre. Volontairement long, pour tous : l'utilisateur ne veut pas de coupure (il a « Arrêter »).
+/// Time given to a service to answer. Deliberately long, for all: the user does not want to be cut off (there is "Stop").
 pub(crate) const WAIT: Duration = Duration::from_secs(300);
 
-/// Consignes ajoutées à une demande courte sur un texte (corriger, reformuler, traduire) : une seule réponse, la plus courte possible.
-/// Si le passage n'est pas dans ce qui est joint, l'IA répond `NEED_TOOLS` et l'interface reprend avec les outils.
+/// Instructions added to a short request about a text (correct, rephrase, translate): a single answer, as short as possible.
+/// If the passage is not in what is attached, the AI answers `NEED_TOOLS` and the interface resumes with the tools.
 pub const QUICK_RULES: &str = "\n\nDEMANDE COURTE SUR UN TEXTE : réponds tout de suite, en une seule fois.\n\
 - Un bloc par endroit à changer, limité à la phrase ou à la ligne concernée. Ne recopie jamais les lignes qui ne changent pas, ni tout le passage quand seules quelques phrases changent.\n\
 - Garde le sens, le ton et le code Typst. Si rien n'est à corriger, dis-le en une phrase, sans bloc.\n\
 - Pas d'introduction ni de résumé : une phrase suffit avant les blocs.\n\
 - Si le texte demandé n'est ni dans la question ni dans le contenu joint, réponds seulement par ce mot : OUTILS";
 
-/// Même demande, en priant le modèle de peu réfléchir (un texte à corriger n'en a pas besoin). None : ce service n'a pas ce réglage.
+/// Same request, asking the model to think little (a text to correct does not need it). None: this service has no such setting.
 pub fn less_thinking(kind: Kind, p: &Prepared) -> Option<Prepared> {
     let mut q = p.clone();
     match kind {
-        // « minimal » n'existe que pour les modèles Flash.
+        // "minimal" only exists for Flash models.
         Kind::Gemini => q.body["generationConfig"]["thinkingConfig"] = json!({ "thinkingLevel": if p.url.contains("flash") { "minimal" } else { "low" } }),
         Kind::Claude => q.body["output_config"] = json!({ "effort": "low" }),
-        // Nemotron et Qwen réfléchissent longuement par défaut (plus d'une minute vue pour une phrase) : réflexion coupée.
+        // Nemotron and Qwen think at length by default (over a minute seen for one sentence): thinking turned off.
         Kind::Openai if p.url.contains("nvidia.com") && ["nemotron", "qwen"].iter().any(|m| p.body["model"].as_str().is_some_and(|id| id.contains(m))) => {
             q.body["chat_template_kwargs"] = json!({ "enable_thinking": false })
         }
@@ -470,13 +473,13 @@ pub fn less_thinking(kind: Kind, p: &Prepared) -> Option<Prepared> {
     Some(q)
 }
 
-/// Modèles qui refusent ce réglage (retenu jusqu'à la fermeture de Typhiv, pour ne pas perdre un aller-retour à chaque fois).
+/// Models that refuse this setting (remembered until Typhiv closes, to avoid losing a round trip each time).
 static NO_LEVEL: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
 
-/// Modèles Gemini qui refusent la réflexion « minimale » mais acceptent « faible ».
+/// Gemini models that refuse "minimal" thinking but accept "low".
 static LOW_ONLY: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
 
-/// Réponse à une demande courte : comme `chat_with`, avec une réflexion réduite si le modèle l'accepte.
+/// Answer to a short request: like `chat_with`, with reduced thinking if the model accepts it.
 pub async fn chat_quick(kind: Kind, base: Option<&str>, model: &str, key: Option<&str>, system: &str, msgs: &[ChatMsg], retries: &[Duration]) -> Result<String> {
     pictures_or_text(kind, base, model, msgs.iter().flat_map(|m| &m.files).collect(), |as_text| async move {
         let (msgs, atts) = with_files(kind, base, msgs.to_vec(), |m| &m.files, |m| &mut m.content, as_text).await?;
@@ -486,14 +489,14 @@ pub async fn chat_quick(kind: Kind, base: Option<&str>, model: &str, key: Option
     .await
 }
 
-/// Envoie une requête avec une réflexion réduite ; sans ce réglage si le modèle ne l'a pas, ou le refuse.
+/// Sends a request with reduced thinking; without this setting if the model does not have it, or refuses it.
 async fn send_light<T>(kind: Kind, model: &str, p: &Prepared, retries: &[Duration], parse: impl Fn(&Value) -> Result<T> + Sync) -> Result<T> {
     let id = format!("{} {model}", p.url);
     let known = NO_LEVEL.lock().unwrap_or_else(|e| e.into_inner()).contains(&id);
     let Some(mut q) = less_thinking(kind, p).filter(|_| !known) else {
         return send_with(kind, p, retries, WAIT, &parse).await;
     };
-    // « minimal » refusé (vu avec gemini-flash-latest) : « low », bien plus rapide que la réflexion complète.
+    // "minimal" refused (seen with gemini-flash-latest): "low", much faster than full thinking.
     let level = "/generationConfig/thinkingConfig/thinkingLevel";
     if q.body.pointer(level).is_some_and(|l| l == "minimal") {
         let low = |q: &mut Prepared| q.body["generationConfig"]["thinkingConfig"]["thinkingLevel"] = json!("low");
@@ -505,7 +508,7 @@ async fn send_light<T>(kind: Kind, model: &str, p: &Prepared, retries: &[Duratio
                     LOW_ONLY.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone());
                     low(&mut q);
                 }
-                // Autre refus : sans doute ce réglage ; la demande est renvoyée sans lui.
+                // Other refusal: probably this setting; the request is sent again without it.
                 Err(e) if !filtered(&e.to_string()) && e.to_string().contains("HTTP 400 ") => {
                     let r = send_with(kind, p, retries, WAIT, &parse).await?;
                     NO_LEVEL.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
@@ -516,8 +519,8 @@ async fn send_light<T>(kind: Kind, model: &str, p: &Prepared, retries: &[Duratio
         }
     }
     match send_with(kind, &q, retries, WAIT, &parse).await {
-        // Le service n'a pas compris la demande : sans doute ce réglage. On la renvoie sans lui.
-        // (Sauf si son filtre de sécurité a dit non : la renvoyer ne ferait que doubler l'attente.)
+        // The service did not understand the request: probably this setting. Send it again without it.
+        // (Unless its safety filter said no: sending it again would only double the wait.)
         Err(e) if !filtered(&e.to_string()) && !no_images(&e.to_string().to_lowercase()) && ["HTTP 400 ", "HTTP 422 "].iter().any(|s| e.to_string().contains(s)) => {
             crate::journal::log("INFO", &format!("IA : {model} refuse le réglage de réflexion réduite ({})", e.to_string().lines().last().unwrap_or("").chars().take(200).collect::<String>()));
             let r = send_with(kind, p, retries, WAIT, &parse).await?;
@@ -528,7 +531,7 @@ async fn send_light<T>(kind: Kind, model: &str, p: &Prepared, retries: &[Duratio
     }
 }
 
-/// Envoie une requête, avec les pauses voulues entre les essais, et lit la réponse avec `parse`.
+/// Sends a request, with chosen pauses between attempts, and reads the answer with `parse`.
 async fn send_with<T>(kind: Kind, p: &Prepared, retries: &[Duration], wait: Duration, parse: impl Fn(&Value) -> Result<T> + Sync) -> Result<T> {
     let mut attempt = 0;
     loop {
@@ -544,7 +547,7 @@ async fn send_with<T>(kind: Kind, p: &Prepared, retries: &[Duration], wait: Dura
     }
 }
 
-/// Travail fait par le service, pour le journal (jamais le texte lui-même) : jetons lus, écrits, et part de réflexion.
+/// Work done by the service, for the log (never the text itself): tokens read, written, and share of thinking.
 pub fn usage_text(kind: Kind, v: &Value) -> String {
     let n = |p: &str| v.pointer(p).and_then(Value::as_u64);
     let (read, wrote, thought, end) = match kind {
@@ -554,24 +557,24 @@ pub fn usage_text(kind: Kind, v: &Value) -> String {
         Kind::Openai => (n("/usage/prompt_tokens"), n("/usage/completion_tokens"), n("/usage/completion_tokens_details/reasoning_tokens"), "/choices/0/finish_reason"),
     };
     let show = |x: Option<u64>| x.map_or("?".to_string(), |x| x.to_string());
-    // Certains services (NVIDIA) donnent la réflexion en texte, sans la compter à part.
+    // Some services (NVIDIA) give the thinking as text, without counting it separately.
     let m = &v["choices"][0]["message"];
     let letters = m["reasoning_content"].as_str().or(m["reasoning"].as_str()).map_or(0, |s| s.chars().count());
     let extra = if letters > 0 { format!(", réflexion de {letters} lettres") } else { String::new() };
     format!("{} jetons lus, {} écrits dont {} de réflexion{extra}, fin « {} »", show(read), show(wrote), show(thought), v.pointer(end).and_then(Value::as_str).unwrap_or("?"))
 }
 
-/// Erreur, et faut-il réessayer ?
+/// Error, and should we retry?
 struct Retry(Error, bool);
 
-/// Adresses qui refusent de répondre au fil de l'eau (retenu jusqu'à la fermeture de Typhiv).
+/// Addresses that refuse to stream their answer (remembered until Typhiv closes).
 static NO_STREAM: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
-/// Réponse au fil de l'eau : `wait` ne compte que les silences ; ceci n'est qu'un garde-fou.
+/// Streamed answer: `wait` only counts silences; this is just a safety net.
 const LIVE_MAX: Duration = Duration::from_secs(6 * 3600);
 
 async fn send_once<T>(kind: Kind, p: &Prepared, wait: Duration, parse: &(dyn Fn(&Value) -> Result<T> + Sync)) -> std::result::Result<T, Retry> {
     let start = std::time::Instant::now();
-    // Quelqu'un regarde : la réponse est demandée au fil de l'eau, sauf si ce service l'a déjà refusé.
+    // Someone is watching: a streamed answer is requested, unless this service already refused it.
     let show = live::watcher().filter(|_| !NO_STREAM.lock().unwrap_or_else(|e| e.into_inner()).contains(&p.url));
     if let Some(show) = &show {
         show("start", "");
@@ -601,13 +604,13 @@ async fn send_once<T>(kind: Kind, p: &Prepared, wait: Duration, parse: &(dyn Fn(
         crate::journal::log("PERF", &format!("IA, service : {} en {:.1} s", usage_text(kind, &v), start.elapsed().as_secs_f32()));
         return parse(&v).map_err(|e| Retry(e, false));
     }
-    // Réponse commencée puis plus rien : même message clair que sans réponse du tout.
+    // Answer started, then nothing: same clear message as with no answer at all.
     let text = match resp.text().await {
         Err(e) if e.is_timeout() => return Err(Retry(send_error(kind, &p.url, &e), false)),
         t => t.unwrap_or_default(),
     };
     if !(200..300).contains(&status) {
-        // Ce service ne sait pas répondre au fil de l'eau : redemandé d'un bloc, et retenu.
+        // This service cannot stream: asked again in one block, and remembered.
         if show.is_some() && (400..500).contains(&status) && text.to_ascii_lowercase().contains("stream") {
             NO_STREAM.lock().unwrap_or_else(|e| e.into_inner()).insert(p.url.clone());
             return Box::pin(send_once(kind, p, wait, parse)).await;
@@ -619,10 +622,10 @@ async fn send_once<T>(kind: Kind, p: &Prepared, wait: Duration, parse: &(dyn Fn(
     parse(&v).map_err(|e| Retry(e, false))
 }
 
-/// Vu avec GitHub Models, fermé le 30 juillet 2026 : son adresse répond « OK » à tout.
+/// Seen with GitHub Models, closed on 30 July 2026: its address answers "OK" to everything.
 pub const NOT_AI: &str = "Cette adresse répond, mais pas comme un service d'IA : il est peut-être fermé ou en panne. Choisissez un autre service avec ⚙.";
 
-/// Le service n'a rien répondu dans le temps prévu.
+/// The service did not answer within the expected time.
 pub const TOO_SLOW: &str = "Le service d'IA n'a pas répondu à temps : il est sans doute surchargé (fréquent avec les offres gratuites). Choisissez un autre modèle ou un autre service avec ⚙, ou réessayez plus tard.";
 
 fn send_error(kind: Kind, url: &str, e: &reqwest::Error) -> Error {
@@ -638,7 +641,7 @@ fn send_error(kind: Kind, url: &str, e: &reqwest::Error) -> Error {
     }
 }
 
-/// Modèles proposés par un service (bouton « Modèles disponibles »), triés.
+/// Models offered by a service ("Available models" button), sorted.
 pub async fn list_models(kind: Kind, base: Option<&str>, key: Option<&str>) -> Result<Vec<String>> {
     if kind == Kind::Ollama {
         return ollama_models(base).await;
@@ -669,8 +672,8 @@ pub async fn list_models(kind: Kind, base: Option<&str>, key: Option<&str>) -> R
     Ok(parse_models(kind, &v))
 }
 
-/// Ce modèle sait-il discuter ? Les services mélangent dans leur liste des outils qui ne répondent pas à une question :
-/// recherche (embed…), filtres de sécurité, traduction, voix, images. (On peut toujours écrire un nom à la main.)
+/// Can this model chat? Services mix into their list tools that do not answer a question:
+/// search (embed…), safety filters, translation, voice, images. (A name can always be typed by hand.)
 pub fn can_chat(id: &str) -> bool {
     let low = id.to_lowercase();
     let part = |w: &str| low.split(|c: char| !c.is_alphanumeric()).any(|p| p == w);
@@ -678,7 +681,7 @@ pub fn can_chat(id: &str) -> bool {
     !has.iter().any(|w| low.contains(w)) && !["pii", "tts", "asr", "image", "sora", "decider", "decision", "realtime"].iter().any(|w| part(w))
 }
 
-/// Noms de modèles dans la réponse d'un service (seulement ceux qui savent répondre à une discussion).
+/// Model names in a service's answer (only those able to hold a conversation).
 pub fn parse_models(kind: Kind, v: &Value) -> Vec<String> {
     let mut out: Vec<String> = match kind {
         Kind::Gemini => v["models"]
@@ -698,7 +701,7 @@ pub fn parse_models(kind: Kind, v: &Value) -> Vec<String> {
     out
 }
 
-/// Modèles installés dans Ollama (pour la liste des réglages).
+/// Models installed in Ollama (for the settings list).
 pub async fn ollama_models(base: Option<&str>) -> Result<Vec<String>> {
     let url = format!("{}/api/tags", base_or(base, OLLAMA_BASE));
     let v: Value = client()
@@ -713,7 +716,7 @@ pub async fn ollama_models(base: Option<&str>) -> Result<Vec<String>> {
     Ok(v["models"].as_array().map(|a| a.iter().filter_map(|m| m["name"].as_str().map(str::to_string)).collect()).unwrap_or_default())
 }
 
-/// Ce que l'IA voit du projet : seulement des fichiers texte du projet (jamais `.git`, `build`, ni les images).
+/// What the AI sees of the project: only text files of the project (never `.git`, `build`, nor images).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
@@ -724,16 +727,16 @@ pub enum Scope {
 
 const TEXT_EXT: &[&str] = &["typ", "bib", "yml", "yaml", "md", "txt", "csv", "json", "toml"];
 
-/// Texte de contexte à joindre : le fichier ouvert d'abord, puis (pour « projet ») les autres fichiers texte, dans la
-/// limite de `budget` caractères. `overrides` : textes pas encore enregistrés (fichier → contenu).
+/// Context text to attach: the open file first, then (for "project") the other text files, within
+/// `budget` characters. `overrides`: texts not saved yet (file → content).
 pub fn project_context(root: &Path, scope: Scope, active: Option<&str>, overrides: &HashMap<String, String>, budget: usize) -> String {
     project_context_for(root, scope, active, &[], overrides, budget)
 }
 
-/// Fichier de données (pas du Typst) au-delà duquel il n'est joint que s'il est cité dans la question : économise des jetons.
+/// Data file (not Typst) size beyond which it is attached only if mentioned in the question: saves tokens.
 pub const BIG_DATA_CHARS: usize = 20_000;
 
-/// Comme `project_context`, avec les fichiers cités dans la question (`mentioned`), joints en premier même pour « fichier ouvert ».
+/// Like `project_context`, with the files mentioned in the question (`mentioned`), attached first even for "open file".
 pub fn project_context_for(root: &Path, scope: Scope, active: Option<&str>, mentioned: &[String], overrides: &HashMap<String, String>, budget: usize) -> String {
     if scope == Scope::None {
         return String::new();
@@ -798,8 +801,8 @@ dis à l'utilisateur de choisir « L'IA lit tout le projet » en bas du panneau.
     out
 }
 
-/// Contexte quand l'utilisateur a choisi lui-même les fichiers à lire : ceux-là seulement (pas le fichier ouvert s'il n'est pas
-/// choisi), puis le NOM des autres, pour que l'IA puisse dire lequel il faudrait cocher.
+/// Context when the user chose which files to read: only those (not the open file unless chosen),
+/// then the NAME of the others, so the AI can say which one should be ticked.
 pub fn chosen_context(root: &Path, chosen: &[String], overrides: &HashMap<String, String>, budget: usize) -> String {
     let mut out = project_context_for(root, Scope::File, None, chosen, overrides, budget);
     let others: Vec<String> = project::list_tree(root)
@@ -815,13 +818,13 @@ pub fn chosen_context(root: &Path, chosen: &[String], overrides: &HashMap<String
     out
 }
 
-/// Fichier où l'utilisateur écrit ses consignes pour l'IA dans ce projet (partagé avec les collaborateurs par Git).
-/// Emplacement d'un NOUVEAU fichier de consignes (rangé dans le dossier « settings »).
+/// File where the user writes instructions for the AI in this project (shared with collaborators through Git).
+/// Location of a NEW instructions file (kept in the "settings" folder).
 pub const INSTRUCTIONS_FILE: &str = "settings/consignes-ia.md";
 
-/// Le fichier de consignes du projet, où qu'il soit : `consignes-ia.md` (ou `consigne-ia.md`, `consignes_ia.md`…,
-/// sans tenir compte des majuscules) dans n'importe quel dossier. S'il y en a plusieurs : celui de `settings/`,
-/// puis celui de la racine, puis le plus proche de la racine. Ainsi, le déplacer ne le fait pas oublier.
+/// The project's instructions file, wherever it is: `consignes-ia.md` (or `consigne-ia.md`, `consignes_ia.md`…,
+/// ignoring case) in any folder. If there are several: the one in `settings/`, then the one at the root,
+/// then the closest to the root. This way, moving it does not make it forgotten.
 pub fn find_instructions<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option<String> {
     let is_ins = |p: &str| {
         let name = p.rsplit('/').next().unwrap_or(p).to_lowercase();
@@ -837,14 +840,14 @@ pub fn find_instructions<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option
     paths.into_iter().filter(|p| is_ins(p) && !project::is_history_path(p)).min_by_key(|p| rank(p)).map(str::to_string)
 }
 
-/// Partie (titre Typst) dans laquelle se trouve la ligne `line` (comptée à partir de 1).
+/// Section (Typst heading) containing line `line` (counted from 1).
 pub fn heading_at(text: &str, line: usize) -> Option<String> {
     let mut found = None;
     for l in text.lines().take(line) {
         let t = l.trim_start();
         let eq = t.bytes().take_while(|&b| b == b'=').count();
         if eq > 0 && t[eq..].starts_with(' ') {
-            // « = Analyse <sec:analyse> » → « Analyse »
+            // "= Analyse <sec:analyse>" → "Analyse"
             let title = t[eq..].split(" <").next().unwrap_or("").trim();
             if !title.is_empty() {
                 found = Some(title.to_string());
@@ -854,7 +857,7 @@ pub fn heading_at(text: &str, line: usize) -> Option<String> {
     found
 }
 
-/// Paquets Typst importés (« @preview/nom:1.0.0 ») dans ces textes, sans doublon.
+/// Typst packages imported ("@preview/name:1.0.0") in these texts, without duplicates.
 pub fn packages(texts: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for t in texts {
@@ -869,22 +872,22 @@ pub fn packages(texts: &[&str]) -> Vec<String> {
     out
 }
 
-/// Fonction définie dans le projet par l'utilisateur (`#let nom(paramètres) = …`).
+/// Function defined in the project by the user (`#let name(parameters) = …`).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct FnDef {
     pub name: String,
-    /// Paramètres tels qu'écrits, sur une seule ligne (« img, legende: none, largeur: 100% »).
+    /// Parameters as written, on a single line ("img, caption: none, width: 100%").
     pub params: String,
     pub file: String,
-    /// Ligne de la définition (à partir de 1).
+    /// Line of the definition (from 1).
     pub line: usize,
-    /// Commentaire `//` ou `///` juste au-dessus, s'il y en a un.
+    /// `//` or `///` comment just above, if any.
     pub doc: String,
 }
 
 const MAX_PARAMS: usize = 400;
 
-/// Fonctions définies dans un texte Typst : `#let nom(…)` (ou `let nom(…)` dans un bloc de code), en début de ligne.
+/// Functions defined in a Typst text: `#let name(…)` (or `let name(…)` in a code block), at the start of a line.
 pub fn functions_in(file: &str, text: &str) -> Vec<FnDef> {
     let lines: Vec<&str> = text.lines().collect();
     let mut out = vec![];
@@ -897,7 +900,7 @@ pub fn functions_in(file: &str, text: &str) -> Vec<FnDef> {
         if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit() || c == '-') || !rest[name_len..].starts_with('(') {
             continue;
         }
-        // Paramètres : parenthèses équilibrées, éventuellement sur plusieurs lignes ; chaînes ignorées.
+        // Parameters: balanced parentheses, possibly over several lines; strings ignored.
         let mut depth = 0i32;
         let mut params = String::new();
         let mut in_str = false;
@@ -953,12 +956,12 @@ pub fn functions_in(file: &str, text: &str) -> Vec<FnDef> {
     out
 }
 
-/// Toutes les fonctions définies dans les fichiers .typ du projet (première définition de chaque nom).
+/// All the functions defined in the project's .typ files (first definition of each name).
 pub fn project_functions(root: &Path, overrides: &HashMap<String, String>) -> Vec<FnDef> {
     functions_of(root, overrides, &|_| true)
 }
 
-/// Fonctions des seuls fichiers permis (`allowed`).
+/// Functions of the allowed files only (`allowed`).
 fn functions_of(root: &Path, overrides: &HashMap<String, String>, allowed: &dyn Fn(&str) -> bool) -> Vec<FnDef> {
     let mut out: Vec<FnDef> = vec![];
     let tree = project::list_tree(root).unwrap_or_default();
@@ -977,7 +980,7 @@ fn functions_of(root: &Path, overrides: &HashMap<String, String>, allowed: &dyn 
     out
 }
 
-/// Liste lisible des fonctions du projet pour l'IA (au plus `budget` caractères).
+/// Readable list of the project's functions for the AI (at most `budget` characters).
 pub fn functions_text(fns: &[FnDef], budget: usize) -> String {
     let mut s = String::new();
     for f in fns {
@@ -995,14 +998,14 @@ pub fn functions_text(fns: &[FnDef], budget: usize) -> String {
     s
 }
 
-/// Le document contient-il plusieurs versions linguistiques (branches selon la langue) ?
+/// Does the document contain several language versions (branches depending on the language)?
 pub fn multilingual(text: &str) -> bool {
     let t = text.to_lowercase();
     let branches = ["\"fr\"", "\"en\"", "\"de\""].iter().filter(|l| t.contains(*l)).count();
     branches >= 2 && (t.contains("langue") || t.contains("lang ==") || t.contains("lang==") || t.contains("text.lang") || t.contains("language"))
 }
 
-/// Aide-mémoire Typst (syntaxe sûre pour Typst 0.13 et plus), donné à l'IA pour qu'elle reste dans le style Typst.
+/// Typst cheat sheet (syntax safe for Typst 0.13 and later), given to the AI so that it stays in Typst style.
 pub const TYPST_CHEATSHEET: &str = "Aide-mémoire Typst (à utiliser plutôt qu'inventer une syntaxe) :\n\
 - Titres : `= Titre`, `== Sous-titre` ; étiquette : `= Titre <sec:titre>` ; renvoi : `@sec:titre`.\n\
 - Texte : `*gras*`, `_italique_`, `` `code` ``, lien `#link(\"https://…\")[texte]`, note `#footnote[…]`, saut de page `#pagebreak()`.\n\
@@ -1020,8 +1023,8 @@ pub const TYPST_CHEATSHEET: &str = "Aide-mémoire Typst (à utiliser plutôt qu'
 - Données : `#let d = csv(\"mesures.csv\")` puis `#table(columns: d.first().len(), ..d.flatten())`.\n\
 - Si le projet utilise lilaq (`@preview/lilaq`) : `#lq.diagram(lq.plot(xs, ys))`.";
 
-/// Maths : équivalents LaTeX → Typst, donnés à l'IA (beaucoup de modèles écrivent du LaTeX par habitude).
-/// Chaque côté Typst est compilé par un test avec le Typst embarqué (tests/ai.rs) : la liste ne peut pas enseigner une erreur.
+/// Maths: LaTeX → Typst equivalents, given to the AI (many models write LaTeX out of habit).
+/// Each Typst side is compiled by a test with the bundled Typst (tests/ai.rs): the list cannot teach a mistake.
 pub const MATH_LATEX_TO_TYPST: &[(&str, &str)] = &[
     (r"\text{si } x > 0", r#""si" x > 0"#),
     (r"v = \frac{\text{distance}}{\text{temps}}", r#"v = "distance" / "temps""#),
@@ -1043,7 +1046,7 @@ pub const MATH_LATEX_TO_TYPST: &[(&str, &str)] = &[
     (r"\begin{align} a &= b \\ c &= d \end{align}", r"a &= b \ c &= d"),
 ];
 
-/// Partie « maths » des consignes : règles et tableau LaTeX → Typst.
+/// "Maths" part of the instructions: rules and LaTeX → Typst table.
 pub fn math_cheatsheet() -> String {
     let mut s = String::from(
         "Maths en Typst (PAS en LaTeX : jamais \\frac, \\text, \\begin, \\left, \\alpha… ni $$ ; en Typst, \\ seul sert uniquement à aller à la ligne) :\n\
@@ -1064,7 +1067,7 @@ fn files_given(mentioned: &[String], active: Option<&str>) -> bool {
     mentioned.iter().any(|m| Some(m.as_str()) != active)
 }
 
-/// Retire les commentaires `<!-- … -->` des consignes : c'est là que le modèle de fichier range ses exemples.
+/// Removes `<!-- … -->` comments from the instructions: that is where the file template keeps its examples.
 pub fn strip_comments(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -1079,42 +1082,43 @@ pub fn strip_comments(text: &str) -> String {
     out
 }
 
-/// Ce qu'on sait du projet et de l'endroit où travaille l'utilisateur.
+/// What is known about the project and where the user is working.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Where {
-    /// Mode « Débogage Typst » : guide des erreurs fréquentes et code autour de chaque erreur.
+    /// "Typst debugging" mode: guide to frequent errors and code around each error.
     #[serde(default)]
     pub debug: bool,
-    /// Fichiers que l'utilisateur cite dans sa question (« modifie dans conclusion.typ ») : toujours joints.
+    /// Files the user mentions in the question ("change this in conclusion.typ"): always attached.
     #[serde(default)]
     pub mentioned: Vec<String>,
-    /// L'utilisateur a choisi les fichiers à lire : seuls ceux de `mentioned` sont joints, même pas le fichier ouvert.
+    /// The user chose the files to read: only those of `mentioned` are attached, not even the open file.
     #[serde(default)]
     pub only_listed: bool,
-    /// L'utilisateur permet de lire tout le projet, même si un seul fichier est joint à cette demande (pour aller plus vite).
+    /// The user allows the whole project to be read, even if a single file is attached to this request (to go faster).
     #[serde(default)]
     pub whole: bool,
-    /// Contenu joint au plus, en lettres (None : la limite habituelle).
+    /// Maximum attached content, in letters (None: the usual limit).
     #[serde(default)]
     pub budget: Option<usize>,
     pub main: Option<String>,
     pub active: Option<String>,
-    /// Ligne du curseur dans le fichier ouvert (à partir de 1).
+    /// Cursor line in the open file (from 1).
     pub line: Option<usize>,
-    /// Erreurs de compilation actuelles, une par ligne.
+    /// Current compilation errors, one per line.
     #[serde(default)]
     pub problems: Option<String>,
-    /// Le document entier compile en ce moment, sans erreur.
+    /// The whole document currently compiles, without errors.
     #[serde(default)]
     pub compiles: bool,
 }
 
-/// Limite habituelle du contenu joint à une question, en lettres.
+/// Usual limit of the content attached to a question, in letters.
 const BUDGET: usize = 200_000;
 
 impl Where {
-    /// L'utilisateur permet-il à l'IA de lire ce fichier ? Vaut pour TOUT ce qui en sort : contenu, fonctions, code autour d'une erreur.
+    /// Does the user allow the AI to read this file? Applies to EVERYTHING that comes out of it: content, functions, code around an
+    /// error.
     fn allows(&self, scope: Scope, file: &str) -> bool {
         match scope {
             Scope::None => false,
@@ -1128,14 +1132,14 @@ impl Where {
     }
 }
 
-/// Renseignements sur le projet donnés à l'IA : version de Typst, fichier principal, paquets, position du curseur,
-/// et les consignes écrites par l'utilisateur dans `consignes-ia.md`.
+/// Information about the project given to the AI: Typst version, main file, packages, cursor position,
+/// and the instructions written by the user in `consignes-ia.md`.
 pub fn project_info(root: &Path, w: &Where, overrides: &HashMap<String, String>) -> String {
     project_info_of(root, w, overrides, &|_| true)
 }
 
-/// Comme `project_info`, en ne lisant que les fichiers permis (`allowed`). Les autres ne sont connus que par leur nom et par les
-/// messages d'erreur de Typst ; les consignes du projet sont toujours lues.
+/// Like `project_info`, reading only the allowed files (`allowed`). The others are known only by their name and through
+/// Typst's error messages; the project's instructions are always read.
 fn project_info_of(root: &Path, w: &Where, overrides: &HashMap<String, String>, allowed: &dyn Fn(&str) -> bool) -> String {
     let read = |rel: &str| if allowed(rel) { overrides.get(rel).cloned().or_else(|| project::read_text(root, rel).ok()) } else { None };
     let mut s = format!("Version de Typst : {}.\n", crate::TYPST_VERSION);
@@ -1182,7 +1186,7 @@ fn project_info_of(root: &Path, w: &Where, overrides: &HashMap<String, String>, 
     s
 }
 
-/// Consignes de l'utilisateur pour ce projet (fichier `consignes-ia.md`), prêtes à joindre ; vide s'il n'y en a pas.
+/// User's instructions for this project (`consignes-ia.md` file), ready to attach; empty if there are none.
 fn instructions_of(root: &Path, overrides: &HashMap<String, String>) -> String {
     let mut s = String::new();
     let tree = project::list_tree(root).unwrap_or_default();
@@ -1194,7 +1198,7 @@ fn instructions_of(root: &Path, overrides: &HashMap<String, String>) -> String {
     s
 }
 
-/// Consignes données à l'IA, puis les renseignements et le contenu du projet.
+/// Instructions given to the AI, then the project's information and content.
 pub fn system_prompt(lang: &str, info: &str, context: &str) -> String {
     let mut s = format!("{COMMON_RULES}{BLOCK_RULES}{}\n\n{TYPST_CHEATSHEET}\n\n{}\n{}", language_rule(lang), crate::typst_guide::pitfalls_text(), math_cheatsheet());
     if !info.is_empty() {
@@ -1209,15 +1213,15 @@ pub fn system_prompt(lang: &str, info: &str, context: &str) -> String {
     s
 }
 
-/// Consignes d'une demande courte : juste ce qu'il faut pour corriger un texte (ni guide Typst, ni maths, ni fonctions du projet).
-/// Moins à lire, donc une réponse plus rapide.
+/// Instructions of a short request: just enough to correct a text (no Typst guide, maths or project functions).
+/// Less to read, hence a faster answer.
 pub fn build_quick_system(root: Option<&Path>, lang: &str, scope: Scope, w: &Where, overrides: &HashMap<String, String>) -> String {
     let mut s = format!("Tu es l'assistant de Typhiv, un éditeur de documents Typst. Réponds vite et brièvement.{}", language_rule(lang));
     let Some(r) = root.filter(|_| scope != Scope::None) else { return s };
     let context = if w.only_listed { chosen_context(r, &w.mentioned, overrides, w.budget()) } else { project_context_for(r, scope, w.active.as_deref(), &w.mentioned, overrides, w.budget()) };
     s.push_str(QUICK_BLOCKS);
     s.push_str(&instructions_of(r, overrides));
-    // Débogage en une seule réponse : les erreurs, le code autour, et les erreurs fréquentes de Typst.
+    // Debugging in a single answer: the errors, the code around, and Typst's frequent errors.
     if let Some(p) = w.problems.as_deref().map(str::trim).filter(|p| w.debug && !p.is_empty()) {
         let p: String = p.chars().take(6000).collect();
         s.push_str(&format!("\n{}Erreurs de compilation actuelles :\n{p}\n{}", debug_guide(), code_at_errors(&p, |f| if !w.allows(scope, f) { None } else { overrides.get(f).cloned().or_else(|| project::read_text(r, f).ok()) })));
@@ -1242,7 +1246,7 @@ Ne corrige que des fautes réellement présentes : relis la phrase dans le fichi
 si la phrase du fichier est déjà juste, n'en parle pas.\n\
 Garde le code Typst tel quel (#fonctions, @références, <étiquettes>, $maths$) ; jamais de LaTeX ni de Markdown.\n";
 
-/// Relecture de tout le document, partie par partie (`src/actions/ai-remarks.ts`) : des remarques sur le SENS, rien d'autre.
+/// Review of the whole document, part by part (`src/actions/ai-remarks.ts`): remarks on the MEANING, nothing else.
 pub fn build_review_system(root: Option<&Path>, lang: &str, overrides: &HashMap<String, String>) -> String {
     let mut s = String::from(REVIEW_RULES);
     s.push_str(match lang {
@@ -1280,7 +1284,7 @@ CORRECTION : la phrase entière réécrite, en gardant son code Typst ; ou SUPPR
 RESUME : ce que cette partie affirme, en 100 mots au plus : sujet, définitions, chiffres, choix et conclusions importants.\n\
 N'écris jamais une CORRECTION qui invente un fait, un chiffre ou une source : dans ce cas, AUCUNE. Jamais de LaTeX ni de Markdown.";
 
-/// Règles valables dans tous les modes.
+/// Rules that apply in all modes.
 const COMMON_RULES: &str = "Tu es l'assistant de Typhiv, un éditeur de documents Typst. Tu aides à écrire, corriger et mettre en forme ce document.\n\
 Règles :\n\
 - Écris uniquement du Typst valide (jamais de LaTeX ni de Markdown à la place du Typst), y compris dans les équations (voir « Maths en Typst » plus bas).\n\
@@ -1296,7 +1300,7 @@ ou https://typst.app/universe/package/lilaq ; n'invente jamais une adresse dont 
 - Si un document (PDF, image) est joint à une question, commence ta réponse par « Notes sur <nom du fichier> : » avec ce qui \
 sera utile pour la suite (chiffres, tableaux, consignes, commentaires) ; une seule fois par document.\n";
 
-/// Comment écrire une modification quand l'IA n'a pas d'outils (une seule réponse, ou copier-coller).
+/// How to write a change when the AI has no tools (a single answer, or copy and paste).
 const BLOCK_RULES: &str = "\n\
 Pour modifier un fichier du projet, écris un ou plusieurs blocs exactement sous cette forme (en dehors de tout bloc ```) :\n\
 <<<<<<< chemin/du/fichier.typ\n\
@@ -1340,7 +1344,7 @@ fn language_rule(lang: &str) -> &'static str {
     }
 }
 
-/// Rappel placé tout à la fin des consignes (après le projet) : c'est ce que les modèles respectent le mieux.
+/// Reminder placed at the very end of the instructions (after the project): it is what models respect best.
 pub const FINAL_CHECK: &str = "\n\nAvant d'envoyer ta réponse, vérifie chaque bloc :\n\
 1. Il est précédé d'une ligne « Pourquoi : … ».\n\
 2. Au-dessus de ======= : le texte ACTUEL, recopié caractère pour caractère depuis le fichier joint (pas ta nouvelle version).\n\
@@ -1350,7 +1354,7 @@ pub const FINAL_CHECK: &str = "\n\nAvant d'envoyer ta réponse, vérifie chaque 
 6. Les consignes de l'utilisateur pour ce projet (s'il y en a) sont respectées.\n\
 7. Si tu ne sais pas, ou si tu n'es pas sûr, tu le dis au lieu d'inventer.";
 
-/// Consignes complètes pour une question : règles, renseignements sur le projet, puis les fichiers demandés.
+/// Full instructions for a question: rules, project information, then the requested files.
 pub fn build_system(root: Option<&Path>, lang: &str, scope: Scope, w: &Where, overrides: &HashMap<String, String>) -> String {
     let guide = if w.debug { debug_guide() } else { String::new() };
     match root {
@@ -1366,10 +1370,10 @@ pub fn build_system(root: Option<&Path>, lang: &str, scope: Scope, w: &Where, ov
     }
 }
 
-// ───────────── mode « Débogage Typst » ─────────────
+// ───────────── "Typst debugging" mode ─────────────
 
-/// Une erreur Typst fréquente : morceau du message de Typst, cause en mots simples, code fautif et code corrigé.
-/// Chaque paire est compilée par un test (le code fautif doit donner ce message, le code corrigé doit compiler).
+/// A frequent Typst error: piece of Typst's message, cause in simple words, faulty code and corrected code.
+/// Each pair is compiled by a test (the faulty code must give this message, the corrected code must compile).
 pub struct DebugCase {
     pub error: &'static str,
     pub cause: &'static str,
@@ -1392,7 +1396,7 @@ pub const DEBUG_CASES: &[DebugCase] = &[
     DebugCase { error: "out of bounds", cause: "on demande un élément qui n'existe pas dans la liste", broken: "#(1, 2).at(5)", fixed: "#(1, 2).at(5, default: none)" },
 ];
 
-/// Guide joint aux consignes en mode « Débogage Typst ».
+/// Guide attached to the instructions in "Typst debugging" mode.
 pub fn debug_guide() -> String {
     let mut s = String::from(
         "MODE DÉBOGAGE TYPST : l'utilisateur veut comprendre et réparer des erreurs de compilation.\n\
@@ -1410,7 +1414,7 @@ Erreurs fréquentes de Typst 0.15 (message → cause → correction) :\n",
     s
 }
 
-/// Lignes `line - radius` à `line + radius` d'un texte, numérotées, la ligne de l'erreur marquée par « > ».
+/// Lines `line - radius` to `line + radius` of a text, numbered, the error line marked with ">".
 pub fn code_around(text: &str, line: usize, radius: usize) -> String {
     let lines: Vec<&str> = text.lines().collect();
     if line == 0 || line > lines.len().max(1) {
@@ -1420,7 +1424,7 @@ pub fn code_around(text: &str, line: usize, radius: usize) -> String {
     (a..=b).map(|n| format!("{}{n:>4} | {}\n", if n == line { ">" } else { " " }, lines[n - 1])).collect()
 }
 
-/// Code autour de chaque erreur (10 au plus) de la liste « erreur fichier:ligne:colonne : message ».
+/// Code around each error (10 at most) of the "error file:line:column: message" list.
 pub fn code_at_errors(problems: &str, read: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::new();
     for l in problems.lines().filter(|l| l.starts_with("erreur ")).take(10) {
@@ -1441,7 +1445,7 @@ pub fn code_at_errors(problems: &str, read: impl Fn(&str) -> Option<String>) -> 
     out
 }
 
-/// Tout ce que recevrait l'IA, en un seul texte à coller dans une IA sur le web (ChatGPT, Gemini, Claude…).
+/// Everything the AI would receive, as a single text to paste into a web AI (ChatGPT, Gemini, Claude…).
 pub fn web_prompt(system: &str, msgs: &[ChatMsg]) -> String {
     let mut s = format!("{system}\n\n===== Discussion =====\n");
     for m in msgs {
@@ -1455,9 +1459,9 @@ pub fn web_prompt(system: &str, msgs: &[ChatMsg]) -> String {
     s
 }
 
-// ───────────── clé de secours (si le trousseau du système est indisponible) ─────────────
+// ───────────── fallback key (if the system keyring is unavailable) ─────────────
 
-/// Identifiant de service accepté pour ranger une clé : lettres minuscules, chiffres et tirets.
+/// Service identifier accepted for storing a key: lowercase letters, digits and hyphens.
 pub fn valid_provider(id: &str) -> bool {
     !id.is_empty() && id.len() <= 32 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
@@ -1510,7 +1514,7 @@ mod tests {
         assert_eq!([g("gemini-flash-lite-latest"), g("gemini-pro-latest")], [json!("minimal"), json!("low")]);
     }
 
-    /// Un service qui accepte la demande puis ne répond jamais (vu avec NVIDIA), ou qui s'arrête au milieu de sa réponse.
+    /// A service that accepts the request then never answers (seen with NVIDIA), or stops in the middle of its answer.
     #[tokio::test]
     async fn a_silent_service_gives_a_clear_message_once_and_quickly() {
         use std::io::{Read, Write};

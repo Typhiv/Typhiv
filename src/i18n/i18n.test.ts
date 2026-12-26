@@ -68,8 +68,8 @@ describe("i18n", () => {
   });
 });
 
-// Les zones de texte (<textarea>) ne sont jamais traduites automatiquement (on ne touche pas au texte de l'utilisateur) :
-// leur texte d'aide doit passer par t(), sinon il reste en français (vu en anglais : « Description (facultative) »).
+// Text areas (<textarea>) are never translated automatically (the user's text is not touched):
+// their placeholder must go through t(), otherwise it stays in French (seen in English: "Description (facultative)").
 describe("textes d'aide des zones de texte", () => {
   it("aucun texte traduisible écrit en dur dans un <textarea>", async () => {
     const { readFileSync, readdirSync, statSync } = await import("node:fs");
@@ -100,7 +100,7 @@ describe("textes d'aide des zones de texte", () => {
   });
 });
 
-// Vu dans la vidéo de présentation : « Ne pas enregistrer » resté en français dans une fenêtre anglaise.
+// Seen in the introduction video: "Ne pas enregistrer" left in French in an English window.
 describe("boutons, titres et questions", () => {
   it("chaque phrase écrite dans un label, un titre ou un message est traduite", async () => {
     const { readFileSync, readdirSync } = await import("node:fs");

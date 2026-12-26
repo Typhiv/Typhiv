@@ -1,20 +1,20 @@
-// Relecture : corrections proposées par un collègue. Où se trouve chacune dans le texte d'aujourd'hui, et qui l'a écrite.
-// Sans effet de bord, testé seul. Rangement sur le disque : crates/typhive-core/src/suggestions.rs.
+// Review: corrections suggested by a colleague. Where each is in today's text, and who wrote it.
+// No side effects, tested alone. Storage on disk: crates/typhive-core/src/suggestions.rs.
 import type { Suggestion } from "../api";
 import { undoPlace } from "./ai-undo";
 
-/** Début de la clé d'une correction de relecture dans l'éditeur (les autres clés sont celles de l'IA). */
+/** Start of the key of a review correction in the editor (the other keys are the AI's). */
 export const REVIEW_PREFIX = "relecture:";
 export const suggestionKey = (id: string) => REVIEW_PREFIX + id;
 
-/** Texte gardé de chaque côté du passage. */
+/** Text kept on each side of the passage. */
 const AROUND = 80;
-/** Un passage plus court, seul de son espèce mais entouré d'autre chose, n'est peut-être pas celui qui était visé. */
+/** A shorter passage, the only one of its kind but surrounded by something else, may not be the one that was targeted. */
 const SURE = 20;
 
 export interface Passage { before: string; pre: string; post: string; line: number }
 
-/** Passage choisi dans `text` ; rien de choisi : le paragraphe du curseur. null s'il n'y a que du vide. */
+/** Passage chosen in `text`; nothing chosen: the cursor's paragraph. null if there is only blank space. */
 export function passageAt(text: string, from: number, to: number): Passage | null {
   if (from === to) {
     const gap = /\n[ \t]*\n/g;
@@ -22,7 +22,7 @@ export function passageAt(text: string, from: number, to: number): Passage | nul
     for (let m = gap.exec(text); m; m = gap.exec(text)) {
       if (m.index >= from) { end = m.index; break; }
       start = m.index + m[0].length;
-      gap.lastIndex = m.index + m[0].length - 1; // deux lignes vides de suite
+      gap.lastIndex = m.index + m[0].length - 1; // two empty lines in a row
     }
     [from, to] = [Math.min(start, from), Math.max(end, from)];
   }
@@ -32,9 +32,9 @@ export function passageAt(text: string, from: number, to: number): Passage | nul
   return { before: text.slice(from, to), pre: text.slice(Math.max(0, from - AROUND), from), post: text.slice(to, to + AROUND), line: text.slice(0, from).split("\n").length };
 }
 
-/** Où appliquer la correction ; « done » : le texte la contient déjà ; « missing » : l'endroit a trop changé, on ne devine pas. */
+/** Where to apply the correction; "done": the text already contains it; "missing": the place changed too much, we do not guess. */
 export function placeSuggestion(text: string, s: Pick<Suggestion, "before" | "after" | "pre" | "post">): { from: number; to: number; insert: string } | "missing" | "done" {
-  // Mêmes fins de ligne que le fichier : celles de Windows sur le disque, simples dans l'éditeur.
+  // Same line endings as the file: Windows ones on disk, simple ones in the editor.
   const nl = text.includes("\r\n") ? "\r\n" : "\n", fit = (x: string) => x.replace(/\r?\n/g, nl);
   const [before, after, around, beyond] = [s.before, s.after, s.pre, s.post].map(fit) as [string, string, string, string];
   const pre = around.slice(-SURE), post = beyond.slice(0, SURE);
@@ -46,9 +46,9 @@ export function placeSuggestion(text: string, s: Pick<Suggestion, "before" | "af
   return "missing";
 }
 
-/** Proposée par la personne qui utilise cet ordinateur ? */
+/** Suggested by the person using this computer? */
 export const isMine = (s: Pick<Suggestion, "author" | "login">, me: { name: string; login?: string | null }) =>
   s.login && me.login ? s.login.toLowerCase() === me.login.toLowerCase() : s.author === me.name;
 
-/** Fichier d'une correction dans la liste de Git (son vrai nom ne dirait rien à personne). */
+/** File of a correction in Git's list (its real name would mean nothing to anyone). */
 export const isSuggestionFile = (path: string) => /^\.typhive\/relecture\/[^/]+\.json$/.test(path);

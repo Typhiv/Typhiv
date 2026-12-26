@@ -1,5 +1,5 @@
-// Deuxième fenêtre : l'aperçu seul (pour un deuxième écran) ou les diapositives vues par le public (Audience.tsx).
-// Elle ne compile rien : la fenêtre principale lui annonce les pages, elle les fait dessiner par le moteur.
+// Second window: the preview alone (for a second screen) or the slides seen by the audience (Audience.tsx).
+// It compiles nothing: the main window announces the pages to it, and it has them drawn by the engine.
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { detectLang, startI18n, type UiLang } from "../i18n";
@@ -8,7 +8,7 @@ import { Audience } from "./Audience";
 import { Page } from "./PageImage";
 import { usePages, useSize } from "./Presenter";
 
-/** Nom du projet (dernier dossier du chemin, avec / ou \\). */
+/** Name of the project (last folder of the path, with / or \\). */
 export const projectName = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root;
 
 export function PreviewOnly({ root }: { root: string }) {
@@ -49,13 +49,13 @@ export function PreviewOnly({ root }: { root: string }) {
   );
 }
 
-/** Point d'entrée de la deuxième fenêtre : langue et thème comme dans la fenêtre principale, puis l'affichage demandé. */
+/** Entry point of the second window: language and theme as in the main window, then the requested display. */
 export function SecondWindow({ kind, root }: { kind: WindowKind; root: string }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    // Même thème que la fenêtre principale (gardé par le navigateur intégré, commun aux deux fenêtres).
+    // Same theme as the main window (kept by the built-in browser, common to both windows).
     let light = false;
-    try { light = localStorage.getItem("typhive-theme") === "light"; } catch { /* stockage indisponible */ }
+    try { light = localStorage.getItem("typhive-theme") === "light"; } catch { /* storage unavailable */ }
     document.documentElement.dataset.theme = light ? "light" : "dark";
     void api.getSettings().then((s) => {
       const saved = s.prefs["uiLang"];
@@ -63,7 +63,7 @@ export function SecondWindow({ kind, root }: { kind: WindowKind; root: string })
       startI18n(lang);
     }).catch(() => startI18n(detectLang())).finally(() => setReady(true));
   }, []);
-  // Écran « Bonjour » de index.html : retiré ici aussi (seule la fenêtre principale le faisait).
+  // "Hello" screen of index.html: removed here too (only the main window did it).
   useEffect(() => {
     if (ready) document.getElementById("splash")?.remove();
   }, [ready]);

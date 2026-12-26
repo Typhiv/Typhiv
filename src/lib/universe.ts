@@ -1,21 +1,21 @@
 import type { UniTemplate } from "../api";
 
-/** Identifiant utilisé par « Créer un projet » pour un modèle du catalogue de Typst. */
+/** Identifier used by "Create a project" for a template of Typst's catalogue. */
 export const uniId = (t: Pick<UniTemplate, "name" | "version">) => `uni:${t.name}:${t.version}`;
 export const isUniId = (id: string) => id.startsWith("uni:");
 
-/** Minuscules sans accents : « Thése » trouve « these ». */
+/** Lower case without accents: "Thése" finds "these". */
 export const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Nom lisible : « charged-ieee » → « Charged ieee ». */
+/** Readable name: "charged-ieee" → "Charged ieee". */
 export function prettyName(name: string): string {
   const s = name.replace(/[-_]+/g, " ").trim();
   return s ? s[0]!.toUpperCase() + s.slice(1) : name;
 }
 
 /**
- * Recherche dans le catalogue : tous les mots saisis doivent se retrouver (nom, description, mots-clés, catégories,
- * disciplines, auteurs). Un mot du nom compte plus qu'un mot de la description.
+ * Search in the catalogue: all the words typed must be found (name, description, keywords, categories,
+ * disciplines, authors). A word of the name counts more than a word of the description.
  */
 export function searchUniverse(items: UniTemplate[], query: string): UniTemplate[] {
   const words = fold(query).split(/[\s,;]+/).filter(Boolean);

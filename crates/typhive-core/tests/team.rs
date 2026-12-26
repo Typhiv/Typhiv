@@ -1,5 +1,5 @@
-// Espace « Équipe » : rappels internes, regroupement des projets par équipe, copies locales, et échanges avec GitHub
-// (contre un petit serveur imité, jamais contre le vrai GitHub).
+// "Team" space: internal reminders, grouping projects by team, local copies, and exchanges with GitHub
+// (against a small imitation server, never against the real GitHub).
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ struct Req {
     body: String,
 }
 
-/// Mini serveur HTTP : répond dans l'ordre aux requêtes et les enregistre.
+/// Small HTTP server: answers requests in order and records them.
 fn serve(responses: Vec<(u16, String)>) -> (String, Arc<Mutex<Vec<Req>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -69,7 +69,7 @@ fn add(text: &str, due: Option<&str>, project: Option<&str>) -> ReminderOp {
     ReminderOp::Add { text: text.into(), due: due.map(String::from), project: project.map(String::from), assignee: None, file: None, review: false }
 }
 
-/// Réponse GitHub « contenu d'un fichier » (texte encodé en base64, découpé en lignes comme le fait GitHub).
+/// GitHub's "file content" answer (text in base64, split into lines as GitHub does).
 fn content_json(text: &str, sha: &str) -> String {
     let b64 = base64::engine::general_purpose::STANDARD.encode(text);
     let wrapped: Vec<String> = b64.as_bytes().chunks(60).map(|c| String::from_utf8_lossy(c).into_owned()).collect();
@@ -82,7 +82,7 @@ fn put_body(r: &Req) -> (serde_json::Value, Vec<Reminder>) {
     (v, parse_reminders(&text).unwrap())
 }
 
-// ───────────── rappels : règles ─────────────
+// ───────────── reminders: rules ─────────────
 
 #[test]
 fn an_empty_file_means_no_reminder_and_a_broken_file_is_refused() {
@@ -98,7 +98,7 @@ fn reminders_survive_a_round_trip_through_the_file() {
     let text = render_reminders(&list);
     assert!(text.contains("\"version\": 1"));
     assert_eq!(parse_reminders(&text).unwrap(), list);
-    // Champs inconnus (version future de Typhiv) : ignorés sans erreur.
+    // Unknown fields (future Typhiv version): ignored without error.
     let future = r#"{"version":2,"reminders":[{"id":"x","text":"t","author":"bob","created":"2026-01-01T00:00:00Z","color":"red"}]}"#;
     assert_eq!(parse_reminders(future).unwrap()[0].text, "t");
 }
@@ -110,7 +110,7 @@ fn adding_a_reminder_records_who_and_when() {
     assert_eq!((r.id.as_str(), r.text.as_str(), r.author.as_str()), ("alice-1", "Relire l'introduction", "alice"));
     assert_eq!(r.created, "2026-12-07T10:00:00Z");
     assert_eq!((r.due.clone(), r.project.clone(), r.done_by.clone()), (None, None, None));
-    // Date et projet vides = aucun.
+    // Empty date and project = none.
     let list = apply(vec![], &add("x", Some(" "), Some("")), "a", now(), "i").unwrap();
     assert_eq!((list[0].due.clone(), list[0].project.clone()), (None, None));
 }
@@ -134,7 +134,7 @@ fn marking_done_keeps_the_first_person_and_can_be_undone() {
     let list = apply(list, &ReminderOp::SetDone { id: "r1".into(), done: true }, "bob", later, "_").unwrap();
     assert_eq!(list[0].done_by.as_deref(), Some("bob"));
     assert_eq!(list[0].done_at.as_deref(), Some("2026-12-07T11:00:00Z"));
-    // Une 2e personne qui coche aussi (en même temps) ne remplace pas la première.
+    // A 2nd person also ticking (at the same time) does not replace the first.
     let again = apply(list.clone(), &ReminderOp::SetDone { id: "r1".into(), done: true }, "carol", later, "_").unwrap();
     assert_eq!(again[0].done_by.as_deref(), Some("bob"));
     let undone = apply(again, &ReminderOp::SetDone { id: "r1".into(), done: false }, "carol", later, "_").unwrap();
@@ -175,7 +175,7 @@ fn a_reminder_can_be_given_to_someone_and_old_files_stay_readable() {
     for bad in [give("em ma", None, None, false), give("emma", None, Some("../x.typ"), false), give("emma", None, Some("C:/x.typ"), false), give("emma", None, None, true), give("", Some("these"), None, true)] {
         assert!(apply(vec![], &bad, "paul", now(), "r").is_err(), "{bad:?}");
     }
-    // Écrit par un Typhiv plus ancien ; et un rappel ordinaire reste écrit comme avant.
+    // Written by an older Typhiv; and an ordinary reminder is still written as before.
     let old = parse_reminders(r#"{"version":1,"reminders":[{"id":"a","text":"b"}]}"#).unwrap();
     assert_eq!((old[0].assignee.as_deref(), old[0].review), (None, false));
     let text = render_reminders(&old);
@@ -201,7 +201,7 @@ fn too_many_open_reminders_are_refused() {
     }
     let e = apply(list.clone(), &add("encore", None, None), "a", now(), "n").unwrap_err().to_string();
     assert!(e.contains(&MAX_OPEN.to_string()), "{e}");
-    // Une fois un rappel coché, on peut de nouveau en ajouter.
+    // Once a reminder is ticked, more can be added again.
     let list = apply(list, &ReminderOp::SetDone { id: "r0".into(), done: true }, "a", now(), "_").unwrap();
     assert!(apply(list, &add("encore", None, None), "a", now(), "n").is_ok());
 }
@@ -226,7 +226,7 @@ fn the_interface_sends_changes_in_this_exact_shape() {
     assert_eq!(op, ReminderOp::Delete { id: "x".into() });
 }
 
-// ───────────── projets regroupés par équipe ─────────────
+// ───────────── projects grouped by team ─────────────
 
 fn repo(owner: &str, kind: &str, name: &str, pushed: &str, push: bool) -> Repo {
     serde_json::from_value(serde_json::json!({
@@ -282,7 +282,7 @@ fn admins_can_write_even_without_the_push_flag() {
     assert!(!group_teams(&[], &[r])[0].repos[0].can_write, "droits inconnus : lecture seule par prudence");
 }
 
-// ───────────── copies sur l'ordinateur ─────────────
+// ───────────── copies on the computer ─────────────
 
 #[test]
 fn the_origin_address_is_read_from_the_git_config() {
@@ -317,7 +317,7 @@ fn local_copies_are_found_and_marked_on_the_team_projects() {
     let marked: Vec<Option<String>> = teams[0].repos.iter().map(|r| r.local_path.clone()).collect();
     assert!(marked.contains(&Some(a2.to_string_lossy().into_owned())) && marked.contains(&None));
     let _ = a;
-    // Dossier des projets inexistant : seulement les récents, sans erreur.
+    // Missing projects folder: only the recent ones, without error.
     assert_eq!(candidate_dirs(&["x".into()], Some(&tmp.path().join("nulle-part"))).len(), 1);
 }
 
@@ -346,12 +346,12 @@ fn the_cache_keeps_teams_per_account_without_local_folders() {
     let list = apply(vec![], &add("Rappel", None, None), "alice", now(), "r1").unwrap();
     cache_set_reminders(tmp.path(), "alice", "LABO", None, &list).unwrap();
     assert_eq!(load_cache(tmp.path(), "alice").teams[0].reminders, list);
-    // Une copie abîmée ne bloque rien.
+    // A damaged copy blocks nothing.
     std::fs::write(tmp.path().join("teams").join("alice.json"), "{ abîmé").unwrap();
     assert!(load_cache(tmp.path(), "alice").teams.is_empty());
 }
 
-// ───────────── échanges avec GitHub (serveur imité) ─────────────
+// ───────────── exchanges with GitHub (imitation server) ─────────────
 
 const TOPIC: &str = r#"{"number":3,"title":"Plan du chapitre 2","body":"On en parle ?","user":{"login":"malik"},"created_at":"2026-12-05T10:00:00Z","updated_at":"2026-12-06T10:00:00Z","comments":2,"state":"open"}"#;
 const PULL: &str = r#"{"number":4,"title":"Une demande de fusion","user":{"login":"x"},"created_at":"","updated_at":"","comments":0,"state":"open","pull_request":{"url":"u"}}"#;
@@ -501,7 +501,7 @@ async fn a_broken_reminders_file_or_unreadable_discussions_do_not_hide_the_team(
     assert!(teams[0].topics_error.as_deref().unwrap_or("").contains("refusée"), "{:?}", teams[0].topics_error);
 }
 
-// ───────────── espaces des sous-équipes ─────────────
+// ───────────── sub-team spaces ─────────────
 
 #[test]
 fn each_space_has_its_own_technical_repository() {
@@ -526,7 +526,7 @@ fn slugs(v: &[SubTeam]) -> Vec<&str> {
 
 #[test]
 fn every_visible_subteam_is_named_and_the_right_ones_can_be_entered() {
-    // redaction ⊃ chapitre ⊃ figures ; compta et bureau à part. La personne n'est membre que de « figures ».
+    // redaction ⊃ chapitre ⊃ figures; compta and bureau separate. The person is only a member of "figures".
     let visible = vec![
         gh_team("figures", "Figures", Some("chapitre")), gh_team("compta", "Compta", None), gh_team("chapitre", "Chapitre", Some("redaction")),
         gh_team("redaction", "Rédaction", None), gh_team("bureau", "Bureau", None),
@@ -536,17 +536,17 @@ fn every_visible_subteam_is_named_and_the_right_ones_can_be_entered() {
     assert_eq!(slugs(&list), ["bureau", "compta", "redaction", "chapitre", "figures"], "chaque sous-équipe juste après celle qui la contient");
     let access: Vec<Access> = list.iter().map(|s| s.access).collect();
     assert_eq!(access, [Access::None, Access::None, Access::Inherited, Access::Inherited, Access::Member], "les accès remontent sur tous les niveaux");
-    // Propriétaire de l'organisation : plus rien n'est fermé, mais on distingue ce qui le concerne vraiment.
+    // Organisation owner: nothing is closed any more, but we distinguish what really concerns them.
     let owner: Vec<Access> = build_subteams(&visible, &mine, true).iter().map(|s| s.access).collect();
     assert_eq!(owner, [Access::Owner, Access::Owner, Access::Inherited, Access::Inherited, Access::Member]);
-    // Membre de la contenante seulement : la contenue reste fermée (GitHub ne donne pas les accès vers le bas).
+    // Member of the parent only: the nested one stays closed (GitHub does not pass access downwards).
     let top = build_subteams(&visible, &[gh_team("redaction", "Rédaction", None)], false);
     assert_eq!(top.iter().find(|s| s.slug == "chapitre").unwrap().access, Access::None);
 }
 
 #[test]
 fn subteams_without_a_visible_parent_or_listed_twice_are_still_shown_once() {
-    // Une sous-équipe secrète n'est que dans « mes équipes » ; une contenante invisible ne fait pas disparaître la contenue.
+    // A secret sub-team is only in "my teams"; an invisible parent does not make the nested one disappear.
     let mut secret = gh_team("secrete", "Secrète", None);
     secret.privacy = Some("secret".into());
     secret.html_url = Some("javascript:alert(1)".into());
@@ -574,7 +574,7 @@ fn a_list_saved_by_an_older_typhive_is_still_readable() {
     assert!(!t.owner && !t.all_subteams);
 }
 
-/// Serveur imité qui répond selon l'adresse demandée (l'ordre n'a pas d'importance). Le reste : 404.
+/// Imitation server answering according to the requested address (order does not matter). The rest: 404.
 fn serve_paths(n: usize, routes: Vec<(&'static str, u16, String)>) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -656,11 +656,11 @@ async fn the_owner_reads_other_subteams_on_demand_and_keeps_what_was_read() {
     cache_set_teams(tmp.path(), "alice", &teams, "2026-12-10T10:00:00Z").unwrap();
     cache_set_subteam(tmp.path(), "alice", "LABO", &compta).unwrap();
     assert_eq!(load_cache(tmp.path(), "alice").teams[0].subteams[0], compta);
-    // La vérification suivante ne vide pas ce qui avait été lu…
+    // The next check does not empty what had been read…
     let mut again = teams.clone();
     keep_on_demand(&load_cache(tmp.path(), "alice").teams, &mut again);
     assert_eq!(again[0].subteams[0].reminders, compta.reminders);
-    // …mais ne redonne jamais le contenu d'une sous-équipe devenue fermée.
+    // …but never gives back the content of a sub-team that became closed.
     let mut closed = teams.clone();
     closed[0].subteams[0].access = Access::None;
     keep_on_demand(&load_cache(tmp.path(), "alice").teams, &mut closed);
@@ -689,7 +689,7 @@ async fn members_are_read_per_subteam_and_kept_offline() {
 #[tokio::test]
 async fn an_administrator_also_sees_who_is_in_charge_of_each_subteam() {
     let one = |l: &str| format!(r#"[{{"login":"{l}","avatar_url":""}}]"#);
-    // Même adresse pour les membres et les responsables (seul « ?role=maintainer » change, que ce faux serveur ignore).
+    // Same address for members and maintainers (only "?role=maintainer" changes, which this fake server ignores).
     let (api, log) = serve_paths(6, vec![
         ("/orgs/labo/members", 200, one("alice")),
         ("/orgs/labo/teams/redaction/members", 200, one("malik")),
@@ -767,7 +767,7 @@ async fn a_new_subteam_repository_not_yet_known_by_github_is_opened_at_the_next_
     let (api, log) = serve(vec![(404, "{}".into()), (201, made.into()), (404, "{}".into()), (204, String::new()), (201, TOPIC.into())]);
     start_topic(&GitHub::new("t").with_api(api), "labo", Some("redaction"), "Plan", "").await.unwrap();
     assert_eq!(log.lock().unwrap().iter().filter(|r| r.method == "PUT").count(), 2);
-    // Toujours refusé : on le dit, avec le nom du dépôt, au lieu d'écrire là où les autres ne verraient rien.
+    // Still refused: we say so, with the repository name, instead of writing where others would see nothing.
     let no = || (403, r#"{"message":"Forbidden"}"#.to_string());
     let (api, log) = serve(vec![(404, "{}".into()), (201, made.into()), no(), no(), no()]);
     let e = start_topic(&GitHub::new("t").with_api(api), "labo", Some("redaction"), "Plan", "").await.unwrap_err().to_string();
@@ -829,7 +829,7 @@ async fn replies_are_read_in_order_and_topics_can_be_closed() {
     assert_eq!(serde_json::from_str::<serde_json::Value>(&l[1].body).unwrap()["state"], "closed");
 }
 
-// ───────────── copie locale des discussions ─────────────
+// ───────────── local copy of discussions ─────────────
 
 fn topic(n: u64, updated: &str) -> typhive_core::github::Topic {
     typhive_core::github::Topic { number: n, title: format!("Sujet {n}"), body: String::new(), author: "a".into(), created: String::new(), updated: updated.into(), replies: 0, open: true }
@@ -858,7 +858,7 @@ fn the_local_copy_keeps_subteam_spaces_and_opened_discussions() {
     let key = topic_key("labo", Some("redaction"), 3);
     let msgs = vec![typhive_core::github::Message { id: 1, author: "a".into(), body: "salut".into(), created: "2026-12-06".into() }];
     cache_set_messages(tmp.path(), "alice", &key, &msgs).unwrap();
-    // Une nouvelle liste lue sur GitHub garde les messages déjà connus.
+    // A new list read on GitHub keeps the messages already known.
     cache_set_teams(tmp.path(), "alice", &load_cache(tmp.path(), "alice").teams, "2026-12-07T11:00:00Z").unwrap();
     let c = load_cache(tmp.path(), "alice");
     let red = &c.teams[0].subteams[0];
@@ -880,7 +880,7 @@ fn only_the_most_recent_discussions_are_kept_offline() {
         full.messages.insert(format!("k{i}"), msg(&format!("2026-12-{:02}T{:02}", 1 + i % 28, i % 24)));
     }
     save_cache(tmp.path(), "a", &full).unwrap();
-    cache_set_messages(tmp.path(), "a", "k0", &msg("2027-01-01")).unwrap(); // mise à jour : rien n'est oublié
+    cache_set_messages(tmp.path(), "a", "k0", &msg("2027-01-01")).unwrap(); // update: nothing is forgotten
     assert_eq!(load_cache(tmp.path(), "a").messages.len(), MAX_CACHED_TOPICS);
     cache_set_messages(tmp.path(), "a", "nouveau", &msg("2027-01-02")).unwrap();
     let c = load_cache(tmp.path(), "a");

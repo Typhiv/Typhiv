@@ -1,4 +1,4 @@
-// Accueil et équipes : récents sans projets supprimés, noms d'équipes seulement, changement de compte, point rouge.
+// Home page and teams: recent list without deleted projects, team names only, account change, red dot.
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

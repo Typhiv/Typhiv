@@ -1,10 +1,10 @@
-// Image d'une page dessinée par le moteur, à la taille demandée (écran du présentateur, grille des diapositives).
+// Image of a page drawn by the engine, at the requested size (presenter screen, slide grid).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { positionLabel, type Slide } from "../lib/slides";
 import type { PageInfo } from "../lib/second-window";
 
-// Images déjà dessinées (empreinte + largeur) : revoir une page est immédiat. Les plus anciennes sont libérées.
+// Images already drawn (fingerprint + width): seeing a page again is immediate. The oldest are released.
 const cache = new Map<string, Promise<string | null>>();
 function image(root: string, pg: PageInfo, widthPx: number): Promise<string | null> {
   const w = Math.min(4096, Math.ceil(widthPx / 256) * 256);
@@ -24,7 +24,7 @@ function image(root: string, pg: PageInfo, widthPx: number): Promise<string | nu
   return got;
 }
 
-/** Une page, dessinée quand elle approche de l'écran (`eager` : tout de suite). `children` : posé par-dessus (annotations). */
+/** A page, drawn when it gets near the screen (`eager`: at once). `children`: placed on top (annotations). */
 export function Page({ root, pg, width, eager, label, children }: { root: string; pg: PageInfo; width: number; eager?: boolean; label: string; children?: ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [seen, setSeen] = useState(!!eager);
@@ -50,7 +50,7 @@ export function Page({ root, pg, width, eager, label, children }: { root: string
   );
 }
 
-/** Toutes les diapositives en vignettes (touche G) : un clic y va. La vignette montre la dernière étape (tout le contenu). */
+/** All the slides as thumbnails (G key): a click goes there. The thumbnail shows the last step (all the content). */
 export function SlideGrid({ root, pages, slides, current, onPick, onClose }: {
   root: string; pages: PageInfo[]; slides: Slide[]; current: number; onPick: (page: number) => void; onClose: () => void;
 }) {

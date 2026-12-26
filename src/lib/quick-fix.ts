@@ -1,6 +1,6 @@
-// Corrections en un clic des erreurs de Typst : calculées sur l'ordinateur, hors ligne et sans IA.
-// Fonction pure : le texte, l'erreur et ce qu'on sait du projet → des propositions. Rien n'est jamais appliqué tout seul.
-// Cas vérifiés : quick-fix.cases.json (l'erreur « avant » et le résultat « après » sont compilés par le vrai Typst dans
+// One-click fixes of Typst errors: computed on the computer, offline and without AI.
+// Pure function: the text, the error and what is known of the project → suggestions. Nothing is ever applied on its own.
+// Checked cases: quick-fix.cases.json (the "avant" error and the "après" result are compiled by the real Typst in
 // crates/typhive-core/tests/quick_fix.rs).
 import type { Diag } from "../api";
 import { latexMathToTypst } from "./latex-math";
@@ -8,16 +8,16 @@ import { pathFrom } from "./relpath";
 
 export interface FixEdit { from: number; to: number; insert: string }
 export interface QuickFix {
-  /** Phrase française (clé de traduction) et ses valeurs. */
+  /** French sentence (translation key) and its values. */
   label: string;
   vars?: Record<string, string>;
   edits: FixEdit[];
-  /** Au lieu de corriger directement : choisir un de ces fichiers, qui remplacera le texte de `at`. */
+  /** Instead of fixing directly: choose one of these files, which will replace the text of `at`. */
   pick?: { files: string[]; at: { from: number; to: number } };
 }
-export interface FixContext { path: string; files: string[]; labels: string[]; names: string[]; /** Étiquettes citées (@…) ailleurs dans le projet. */ cited?: string[] }
+export interface FixContext { path: string; files: string[]; labels: string[]; names: string[]; /** Labels referenced (@…) elsewhere in the project. */ cited?: string[] }
 
-/** Noms de Typst proposés quand un mot est mal écrit (chacun est vérifié par un test). */
+/** Typst names offered when a word is misspelt (each is checked by a test). */
 export const TYPST_NAMES = [
   "align", "aqua", "bibliography", "black", "block", "blue", "box", "center", "circle", "cite", "colbreak", "columns", "counter", "curve", "datetime", "document",
   "ellipse", "emph", "enum", "figure", "footnote", "gray", "green", "grid", "heading", "highlight", "image", "left", "line", "linebreak", "link", "list", "lorem", "lower",
@@ -25,7 +25,7 @@ export const TYPST_NAMES = [
   "red", "ref", "repeat", "right", "rotate", "scale", "smallcaps", "square", "stack", "state", "strike", "strong", "sub", "super", "table", "teal", "terms", "text", "top",
   "underline", "upper", "white", "yellow",
 ];
-/** Mots français écrits à la place du mot anglais de Typst. */
+/** French words written instead of Typst's English word. */
 const FRENCH: Record<string, string> = {
   rouge: "red", bleu: "blue", vert: "green", jaune: "yellow", noir: "black", blanc: "white", gris: "gray", violet: "purple", gauche: "left", droite: "right", centre: "center", haut: "top",
   gras: "strong", italique: "emph", titre: "heading", tableau: "table", liste: "list", lien: "link", texte: "text", citation: "quote", ligne: "line", grille: "grid", souligner: "underline",
@@ -33,7 +33,7 @@ const FRENCH: Record<string, string> = {
 const OPEN: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 const KINDS = [/\.(png|jpe?g|gif|webp|svg|pdf)$/i, /\.typ$/i, /\.(bib|ya?ml)$/i, /\.(csv|json|toml|xml|txt)$/i];
 
-/** Chaque `$` du document qui ouvre ou ferme une équation (pas les `\$`, ni ceux du code entre ` ou des commentaires). */
+/** Each `$` of the document that opens or closes an equation (not `\$`, nor those of code between ` or of comments). */
 export function dollars(text: string): number[] {
   const out: number[] = [];
   for (let i = 0; i < text.length; i++) {
@@ -55,7 +55,7 @@ export function dollars(text: string): number[] {
   return out;
 }
 
-/** Nombre de lettres à changer pour passer d'un mot à l'autre. */
+/** Number of letters to change to go from one word to the other. */
 export function distance(a: string, b: string): number {
   let row = [...Array(b.length + 1).keys()];
   for (let i = 1; i <= a.length; i++) {
@@ -66,7 +66,7 @@ export function distance(a: string, b: string): number {
   return row[b.length]!;
 }
 
-/** Le nom le plus proche d'un mot mal écrit ; `null` si rien ne ressemble assez. */
+/** The name closest to a misspelt word; `null` if nothing is similar enough. */
 export function nearest(word: string, names: string[]): string | null {
   const low = word.toLowerCase();
   const same = names.find((n) => n !== word && n.toLowerCase() === low);
@@ -85,7 +85,7 @@ const escapeFix = (at: number[], sign: string): QuickFix => ({ label: "Écrire {
 const insertFix = (label: string, from: number, insert: string, x: string): QuickFix => ({ label, vars: { x }, edits: [{ from, to: from, insert }] });
 const replaceFix = (from: number, to: number, insert: string): QuickFix => ({ label: "Remplacer par {x}", vars: { x: insert }, edits: [{ from, to, insert }] });
 
-/** Position d'une ligne et d'une colonne (à partir de 1, la colonne compte les caractères comme Typst). */
+/** Position of a line and column (starting from 1, the column counts characters like Typst). */
 export function offsetAt(text: string, line: number, column: number): number {
   let start = 0;
   for (let l = 1; l < line; l++) {
@@ -98,22 +98,22 @@ export function offsetAt(text: string, line: number, column: number): number {
   return start + [...row].slice(0, Math.max(0, column - 1)).join("").length;
 }
 
-/** Fin de la ligne de `pos`, sans les espaces (ni le retour à la ligne de Windows). */
+/** End of the line of `pos`, without spaces (nor Windows' carriage return). */
 const lineEnd = (text: string, pos: number) => {
   const nl = text.indexOf("\n", pos);
   const end = nl < 0 ? text.length : nl;
   return pos + text.slice(pos, end).trimEnd().length;
 };
-/** Fin du paragraphe de `pos`. */
+/** End of the paragraph of `pos`. */
 const paragraphEnd = (text: string, pos: number) => {
   const m = /\r?\n[ \t]*\r?\n/.exec(text.slice(pos));
   return pos + text.slice(pos, m ? pos + m.index : text.length).trimEnd().length;
 };
 
-/** Ce qu'il faut ajouter pour refermer ce qui s'ouvre en `open`, et où (guillemet oublié compris). */
+/** What must be added to close what opens at `open`, and where (forgotten quote included). */
 function closers(text: string, open: number): { at: number; insert: string } {
   const o = text[open]!;
-  // Parenthèses restées ouvertes avant, sur la même ligne : la nôtre doit se fermer avant elles.
+  // Brackets left open before, on the same line: ours must close before them.
   const before: string[] = [];
   for (const ch of text.slice(text.lastIndexOf("\n", open - 1) + 1, open)) {
     if (OPEN[ch]) before.push(OPEN[ch]!);
@@ -126,7 +126,7 @@ function closers(text: string, open: number): { at: number; insert: string } {
     if (ch === "\\") { i++; last = i + 1; continue; }
     if (ch === "\n") {
       const rest = text.slice(i + 1);
-      // Ligne vide, nouveau titre ou nouvelle instruction en début de ligne : l'élément s'arrêtait avant.
+      // Empty line, new heading or new statement at the start of a line: the element ended before.
       if (/^[ \t]*(\r?\n|$)/.test(rest) || /^(=+ |#(set|show|let|import|include|pagebreak|figure|table|image)\b)/.test(rest) || (top !== "]" && rest[0] === "#")) break;
       continue;
     }
@@ -137,14 +137,14 @@ function closers(text: string, open: number): { at: number; insert: string } {
     else if (stack.length === 1 && before.includes(ch)) return { at: last, insert: top };
     if (!/\s/.test(ch)) last = i + 1;
   }
-  // « [Salut) » : la parenthèse finale est déjà là, il ne manque que le crochet, juste avant elle.
+  // "[Salut)": the final round bracket is already there, only the square bracket is missing, right before it.
   const need = stack.reverse().join("");
   let there = 0;
   while (there < need.length - 1 && text[last - 1 - there] === need[need.length - 1 - there]) there++;
   return { at: last - there, insert: need.slice(0, need.length - there) };
 }
 
-/** Corrections possibles, la plus probable d'abord. Vide : rien de sûr à proposer. */
+/** Possible fixes, the most likely first. Empty: nothing safe to offer. */
 export function quickFixes(text: string, d: Pick<Diag, "line" | "column" | "end_line" | "end_column" | "message" | "hints">, ctx: FixContext): QuickFix[] {
   const from = offsetAt(text, d.line, d.column), to = Math.max(from, offsetAt(text, d.end_line, d.end_column));
   const at = text.slice(from, to);
@@ -193,15 +193,15 @@ export function quickFixes(text: string, d: Pick<Diag, "line" | "column" | "end_
   } else if (m.startsWith("file not found")) {
     out.push(...missingFile(text, from, to, ctx));
   }
-  // Typst dit lui-même ce qu'il fallait écrire : « did you mean 12pt? ».
+  // Typst itself says what should have been written: "did you mean 12pt?".
   const said = d.hints.map((h) => /did you mean `?([^`?]+?)`?\?$/.exec(h)?.[1]).find(Boolean);
   if (said && at && !at.includes("\n") && !out.length) out.push(replaceFix(from, to, said));
   return out;
 }
 
 /**
- * La faute est dans l'étiquette (« <fig:plaque_signaletiqu> ») et non dans le renvoi : un fichier du projet porte le nom cité, et
- * personne d'autre n'utilise l'étiquette. Sinon null.
+ * The mistake is in the label ("<fig:plaque_signaletiqu>") and not in the reference: a project file has the referenced name, and
+ * nobody else uses the label. Otherwise null.
  */
 function renameLabel(text: string, name: string, near: string, ctx: FixContext): QuickFix | null {
   const tag = `<${near}>`, at = text.indexOf(tag);
@@ -212,7 +212,7 @@ function renameLabel(text: string, name: string, near: string, ctx: FixContext):
 }
 
 function unclosedDollar(text: string, reported: number): QuickFix[] {
-  // Typst signale le DERNIER « $ » du document ; le coupable est dans le premier paragraphe qui en a un nombre impair.
+  // Typst reports the LAST "$" of the document; the culprit is in the first paragraph with an odd number of them.
   const all = dollars(text);
   let group: number[] = [];
   for (let i = 0; i < all.length; ) {
@@ -257,7 +257,7 @@ function unknownName(text: string, from: number, to: number, d: Pick<Diag, "hint
   return out;
 }
 
-/** Guillemets autour du chemin cité par l'erreur. */
+/** Quotes around the path mentioned by the error. */
 function quotedAt(text: string, from: number, to: number): { from: number; to: number; value: string } | null {
   const m = /"([^"\n]*)"/.exec(text.slice(from, to));
   return m ? { from: from + m.index, to: from + m.index + m[0].length, value: m[1]! } : null;
@@ -277,7 +277,7 @@ function missingFile(text: string, from: number, to: number, ctx: FixContext): Q
   return out;
 }
 
-/** Applique des corrections à un texte (de la fin vers le début). */
+/** Applies fixes to a text (from the end to the start). */
 export function applyEdits(text: string, edits: FixEdit[]): string {
   return [...edits].sort((a, b) => b.from - a.from).reduce((s, e) => s.slice(0, e.from) + e.insert + s.slice(e.to), text);
 }

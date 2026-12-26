@@ -15,7 +15,7 @@ write a table, review the whole document… The assistant is *off to begin with*
 
 #etapes(
   [*Settings → AI assistant* → tick *Turn on the AI assistant*.],
-  [Choose a *service* in the list (see the table). "Ready" appears when the key is saved and internet is available.],
+  [Choose a *service* in the list (see the table). The recommended ones and yours are at the top, the rest under *Other services*. "Ready" appears when the key is saved and internet is available.],
   [Paste your *key* (given for free by most services): it is kept in the computer's *secure keychain*, never in your projects.],
   [The *Assistant* button appears in the left bar.],
 )
@@ -41,7 +41,8 @@ Options in the same tab: choice of *model*, *step-by-step* mode (the AI consults
     - 📎 attach a PDF or an image (an assignment, a marking scheme, a photo of a board);
       👁 show a page of the preview;
       🐞 Typst debugging mode.
-    - An *estimate* of the size of the request appears before sending.
+    - If the files to read are long, a message *warns* you before sending.
+    - *Changing AI*: click the name of the service, at the very bottom. ⚙, next to it, sets its key and model. This choice applies to the open project, and the conversation continues.
     - A stop button cuts off an answer that is too long.
     - #bouton[Write this project's instructions for the AI] creates the file `consignes-ia.md`: "use British English", "internship report style"… They are attached to every question.
   ],
@@ -54,8 +55,11 @@ The AI never changes your files directly. It *suggests*: the old text in red, th
 #ecran("images/ia.png", [A suggestion from the AI, to accept or decline (screenshot in French).])
 
 - #bouton[Accept] or #bouton[Decline] each suggestion, or *all* of them at once.
+- *See before accepting*: leave the mouse on the green passage, or click #bouton[👁 See the result]. The page appears as it would look; nothing has been changed yet.
 - An accepted suggestion can be *undone* afterwards.
-- Typhiv *compiles each suggestion before showing it to you*. If it breaks the document, the AI must redo it; otherwise it is removed, with the error explained.
+- Typhiv *compiles each suggestion before showing it to you*. If it breaks the document, the AI must redo it; otherwise it is removed.
+- Vague request (“make it look nice”): the AI first asks a question, with answers to click. You can also write your own.
+- *Details*, below the answer: the model used, the time taken, what the AI looked at and the errors met.
 - An answer written in LaTeX instead of Typst is asked for again.
 - If the AI wants to read a file you have not allowed, or an old version, it *asks*: #bouton[Allow] / #bouton[Decline].
 

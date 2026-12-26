@@ -1,8 +1,8 @@
-// Met la vidéo de présentation sur la page de sa version GitHub, sans rien glisser à la main : npm run video
-// La version et le nom du fichier sont lus dans VIDEO_URL (src/lib/guide.ts) ; la vidéo est prise dans le dossier video/.
-// GitHub refuse les fichiers de plus de 100 Mo dans un envoi : la vidéo part en morceaux dans la branche provisoire « envoi-video » ;
-// GitHub Actions recolle les morceaux, vérifie l'empreinte, ajoute le fichier à la version, puis efface la branche.
-// Essai sans GitHub : node scripts/envoyer-video.mjs --vers <dépôt local>
+// Puts the introduction video on the page of its GitHub release, without dragging anything by hand: npm run video
+// The version and file name are read from VIDEO_URL (src/lib/guide.ts); the video is taken from the video/ folder.
+// GitHub refuses files over 100 MB in a push: the video leaves in pieces in the temporary branch "envoi-video";
+// GitHub Actions glues the pieces, checks the fingerprint, adds the file to the release, then deletes the branch.
+// Try it without GitHub: node scripts/envoyer-video.mjs --vers <local repository>
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

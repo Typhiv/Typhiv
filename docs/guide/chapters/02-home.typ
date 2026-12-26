@@ -11,9 +11,10 @@ It brings together your projects, the templates and the tools for creating new o
 == The buttons at the top
 
 #tableau(
-  ([Search for a project], [Type a few letters: the list narrows down to projects whose name matches (Esc clears the search).]),
+  ([Search for a project], [Type a few letters: the list narrows down to projects whose name matches, with those of *your teams* below (Esc clears the search).]),
   ([#bouton[New project]], [Creates a project from a template (see below).]),
   ([#bouton[Open a folder…]], [Opens a folder that already contains `.typ` files (shortcut #touche[Ctrl] + #touche[O]).]),
+  ([#bouton[Import a document…]], [Turns a Word, PowerPoint, Excel, PDF or LaTeX file into a Typst project (“Exporting” chapter).]),
   ([#bouton[Clone from GitHub…]], [Gets a project that is on GitHub (yours or a colleague's) onto your computer. Shortcut #touche[Ctrl] + #touche[Shift] + #touche[O].]),
   ([#bouton[Manage Git and GitHub…]], [Clean up, disconnect or delete a project's history, and see your GitHub repositories.]),
   ([#bouton[⋯]], [Rarer actions: pin a folder without opening it, clear the list of recent projects (your folders are not touched).]),
@@ -54,7 +55,7 @@ or click 📌 next to a file inside a project. #bouton[Pin a folder…] pins a f
 #ecran("images-en/nouveau-projet.jpg", [The "New project" window: the template on the left; the cover preview, name, colour and location on the right.], largeur: 88%)
 
 #etapes(
-  [Choose a *template*: Empty project, Report, Letter, Semester project, Lab report, CV, Meeting minutes, Presentation…
+  [Choose a *template*: Empty project, Report, Letter, Semester project, Lab report, CV, Meeting minutes, Presentation, Demo presentation…
    Templates marked *Built in* work without internet; their sample text is written in the language of the app.],
   [Give the project a *name*. The cover preview updates.],
   [Choose a *colour*, and the *location* (the folder where the project will be created; the #bouton[…] button picks another one).],
@@ -64,7 +65,7 @@ or click 📌 next to a file inside a project. #bouton[Pin a folder…] pins a f
 == Templates
 
 #tableau(titres: ([Section], [What it contains]),
-  ([Built-in templates], [Report, semester project, lab report, CV, meeting minutes, presentation, letter: delivered with Typhiv, no internet needed.]),
+  ([Built-in templates], [Report, semester project, lab report, CV, meeting minutes, presentation, letter: delivered with Typhiv, no internet needed. *Demo presentation* shows each feature in nine slides, with a real video: replace the text with yours.]),
   ([Official templates], [The templates of *Typst Universe* (Typst's official catalogue), with a preview of their first page. Internet is needed to download them the first time.]),
   ([My templates], [Your own projects saved as templates (in a project: #bouton[Tools] → *Save as template…*). You can rename, edit and duplicate them.]),
   ([Team templates], [In a GitHub team, the shared templates are offered first (see the chapter on teams).]),

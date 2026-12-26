@@ -9,14 +9,14 @@ function walk(dir: string): string[] {
   });
 }
 
-/** React erreur #185 (boucle de rendu) : un sélecteur zustand qui fabrique un tableau/objet neuf à chaque appel. */
+/** React error #185 (rendering loop): a zustand selector that makes a new array/object at each call. */
 describe("sélecteurs du store", () => {
   it("ne renvoient jamais une valeur neuve à chaque appel", () => {
     const bad: string[] = [];
     for (const f of walk("src")) {
       const src = readFileSync(f, "utf8");
       for (const m of src.matchAll(/useStore\(\s*\(?\w*\)?\s*=>[^\n]*/g)) {
-        // ce qui suit la parenthèse fermant useStore(...) n'est pas le sélecteur
+        // what follows the bracket closing useStore(...) is not the selector
         const line = m[0].split(/\)\)\s*(\?\?|\.)/)[0]!;
         if (/\?\?\s*(\[\]|\{\})|\.(filter|map|slice|sort)\(|\[\.\.\.|\{\s*\.\.\./.test(line) && !/useShallow/.test(line)) bad.push(`${f}: ${line.trim()}`);
       }

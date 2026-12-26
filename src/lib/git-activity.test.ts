@@ -1,5 +1,5 @@
-// Fenêtre « Git travaille… » : suivi des opérations Git longues (lib/git-activity.ts), branchement dans api.ts
-// et affichage (GitActivity dans components/Shell.tsx).
+// "Git is working…" window: tracking long Git operations (lib/git-activity.ts), connection in api.ts
+// and display (GitActivity in components/Shell.tsx).
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,7 +14,7 @@ import { DE } from "../i18n/de";
 import { EN } from "../i18n/en";
 import { activityTitle, GIT_LABELS, gitJobs, SHOW_AFTER_MS, SLOW_MS, trackGit, visibleGitJobs, WORK_LABELS } from "./git-activity";
 
-/** Promesse qu'on termine soi-même, pour regarder la fenêtre pendant que « Git tourne ». */
+/** Promise finished by hand, to look at the window while "Git is running". */
 function pending<T>() {
   let resolve!: (v: T) => void, reject!: (e: unknown) => void;
   const promise = new Promise<T>((a, b) => { resolve = a; reject = b; });
@@ -41,7 +41,7 @@ describe("suivi des opérations Git", () => {
     await expect(b).rejects.toThrow("réseau coupé");
     expect(gitJobs()).toEqual([]);
 
-    // une erreur levée avant même la promesse ne laisse pas non plus la fenêtre ouverte pour toujours
+    // an error raised even before the promise does not leave the window open forever either
     await expect(trackGit("git_commit", () => { throw new Error("verrou"); })).rejects.toThrow("verrou");
     expect(gitJobs()).toEqual([]);
   });
@@ -113,15 +113,15 @@ describe("fenêtre « Git travaille… »", () => {
     const run = trackGit("github_publish", () => p.promise);
     const since = gitJobs()[0].since;
 
-    expect(show(since + 200)).toBe(""); // opération rapide : aucune fenêtre qui clignote
+    expect(show(since + 200)).toBe(""); // fast operation: no flickering window
     const html = show(since + 2500);
     expect(html).toContain("Git travaille…");
     expect(html).toContain("Publication du projet sur GitHub…");
     expect(html).toContain("2 s");
     expect(html).toContain("Vous pouvez continuer à écrire pendant ce temps.");
     expect(html).not.toContain("lente");
-    expect(html).toContain('role="status"'); // annoncée aux lecteurs d'écran, sans voler le clavier
-    expect(html).toContain("pointer-events-none"); // ne bloque aucun clic
+    expect(html).toContain('role="status"'); // announced to screen readers, without stealing the keyboard
+    expect(html).toContain("pointer-events-none"); // blocks no click
 
     expect(show(since + SLOW_MS + 500)).toContain("La connexion semble lente. Votre travail est en sécurité");
 

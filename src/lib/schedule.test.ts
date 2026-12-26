@@ -3,10 +3,10 @@ import { isDue, makeSchedule } from "./schedule";
 
 const MIN = 60_000;
 
-/** Ancienne règle (avant correction) : « la minute courante est un multiple de N ». */
+/** Old rule (before the fix): "the current minute is a multiple of N". */
 const oldRule = (now: number, minutes: number) => Math.floor(now / MIN) % minutes === 0;
 
-/** Simule des vérifications toutes les ~60 s, chacune légèrement en retard (minuterie du moteur web). */
+/** Simulates checks every ~60 s, each slightly late (web engine timer). */
 function ticks(from: number, count: number, lateMs: (i: number) => number): number[] {
   const out: number[] = [];
   let t = from;
@@ -33,7 +33,7 @@ describe("tâches périodiques", () => {
   });
 
   it("l'ancienne règle sautait des sauvegardes quand la minuterie prenait du retard (preuve du bug)", () => {
-    // 2 h de vérifications, chacune 1,5 s en retard : la minute « multiple de 10 » finit par être sautée.
+    // 2 h of checks, each 1.5 s late: the "multiple of 10" minute ends up being skipped.
     const times = ticks(0, 120, () => 1_500);
     const fired = times.filter((t) => oldRule(t, 10)).length;
     const minutesCovered = Math.floor(times[times.length - 1]! / MIN);
@@ -47,17 +47,17 @@ describe("tâches périodiques", () => {
       const s = makeSchedule(0);
       let runs = 0;
       let lastRun = 0;
-      // Retards de 0 à 20 s, et de temps en temps une « mise en veille » de 45 min.
+      // Delays of 0 to 20 s, and from time to time a 45 min "sleep".
       const times = ticks(0, 600, () => (rand() < 0.01 ? 45 * MIN : rand() * 20_000));
       for (const t of times) {
         if (s.due("p", t, 10 * MIN)) {
-          // Jamais plus souvent que l'intervalle…
+          // Never more often than the interval…
           if (runs > 0) expect(t - lastRun).toBeGreaterThanOrEqual(10 * MIN);
           s.done("p", t);
           lastRun = t;
           runs++;
         }
-        // …et jamais plus de 10 min + un tick (en retard) sans passage, sauf pendant une mise en veille.
+        // …and never more than 10 min + one (late) tick without a run, except during sleep.
         if (t - lastRun > 10 * MIN + MIN + 20_000) {
           const prev = times[times.indexOf(t) - 1] ?? 0;
           expect(t - prev, "seule une mise en veille peut expliquer un si long silence").toBeGreaterThan(20 * MIN);

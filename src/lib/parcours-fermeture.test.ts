@@ -1,5 +1,5 @@
-// Fermer la fenêtre de Typhiv (✕) : tout est enregistré ; sans rien en attente, pas de question ; un fichier que le
-// disque refuse d'enregistrer n'est jamais perdu sans question. Faux disque : src/lib/fake-api.ts.
+// Closing Typhiv's window (✕): everything is saved; with nothing pending, no question; a file the
+// disk refuses to save is never lost without a question. Fake disk: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const win = vi.hoisted(() => ({ destroyed: 0 }));
@@ -45,17 +45,17 @@ describe("fermer la fenêtre", () => {
     const git = installFakeGit(disk);
     useStore.setState({ user: { login: "camille", id: 42, name: "Camille", avatar_url: "", noreply_email: "42+camille@users.noreply.github.com" } });
     git.ahead = 1;
-    git.online = false; // GitHub injoignable au moment d'envoyer
+    git.online = false; // GitHub unreachable at the time of pushing
     const q = quitSafely();
     const m = (await answerModal("go")) as unknown as { title: string };
     expect(m.title).toBe("Fermer le projet");
-    // L'envoi échoue : on le dit, et on demande avant de fermer ; « non » = on reste
+    // The push fails: we say so, and ask before closing; "no" = we stay
     const m2 = (await answerModal(false)) as unknown as { message: string };
     expect(m2.message).toContain("L'envoi n'a pas abouti");
     await q;
     expect(git.log).toContain("gitPush");
     expect(win.destroyed).toBe(0);
-    // GitHub de nouveau joignable : « Envoyer et fermer » envoie puis ferme, sans autre question
+    // GitHub reachable again: "Push and close" pushes then closes, without another question
     git.online = true;
     const q2 = quitSafely();
     await answerModal("go");
@@ -66,8 +66,8 @@ describe("fermer la fenêtre", () => {
   });
 });
 
-// La fenêtre est fermée pour de bon après le test précédent : les tests suivants réimportent l'application à neuf
-// (sinon elle se croit déjà en train de se fermer).
+// The window is closed for good after the previous test: the following tests import the application afresh
+// (otherwise it believes it is already closing).
 async function freshApp(files: Record<string, string>) {
   vi.resetModules();
   const actions = await import("../actions");
@@ -80,7 +80,7 @@ async function freshApp(files: Record<string, string>) {
   return { actions, store, disk: d };
 }
 
-// Chaque test recharge toute l'application : plus de 5 s quand toute la suite tourne en même temps sur la machine.
+// Each test reloads the whole application: more than 5 s when the whole suite runs at the same time on the machine.
 describe("fermer la fenêtre (à neuf)", { timeout: 30_000 }, () => {
   it("rien à enregistrer ni à envoyer : la fenêtre se ferme tout de suite, sans question", async () => {
     const { actions, store } = await freshApp({ "main.typ": "= Fin\n" });
@@ -122,7 +122,7 @@ describe("fermer la fenêtre (à neuf)", { timeout: 30_000 }, () => {
     actions.setBuffer(ROOT, "main.typ", "texte précieux");
     const q = actions.quitSafely();
     await until(() => !!store.useStore.getState().modal, "question affichée");
-    await actions.quitSafely(); // 2e clic : ignoré
+    await actions.quitSafely(); // 2nd click: ignored
     expect(win.destroyed).toBe(0);
     const m = store.useStore.getState().modal as { resolve: (v: unknown) => void; title: string };
     expect(m.title).toBe("Fichiers non enregistrés");

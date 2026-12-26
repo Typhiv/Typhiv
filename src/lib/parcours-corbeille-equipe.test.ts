@@ -1,5 +1,5 @@
-// Corbeille d'une équipe (projets et sous-équipes, administrateurs seulement) et retour à l'équipe quand on ferme son projet.
-// Les échanges avec GitHub sont testés dans crates/typhive-core/tests/team_trash.rs.
+// Trash of a team (projects and sub-teams, administrators only) and returning to the team when its project is closed.
+// The exchanges with GitHub are tested in crates/typhive-core/tests/team_trash.rs.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +19,7 @@ const team = (extra: Partial<Team> = {}): Team => ({ login: "labo", avatar_url: 
   trash: [repo("vieux", { trashed: "2026-12-20" })], trash_teams: [{ repo: "typhive-equipe-ancien-202612200900-relecture", name: "Relecture", trashed: "2026-12-20" }], ...extra });
 const ops = () => vi.mocked(api.teamAdmin).mock.calls.map((c) => c[1]);
 const toasts = () => useStore.getState().toasts.map((x) => x.text).join("\n");
-// Rendu « serveur » : React lit l'état de départ du store, on y met donc l'état du moment.
+// "Server" rendering: React reads the store's initial state, so we put the current state there.
 const init = useStore.getInitialState() as unknown as Record<string, unknown>;
 const html = (C: () => unknown) => {
   const keys = ["user", "teams", "panes", "teamPeople", "teamsPage", "online", "settings"];
@@ -69,7 +69,7 @@ describe("supprimer et remettre", () => {
     const run = trashTeamProject(repo("these")); await answerModal(true); await run;
     await restoreTeamProject(repo("these"));
     expect(ops()).toEqual([{ kind: "trash_project", repo: "these" }, { kind: "restore_project", repo: "these" }]);
-    expect(api.teamCanManage).not.toHaveBeenCalled(); // pas besoin de l'autorisation de gérer l'équipe
+    expect(api.teamCanManage).not.toHaveBeenCalled(); // no need for the permission to manage the team
   });
   it("sous-équipe remise en partie : ce qui manque est dit", async () => {
     vi.mocked(api.teamAdmin).mockResolvedValue({ pending: false, sub: "redac", problems: ["malik n'est plus dans l'équipe."] });

@@ -1,14 +1,14 @@
-// Dessine d'avance une page à la taille de l'écran : la présentation et la fenêtre du public changent de page sans attendre.
+// Draws a page in advance at the screen's size: the presentation and the audience window change page without waiting.
 import { api } from "../api";
 import { fit } from "./page-loader";
 import type { PageInfo } from "./second-window";
 
-/** Page prête : déjà dessinée à la taille de l'écran (l'afficher est immédiat), et son image nette pour le zoom. */
+/** Page ready: already drawn at the screen's size (displaying it is immediate), and its sharp image for the zoom. */
 export interface Ready { canvas: HTMLCanvasElement; url: string; own: boolean }
 
 export async function prepare(root: string, pg: PageInfo & { kind?: string; url?: string | null }): Promise<Ready | null> {
   const ratio = window.devicePixelRatio || 1;
-  // Déjà dessinée par l'aperçu, et nette à toute taille : rien à redemander au moteur.
+  // Already drawn by the preview, and sharp at any size: nothing to ask the engine again.
   let url = pg.kind === "svg" ? pg.url : undefined;
   const own = !url;
   if (!url) {
@@ -36,6 +36,6 @@ export async function prepare(root: string, pg: PageInfo & { kind?: string; url?
 }
 
 export function release(r: Ready) {
-  r.canvas.width = r.canvas.height = 0; // rend la mémoire tout de suite
+  r.canvas.width = r.canvas.height = 0; // gives the memory back at once
   if (r.own && r.url.startsWith("blob:")) URL.revokeObjectURL(r.url);
 }

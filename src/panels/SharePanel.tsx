@@ -8,7 +8,7 @@ import { Avatar, Btn, Seg } from "../components/ui";
 
 import { contactsOf, personName } from "../lib/people";
 export { contactsOf };
-/** Surnom d'un contact s'il existe, sinon l'identifiant. */
+/** Nickname of a contact if there is one, otherwise the login. */
 export const nickOf = (prefs: Record<string, unknown>, login: string) => personName(prefs, login, null, login);
 
 const ROLE: Record<string, string> = { read: "Lecture", write: "Écriture", admin: "Admin" };

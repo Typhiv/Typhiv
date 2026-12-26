@@ -1,6 +1,6 @@
-// Correcteur orthographique : tourne dans un Worker car le chargement d'un dictionnaire (plusieurs secondes pour le français)
-// ne doit jamais figer l'interface.
-import { accepts, makeSpeller, normWord, type Speller } from "./speller";
+// Spell checker: runs in a Worker because loading a dictionary (several seconds for French)
+// must never freeze the interface.
+import { accepts, makeSpeller, proposals, type Speller } from "./speller";
 import enAff from "../../node_modules/dictionary-en/index.aff?url";
 import enDic from "../../node_modules/dictionary-en/index.dic?url";
 import frAff from "../../node_modules/dictionary-fr/index.aff?url";
@@ -46,7 +46,7 @@ self.onmessage = async (e: MessageEvent<SpellRequest>) => {
     const s = await load(m.lang);
     if (m.op === "ready") return self.postMessage({ id: m.id, result: true });
     if (m.op === "check") return self.postMessage({ id: m.id, result: m.words.filter((w) => !accepts(s, w)) });
-    if (m.op === "suggest") return self.postMessage({ id: m.id, result: s.suggest(normWord(m.word)).slice(0, 6) });
+    if (m.op === "suggest") return self.postMessage({ id: m.id, result: proposals(s, m.word) });
   } catch (err) {
     self.postMessage({ id: m.id, error: String(err) });
   }

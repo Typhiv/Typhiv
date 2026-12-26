@@ -61,7 +61,7 @@ describe("rappels annoncés dans la cloche", () => {
     const notices = [n("a", "ouvert"), n("b", "fait"), n("c", "supprime"), n("d", "x", "autre"), { id: "inv", kind: "invitation", title: "", detail: "", time: "" } as Notice];
     const kept = freshNotices(notices, () => undefined, () => undefined, (org, id) => reminderStillOpen(teams, org, id));
     expect(kept.map((x) => x.id)).toEqual(["a", "d", "inv"]);
-    // Sans information sur les équipes (anciens appels) : rien n'est retiré.
+    // Without information on teams (old calls): nothing is removed.
     expect(freshNotices(notices, () => undefined).length).toBe(5);
   });
 });

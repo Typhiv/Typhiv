@@ -1,4 +1,4 @@
-// Compte GitHub dont la connexion a expiré : Typhiv ne doit jamais rester bloqué sur lui s'il existe un compte qui marche.
+// GitHub account whose sign-in has expired: Typhiv must never stay stuck on it if a working account exists.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type GhUser } from "../api";
 import { switchAccount, verifyGithub } from "../actions";
@@ -8,7 +8,7 @@ import { GITHUB_DAYS_PREF, connectionDays } from "./accounts";
 const user = (login: string): GhUser => ({ login, id: 1, name: login, avatar_url: "", noreply_email: "" });
 const lastToast = () => useStore.getState().toasts.at(-1);
 
-/** Faux GitHub : « ancien » est refusé (connexion annulée), « nouveau » marche. Retient le compte actif. */
+/** Fake GitHub: "ancien" is refused (sign-in cancelled), "nouveau" works. Remembers the active account. */
 function fakeGithub(active: string) {
   const state = { active };
   vi.spyOn(api, "githubSwitch").mockImplementation(async (login: string) => {
@@ -51,7 +51,7 @@ describe("compte GitHub expiré", () => {
     await verifyGithub(true);
     expect(useStore.getState().user).toBeNull();
     expect(lastToast()?.kind).toBe("error");
-    expect(sw).toHaveBeenCalledWith("ancien"); // on remet le compte d'origine
+    expect(sw).toHaveBeenCalledWith("ancien"); // the original account is put back
   });
 
   it("une panne de réseau ne déconnecte jamais", async () => {

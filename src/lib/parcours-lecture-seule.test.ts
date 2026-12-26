@@ -1,5 +1,5 @@
-// Parcours : ouvrir un projet que GitHub ne laisse que lire, la page « Équipes », et la copie modifiable.
-// Faux moteur : src/lib/fake-api.ts. (Le verrou devant le vrai moteur est testé dans readonly.test.ts.)
+// Path: opening a project GitHub only lets one read, the "Teams" page, and the editable copy.
+// Fake engine: src/lib/fake-api.ts. (The lock in front of the real engine is tested in readonly.test.ts.)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type People, type SubTeam, type Team, type TeamRepo } from "../api";
 import {
@@ -50,12 +50,12 @@ describe("ouvrir un projet en lecture seule", () => {
     await deleteEntry(ROOT, "main.typ");
     await setMainFile(ROOT, "chapitres/un.typ");
     await toggleClaim(ROOT, "main.typ");
-    await sleep(1100); // plus long que l'enregistrement automatique
+    await sleep(1100); // longer than the automatic save
     expect(useStore.getState().projects[ROOT]!.buffers["chapitres/un.typ"]).toBe("Un\n");
     expect(useStore.getState().modal).toBeNull();
     expect(disk.writes).toEqual([]);
     expect(disk.calls.filter((c) => /^(createFile|renameEntry|deleteEntry|setMainFile|claimsSet|writeText)$/.test(c))).toEqual([]);
-    expect(toasts().filter((x) => x.startsWith("Ce projet est en lecture seule"))).toHaveLength(1); // dit une fois, pas six
+    expect(toasts().filter((x) => x.startsWith("Ce projet est en lecture seule"))).toHaveLength(1); // said once, not six times
   });
 
   it("pas dans la liste des équipes : c'est la réponse de GitHub qui verrouille, et la réponse contraire qui déverrouille", async () => {
@@ -80,7 +80,7 @@ describe("ouvrir un projet en lecture seule", () => {
   it("hors ligne ou GitHub en panne : on garde ce qu'on savait, dans les deux sens", async () => {
     await openProjectAt(ROOT);
     await until(() => vi.mocked(api.githubRepoInfo).mock.calls.length > 0, "vérification");
-    useStore.setState({ panes: [], projects: {}, readOnly: {}, teams: null, online: false }); // Typhiv relancé sans internet
+    useStore.setState({ panes: [], projects: {}, readOnly: {}, teams: null, online: false }); // Typhiv started again without internet
     await openProjectAt(ROOT);
     expect(useStore.getState().readOnly[ROOT]).toBe("labo/guide");
     useStore.setState({ online: true });
@@ -103,7 +103,7 @@ describe("ouvrir un projet en lecture seule", () => {
       useStore.setState({ teams: teams(team()) as never });
       await until(() => isReadOnly(ROOT), "verrou");
       expect(disk.files.get("main.typ")).toBe("= Dernière phrase\n");
-      // Les droits reviennent : on peut de nouveau écrire, sans rouvrir.
+      // The permissions come back: one can write again, without reopening.
       useStore.setState({ teams: teams(team({ repos: [repo({ can_write: true })] })) as never });
       expect(isReadOnly(ROOT)).toBe(false);
     } finally { stop(); }
@@ -142,7 +142,7 @@ describe("récupérer la dernière version, sans jamais envoyer", () => {
     git.nextPull = { conflicts: { "main.typ": null } };
     expect(await gitPull(ROOT)).toBe(false);
     expect(vi.mocked(api.gitAbortMerge)).toHaveBeenCalledWith(ROOT);
-    expect(useStore.getState().modal).toBeNull(); // pas de fenêtre « choisissez une version » : on ne pourrait rien y faire
+    expect(useStore.getState().modal).toBeNull(); // no "choose a version" window: nothing could be done there
     const last = useStore.getState().toasts.at(-1)!;
     expect(last.text).toContain("empêchent de récupérer la dernière version");
     expect(last.action?.label).toBe("Faire ma copie modifiable");
@@ -268,7 +268,7 @@ describe("à l'écran", { timeout: 30_000 }, () => {
     expect(locked).toContain("Vous n&#x27;êtes pas membre de cette sous-équipe.");
     expect(locked).not.toMatch(/Nouveau rappel|Nouvelle discussion|Nouveau projet/);
     expect(locked.match(/role="tab"/g)).toHaveLength(2);
-    expect(locked).not.toContain("Bureau asso"); // l'autre organisation n'est pas mélangée
+    expect(locked).not.toContain("Bureau asso"); // the other organisation is not mixed in
     useStore.setState({ teamsPage: { open: true, org: "labo", sub: "redaction" } });
     expect(await html(teamsPage, {})).toContain("Nouveau projet dans la sous-équipe");
     useStore.setState({ teamsPage: { open: true, org: "asso", sub: null } });

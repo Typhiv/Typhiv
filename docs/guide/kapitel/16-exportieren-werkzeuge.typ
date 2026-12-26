@@ -13,13 +13,64 @@
       ([PDF — speichern unter…], [Das PDF, wo Sie möchten.]),
       ([PDF — build/-Ordner], [Das PDF im Ordner `build/` des Projekts, ohne Rückfrage.]),
       ([PDF/A], [Ein PDF zur Archivierung (von manchen Schulen und Behörden verlangt).]),
+      ([Barrierefreies PDF (PDF/UA)…], [Ein PDF, das ein Screenreader vorlesen kann (siehe unten).]),
+      ([Ein PDF pro Person…], [Serienbrief: Zeugnisse, Einladungen, Bescheinigungen (siehe unten).]),
       ([PNG- / SVG-Bilder], [Ein Bild pro Seite.]),
+      ([PowerPoint, Word oder Excel…], [Das Dokument in einem Office-Format (siehe unten).]),
       ([Handouts], [Für Präsentationen (voriges Kapitel).]),
     )
   ],
 )
 
 #astuce[#touche[Strg] + #touche[Umschalt] + #touche[E] wiederholt den *letzten Export* (gleiches Format, gleicher Ort), ohne jede Rückfrage.]
+
+== Ein PDF pro Person (Serienbrief)
+
+Ein Dokument und eine Excel-Tabelle ergeben ein PDF pro Zeile der Tabelle: Zeugnisse, Einladungen, Bescheinigungen…
+
+#etapes(
+  [#bouton[⬇ Exportieren] → *Ein PDF pro Person (Serienbrief)…*, dann die Tabelle wählen (Excel oder CSV). Ihre erste Zeile enthält die Spaltennamen.],
+  [Klicken Sie im Bereich „Format“ auf eine Spalte: Sie wird in den Text gesetzt, zum Beispiel `«Vorname»`.],
+  [Die Pfeile ◀ ▶ zeigen das Dokument jeder Person in der Vorschau.],
+  [#bouton[PDFs erstellen…]: alle Zeilen oder nur einige, und der Name jeder Datei. Typhiv weist vorher auf leere Zellen hin.],
+)
+
+Die PDFs kommen in einen neuen Ordner; nichts wird ersetzt, nichts ins Internet gesendet. Die Tabelle wird nicht ins Projekt kopiert.
+
+== Ein barrierefreies PDF (PDF/UA)
+
+Eine blinde Person kann sich dieses PDF mit einem Screenreader vorlesen lassen; manche Schulen und Behörden verlangen es.
+#bouton[⬇ Exportieren] → *Barrierefreies PDF (PDF/UA)…*: Typhiv zeigt jedes Bild ohne Beschreibung. Schreiben Sie einen Satz daneben, dann #bouton[Zum Dokument hinzufügen].
+Wenn alles da ist, speichern Sie das PDF.
+
+#attention[Eine Formel wird durch ihre Schreibweise im Code („x^2“) beschrieben, nur im PDF. Eine wichtige Formel erklären Sie besser auch im Text.]
+
+== Nach PowerPoint, Word oder Excel
+
+#bouton[⬇ Exportieren] → *PowerPoint, Word oder Excel…*
+
+#tableau(titres: ([Format], [Was Sie erhalten]),
+  ([PowerPoint, bearbeitbare Texte], [Eine Folie pro Seite. Texte, Fotos, Tabellen und einfache Formen sind echte PowerPoint-Objekte; Formeln und aufwendige Zeichnungen bleiben Bilder.]),
+  ([PowerPoint, genau wie im PDF], [Jede Folie ist ein Bild: Nichts verschiebt sich, aber nichts ist bearbeitbar.]),
+  ([Word], [Titel, Listen, Tabellen, Fußnoten, Links und Formeln bearbeitbar. Das Layout ist einfach und sauber, nicht das des PDFs; Hintergrundfarben (Kästen, Titelbalken) bleiben erhalten. *Wie meine Word-Vorlage*: Wählen Sie eine Word-Datei Ihrer Schule oder Firma, und der Export übernimmt ihre Schriften, Farben, Titel, Ränder, das Logo und die Kopfzeilen. Ihr Text wird nicht übernommen.]),
+  ([Excel], [Jede Tabelle des Dokuments auf einem eigenen Blatt, mit echten Zahlen.]),
+)
+
+Notizen für Vortragende und MP4-Videos kommen ebenfalls in die PowerPoint-Datei. Einen Export nach LaTeX gibt es nicht.
+
+== Ein Dokument importieren
+
+Auf der Startseite *ziehen Sie die Datei ins Fenster*. Oder, auf der Startseite und im Menü #bouton[Ordner], *Dokument importieren…*: Typhiv nimmt Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`), PDF und LaTeX (`.tex`) an.
+
+#etapes(
+  [Wählen Sie die Datei, dann das Aussehen: *Wie das Original* oder *Sauberes Layout* (einfach und gepflegt).],
+  [Typhiv legt ein *neues Projekt* an: den Text in `main.typ`, das Layout in `style.typ`. Ihre Datei wird nie verändert.],
+  [Eine *Übersicht* sagt, was zu prüfen ist: eine fehlende Schrift, ein neu zu erstellendes Diagramm, ein unbekannter LaTeX-Befehl…],
+)
+
+#attention[Ein PDF sagt nicht, was ein Titel oder eine Tabelle ist: Typhiv errät es. Wenn Sie die ursprüngliche Word-, PowerPoint- oder LaTeX-Datei haben, gehen Sie lieber von ihr aus.]
+
+Alles geschieht auf Ihrem Computer, ohne Internet.
 
 == Bereit zur Abgabe?
 

@@ -1,12 +1,13 @@
-//! Corbeille d'une équipe : ses projets et ses sous-équipes supprimés (administrateurs de l'équipe seulement).
+//! Trash of a team: its deleted projects and sub-teams (team administrators only).
 //!
-//! Projet : rien n'est effacé tout de suite. Le dépôt est archivé (plus personne n'y écrit) et reçoit l'étiquette GitHub
-//! `typhiv-corbeille-AAAA-MM-JJ`. Il quitte la liste des projets chez tout le monde ; le remettre enlève les deux.
-//! Seul un administrateur du dépôt peut archiver : une étiquette seule ne suffit donc jamais à faire effacer un projet.
+//! Project: nothing is erased right away. The repository is archived (nobody writes to it any more) and gets the GitHub
+//! topic `typhiv-corbeille-YYYY-MM-DD`. It leaves everyone's project list; restoring it removes both.
+//! Only an administrator of the repository can archive: a topic alone is therefore never enough to have a project erased.
 //!
-//! Sous-équipe : GitHub n'a pas de corbeille pour elles. Avant de la supprimer, sa description (membres, projets confiés,
-//! sous-équipes contenues) est écrite dans son dépôt de rappels ; ce dépôt est ensuite renommé `typhive-equipe-ancien-…`
-//! et rangé comme un projet. La remettre crée une nouvelle sous-équipe d'après cette description, et lui rend le dépôt.
+//! Sub-team: GitHub has no trash for them. Before deleting it, its description (members, assigned projects,
+//! nested sub-teams) is written in its reminders repository; this repository is then renamed `typhive-equipe-ancien-…`
+//! and stored like a project. Restoring it creates a new sub-team from this description, and gives it the repository
+//! back.
 use crate::github::{safe_name, GhTeam, GitHub, PutOutcome, Repo};
 use crate::team::{ensure_space, is_space_repo, space_repo, TEAM_REPO};
 use crate::{Error, Result};
@@ -17,20 +18,21 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
 const TOPIC: &str = "typhiv-corbeille-";
-/// Description d'une sous-équipe supprimée, dans son dépôt de rappels.
+/// Description of a deleted sub-team, in its reminders repository.
 pub const SAVED: &str = "sous-equipe.json";
-/// Début de la description GitHub du dépôt rangé : la corbeille y lit le vrai nom sans ouvrir le fichier.
+/// Start of the GitHub description of the stored repository: the trash reads the real name there without opening
+/// the file.
 const LABEL: &str = "Corbeille Typhiv : ";
-/// Jours passés dans la corbeille avant l'effacement.
+/// Days spent in the trash before erasure.
 pub const KEEP_DAYS: i64 = 30;
 
-/// Une sous-équipe dans la corbeille.
+/// A sub-team in the trash.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct TrashedTeam {
-    /// Dépôt où elle est rangée (sans l'équipe devant).
+    /// Repository where it is stored (without the team in front).
     pub repo: String,
     pub name: String,
-    /// AAAA-MM-JJ
+    /// YYYY-MM-DD
     pub trashed: String,
 }
 
@@ -48,25 +50,25 @@ struct Saved {
     members: Vec<String>,
     #[serde(default)]
     managers: Vec<String>,
-    /// (dépôt, droit)
+    /// (repository, permission)
     #[serde(default)]
     repos: Vec<(String, String)>,
 }
 
-/// Date de mise à la corbeille (AAAA-MM-JJ), si ce dépôt y est vraiment.
+/// Date sent to the trash (YYYY-MM-DD), if this repository really is there.
 pub fn trashed(r: &Repo) -> Option<String> {
     let day = r.topics.iter().find_map(|t| t.strip_prefix(TOPIC))?;
     (r.archived && NaiveDate::parse_from_str(day, "%Y-%m-%d").is_ok()).then(|| day.to_string())
 }
 
-/// Ce dépôt est-il une sous-équipe rangée dans la corbeille ?
+/// Is this repository a sub-team stored in the trash?
 pub fn trashed_team(r: &Repo) -> Option<TrashedTeam> {
     let (_, slug) = aside_parts(&r.name)?;
     let name = r.description.as_deref().and_then(|d| d.strip_prefix(LABEL)).filter(|n| !n.trim().is_empty()).unwrap_or(slug);
     Some(TrashedTeam { repo: r.name.clone(), name: name.to_string(), trashed: trashed(r)? })
 }
 
-/// Les 30 jours sont-ils passés ?
+/// Are the 30 days over?
 pub fn expired(day: &str, today: NaiveDate) -> bool {
     NaiveDate::parse_from_str(day, "%Y-%m-%d").is_ok_and(|d| (today - d).num_days() >= KEEP_DAYS)
 }
@@ -75,13 +77,13 @@ fn aside(stamp: &str, slug: &str) -> String {
     space_repo(Some(&format!("ancien-{stamp}-{slug}")))
 }
 
-/// `typhive-equipe-ancien-<date>-<sous-équipe>` → (date, sous-équipe).
+/// `typhive-equipe-ancien-<date>-<sub-team>` → (date, sub-team).
 fn aside_parts(repo: &str) -> Option<(&str, &str)> {
     let (stamp, slug) = repo.strip_prefix(TEAM_REPO)?.strip_prefix("-ancien-")?.split_once('-')?;
     (stamp.len() == 12 && stamp.bytes().all(|b| b.is_ascii_digit()) && !slug.is_empty()).then_some((stamp, slug))
 }
 
-/// Refuse toute personne qui n'est pas administratrice de l'équipe (vérifié auprès de GitHub, pas dans l'interface).
+/// Refuses anyone who is not a team administrator (checked with GitHub, not in the interface).
 async fn only_owner(gh: &GitHub, org: &str) -> Result<()> {
     safe_name(org, "Équipe")?;
     if gh.org_memberships().await?.iter().any(|m| m.organization.login.eq_ignore_ascii_case(org) && m.role == "admin") {
@@ -97,7 +99,8 @@ async fn owned(gh: &GitHub, org: &str, repo: &str) -> Result<Repo> {
     }
     only_owner(gh, org).await?;
     let r = gh.get_repo(org, repo).await?;
-    // Projet renommé entre-temps : GitHub redirige vers un autre nom. On ne touche pas à un dépôt qui n'a pas été choisi.
+    // Project renamed in the meantime: GitHub redirects to another name. We do not touch a repository that was not
+    // chosen.
     if !r.full_name.eq_ignore_ascii_case(&format!("{org}/{repo}")) {
         return Err(Error::msg("Ce projet a changé de nom ou de place sur GitHub : actualisez la liste."));
     }
@@ -118,20 +121,20 @@ fn others(r: &Repo) -> Vec<String> {
 
 fn with_day(r: &Repo, today: NaiveDate) -> Vec<String> {
     let mut names = others(r);
-    names.truncate(19); // GitHub en accepte 20
+    names.truncate(19); // GitHub accepts 20 of them
     names.push(format!("{TOPIC}{}", today.format("%Y-%m-%d")));
     names
 }
 
-// ───────────────────────── projets ─────────────────────────
+// ───────────────────────── projects ─────────────────────────
 
 pub async fn put(gh: &GitHub, org: &str, repo: &str, today: NaiveDate) -> Result<()> {
     let r = owned(gh, org, repo).await?;
     if is_space_repo(repo) || trashed(&r).is_some() {
-        return Ok(()); // déjà fait, par un autre administrateur
+        return Ok(()); // already done, by another administrator
     }
     if r.archived {
-        patch(gh, org, repo, json!({ "archived": false })).await?; // un dépôt archivé refuse les étiquettes
+        patch(gh, org, repo, json!({ "archived": false })).await?; // an archived repository refuses topics
     }
     set_topics(gh, org, repo, &with_day(&r, today)).await?;
     if let Err(e) = patch(gh, org, repo, json!({ "archived": true })).await {
@@ -150,8 +153,8 @@ pub async fn restore(gh: &GitHub, org: &str, repo: &str) -> Result<()> {
     set_topics(gh, org, repo, &others(&r)).await
 }
 
-/// Efface pour de bon (projet ou sous-équipe). Refusé si ce n'est plus dans la corbeille (remis par un autre administrateur).
-/// `only_expired` : effacement automatique, seulement quand les 30 jours sont passés.
+/// Erases for good (project or sub-team). Refused if it is no longer in the trash (restored by another administrator).
+/// `only_expired`: automatic erasure, only when the 30 days are over.
 pub async fn purge(gh: &GitHub, org: &str, repo: &str, only_expired: Option<NaiveDate>) -> Result<()> {
     let r = owned(gh, org, repo).await?;
     let day = trashed(&r).ok_or_else(|| Error::msg("Ce projet n'est plus dans la corbeille : il n'a pas été effacé."))?;
@@ -161,7 +164,7 @@ pub async fn purge(gh: &GitHub, org: &str, repo: &str, only_expired: Option<Naiv
     if !gh.can_delete_repos().await? {
         return Err(Error::msg("GitHub demande une autorisation de plus pour effacer pour toujours : autorisez-la, puis recommencez."));
     }
-    // Sous-équipe : les dépôts de celles qu'elle contenait partent avec elle.
+    // Sub-team: the repositories of those it contained go with it.
     if let Some((stamp, own)) = aside_parts(repo) {
         for s in read_saved(gh, org, repo).await.unwrap_or_default().iter().filter(|s| s.slug != own) {
             let _ = gh.send(Method::DELETE, &format!("/repos/{org}/{}", aside(stamp, &s.slug)), None).await;
@@ -170,9 +173,9 @@ pub async fn purge(gh: &GitHub, org: &str, repo: &str, only_expired: Option<Naiv
     gh.send(Method::DELETE, &format!("/repos/{org}/{repo}"), None).await.map(|_| ())
 }
 
-// ───────────────────────── sous-équipes ─────────────────────────
+// ───────────────────────── sub-teams ─────────────────────────
 
-/// La sous-équipe puis toutes celles qu'elle contient, chaque parente avant ses enfants (GitHub les supprime ensemble).
+/// The sub-team then all those it contains, each parent before its children (GitHub deletes them together).
 fn family(all: &[GhTeam], sub: &str) -> Vec<GhTeam> {
     let mut out: Vec<GhTeam> = all.iter().filter(|t| t.slug == sub).cloned().collect();
     let mut i = 0;
@@ -210,8 +213,8 @@ async fn describe(gh: &GitHub, org: &str, t: &GhTeam) -> Result<Saved> {
     })
 }
 
-/// GitHub compte dans une sous-équipe les membres de celles qu'elle contient, et donne à celles-ci ses projets : ce qui
-/// vient d'une autre est retiré, pour ne remettre à chacune que ce qui est à elle.
+/// GitHub counts in a sub-team the members of those it contains, and gives these its projects: what comes from
+/// another one is removed, so that each gets back only what is its own.
 fn untangle(list: &mut [Saved]) {
     let before = list.to_vec();
     for s in list.iter_mut() {
@@ -233,7 +236,8 @@ fn untangle(list: &mut [Saved]) {
 async fn save(gh: &GitHub, org: &str, sub: &str, list: &[Saved]) -> Result<()> {
     let repo = space_repo(Some(sub));
     let text = serde_json::to_string_pretty(list).unwrap_or_default();
-    // Après un renommage, GitHub redirige l'ancien nom : sans cette vérification, on écrirait chez une autre sous-équipe.
+    // After a rename, GitHub redirects the old name: without this check, we would write into another sub-team's
+    // repository.
     if !gh.get_repo(org, &repo).await.is_ok_and(|r| r.name.eq_ignore_ascii_case(&repo)) {
         ensure_space(gh, org, Some(sub)).await?;
     }
@@ -247,7 +251,7 @@ async fn save(gh: &GitHub, org: &str, sub: &str, list: &[Saved]) -> Result<()> {
     Err(Error::msg("La sous-équipe n'a pas été supprimée : ses membres et ses projets n'ont pas pu être notés pour la remettre plus tard. Réessayez."))
 }
 
-/// Supprime une sous-équipe après avoir tout noté. Rien n'est supprimé si la note n'a pas pu être écrite.
+/// Deletes a sub-team after recording everything. Nothing is deleted if the record could not be written.
 pub async fn put_team(gh: &GitHub, org: &str, sub: &str, now: DateTime<Utc>) -> Result<()> {
     safe_name(sub, "Sous-équipe")?;
     only_owner(gh, org).await?;
@@ -263,7 +267,7 @@ pub async fn put_team(gh: &GitHub, org: &str, sub: &str, now: DateTime<Utc>) -> 
     save(gh, org, sub, &list).await?;
     let repo = space_repo(Some(sub));
     let r = gh.get_repo(org, &repo).await?;
-    // Sans effet tant que le dépôt n'est pas archivé.
+    // No effect as long as the repository is not archived.
     set_topics(gh, org, &repo, &with_day(&r, now.date_naive())).await?;
     if let Err(e) = gh.send(Method::DELETE, &format!("/orgs/{org}/teams/{sub}"), None).await {
         let _ = set_topics(gh, org, &repo, &others(&r)).await;
@@ -275,7 +279,7 @@ pub async fn put_team(gh: &GitHub, org: &str, sub: &str, now: DateTime<Utc>) -> 
         .await
         .map_err(|e| Error::msg(format!("La sous-équipe est supprimée, mais n'a pas pu être rangée dans la corbeille : sa description reste dans le dépôt « {org}/{repo} ». {e}")))?;
     for s in &list[1..] {
-        // Pas de dépôt : elle n'avait ni rappel ni discussion.
+        // No repository: it had neither reminders nor discussions.
         let _ = patch(gh, org, &space_repo(Some(&s.slug)), json!({ "name": aside(&stamp, &s.slug), "archived": true })).await;
     }
     Ok(())
@@ -293,7 +297,7 @@ async fn read_saved(gh: &GitHub, org: &str, repo: &str) -> Result<Vec<Saved>> {
     Ok(list)
 }
 
-/// Remet une sous-équipe et celles qu'elle contenait. Renvoie son identifiant et ce qui n'a pas pu être remis.
+/// Restores a sub-team and those it contained. Returns its identifier and what could not be restored.
 pub async fn restore_team(gh: &GitHub, org: &str, repo: &str) -> Result<(String, Vec<String>)> {
     let r = owned(gh, org, repo).await?;
     let (Some((stamp, _)), Some(_)) = (aside_parts(repo), trashed(&r)) else {
@@ -301,7 +305,7 @@ pub async fn restore_team(gh: &GitHub, org: &str, repo: &str) -> Result<(String,
     };
     let list = read_saved(gh, org, repo).await?;
     let me = gh.user().await?.login;
-    // Quelqu'un qui a quitté l'équipe n'y est pas réinvité par surprise.
+    // Someone who left the team is not invited back by surprise.
     let here: HashSet<String> = gh.org_people(org, None).await?.into_iter().map(|p| p.login.to_lowercase()).collect();
     let mut ids: HashMap<String, u64> = gh.org_teams(org).await?.into_iter().map(|t| (t.slug, t.id)).collect();
     let mut problems = vec![];
@@ -318,7 +322,7 @@ pub async fn restore_team(gh: &GitHub, org: &str, repo: &str) -> Result<(String,
         let made = async { Ok::<GhTeam, Error>(gh.send(Method::POST, &format!("/orgs/{org}/teams"), Some(body)).await?.json().await?) }.await;
         let t = match made {
             Ok(t) => t,
-            // Rien n'a encore changé : elle reste dans la corbeille.
+            // Nothing has changed yet: it stays in the trash.
             Err(e) if i == 0 => return Err(Error::msg(format!("« {} » n'a pas pu être remise (une autre sous-équipe porte peut-être déjà ce nom). {e}", s.name))),
             Err(e) => {
                 problems.push(format!("Sous-équipe « {} » : {e}", s.name));
@@ -340,7 +344,7 @@ pub async fn restore_team(gh: &GitHub, org: &str, repo: &str) -> Result<(String,
                 problems.push(format!("{who} : {e}"));
             }
         }
-        // GitHub y ajoute la personne qui la crée, même si elle n'en était pas membre.
+        // GitHub adds the person creating it, even if they were not a member.
         if !s.members.iter().chain(&s.managers).any(|m| m.eq_ignore_ascii_case(&me)) {
             let _ = gh.send(Method::DELETE, &format!("{base}/memberships/{me}"), None).await;
         }
@@ -357,10 +361,10 @@ pub async fn restore_team(gh: &GitHub, org: &str, repo: &str) -> Result<(String,
     Ok((first, problems))
 }
 
-/// Rend à la sous-équipe recréée son dépôt de rappels et de discussions.
+/// Gives the recreated sub-team back its reminders and discussions repository.
 async fn give_space_back(gh: &GitHub, org: &str, from: &str, slug: &str, main: bool) -> Result<()> {
     if !main && gh.get_repo(org, from).await.is_err() {
-        return Ok(()); // elle n'en avait pas
+        return Ok(()); // it had none
     }
     let to = space_repo(Some(slug));
     patch(gh, org, from, json!({ "archived": false })).await?;

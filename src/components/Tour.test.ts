@@ -41,7 +41,7 @@ describe("visite guidée : placement", () => {
 });
 
 describe("visite guidée : navigation", () => {
-  // Sans projet ouvert, seules l'accueil (0), les notifications (6) et les réglages (7) sont à l'écran.
+  // Without an open project, only the home page (0), notifications (6) and settings (7) are on screen.
   const home = (i: number) => [0, 6, 7].includes(i);
   it("saute les étapes absentes en avançant", () => {
     expect(stepAfter(0, 1, home, 8)).toBe(6);

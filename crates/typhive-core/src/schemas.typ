@@ -1,7 +1,7 @@
-// Schémas tout faits de Typhiv (comme les graphiques SmartArt) : listes, étapes, cycle, organigramme, relations,
-// matrice, pyramide, frise. Fichier ajouté au projet par la fenêtre « Schéma » (menu « / ») ; vous pouvez le modifier.
-// Chaque fonction reçoit les éléments entre parenthèses : #schema-blocs(([Un], [Deux], [Trois]))
-// Réglages communs : couleurs: "couleurs" | "bleu" | "vert" | "gris" | "chaud" (ou une liste de couleurs).
+// Ready-made Typhiv diagrams (like SmartArt graphics): lists, steps, cycle, organisation chart, relations,
+// matrix, pyramid, timeline. File added to the project by the "Diagram" window ("/" menu); you may edit it.
+// Each function receives the items in parentheses: #schema-blocs(([One], [Two], [Three]))
+// Common settings: couleurs: "couleurs" | "bleu" | "vert" | "gris" | "chaud" (or a list of colours).
 
 #let _sch-palettes = (
   couleurs: (rgb("#e46c0a"), rgb("#7f7f7f"), rgb("#d4a000"), rgb("#3d6fc4"), rgb("#4f8f34"), rgb("#8e44ad")),
@@ -12,7 +12,7 @@
 )
 #let _sch-trait = luma(150)
 
-/// Couleur numéro `i` de la palette (on recommence au début après la dernière).
+/// Colour number `i` of the palette (starting again after the last one).
 #let _sch-couleur(couleurs, i) = {
   let p = if type(couleurs) == array { couleurs } else { _sch-palettes.at(couleurs, default: _sch-palettes.couleurs) }
   p.at(calc.rem(i, p.len()))
@@ -20,7 +20,7 @@
 
 #let _sch-ecrit(corps, taille: 1em) = text(fill: white, weight: "bold", size: taille, corps)
 
-/// Hauteur d'une boîte : celle demandée, ou plus si le texte ne tient pas (vu le 22.12.2026 : « Équipe A » débordait à 24 pt).
+/// Height of a box: the requested one, or more if the text does not fit (seen on 22 Dec 2026: "Équipe A" overflowed at 24 pt).
 #let _sch-haut(corps, largeur, hauteur, taille: 1em) = calc.max(hauteur.to-absolute(), measure(block(width: largeur - 1em, _sch-ecrit(corps, taille: taille))).height + 1em.to-absolute())
 
 #let _sch-boite(fond, corps, largeur: 5.67em, hauteur: 3.15em, taille: 1em) = context box(
@@ -28,9 +28,9 @@
   align(center + horizon, _sch-ecrit(corps, taille: taille)),
 )
 
-// ───────────── Listes
+// ───────────── Lists
 
-/// Blocs de couleur rangés en lignes (la dernière ligne est centrée).
+/// Coloured blocks arranged in rows (the last row is centred).
 #let _sch-blocs(elements, colonnes: auto, couleurs: "couleurs", largeur: 6.3em, hauteur: 3.46em, ecart: 0.55em) = {
   let n = elements.len()
   let c = if colonnes == auto { if n <= 3 { calc.max(n, 1) } else if n == 4 { 2 } else { 3 } } else { colonnes }
@@ -41,7 +41,7 @@
   )))))
 }
 
-/// Liste verticale : une barre de couleur à gauche de chaque élément.
+/// Vertical list: a coloured bar to the left of each item.
 #let _sch-liste(elements, couleurs: "couleurs", largeur: 25.2em) = align(center, stack(
   spacing: 0.39em,
   ..elements.enumerate().map(((i, e)) => {
@@ -50,7 +50,7 @@
   }),
 ))
 
-// ───────────── Processus
+// ───────────── Processes
 
 #let _sch-fleche(c, longueur: 1.42em, epais: 1.1em) = {
   let t = epais * 0.32
@@ -58,7 +58,7 @@
     (longueur * 0.55, epais), (longueur * 0.55, epais / 2 + t / 2), (0pt, epais / 2 + t / 2))
 }
 
-/// Étapes de gauche à droite, reliées par des flèches.
+/// Steps from left to right, linked by arrows.
 #let _sch-processus(elements, couleurs: "couleurs", largeur: 5.35em, hauteur: 3.46em) = {
   let n = elements.len()
   let cellules = ()
@@ -69,7 +69,7 @@
   align(center, grid(columns: calc.max(2 * n - 1, 1), column-gutter: 0.24em, align: horizon, ..cellules))
 }
 
-/// Chevrons emboîtés (étapes qui se suivent).
+/// Interlocking chevrons (consecutive steps).
 #let _sch-chevrons(elements, couleurs: "couleurs", largeur: 6.61em, hauteur: 2.83em) = {
   let p = hauteur * 0.4
   let chevron(c, corps, premier) = box(width: largeur, height: hauteur, {
@@ -81,7 +81,7 @@
   align(center, stack(dir: ltr, spacing: -p + 0.24em, ..elements.enumerate().map(((i, e)) => chevron(_sch-couleur(couleurs, i), e, i == 0))))
 }
 
-/// Escalier : chaque étape un peu plus haut que la précédente.
+/// Staircase: each step a little higher than the previous one.
 #let _sch-escalier(elements, couleurs: "couleurs", largeur: 5.35em, hauteur: 2.52em, marche: 1.42em) = {
   let n = elements.len()
   align(center, grid(columns: calc.max(n, 1), column-gutter: 0.31em, align: top,
@@ -90,7 +90,7 @@
 
 // ───────────── Cycle
 
-/// Cycle : les éléments en rond, des flèches entre eux.
+/// Cycle: the items in a circle, arrows between them.
 #let _sch-cycle(elements, couleurs: "couleurs", rayon: 5.04em, taille: 3.78em) = {
   let n = calc.max(elements.len(), 1)
   let cote = 2 * rayon + taille
@@ -109,9 +109,9 @@
   }))
 }
 
-// ───────────── Hiérarchie
+// ───────────── Hierarchy
 
-/// Nombre de cases tout en bas sous un nœud (pour donner à chaque branche la place qu'il lui faut).
+/// Number of boxes at the very bottom under a node (to give each branch the room it needs).
 #let _sch-feuilles(n) = if n.len() <= 1 { 1 } else { n.slice(1).map(_sch-feuilles).sum() }
 
 #let _sch-noeud(n, niveau, couleurs, l, h) = {
@@ -125,7 +125,7 @@
   let cols = enfants.map(e => _sch-feuilles(e) * l)
   block(width: w, stack(
     tete, trait,
-    // align: top : sinon un « align(horizon) » autour du schéma décale les branches courtes (vu le 22.12.2026).
+    // align: top: otherwise an "align(horizon)" around the diagram shifts short branches (seen on 22 Dec 2026).
     grid(columns: cols, align: center + top, ..enfants.enumerate().map(((i, e)) => stack(
       grid(columns: (1fr, 1fr), align: top,
         if i > 0 { line(length: 100%, stroke: 1.2pt + _sch-trait) } else { [] },
@@ -136,12 +136,12 @@
   ))
 }
 
-/// Organigramme. Un nœud = ([Texte], enfant, enfant…) ; une case sans enfant = ([Texte],).
+/// Organisation chart. A node = ([Text], child, child…); a box without children = ([Text],).
 #let _sch-organigramme(racine, couleurs: "couleurs", largeur: 5.67em, hauteur: 2.2em) = align(center, _sch-noeud(racine, 0, couleurs, largeur, hauteur))
 
-// ───────────── Relations
+// ───────────── Relationships
 
-/// Le premier élément au centre, les autres autour.
+/// The first item in the centre, the others around it.
 #let _sch-radial(elements, couleurs: "couleurs", rayon: 5.67em, taille: 3.62em) = {
   let centre = elements.at(0, default: [])
   let autour = elements.slice(calc.min(1, elements.len()))
@@ -161,13 +161,13 @@
   }))
 }
 
-/// Cercles qui se chevauchent (ce qui est commun à plusieurs idées).
+/// Overlapping circles (what several ideas have in common).
 #let _sch-venn(elements, couleurs: "couleurs", rayon: 4.09em) = {
   let n = calc.max(elements.len(), 1)
   let d = if n == 1 { 0em } else { rayon * 0.62 }
   let cote = 2 * (d + rayon) + 0.31em
   let etiquette(e) = box(width: rayon * 1.1, align(center, text(weight: "bold", e)))
-  // Un long texte dépasse du cercle : la hauteur du schéma grandit avec lui (vu par le test des marges).
+  // A long text overflows the circle: the diagram height grows with it (found by the margin test).
   context {
   let r = (d + rayon * 0.42).to-absolute()
   let haut = calc.max(cote.to-absolute(), 2 * (r + elements.map(e => measure(etiquette(e)).height).fold(0pt, calc.max) / 2))
@@ -185,7 +185,7 @@
   }
 }
 
-/// Cible : des anneaux, du plus général (dehors) au plus précis (centre).
+/// Target: rings, from the most general (outside) to the most specific (centre).
 #let _sch-cible(elements, couleurs: "couleurs", rayon: 5.35em) = {
   let n = calc.max(elements.len(), 1)
   let pas = rayon / n
@@ -200,21 +200,21 @@
   }))
 }
 
-// ───────────── Matrice
+// ───────────── Matrix
 
-/// Matrice : des carrés deux par deux (quatre idées, ou plus).
+/// Matrix: squares two by two (four ideas, or more).
 #let _sch-matrice(elements, couleurs: "couleurs", taille: 5.98em, colonnes: 2) = align(center, grid(
   columns: colonnes, gutter: 0.31em,
   ..elements.enumerate().map(((i, e)) => _sch-boite(_sch-couleur(couleurs, i), e, largeur: taille, hauteur: taille * 0.7)),
 ))
 
-// ───────────── Pyramide
+// ───────────── Pyramid
 
 #let _sch-tranches(elements, couleurs, largeur, hauteur, pointe-en-haut) = {
   let n = calc.max(elements.len(), 1)
   align(center, stack(..elements.enumerate().map(((i, e)) => {
     let k = if pointe-en-haut { i } else { n - 1 - i }
-    // Pointe coupée : la tranche la plus étroite garde la place d'un mot (« Sommet » débordait à 24 pt).
+    // Cut tip: the narrowest slice keeps room for a word ("Sommet" overflowed at 24 pt).
     let haut = largeur * (k + 0.35) / (n + 0.35)
     let bas = largeur * (k + 1.35) / (n + 0.35)
     let (h1, h2) = if pointe-en-haut { (haut, bas) } else { (bas, haut) }
@@ -226,19 +226,19 @@
   })))
 }
 
-/// Pyramide : la base en bas (le plus important ou le plus large en bas).
+/// Pyramid: the base at the bottom (the most important or widest at the bottom).
 #let _sch-pyramide(elements, couleurs: "couleurs", largeur: 18.9em, hauteur: 2.36em) = _sch-tranches(elements, couleurs, largeur, hauteur, true)
 
-/// Entonnoir : du plus large (en haut) au plus étroit.
+/// Funnel: from the widest (at the top) to the narrowest.
 #let _sch-entonnoir(elements, couleurs: "couleurs", largeur: 18.9em, hauteur: 2.36em) = _sch-tranches(elements, couleurs, largeur, hauteur, false)
 
-// ───────────── Chronologie
+// ───────────── Timeline
 
-/// Frise : des dates sur une ligne, textes en haut et en bas tour à tour.
+/// Timeline: dates on a line, texts above and below in turn.
 #let _sch-frise(elements, couleurs: "couleurs", pas: 5.98em) = {
   let n = calc.max(elements.len(), 1)
-  // Trois lignes : textes du dessus, la ligne et ses points, textes du dessous (avant, des textes posés librement
-  // débordaient de la page quand ils étaient longs : vu par le test des marges).
+  // Three rows: texts above, the line and its dots, texts below (previously, freely placed texts
+  // overflowed the page when long: found by the margin test).
   let etiquette(i, e, dessus) = {
     let c = _sch-couleur(couleurs, i)
     block(width: 100%, fill: c.lighten(85%), inset: 0.4em,
@@ -256,42 +256,42 @@
     ..dessus, ..points.map(p => grid.cell(inset: 0pt, p)), ..dessous)
 }
 
-// ───────────── Fonctions à utiliser dans le document
-// Chacune appelle la fonction du même nom plus haut (_sch-…) ; un schéma plus large ou plus haut que la page est réduit pour y tenir.
+// ───────────── Functions to use in the document
+// Each calls the function of the same name above (_sch-…); a diagram wider or taller than the page is shrunk to fit.
 
 #let _sch-ajuste(corps) = layout(zone => {
   let m = measure(corps)
-  // Place disponible (infinie dans une case sans largeur : rien n'est réduit). En hauteur, 70 % de la page au plus :
-  // il reste de la place pour un titre (sinon le schéma passait à la page suivante, vu le 22.12.2026).
+  // Available space (infinite in a cell without a width: nothing is shrunk). In height, 70 % of the page at most:
+  // there is room left for a heading (otherwise the diagram moved to the next page, seen on 22 Dec 2026).
   let k = calc.min(1.0, if m.width > 0pt { zone.width / m.width } else { 1.0 }, if m.height > 0pt { zone.height * 0.7 / m.height } else { 1.0 })
   if k < 1.0 { align(center, scale(k * 100%, reflow: true, corps)) } else { align(center, corps) }
 })
 
-/// Blocs de couleur rangés en lignes (la dernière ligne est centrée).
+/// Coloured blocks arranged in rows (the last row is centred).
 #let schema-blocs(..reglages) = _sch-ajuste(_sch-blocs(..reglages))
-/// Liste verticale : une barre de couleur à gauche de chaque élément.
+/// Vertical list: a coloured bar to the left of each item.
 #let schema-liste(..reglages) = _sch-ajuste(_sch-liste(..reglages))
-/// Étapes de gauche à droite, reliées par des flèches.
+/// Steps from left to right, linked by arrows.
 #let schema-processus(..reglages) = _sch-ajuste(_sch-processus(..reglages))
-/// Chevrons emboîtés (étapes qui se suivent).
+/// Interlocking chevrons (consecutive steps).
 #let schema-chevrons(..reglages) = _sch-ajuste(_sch-chevrons(..reglages))
-/// Escalier : chaque étape un peu plus haut que la précédente.
+/// Staircase: each step a little higher than the previous one.
 #let schema-escalier(..reglages) = _sch-ajuste(_sch-escalier(..reglages))
-/// Cycle : les éléments en rond, des flèches entre eux.
+/// Cycle: the items in a circle, arrows between them.
 #let schema-cycle(..reglages) = _sch-ajuste(_sch-cycle(..reglages))
-/// Organigramme. Un nœud = ([Texte], enfant, enfant…) ; une case sans enfant = ([Texte],).
+/// Organisation chart. A node = ([Text], child, child…); a box without children = ([Text],).
 #let schema-organigramme(..reglages) = _sch-ajuste(_sch-organigramme(..reglages))
-/// Le premier élément au centre, les autres autour.
+/// The first item in the centre, the others around it.
 #let schema-radial(..reglages) = _sch-ajuste(_sch-radial(..reglages))
-/// Cercles qui se chevauchent (ce qui est commun à plusieurs idées).
+/// Overlapping circles (what several ideas have in common).
 #let schema-venn(..reglages) = _sch-ajuste(_sch-venn(..reglages))
-/// Cible : des anneaux, du plus général (dehors) au plus précis (centre).
+/// Target: rings, from the most general (outside) to the most specific (centre).
 #let schema-cible(..reglages) = _sch-ajuste(_sch-cible(..reglages))
-/// Matrice : des carrés deux par deux (quatre idées, ou plus).
+/// Matrix: squares two by two (four ideas, or more).
 #let schema-matrice(..reglages) = _sch-ajuste(_sch-matrice(..reglages))
-/// Pyramide : la base en bas (le plus important ou le plus large en bas).
+/// Pyramid: the base at the bottom (the most important or widest at the bottom).
 #let schema-pyramide(..reglages) = _sch-ajuste(_sch-pyramide(..reglages))
-/// Entonnoir : du plus large (en haut) au plus étroit.
+/// Funnel: from the widest (at the top) to the narrowest.
 #let schema-entonnoir(..reglages) = _sch-ajuste(_sch-entonnoir(..reglages))
-/// Frise : des dates sur une ligne, textes en haut et en bas tour à tour.
+/// Timeline: dates on a line, texts above and below in turn.
 #let schema-frise(..reglages) = _sch-ajuste(_sch-frise(..reglages))

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { attachPinch, noteGesture, spreadFactor } from "./pinch";
 import { scaleCodeSize, scalePreviewZoom } from "./zoom";
 
-// Faux élément (les tests tournent sans navigateur) : un EventTarget de Node suffit.
+// Fake element (the tests run without a browser): a Node EventTarget is enough.
 const fakeEl = () => Object.assign(new EventTarget(), { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) }) as unknown as HTMLElement;
 const ev = (type: string, props: Record<string, unknown>) => Object.assign(new Event(type, { cancelable: true }), props);
 
@@ -37,7 +37,7 @@ describe("zoom par geste", () => {
     el.dispatchEvent(pinch);
     expect(pinch.defaultPrevented).toBe(true);
     expect(zoom).toHaveBeenCalledTimes(1);
-    expect(zoom.mock.calls[0]![0]).toBeGreaterThan(1); // doigts écartés = plus grand
+    expect(zoom.mock.calls[0]![0]).toBeGreaterThan(1); // fingers apart = larger
     expect(zoom.mock.calls[0]!.slice(1)).toEqual([5, 6]);
     const scroll = ev("wheel", { deltaY: 30, ctrlKey: false });
     el.dispatchEvent(scroll);
@@ -45,7 +45,7 @@ describe("zoom par geste", () => {
     expect(zoom).toHaveBeenCalledTimes(1);
     off();
     el.dispatchEvent(ev("wheel", { deltaY: -20, ctrlKey: true }));
-    expect(zoom).toHaveBeenCalledTimes(1); // débranché
+    expect(zoom).toHaveBeenCalledTimes(1); // disconnected
   });
   it("écran tactile : deux doigts qui s'écartent agrandissent, centre entre les doigts", () => {
     const el = fakeEl();
@@ -56,12 +56,12 @@ describe("zoom par geste", () => {
     };
     p("pointerdown", 1, 100);
     p("pointerdown", 2, 200);
-    p("pointermove", 2, 210); // écart 100 → 110
+    p("pointermove", 2, 210); // gap 100 → 110
     expect(zoom).toHaveBeenCalledTimes(1);
     expect(zoom.mock.calls[0]![0]).toBeCloseTo(1.1);
     expect(zoom.mock.calls[0]![1]).toBe(155);
     p("pointerup", 2, 210);
-    p("pointermove", 1, 50); // un seul doigt : simple défilement, pas de zoom
+    p("pointermove", 1, 50); // a single finger: simple scrolling, no zoom
     expect(zoom).toHaveBeenCalledTimes(1);
   });
 });
@@ -74,10 +74,10 @@ describe("la fenêtre entière ne zoome jamais", () => {
     const fire = (type: string, props: Record<string, unknown>) => { const e = ev(type, props); win.dispatchEvent(e); return e.defaultPrevented; };
     const key = { ctrlKey: true, metaKey: false, altKey: false };
     expect(fire("wheel", { ctrlKey: true, deltaY: -5 })).toBe(true);
-    expect(fire("wheel", { ctrlKey: false, deltaY: 30 })).toBe(false); // défilement normal
+    expect(fire("wheel", { ctrlKey: false, deltaY: 30 })).toBe(false); // normal scrolling
     expect(fire("keydown", { ...key, key: "+", code: "Equal" })).toBe(true);
     expect(fire("keydown", { ...key, key: "-", code: "Digit6" })).toBe(true);
-    expect(fire("keydown", { ...key, key: "à", code: "Digit0" })).toBe(false); // Ctrl + 0 : remise à 100 % permise
+    expect(fire("keydown", { ...key, key: "à", code: "Digit0" })).toBe(false); // Ctrl + 0: reset to 100 % allowed
     expect(fire("keydown", { ...key, key: "s", code: "KeyS" })).toBe(false);
     off();
     expect(fire("wheel", { ctrlKey: true, deltaY: -5 })).toBe(false);

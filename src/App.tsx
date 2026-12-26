@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { LocalBoundary } from "./components/ErrorBoundary";
 import { allSnippets, closePages, init, insertSnippet, pickAndOpenProject, refreshTreesOnFocus } from "./actions";
 import { Modals } from "./components/Modals";
+import { ProposalPeek } from "./components/ProposalPeek";
 import { ActivityBar, Banners, CommandPalette, GitActivity, NoticesPanel, ProblemsPanel, SpellMenu, StatusBar, Toasts, Welcome } from "./components/Shell";
 import { AiMenu } from "./components/AiMenu";
 import { SidePanel } from "./components/SidePanel";
@@ -26,7 +27,7 @@ import { SymbolsPanel } from "./panels/SymbolsPanel";
 import { SnippetsPanel } from "./panels/SnippetsPanel";
 import { dismissModal, useStore } from "./store";
 
-// Chargés à la demande : l'éditeur (CodeMirror), la présentation et la visite guidée ne servent pas à afficher la page d'accueil.
+// Loaded on demand: the editor (CodeMirror), the presentation and the guided tour are not needed to display the home page.
 const Pane = lazy(() => import("./components/Pane").then((m) => ({ default: m.Pane })));
 const Presentation = lazy(() => import("./components/Presentation").then((m) => ({ default: m.Presentation })));
 const TrashPage = lazy(() => import("./components/Trash").then((m) => ({ default: m.TrashPage })));
@@ -36,10 +37,10 @@ const Tour = lazy(() => import("./components/Tour").then((m) => ({ default: m.To
 
 const TITLES = { files: "Fichiers", search: "Recherche", git: "Git", snippets: "Snippets", symbols: "Symboles et formules", refs: "Bibliographie et références", comments: "Commentaires de relecture", spell: "Orthographe", outline: "Plan du document", format: "Mise en forme", share: "Partage", ai: "Assistant IA" } as const;
 
-/** Durée minimale d'affichage du mot d'accueil, mesurée depuis le début du chargement de la page. */
+/** Minimum display time of the welcome word, measured from the start of the page load. */
 const SPLASH_MIN_MS = 450;
 
-/** L'écran d'accueil vit dans index.html (visible avant React) : on ne fait ici que le retirer en fondu une fois l'application prête. */
+/** The welcome screen lives in index.html (visible before React): here we only fade it out once the application is ready. */
 function Splash({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (!ready) return;
@@ -72,22 +73,22 @@ function AppMain() {
   const focusRoot = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const project = useStore((s) => (focusRoot ? s.projects[focusRoot] : undefined));
   const readOnly = useStore((s) => !!(focusRoot && s.readOnly[focusRoot]));
-  // Projet en lecture seule : un panneau qui ne sert qu'à modifier laisse la place à la liste des fichiers.
+  // Read-only project: a panel only used for editing gives way to the file list.
   const panel = panelAllowed(wanted, readOnly) ? wanted : "files";
 
   useEffect(() => { void init(); }, []);
 
-  // Retour dans Typhiv : un fichier ajouté à la main dans le dossier (image…) apparaît sans rien faire.
+  // Back in Typhiv: a file added by hand to the folder (image…) appears without doing anything.
   useEffect(() => {
     const onFocus = () => refreshTreesOnFocus();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  // Seuls l'aperçu et le code zooment (pincement, Ctrl + molette, Ctrl + « + » / « - ») : jamais toute la fenêtre.
+  // Only the preview and the code zoom (pinch, Ctrl + wheel, Ctrl + "+" / "-"): never the whole window.
   useEffect(() => blockPageZoom(window), []);
 
-  // Filet : la fenêtre elle-même ne défile jamais (seuls l'éditeur, l'aperçu et les panneaux ont leur propre défilement).
+  // Safety net: the window itself never scrolls (only the editor, the preview and the panels have their own scrolling).
   useEffect(() => {
     const h = (e: Event) => {
       const t = e.target;
@@ -95,7 +96,7 @@ function AppMain() {
       if (t instanceof HTMLElement && (t.scrollTop || t.scrollLeft)) {
         const cs = getComputedStyle(t);
         if (cs.overflowX !== "auto" && cs.overflowX !== "scroll" && cs.overflowY !== "auto" && cs.overflowY !== "scroll") { t.scrollTop = 0; t.scrollLeft = 0; }
-        // Défilement horizontal interdit (panneaux latéraux) : un texte trop long ne doit jamais décaler le panneau.
+        // No horizontal scrolling (side panels): a text that is too long must never shift the panel.
         else if (t.scrollLeft && (cs.overflowX === "hidden" || cs.overflowX === "clip")) t.scrollLeft = 0;
       }
     };
@@ -130,7 +131,7 @@ function AppMain() {
             <div className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-dim">
               {TITLES[panel]}{project && panes.length > 1 && <span className="ml-1 normal-case">· {project.name}</span>}
             </div>
-            {/* pt-1 : laisse la place au contour de sélection (3 px) d'un champ placé tout en haut, sinon il est coupé. */}
+            {/* pt-1: leaves room for the focus outline (3 px) of a field placed at the very top, otherwise it is cut. */}
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden pt-1">
               <LocalBoundary label={`panneau ${panel}`} resetKey={panel + "|" + (focusRoot ?? "")}>
               {project ? (
@@ -157,7 +158,7 @@ function AppMain() {
           </SidePanel>
         )}
         <main className={cx("relative flex min-h-0 min-w-0 flex-1 overflow-hidden", drop && "ring-2 ring-inset ring-acc")}>
-          {/* La vue de démarrage recouvre les dossiers sans les fermer : leur éditeur et leur aperçu restent tels quels. */}
+          {/* The start view covers the folders without closing them: their editor and preview stay as they are. */}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden" ref={(el) => { if (el) { if (covered) el.setAttribute("inert", ""); else el.removeAttribute("inert"); } }}>
             <Suspense fallback={null}>{panes.map((r, i) => <LocalBoundary key={r} label="dossier ouvert"><Pane index={i} root={r} /></LocalBoundary>)}</Suspense>
           </div>
@@ -165,7 +166,14 @@ function AppMain() {
           {teamsOpen && <div className="absolute inset-0 z-20 flex bg-bg"><LocalBoundary label="équipes" onClose={closePages}><Suspense fallback={null}><TeamsPage /></Suspense></LocalBoundary></div>}
           {trashOpen && <div className="absolute inset-0 z-20 flex bg-bg"><LocalBoundary label="corbeille" onClose={closePages}><Suspense fallback={null}><TrashPage /></Suspense></LocalBoundary></div>}
           {contactsOpen && <div className="absolute inset-0 z-20 flex bg-bg"><LocalBoundary label="contacts" onClose={closePages}><Suspense fallback={null}><ContactsPage /></Suspense></LocalBoundary></div>}
-          {drop && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-acc/10 text-lg">Déposez pour importer dans le dossier sélectionné</div>}
+          {drop && (covered || !panes.length
+            ? <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-bg/85" data-testid="drop-home">
+                <div className="rounded-xl border-2 border-dashed border-acc px-10 py-8 text-center">
+                  <div className="text-lg font-medium">Déposez votre document ici</div>
+                  <div className="mt-1 text-[13px] text-dim">Word, PowerPoint, Excel, PDF ou LaTeX : Typhiv le convertit. Un dossier ou un fichier .typ : il s'ouvre.</div>
+                </div>
+              </div>
+            : <div className="pointer-events-none absolute inset-0 grid place-items-center bg-acc/10 text-lg">Déposez pour importer dans le dossier sélectionné</div>)}
         </main>
       </div>
       <ProblemsPanel />
@@ -174,6 +182,7 @@ function AppMain() {
       <GitActivity />
       <LocalBoundary label="fenêtre" onClose={dismissModal}><Modals /></LocalBoundary>
       <SpellMenu />
+      <LocalBoundary label="rendu proposé" onClose={() => useStore.setState({ proposalPeek: null })}><ProposalPeek /></LocalBoundary>
       <AiMenu />
       <NoticesPanel />
       <Suspense fallback={null}><Tour /></Suspense>

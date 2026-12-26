@@ -48,7 +48,7 @@ describe("langage Typst", () => {
   });
 });
 
-// À l'intérieur du code, Typst refuse le « # » : les mots doivent être reconnus sans lui (signalé par l'utilisateur, 23.12.2026).
+// Inside code, Typst refuses the "#": words must be recognised without it (reported by the user, 23 Dec 2026).
 describe("code Typst sans #", () => {
   const plain = (t: [string, string][], text: string) => expect(t.some(([, x]) => x === text), text).toBe(false);
 
@@ -104,9 +104,9 @@ Texte normal : if, let et else restent du texte, 1 fois.`);
   });
 });
 
-// Blocs ```langage : le code est coloré avec les couleurs de l'aperçu (thème « Typst Light » de Typst).
-// Noms des jetons : rawKeyword (rouge), rawConstant (framboise), rawString (vert), rawEscape (bleu-vert),
-// rawComment (gris), rawFunc (bleu) ; sans couleur = null (noms de variables, ponctuation).
+// ```language blocks: the code is highlighted with the preview's colours (Typst's "Typst Light" theme).
+// Token names: rawKeyword (red), rawConstant (raspberry), rawString (green), rawEscape (teal),
+// rawComment (grey), rawFunc (blue); without colour = null (variable names, punctuation).
 describe("blocs de code ```langage", () => {
   const C = [
     "Avant le code.",
@@ -127,7 +127,7 @@ describe("blocs de code ```langage", () => {
 
   it("C (majuscule acceptée) : comme dans l'aperçu, mot par mot", () => {
     const t = tokens(C);
-    // rouge : mots-clés, préprocesseur, types de base, opérateurs
+    // red: keywords, preprocessor, basic types, operators
     expect(has(t, "rawKeyword", "#include")).toBe(true);
     expect(has(t, "rawKeyword", "#define")).toBe(true);
     expect(has(t, "rawKeyword", "int")).toBe(true);
@@ -138,24 +138,24 @@ describe("blocs de code ```langage", () => {
     expect(has(t, "rawKeyword", "|=")).toBe(true);
     expect(has(t, "rawKeyword", "<<")).toBe(true);
     expect(has(t, "rawKeyword", "=")).toBe(true);
-    // bleu : fonctions, types de bibliothèque, nom d'un #define
+    // blue: functions, library types, name of a #define
     expect(has(t, "rawFunc", "main")).toBe(true);
     expect(has(t, "rawFunc", "printf")).toBe(true);
     expect(has(t, "rawFunc", "uint8_t")).toBe(true);
     expect(has(t, "rawFunc", "LED_PIN")).toBe(true);
-    // vert : chaînes (et le fichier d'un #include), avec le \n à part
+    // green: strings (and the file of an #include), with the \n apart
     expect(has(t, "rawString", "<stdio.h>")).toBe(true);
     expect(has(t, "rawString", '"Bonjour %d')).toBe(true);
     expect(has(t, "rawEscape", "\\n")).toBe(true);
     expect(has(t, "rawString", '"')).toBe(true);
-    // framboise : nombres
+    // raspberry: numbers
     expect(has(t, "rawConstant", "42")).toBe(true);
     expect(has(t, "rawConstant", "0x01")).toBe(true);
-    // gris : commentaires
+    // grey: comments
     expect(has(t, "rawComment", "// affiche")).toBe(true);
     expect(has(t, "rawComment", "/* plusieurs")).toBe(true);
     expect(has(t, "rawComment", "   lignes */")).toBe(true);
-    // sans couleur : variables et flèche ->
+    // without colour: variables and arrow ->
     for (const plain of ["val", "GPIOD", "IDR", "GPIOA", "ODR", "n", "->"]) {
       expect(t.some(([, x]) => x === plain), plain).toBe(false);
     }
@@ -164,7 +164,7 @@ describe("blocs de code ```langage", () => {
   it("le bloc se ferme bien : le Typst qui suit redevient du Typst", () => {
     const t = tokens(C);
     expect(has(t, "heading", "= Titre après")).toBe(true);
-    // et le #include du code n'est pas pris pour une fonction Typst
+    // and the #include of the code is not taken for a Typst function
     expect(t.some(([n, x]) => n === "func" && x.startsWith("#"))).toBe(false);
   });
 
@@ -244,14 +244,14 @@ describe("blocs de code ```langage", () => {
   });
 
   it("thème clair : exactement les couleurs du thème « Typst Light » de l'aperçu", () => {
-    // Recopiées de typst-library 0.15.1, src/text/raw.rs (RAW_THEME) : à revoir si Typst change de thème.
+    // Copied from typst-library 0.15.1, src/text/raw.rs (RAW_THEME): to be reviewed if Typst changes its theme.
     const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
     const light = css.slice(css.indexOf(':root[data-theme="light"]'));
     const want = { "--raw-kw": "#d73948", "--raw-const": "#b60157", "--raw-str": "#198810", "--raw-esc": "#1d6c76", "--raw-com": "#74747c", "--raw-fn": "#4b69c6" };
     for (const [v, color] of Object.entries(want)) {
       expect(light.slice(0, light.indexOf("}")), v).toContain(`${v}: ${color};`);
     }
-    // et chaque couleur est bien reliée à sa classe
+    // and each colour is properly linked to its class
     for (const cls of ["kw", "const", "str", "esc", "com", "fn"]) {
       expect(css).toMatch(new RegExp(`\\.tok-raw-${cls} \\{ color: var\\(--raw-${cls}\\); \\}`));
     }
@@ -267,8 +267,8 @@ describe("liste de propositions (autocomplétion)", () => {
     expect(label).not.toContain("ellipsis");
     expect(label).toContain("overflow-wrap: anywhere");
     expect(rule(".cm-tooltip-autocomplete > ul")).toContain("max-width: min(520px, calc(100vw - 24px))");
-    // Posée au-dessus de toute la fenêtre (pas coupée par le bord de la zone de code ni cachée par l'aperçu).
+    // Placed above the whole window (neither cut by the edge of the code area nor hidden by the preview).
     const editor = readFileSync(new URL("../components/Editor.tsx", import.meta.url), "utf8");
-    expect(editor).toContain("tooltips({ parent: document.body })");
+    expect(editor).toContain("tooltips({ parent: document.getElementById(\"root\") ?? document.body })");
   });
 });

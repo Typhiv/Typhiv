@@ -1,4 +1,4 @@
-// Accueil en couvertures : couleurs, ordre, recherche, dates, puis la page elle-même.
+// Home page as covers: colours, order, search, dates, then the page itself.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,7 +98,7 @@ describe("ordre et recherche", () => {
     expect(at(2026, 11, 12, 9)).toBe("il y a 5 jours");
     expect(at(2026, 10, 3, 9)).toBe("3 novembre");
     expect(at(2025, 2, 3, 9)).toBe("3 mars 2025");
-    expect(at(2026, 11, 18, 9)).toBe("aujourd'hui"); // horloge en avance
+    expect(at(2026, 11, 18, 9)).toBe("aujourd'hui"); // clock ahead
   });
 });
 
@@ -137,7 +137,7 @@ describe("la page d'accueil", { timeout: 30_000 }, () => {
     expect(frame("Mes projets")).toBeTruthy();
     expect(frame("Mes projets")).toBe(frame("Épinglés"));
     expect(frame("Mes projets")).toBe(frame("Modèles officiels"));
-    // ouvert : les boutons « Couvertures » / « Liste » sont dans la barre du cadre
+    // open: the "Covers" / "List" buttons are in the frame's bar
     expect(html).toContain('aria-label="Couvertures"');
     expect(page([A, B], { [PROJECTS_OPEN]: false })).not.toContain('aria-label="Couvertures"');
   });

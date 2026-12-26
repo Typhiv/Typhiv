@@ -1,7 +1,7 @@
-//! Fonctions du moteur qui n'avaient encore aucun test (inventaire de décembre 2026) : aide au survol, aller à la
-//! définition, protection des noms dans le code Typst, références réécrites après un renommage, création de
-//! fichiers, fonctions du projet proposées à l'IA, listes de modèles des services d'IA, bibliographie, polices du
-//! projet, réglages, catalogue de snippets en cache, dossier `.git` reçu dans un zip.
+//! Engine functions that had no test yet (inventory of December 2026): hover help, go to
+//! definition, escaping names in Typst code, references rewritten after a renaming, creating
+//! files, project functions offered to the AI, model lists of the AI services, bibliography, project
+//! fonts, settings, cached snippet catalogue, `.git` folder received in a zip.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -38,7 +38,7 @@ fn errors(out: &typhive_core::engine::CompileOutput) -> Vec<String> {
     out.diagnostics.iter().filter(|d| d.severity == "error").map(|d| format!("{}:{} {}", d.file.clone().unwrap_or_default(), d.line, d.message)).collect()
 }
 
-// ───────────── aide au survol et « aller à la définition » ─────────────
+// ───────────── hover help and "go to definition" ─────────────
 
 #[test]
 fn survol_et_definition() {
@@ -53,31 +53,31 @@ fn survol_et_definition() {
     );
     let e = Engine::new();
     let root = r.to_string_lossy().to_string();
-    // Rien tant que le projet n'a pas été compilé une fois
+    // Nothing until the project has been compiled once
     assert!(e.definition(&root, "main.typ", 5, 3).is_none());
     let out = e.compile(&CompileRequest { root: root.clone(), main: "main.typ".into(), overlay: HashMap::new() });
     assert!(out.ok, "{:?}", out.diagnostics);
 
-    // Fonction définie dans un autre fichier → ce fichier, à la bonne ligne
+    // Function defined in another file → that file, on the right line
     let t = e.definition(&root, "main.typ", 5, 3).expect("définition de encadre");
     assert_eq!((t.kind, t.file.as_deref(), t.line), ("file", Some("outils.typ"), 2));
-    // Variable définie plus haut dans le même fichier
+    // Variable defined higher up in the same file
     let t = e.definition(&root, "main.typ", 6, 3).expect("définition de total");
     assert_eq!((t.file.as_deref(), t.line), (Some("main.typ"), 3));
-    // Fichier inclus → ce fichier
+    // Included file → that file
     let t = e.definition(&root, "main.typ", 7, 13).expect("fichier inclus");
     assert_eq!(t.file.as_deref(), Some("chapitre.typ"));
-    // Fonction native de Typst (`page`) : rien (pas de fichier à ouvrir)
+    // Native Typst function (`page`): nothing (no file to open)
     assert!(e.definition(&root, "main.typ", 2, 7).is_none());
 
-    // Survol : la valeur d'une variable calculée
+    // Hover: the value of a computed variable
     let (_, text) = e.hover(&root, "main.typ", 6, 3).expect("survol de total");
     assert!(text.contains("42"), "{text}");
-    // Survol d'une fonction du projet : son commentaire
+    // Hovering a project function: its comment
     let h = e.hover(&root, "main.typ", 5, 3);
     assert!(h.as_ref().is_some_and(|(_, t)| t.contains("cadre")), "{h:?}");
 
-    // Positions impossibles ou fichiers inconnus : jamais de plantage, simplement rien
+    // Impossible positions or unknown files: never a crash, simply nothing
     for (f, l, c) in [("main.typ", 999, 1), ("main.typ", 1, 999), ("main.typ", 0, 0), ("absent.typ", 1, 1), ("../dehors.typ", 1, 1), ("", 1, 1)] {
         assert!(e.definition(&root, f, l, c).is_none(), "{f}:{l}:{c}");
         let _ = e.hover(&root, f, l, c);
@@ -86,7 +86,7 @@ fn survol_et_definition() {
     assert!(e.hover("C:/projet/inconnu", "main.typ", 1, 1).is_none());
 }
 
-/// Survol et définition à **toutes** les positions d'un document varié : aucune ne doit faire planter.
+/// Hover and definition at **all** the positions of a varied document: none must crash.
 #[test]
 fn survol_partout_sans_plantage() {
     let d = tempfile::tempdir().unwrap();
@@ -110,7 +110,7 @@ fn survol_partout_sans_plantage() {
     assert!(found > 10, "le survol devrait trouver quelque chose à plusieurs endroits ({found})");
 }
 
-// ───────────── protection des noms dans le code Typst ─────────────
+// ───────────── escaping names in Typst code ─────────────
 
 const TRICKY: &[&str] = &[
     "\\", "\"", "#", "$", "@", "*", "_", "`", "<", ">", "[", "]", "{", "}", "(", ")", "~", "/", "//", "/*", "*/", "=", "- ", "+ ",
@@ -122,8 +122,8 @@ fn random_text(rng: &mut Rng) -> String {
     (0..rng.below(7)).map(|_| TRICKY[rng.below(TRICKY.len())]).collect()
 }
 
-/// Ce qu'une chaîne doit devenir une fois protégée puis relue par Typst : identique, sauf les retours à la ligne
-/// et tabulations, remplacés par des espaces.
+/// What a string must become once escaped then read back by Typst: identical, except line breaks
+/// and tabs, replaced with spaces.
 fn expected_codepoints(s: &str) -> Vec<u32> {
     s.chars().map(|c| if matches!(c, '\n' | '\r' | '\t') { ' ' as u32 } else { c as u32 }).collect()
 }
@@ -154,8 +154,8 @@ fn chaines_protegees_relues_a_l_identique_par_typst() {
     assert!(errs.is_empty(), "{}", shown.join("\n"));
 }
 
-/// Un nom placé dans le texte d'un modèle (`{{name}}`) ou dans le titre d'un nouveau projet ne doit jamais devenir
-/// du code, un titre, une liste, une formule, une référence, du gras… quel que soit l'endroit où il tombe.
+/// A name placed in a template's text (`{{name}}`) or in a new project's title must never become
+/// code, a heading, a list, a formula, a reference, bold… wherever it lands.
 #[test]
 fn textes_proteges_ne_deviennent_jamais_du_code_ni_de_la_mise_en_forme() {
     let mut rng = Rng::new(12);
@@ -175,7 +175,7 @@ fn textes_proteges_ne_deviennent_jamais_du_code_ni_de_la_mise_en_forme() {
     for i in 0..400 {
         let s = if i < TRICKY.len() { TRICKY[i].to_string() } else { random_text(&mut rng) };
         let m = project::typst_markup_escape(&s);
-        // En début de ligne, après de l'indentation, au milieu d'une phrase, dans un bloc de contenu
+        // At the start of a line, after indentation, in the middle of a sentence, in a content block
         doc.push_str(&format!("{m}\n\n  {m}\n\nAvant {m} après.\n\n#box[{m}]\n\n"));
     }
     let d = tempfile::tempdir().unwrap();
@@ -186,7 +186,7 @@ fn textes_proteges_ne_deviennent_jamais_du_code_ni_de_la_mise_en_forme() {
     assert!(shown.is_empty(), "{}", shown.join("\n"));
 }
 
-/// Nouveau projet : son nom devient le titre de `main.typ`. Le document doit compiler, avec un seul titre.
+/// New project: its name becomes the title of `main.typ`. The document must compile, with a single heading.
 #[test]
 fn nouveau_projet_avec_un_nom_piege_compile_avec_un_seul_titre() {
     let parent = tempfile::tempdir().unwrap();
@@ -200,9 +200,9 @@ fn nouveau_projet_avec_un_nom_piege_compile_avec_un_seul_titre() {
     }
 }
 
-// ───────────── références réécrites après un renommage ─────────────
+// ───────────── references rewritten after a renaming ─────────────
 
-/// Chemin de `target` vu depuis le dossier du fichier `from` (même calcul que l'utilisateur ferait à la main).
+/// Path of `target` seen from the folder of the file `from` (same computation as the user would do by hand).
 fn rel(from: &str, target: &str) -> String {
     let from_dir: Vec<&str> = from.split('/').collect();
     let from_dir = &from_dir[..from_dir.len() - 1];
@@ -229,7 +229,7 @@ fn references_reecrites_pour_tout_emplacement_de_fichier() {
         let text = format!("#image(\"{}\")\n#image(\"/{old}\")\n#include \"{}\"\n#image(\"/{other}\")\n", rel(&file, &old), rel(&file, &other));
         let got = project::rewrite_references(&text, &file, &old, &new);
         let want = format!("#image(\"{}\")\n#image(\"/{new}\")\n#include \"{}\"\n#image(\"/{other}\")\n", rel(&file, &new), rel(&file, &other));
-        // Exception voulue : si l'autre fichier porte déjà le nouveau nom… c'est un renommage impossible (refusé avant).
+        // Intended exception: if the other file already has the new name… the renaming is impossible (refused before).
         if other == new {
             continue;
         }
@@ -250,7 +250,7 @@ fn references_reecrites_quand_un_dossier_est_renomme() {
             continue;
         }
         let inside = format!("{old}/sous/x.png");
-        let lookalike = format!("{old}2/x.png"); // même début, autre dossier : ne doit pas bouger
+        let lookalike = format!("{old}2/x.png"); // same start, other folder: must not move
         let text = format!("#image(\"{}\") #image(\"/{inside}\") #image(\"{}\")", rel(&file, &inside), rel(&file, &lookalike));
         let got = project::rewrite_references(&text, &file, old, new);
         let moved = format!("{new}/sous/x.png");
@@ -259,7 +259,7 @@ fn references_reecrites_quand_un_dossier_est_renomme() {
     }
 }
 
-// ───────────── fichiers : création, lecture, type ─────────────
+// ───────────── files: creation, reading, type ─────────────
 
 #[test]
 fn creer_lire_et_reconnaitre_les_fichiers() {
@@ -280,11 +280,11 @@ fn creer_lire_et_reconnaitre_les_fichiers() {
         assert!(project::create_dir(r, bad).is_err(), "{bad}");
     }
     assert!(project::read_bytes(r, "../dehors.typ").is_err());
-    // « /x » désigne la racine du projet (comme dans Typst), jamais la racine du disque
+    // "/x" designates the project root (as in Typst), never the disk root
     project::create_file(r, "/racine.typ", "x").unwrap();
     assert!(r.join("racine.typ").is_file());
     assert!(!d.path().parent().unwrap().join("dehors.typ").exists());
-    // Fichier binaire : lisible en octets, refusé comme texte avec un message clair
+    // Binary file: readable as bytes, refused as text with a clear message
     std::fs::write(r.join("images/a.png"), [0x89, b'P', b'N', b'G', 0xff, 0x00]).unwrap();
     assert_eq!(project::read_bytes(r, "images/a.png").unwrap().len(), 6);
     assert!(project::read_text(r, "images/a.png").unwrap_err().to_string().contains("pas un fichier texte"));
@@ -298,7 +298,7 @@ fn creer_lire_et_reconnaitre_les_fichiers() {
     }
 }
 
-// ───────────── IA : fonctions du projet, listes de modèles ─────────────
+// ───────────── AI: project functions, model lists ─────────────
 
 #[test]
 fn fonctions_du_projet_pour_l_ia() {
@@ -317,7 +317,7 @@ fn fonctions_du_projet_pour_l_ia() {
     assert_eq!(fns.iter().find(|f| f.name == "carre").unwrap().params, "x");
     let enc = fns.iter().find(|f| f.name == "encadre").unwrap();
     assert_eq!((enc.params.as_str(), enc.doc.as_str()), ("corps, couleur: red", "Encadre un texte."));
-    // Le texte pas encore enregistré d'un onglet compte, à la place du fichier
+    // The unsaved text of a tab counts, instead of the file
     let mut ov = HashMap::new();
     ov.insert("chapitres/maths.typ".to_string(), "#let cube(x) = x * x * x\n".to_string());
     let names: Vec<String> = project_functions(r, &ov).into_iter().map(|f| f.name).collect();
@@ -341,7 +341,7 @@ fn listes_de_modeles_des_services_d_ia() {
     let openai = json!({"data": [{"id": "z-model"}, {"id": "a-model"}, {"id": "a-model"}, {"object": "model"}]});
     assert_eq!(parse_models(Kind::Openai, &openai), vec!["a-model", "z-model"]);
     assert_eq!(parse_models(Kind::Claude, &openai), vec!["a-model", "z-model"]);
-    // Liste réelle de NVIDIA (15.12.2026) : seuls restent les modèles qui savent discuter.
+    // Real NVIDIA list (15 Dec 2026): only models able to chat remain.
     let nvidia = ["bigcode/starcoder2-15b", "fastino/gliner2-pii", "google/gemma-3-12b-it", "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro", "nvidia/ai-synthetic-video-detector", "nvidia/embed-qa-4",
         "nvidia/ising-calibration-1.5-31b", "nvidia/llama-3.1-nemoguard-8b-topic-control", "nvidia/llama-3.1-nemotron-safety-guard-8b-v3", "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1", "nvidia/nemotron-3-ultra-550b-a55b",
         "nvidia/nemotron-3.5-content-safety", "nvidia/nemotron-3.5-decision-8b", "nvidia/nemotron-3.5-embed-8b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nvclip", "nvidia/riva-translate-4b-instruct-v2",
@@ -349,7 +349,7 @@ fn listes_de_modeles_des_services_d_ia() {
     let v = serde_json::json!({ "data": nvidia.iter().map(|m| serde_json::json!({ "id": m })).collect::<Vec<_>>() });
     assert_eq!(parse_models(Kind::Openai, &v), vec!["google/gemma-3-12b-it", "minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro", "nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b", "z-ai/glm-5.3-flash"]);
     for ok in ["gpt-5-mini", "deepseek-chat", "grok-4", "openai/gpt-oss-120b", "mistral-small-latest"] { assert!(typhive_core::ai::can_chat(ok), "{ok}"); }
-    // Réponses inattendues : liste vide, jamais de plantage
+    // Unexpected answers: empty list, never a crash
     for v in [json!(null), json!([]), json!({"models": "x"}), json!({"data": {"id": 1}}), json!("texte")] {
         for k in [Kind::Gemini, Kind::Ollama, Kind::Openai, Kind::Claude] {
             assert!(parse_models(k, &v).is_empty());
@@ -357,7 +357,7 @@ fn listes_de_modeles_des_services_d_ia() {
     }
 }
 
-// ───────────── bibliographie ─────────────
+// ───────────── bibliography ─────────────
 
 #[test]
 fn toutes_les_entrees_de_bibliographie_du_projet() {
@@ -365,7 +365,7 @@ fn toutes_les_entrees_de_bibliographie_du_projet() {
     let r = d.path();
     write(r, "refs.bib", "@article{Zola1880, title={Nana}, author={Zola, Émile}, year={1880}}\n@book{austen, title={Emma}, author={Austen, Jane}, year={1815}}\n");
     write(r, "biblio/autres.yml", "hugo:\n  type: book\n  title: Les Misérables\n  author: Hugo, Victor\n  date: 1862\n");
-    write(r, "config.yml", "theme: sombre\nlargeur: 3\n"); // un fichier YAML qui n'est pas une bibliographie
+    write(r, "config.yml", "theme: sombre\nlargeur: 3\n"); // a YAML file that is not a bibliography
     write(r, "build/copie.bib", "@book{copie, title={Copie}}\n");
     write(r, ".git/x.bib", "@book{historique, title={X}}\n");
     std::fs::write(r.join("illisible.bib"), [0xff, 0xfe, 0x00]).unwrap();
@@ -379,7 +379,7 @@ fn toutes_les_entrees_de_bibliographie_du_projet() {
     assert!(zola.authors.contains("Zola"));
 }
 
-// ───────────── polices du dossier fonts/ ─────────────
+// ───────────── fonts of the fonts/ folder ─────────────
 
 fn some_font_file() -> Option<std::path::PathBuf> {
     let dirs = ["C:/Windows/Fonts", "/usr/share/fonts", "/System/Library/Fonts", "/Library/Fonts"];
@@ -402,7 +402,7 @@ fn polices_du_projet() {
     assert!(font_count() > 0 && !base.is_empty());
     assert!(base.iter().all(|(_, mine)| !mine), "sans dossier fonts/, aucune police « du projet »");
     assert!(base.windows(2).all(|w| w[0].0.to_lowercase() <= w[1].0.to_lowercase()), "triées");
-    // Dossier fonts/ avec un fichier qui n'est pas une police : ignoré sans erreur
+    // fonts/ folder with a file that is not a font: ignored without error
     write(d.path(), "fonts/lisez-moi.ttf", "pas une police");
     assert_eq!(font_families(d.path()).len(), base.len());
     let Some(font) = some_font_file() else {
@@ -413,13 +413,13 @@ fn polices_du_projet() {
     let with = font_families(d.path());
     let mine: Vec<&String> = with.iter().filter(|(_, m)| *m).map(|(n, _)| n).collect();
     assert_eq!(mine.len(), 1, "{font:?} : {mine:?}");
-    // Et le document peut l'utiliser
+    // And the document can use it
     write(d.path(), "main.typ", &format!("#set page(width: 200pt, height: auto)\n#set text(font: \"{}\")\nBonjour", mine[0]));
     let out = compile(d.path(), "main.typ");
     assert!(out.ok && out.diagnostics.iter().all(|x| !x.message.contains("unknown font")), "{:?}", out.diagnostics);
 }
 
-// ───────────── réglages, catalogue de snippets ─────────────
+// ───────────── settings, snippet catalogue ─────────────
 
 #[test]
 fn reglages_enregistres_et_relus() {
@@ -434,13 +434,13 @@ fn reglages_enregistres_et_relus() {
     let back = s.settings();
     assert_eq!((back.autosave, back.auto_sync_minutes, back.recent_projects.clone()), (false, 15, vec!["C:/projets/thèse".to_string()]));
     assert_eq!(back.prefs["raccourcis"]["compiler"], "Ctrl+Entrée");
-    // Fichier abîmé (coupure de courant…) : retour aux réglages par défaut, sans plantage
+    // Damaged file (power cut…): back to default settings, without a crash
     std::fs::write(d.path().join("settings.json"), "{ \"autosave\": fal").unwrap();
     assert!(s.settings().autosave);
-    // Champs inconnus (réglages d'une version plus récente) : ignorés, les autres sont lus
+    // Unknown fields (settings of a more recent version): ignored, the others are read
     std::fs::write(d.path().join("settings.json"), "{\"autosave\": false, \"futur\": 1}").unwrap();
     assert!(!s.settings().autosave);
-    // Enregistrements simultanés : le fichier reste toujours lisible
+    // Simultaneous saves: the file always stays readable
     std::thread::scope(|sc| {
         for i in 0..8u32 {
             let s = &s;
@@ -472,7 +472,7 @@ fn catalogue_de_snippets_en_cache() {
     assert!(cached(d.path(), "typhive-app/snippets").is_empty(), "cache abîmé : liste vide, pas d'erreur");
 }
 
-// ───────────── projet reçu dans un zip « avec historique » ─────────────
+// ───────────── project received in a zip "with history" ─────────────
 
 #[test]
 fn dossier_git_recu_dans_un_zip_est_desamorce() {
@@ -496,12 +496,12 @@ fn dossier_git_recu_dans_un_zip_est_desamorce() {
     assert!(r.join(".git/hooks/pre-commit.sample").exists());
     assert!(!r.join(".git/info/attributes").exists());
     assert_eq!(std::fs::read_to_string(r.join("main.typ")).unwrap(), "= Projet", "les fichiers du projet ne sont pas touchés");
-    // Sans dossier .git : rien à faire, pas d'erreur
+    // Without a .git folder: nothing to do, no error
     let e = tempfile::tempdir().unwrap();
     typhive_core::tools::sanitize_git_dir(e.path());
 }
 
-// ───────────── historique Git : présence de versions, taille ─────────────
+// ───────────── Git history: presence of versions, size ─────────────
 
 #[test]
 fn historique_present_et_taille_du_depot() {
@@ -525,9 +525,9 @@ fn historique_present_et_taille_du_depot() {
     assert!(g.repo_size() > empty, "la version enregistrée occupe de la place");
 }
 
-/// Un nom d'étiquette accepté par « Renommer l'étiquette » doit laisser le document juste : chaque référence `@nom`
-/// retrouve son étiquette, même suivie d'un point ou d'une virgule dans le texte. Noms tirés au hasard (lettres
-/// accentuées, chiffres, - _ : .), plus quelques pièges écrits à la main.
+/// A label name accepted by "Rename the label" must leave the document right: each `@name` reference
+/// finds its label, even followed by a dot or a comma in the text. Random names (accented
+/// letters, digits, - _ : .), plus a few pitfalls written by hand.
 #[test]
 fn etiquette_renommee_toujours_retrouvee() {
     let dir = tempfile::tempdir().unwrap();

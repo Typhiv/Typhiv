@@ -1,6 +1,6 @@
-// Boîte d'envoi de l'équipe, de bout en bout : on écrit hors ligne (rappels, discussions, réponses), c'est gardé sur
-// l'ordinateur (même après fermeture), visible tout de suite, puis envoyé dans l'ordre au retour d'internet.
-// Faux GitHub : une petite équipe en mémoire qui répond comme les vraies commandes (rappels, sujets, réponses).
+// Team outbox, end to end: written offline (reminders, discussions, replies), it is kept on
+// the computer (even after closing), visible at once, then sent in order when the internet is back.
+// Fake GitHub: a small in-memory team that answers like the real commands (reminders, topics, replies).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Reminder, type ReminderOp, type Team, type TeamsOut, type Topic } from "../api";
 import { cancelOutbox, changeReminder, loadTeams, replyTopic, retryOutbox, sendOutbox, setTopicOpen, startTopic } from "../actions";
@@ -10,7 +10,7 @@ import { topicKey } from "./discussions";
 
 const KEY = "typhive-team-outbox:camille";
 
-// Le stockage de l'ordinateur (celui de la fenêtre de Typhiv) : Node récent en a un ; sinon on en installe un en mémoire.
+// The computer's storage (that of Typhiv's window): recent Node has one; otherwise an in-memory one is installed.
 beforeAll(() => {
   if (typeof globalThis.localStorage?.getItem === "function") return;
   const mem = new Map<string, string>();
@@ -30,7 +30,7 @@ const user = { login: "camille", id: 42, name: "Camille", avatar_url: "", norepl
 const toasts = () => useStore.getState().toasts.map((t) => `${t.kind}: ${t.text}`);
 const box = () => useStore.getState().outbox;
 
-// ───────────── faux GitHub ─────────────
+// ───────────── fake GitHub ─────────────
 
 interface Gh { reminders: Reminder[]; topics: Topic[]; replies: Record<number, string[]>; down: boolean; refuse: string | null; calls: string[] }
 let gh: Gh;
@@ -83,7 +83,7 @@ beforeEach(async () => {
   installFakeApi({ "main.typ": "= Labo\n" });
   installGh();
   useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], notices: [], online: true, user: null, teams: null, outbox: [], seenTopics: {} });
-  await sendOutbox(); // oublie le compte du test précédent
+  await sendOutbox(); // forgets the account of the previous test
   useStore.setState({ user });
 });
 afterEach(async () => {
@@ -92,12 +92,12 @@ afterEach(async () => {
   useStore.setState({ toasts: [], user: null, teams: null, outbox: [], online: true });
 });
 
-/** Simule une fermeture puis réouverture de Typhiv : la mémoire est vidée, seule la copie sur l'ordinateur reste. */
+/** Simulates closing then reopening Typhiv: the memory is emptied, only the copy on the computer stays. */
 async function restart() {
   useStore.setState({ user: null, outbox: [], online: false });
   await sendOutbox();
   useStore.setState({ user });
-  await sendOutbox(); // hors ligne : relit la boîte, n'envoie rien
+  await sendOutbox(); // offline: reads the outbox again, sends nothing
 }
 
 describe("hors ligne, puis retour d'internet", () => {
@@ -114,7 +114,7 @@ describe("hors ligne, puis retour d'internet", () => {
     expect(await setTopicOpen("labo", null, 50, false)).toBe(true);
     expect(gh.calls).toEqual([]);
     expect(box()).toHaveLength(5);
-    expect(JSON.parse(saved()!)).toHaveLength(5); // gardé sur l'ordinateur
+    expect(JSON.parse(saved()!)).toHaveLength(5); // kept on the computer
 
     useStore.setState({ online: true });
     expect(await sendOutbox()).toBe(5);
@@ -124,7 +124,7 @@ describe("hors ligne, puis retour d'internet", () => {
     const t = useStore.getState().teams!.teams[0]!;
     expect(t.reminders.map((r) => [r.text, r.done_by])).toEqual([["Ancien", "camille"], ["Rendre le chapitre 2", null]]);
     expect(t.topics.map((x) => [x.title, x.open, x.replies])).toEqual([["Planning", false, 1], ["Qui relit ?", true, 0]]);
-    // Ses propres envois ne sont pas annoncés comme nouveautés.
+    // One's own items are not announced as news.
     const mine = t.topics.find((x) => x.title === "Qui relit ?")!;
     expect(useStore.getState().seenTopics[topicKey("labo", null, mine.number)]).toBe(mine.updated);
     expect(toasts().at(-1)).toBe("success: 5 envoi(s) gardé(s) hors ligne sont partis vers l'équipe.");
@@ -158,7 +158,7 @@ describe("hors ligne, puis retour d'internet", () => {
     useStore.setState({ online: false });
     await changeReminder("labo", null, { kind: "add", text: "Tout seul", due: null, project: null });
     useStore.setState({ online: true });
-    await loadTeams(true); // une actualisation réussie envoie aussi ce qui attend
+    await loadTeams(true); // a successful refresh also sends what is waiting
     await vi.waitFor(() => expect(box()).toEqual([]));
     expect(gh.reminders.map((r) => r.text)).toEqual(["Tout seul"]);
   });
@@ -171,7 +171,7 @@ describe("GitHub injoignable ou qui refuse", () => {
     expect(await changeReminder("labo", null, { kind: "add", text: "Plus tard", due: null, project: null })).toBe(true);
     expect(box()).toHaveLength(1);
     expect(toasts()).toEqual(["info: GitHub ne répond pas : c'est gardé sur l'ordinateur et sera renvoyé tout seul un peu plus tard."]);
-    // Toujours en panne : on s'arrête au premier échec, rien n'est perdu ni marqué refusé.
+    // Still down: we stop at the first failure, nothing is lost or marked as refused.
     expect(await sendOutbox()).toBe(0);
     expect(box()[0]!.error ?? null).toBeNull();
     gh.down = false;
@@ -193,11 +193,11 @@ describe("GitHub injoignable ou qui refuse", () => {
     const err = useStore.getState().toasts.find((x) => x.kind === "error")!;
     expect(err.text).toBe("Pas envoyé à l'équipe « labo » : une réponse dans une discussion. GitHub a refusé ; vous pouvez réessayer ou annuler depuis la page d'accueil.");
     expect(err.details).toContain("Introuvable");
-    // Un envoi refusé ne repart pas tout seul (pas d'erreur répétée toutes les minutes)…
+    // A refused item does not leave again on its own (no error repeated every minute)…
     gh.calls = [];
     expect(await sendOutbox()).toBe(0);
     expect(gh.calls).toEqual([]);
-    // … mais « Réessayer » le renvoie (toujours refusé ici), et « Annuler » l'oublie.
+    // … but "Try again" sends it again (still refused here), and "Cancel" forgets it.
     await retryOutbox(box()[0]!.id);
     expect(gh.calls).toEqual(["réponse:Sujet supprimé entre-temps"]);
     expect(box()[0]!.error).toContain("Introuvable");
@@ -218,7 +218,7 @@ describe("GitHub injoignable ou qui refuse", () => {
     gh.refuse = null;
     expect(await changeReminder("labo", null, { kind: "delete", id: "r0" })).toBe(true);
     expect(gh.reminders).toEqual([]);
-    expect(box()).toEqual([]); // l'ancienne coche ne repartira pas
+    expect(box()).toEqual([]); // the old tick will not leave again
   });
 });
 
@@ -288,11 +288,11 @@ describe("à l'écran", { timeout: 30_000 }, () => {
       expect(html).toContain("Qui relit ?");
       expect(html).toContain("⏳ en attente d&#x27;envoi");
       expect(html).toContain("⏳ suppression en attente");
-      expect(html).toContain("▸ 1 discussion(s) close(s)"); // « Planning », close en attente, rangée avec les closes
+      expect(html).toContain("▸ 1 discussion(s) close(s)"); // "Planning", closing pending, stored with the closed ones
       expect(html).toContain("⏳ 4 envoi(s) en attente : ils partiront tout seuls au retour d&#x27;internet.");
       expect(html).toContain("Hors ligne : vous pouvez quand même ajouter, cocher ou écrire.");
-      expect(html).not.toContain("Envoyer maintenant"); // hors ligne : rien à forcer
-      expect((html.match(/>Annuler</g) ?? []).length).toBe(3); // la close en attente est dans le volet replié
+      expect(html).not.toContain("Envoyer maintenant"); // offline: nothing to force
+      expect((html.match(/>Annuler</g) ?? []).length).toBe(3); // the one being closed is in the folded section
       expect(html).not.toMatch(/aria-label="Nouveau rappel"[^>]*disabled/);
     } finally {
       Object.assign(init, saved);

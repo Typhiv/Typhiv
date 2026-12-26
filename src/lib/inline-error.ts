@@ -1,10 +1,10 @@
-// Erreur de compilation écrite au bout de sa ligne, en plus du soulignement.
+// Compilation error written at the end of its line, in addition to the underlining.
 import { RangeSetBuilder, StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 
 export interface LineError { line: number; text: string }
 
-/** Une seule phrase par ligne : la première erreur, et le nombre des autres. Erreurs dont la ligne n'existe plus : ignorées. */
+/** A single sentence per line: the first error, and the number of others. Errors whose line no longer exists: ignored. */
 export function perLine(list: LineError[], lines: number): { line: number; text: string; more: number }[] {
   const by = new Map<number, { line: number; text: string; more: number }>();
   for (const e of list) {
@@ -22,7 +22,7 @@ class ErrorText extends WidgetType {
   toDOM() {
     const el = document.createElement("span");
     el.className = "cm-line-error";
-    el.setAttribute("aria-hidden", "true"); // déjà lu par la bulle et la liste des problèmes
+    el.setAttribute("aria-hidden", "true"); // already read by the tooltip and the list of problems
     el.textContent = this.text;
     return el;
   }

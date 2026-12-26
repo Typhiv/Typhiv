@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bracketsOk, noteAtPage, noteLines, notesAt, notesImport, plainNote, position, positionLabel, positionText, presentKey, slideAt, slideJump, slidesOf, timeState } from "./slides";
 
-// 6 pages : titre, une diapositive en 3 étapes (groupe 1), une en 2 étapes (groupe 2), fin.
+// 6 pages: title, a slide in 3 steps (group 1), one in 2 steps (group 2), end.
 const pages = [{}, { group: 1 }, { group: 1, notes: "Note étape 2" }, { group: 1 }, { group: 2 }, { group: 2 }].map((p, i) => ({ ...p, i }));
 const withEnd: { group?: number; notes?: string }[] = [...pages, { notes: "Fin" }];
 
@@ -61,7 +61,7 @@ describe("écran du présentateur : position en clair, notes à retoucher, duré
     const sl = slidesOf(p);
     expect(noteAtPage(p, sl, 2)).toBe(at);
     expect(noteAtPage(p, sl, 0)).toBeNull();
-    expect(noteAtPage([{ notes: "x" }], slidesOf([{}]), 0)).toBeNull(); // note sans endroit connu
+    expect(noteAtPage([{ notes: "x" }], slidesOf([{}]), 0)).toBeNull(); // note without a known place
   });
   it("crochets : équilibrés, ou protégés par une barre oblique", () => {
     expect(bracketsOk("Dire [vite] bonjour")).toBe(true);
@@ -93,7 +93,7 @@ describe("écran du présentateur : position en clair, notes à retoucher, duré
     expect(timeState(10 * 60_000, 20)).toBe("ok");
     expect(timeState(18.5 * 60_000, 20)).toBe("soon");
     expect(timeState(20 * 60_000, 20)).toBe("over");
-    expect(timeState(4.6 * 60_000, 5)).toBe("soon"); // 10 % de 5 min = 30 s
+    expect(timeState(4.6 * 60_000, 5)).toBe("soon"); // 10 % of 5 min = 30 s
     expect(timeState(4.4 * 60_000, 5)).toBe("ok");
   });
 });

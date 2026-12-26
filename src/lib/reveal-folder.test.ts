@@ -1,5 +1,5 @@
-// « Ouvrir l'emplacement du dossier » : l'Explorateur s'ouvre sur le projet (cloné ou non) ;
-// un dossier déplacé ou supprimé donne un message clair au lieu d'une erreur technique.
+// "Open the folder's location": the Explorer opens on the project (cloned or not);
+// a moved or deleted folder gives a clear message instead of a technical error.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const opener = vi.hoisted(() => ({ calls: [] as string[], fail: false }));

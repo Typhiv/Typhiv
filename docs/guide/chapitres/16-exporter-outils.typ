@@ -12,13 +12,64 @@
       ([PDF — enregistrer sous…], [Le PDF où vous voulez.]),
       ([PDF — dossier build/], [Le PDF dans le dossier `build/` du projet, sans question.]),
       ([PDF/A], [Un PDF pour l'archivage (exigé par certaines écoles et administrations).]),
+      ([PDF accessible (PDF/UA)…], [Un PDF lisible par un lecteur d'écran (voir plus bas).]),
+      ([Un PDF par personne…], [Le publipostage : bulletins, invitations, attestations (voir plus bas).]),
       ([Images PNG / SVG], [Une image par page.]),
+      ([PowerPoint, Word ou Excel…], [Le document dans un format Office (voir plus bas).]),
       ([Polycopiés], [Pour les présentations (chapitre précédent).]),
     )
   ],
 )
 
 #astuce[#touche[Ctrl] + #touche[Maj] + #touche[E] refait le *dernier export* (même format, même endroit), sans aucune question.]
+
+== Un PDF par personne (publipostage)
+
+Un document et un tableau Excel donnent un PDF par ligne du tableau : bulletins, invitations, attestations…
+
+#etapes(
+  [#bouton[⬇ Exporter] → *Un PDF par personne (publipostage)…*, puis choisissez le tableau (Excel ou CSV). Sa première ligne contient les noms des colonnes.],
+  [Dans le panneau Format, cliquez sur une colonne : elle se pose dans le texte, par exemple `«Prénom»`.],
+  [Les flèches ◀ ▶ montrent le document de chaque personne dans l'aperçu.],
+  [#bouton[Créer les PDF…] : toutes les lignes ou seulement certaines, et le nom de chaque fichier. Typhiv signale avant les cases vides.],
+)
+
+Les PDF vont dans un dossier neuf ; rien n'est remplacé, rien n'est envoyé sur internet. Le tableau n'est pas copié dans le projet.
+
+== Un PDF accessible (PDF/UA)
+
+Une personne aveugle peut écouter ce PDF avec un lecteur d'écran ; des écoles et des administrations le demandent.
+#bouton[⬇ Exporter] → *PDF accessible (PDF/UA)…* : Typhiv montre chaque image sans description. Écrivez une phrase à côté, puis #bouton[Ajouter au document].
+Quand tout y est, enregistrez le PDF.
+
+#attention[Une formule est décrite par son écriture dans le code (« x^2 »), ajoutée seulement dans le PDF. Pour une formule importante, mieux vaut l'expliquer aussi dans le texte.]
+
+== Vers PowerPoint, Word ou Excel
+
+#bouton[⬇ Exporter] → *PowerPoint, Word ou Excel…*
+
+#tableau(titres: ([Format], [Ce que vous obtenez]),
+  ([PowerPoint, textes modifiables], [Une diapositive par page. Textes, photos, tableaux et formes simples sont de vrais objets PowerPoint ; formules et dessins compliqués restent en image.]),
+  ([PowerPoint, identique au PDF], [Chaque diapositive est une image : rien ne bouge, mais rien ne se modifie.]),
+  ([Word], [Titres, listes, tableaux, notes, liens et formules modifiables. La mise en page est simple et propre, pas celle du PDF ; les fonds de couleur (cadres, bandeaux des titres) sont gardés. *Comme mon modèle Word* : choisissez un fichier Word de votre école ou de votre entreprise, l'export prend ses polices, ses couleurs, ses titres, ses marges, son logo et ses en-têtes. Son texte n'est pas repris.]),
+  ([Excel], [Chaque tableau du document dans sa feuille, avec de vrais nombres.]),
+)
+
+Les notes du présentateur et les vidéos MP4 vont aussi dans le fichier PowerPoint. Il n'y a pas d'export vers LaTeX.
+
+== Importer un document
+
+Sur la page d'accueil, *glissez le fichier dans la fenêtre*. Ou, sur l'accueil et dans le menu #bouton[Dossier], *Importer un document…* : Typhiv accepte Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`), PDF et LaTeX (`.tex`).
+
+#etapes(
+  [Choisissez le fichier, puis l'aspect : *Comme l'original*, ou *Mise en page propre* (simple et soignée).],
+  [Typhiv crée un *nouveau projet* : le texte dans `main.typ`, la mise en page dans `style.typ`. Votre fichier n'est jamais modifié.],
+  [Un *bilan* dit ce qui est à vérifier : une police absente, un graphique à refaire, une commande LaTeX inconnue…],
+)
+
+#attention[Un PDF ne dit pas ce qui est un titre ou un tableau : Typhiv le devine. Si vous avez le fichier Word, PowerPoint ou LaTeX d'origine, partez plutôt de lui.]
+
+Tout se fait sur votre ordinateur, sans internet.
 
 == Prêt à rendre ?
 

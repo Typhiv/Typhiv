@@ -1,4 +1,4 @@
-// Les cas viennent de quick-fix.cases.json : chaque erreur et chaque résultat y sont vérifiés par le vrai Typst (tests/quick_fix.rs).
+// The cases come from quick-fix.cases.json: each error and each result there are checked by the real Typst (tests/quick_fix.rs).
 import { describe, expect, it } from "vitest";
 import type { Diag } from "../api";
 import cases from "./quick-fix.cases.json";
@@ -24,7 +24,7 @@ describe("corrections en un clic (hors ligne)", () => {
     expect(quickFixes("#foo(1)", diag({ column: 2, end_column: 5, message: "unknown variable: qwxzk" }), ctx)).toEqual([]);
     expect(quickFixes("#panic()", diag({ message: "panicked" }), ctx)).toEqual([]);
     expect(quickFixes('#import "@preview/x:1.0.0"', diag({ column: 9, end_column: 27, message: "file not found (searched at …)" }), ctx)).toEqual([]);
-    // Une formule avec une commande LaTeX inconnue n'est pas traduite au hasard.
+    // A formula with an unknown LaTeX command is not translated at random.
     const t = "$ \\truc{a} $";
     expect(quickFixes(t, diag({ column: 5, end_column: 8, message: "unknown variable: ruc", hints: ['or if you meant to display this as text, try placing it in quotes: `"ruc"`'] }), ctx)).toEqual([]);
   });

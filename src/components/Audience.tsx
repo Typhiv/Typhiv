@@ -1,5 +1,5 @@
-// Fenêtre des diapositives, à glisser vers l'écran du public : la diapositive, ses vidéos, les annotations et le laser, rien d'autre
-// (ni bouton, ni note, ni code). Tout se commande depuis l'écran du présentateur, dans Typhiv ; ses touches marchent aussi ici.
+// Slides window, to drag to the audience screen: the slide, its videos, the annotations and the laser, nothing else
+// (no button, note or code). Everything is controlled from the presenter screen, in Typhiv; its keys work here too.
 import { emit, listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -18,7 +18,7 @@ import { useTellVideos } from "./Presentation";
 import { VideoLayer } from "./VideoLayer";
 import { useVideoStatus } from "./VideoState";
 
-/** Taille réelle de l'écran où se trouve la fenêtre : glissée vers un autre, les pages y sont redessinées nettes. */
+/** Real size of the screen where the window is: dragged to another one, the pages are redrawn sharp there. */
 const screenKey = () => !window.screen ? "" : `${window.screen.width}x${window.screen.height}@${window.devicePixelRatio}`;
 const HINT_MS = 20_000;
 
@@ -76,7 +76,7 @@ export function Audience({ root }: { root: string }) {
     return () => window.removeEventListener("keydown", k);
   });
 
-  // Pages voisines dessinées d'avance, à la taille de cet écran.
+  // Neighbouring pages drawn in advance, at the size of this screen.
   useEffect(() => {
     const l = new PageLoader<Ready>(async (hash) => {
       const pg = pagesRef.current?.find((p) => p.hash === hash);
@@ -89,7 +89,7 @@ export function Audience({ root }: { root: string }) {
   useEffect(() => { loader.current?.want(around(i, all.length).map((k) => all[k]!.hash)); }, [root, where, i, hashes]); // eslint-disable-line react-hooks/exhaustive-deps
   const pg = all[i];
   const ready = pg && loader.current?.get(pg.hash);
-  // La page d'avant reste affichée tant que la nouvelle n'est pas prête : jamais d'écran vide devant le public.
+  // The previous page stays displayed until the new one is ready: never an empty screen in front of the audience.
   const kept = useRef<Ready | null>(null);
   useLayoutEffect(() => {
     if (ready && kept.current !== ready) { holder.current?.replaceChildren(ready.canvas); kept.current = ready; }

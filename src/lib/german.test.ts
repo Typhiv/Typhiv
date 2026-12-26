@@ -1,4 +1,4 @@
-// Correcteur allemand avec le vrai dictionnaire : pas de mot juste souligné, les vraies fautes toujours trouvées.
+// German spell checker with the real dictionary: no correct word underlined, real mistakes always found.
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { accepts, makeSpeller } from "./speller";

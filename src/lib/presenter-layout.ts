@@ -1,13 +1,13 @@
-// Écran du présentateur : place des zones (diapositive montrée, suivante, notes), gardée d'une fois sur l'autre,
-// et glissement du doigt pour changer de diapositive. Règles sans effet de bord, testées seules.
+// Presenter screen: place of the areas (slide shown, next one, notes), kept from one time to the next,
+// and finger swipe to change slide. Rules without side effects, tested alone.
 
-/** `cur` : part de la largeur pour la diapositive montrée (le reste : la suivante) ; `top` : part de la hauteur pour les diapositives (le reste : les notes). */
+/** `cur`: share of the width for the slide shown (the rest: the next one); `top`: share of the height for the slides (the rest: the notes). */
 export interface Split { cur: number; top: number }
 export const DEFAULT_SPLIT: Split = { cur: 0.6, top: 0.68 };
 const KEY = "typhiv-presentateur-zones";
 
 const clamp = (x: number, a: number, b: number) => (Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : (a + b) / 2);
-/** Jamais une zone réduite à rien : chacune garde au moins 15 % (les notes, 12 %). */
+/** Never an area reduced to nothing: each keeps at least 15 % (the notes, 12 %). */
 export const clampSplit = (s: Split): Split => ({ cur: clamp(s.cur, 0.15, 0.85), top: clamp(s.top, 0.2, 0.88) });
 
 export function readSplit(): Split {
@@ -19,12 +19,12 @@ export function readSplit(): Split {
   }
 }
 export function saveSplit(s: Split) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
 }
 
 /**
- * Glissement du doigt : 1 = diapositive suivante (doigt vers la gauche), -1 = précédente, null = pas un glissement
- * (trop court, trop lent, ou surtout vertical : on fait défiler, on ne change pas de diapositive).
+ * Finger swipe: 1 = next slide (finger to the left), -1 = previous, null = not a swipe
+ * (too short, too slow, or mostly vertical: one is scrolling, not changing slide).
  */
 export function swipeDir(dx: number, dy: number, ms: number): 1 | -1 | null {
   if (Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(dy) || ms > 800) return null;

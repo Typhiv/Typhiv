@@ -1,5 +1,5 @@
-//! Corrections en un clic (src/lib/quick-fix.ts, src/lib/latex-math.ts) : les cas partagés avec l'interface sont compilés ici
-//! par le vrai Typst. « avant » doit donner exactement l'erreur notée, « après » doit compiler.
+//! One-click fixes (src/lib/quick-fix.ts, src/lib/latex-math.ts): the cases shared with the interface are compiled here
+//! by the real Typst. "avant" must give exactly the recorded error, "après" must compile.
 use std::collections::HashMap;
 use typhive_core::engine::{CompileRequest, Engine};
 
@@ -8,7 +8,7 @@ fn shared(name: &str) -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
 
-/// Erreurs de `src` (sans les avertissements), au format des cas partagés.
+/// Errors of `src` (without warnings), in the format of the shared cases.
 fn errors(e: &Engine, root: &std::path::Path, src: &str) -> Vec<serde_json::Value> {
     std::fs::write(root.join("main.typ"), src).unwrap();
     let r = e.compile(&CompileRequest { root: root.to_string_lossy().into_owned(), main: "main.typ".into(), overlay: HashMap::new() });
@@ -16,7 +16,7 @@ fn errors(e: &Engine, root: &std::path::Path, src: &str) -> Vec<serde_json::Valu
         .iter()
         .filter(|d| d.severity == "error")
         .map(|d| {
-            // Le dossier temporaire change à chaque fois.
+            // The temporary folder changes each time.
             let message = d.message.split(" (searched at").next().unwrap();
             serde_json::json!({ "line": d.line, "column": d.column, "end_line": d.end_line, "end_column": d.end_column, "message": message, "hints": d.hints })
         })
@@ -40,7 +40,7 @@ fn every_quick_fix_turns_a_real_error_into_a_document_that_compiles() {
             wrong.push(format!("AVANT {} => {}", c["before"], before.first().map(|v| v.to_string()).unwrap_or("compile".into())));
         }
         let after = errors(&e, d.path(), c["after"].as_str().unwrap());
-        // « partial » : le document avait une deuxième erreur du même genre, corrigée par un deuxième clic.
+        // "partial": the document had a second error of the same kind, fixed by a second click.
         let same = before.first().is_some() && after.contains(&before[0]);
         if same || (!after.is_empty() && c["partial"] != true) {
             wrong.push(format!("APRÈS {} => {}", c["after"], after[0]));
@@ -61,7 +61,7 @@ fn translated_latex_formulas_compile() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// Les mots que l'interface propose (noms de fonctions et couleurs, symboles de maths) existent vraiment dans Typst.
+/// The words offered by the interface (function and colour names, math symbols) really exist in Typst.
 #[test]
 fn suggested_names_exist_in_typst() {
     let (d, e) = (project(), Engine::new());

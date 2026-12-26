@@ -1,5 +1,5 @@
-// Historique d'un fichier : ses anciennes versions (Git et sauvegardes automatiques) jour par jour, ce qui diffère
-// d'aujourd'hui, et « Reprendre ce passage ». Rien n'est écrit sur le disque ici : le texte change dans l'éditeur, et Ctrl+Z l'annule.
+// History of a file: its old versions (Git and automatic backups) day by day, what differs
+// from today, and "Take this passage back". Nothing is written to disk here: the text changes in the editor, and Ctrl+Z undoes it.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getProject, toast, useStore } from "../store";
 import { refuseIfReadOnly, writeRange } from "../actions";
@@ -47,7 +47,7 @@ export function FileHistoryModal({ root, path }: { root: string; path: string })
 
   const at = list?.findIndex((v) => v.key === sel) ?? -1;
   const before = list && at >= 0 ? list[at + 1] : undefined;
-  // Versions Git : le texte n'est lu que quand on en a besoin.
+  // Git versions: the text is only read when needed.
   useEffect(() => {
     setOpen(new Set()); setFailed(null);
     scroller.current?.scrollTo({ top: 0 });
@@ -69,7 +69,7 @@ export function FileHistoryModal({ root, path }: { root: string; path: string })
 
   const change = (c: { from: number; to: number; insert: string }) => {
     if (now === undefined || refuseIfReadOnly(root)) return;
-    // Le texte vient de changer dans l'éditeur : la comparaison affichée ne correspond plus, rien n'est touché.
+    // The text just changed in the editor: the displayed comparison no longer matches, nothing is touched.
     const p = getProject(root), h = editors[root];
     if ((p?.active === path && h ? h.getText() : p?.buffers[path]) !== now) return;
     void writeRange(root, path, now, c);

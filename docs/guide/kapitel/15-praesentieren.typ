@@ -6,6 +6,15 @@
 Typhiv zeigt Ihr Dokument *im Vollbild, Seite für Seite*, wie eine Diashow. Mit einem Dokument im Präsentationsformat
 haben Sie alles, was Sie brauchen: Notizen, schrittweises Einblenden, Referentenansicht, Stift, Laser.
 
+== Die Folien vorbereiten
+
+Alles steht links im Bereich *Format*. Der Abschnitt *Präsentation* enthält #bouton[Folie], #bouton[Notiz für den Vortragenden],
+#bouton[Schrittweise einblenden] und #bouton[▶ Präsentieren]; der Abschnitt *Einfügen* enthält #bouton[Diagramm], #bouton[Video], #bouton[Visuelle Formel] und #bouton[Tabelle].
+Was Sie einfügen, landet an der Stelle des Cursors.
+
+Am einfachsten beginnen Sie mit der Vorlage *Demo-Präsentation* (neues Projekt). Jede Folie zeigt dort eine Funktion; behalten Sie,
+was Sie brauchen.
+
 == Die Präsentation starten
 
 #bouton[▶ Präsentieren] oben oder #touche[F5]. #touche[Esc] beendet sie.
@@ -32,9 +41,9 @@ Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblen
 ```typ
 #import "diapo.typ": *
 
-= Drei Arten von Ausbrüchen
-#notes[Mit dem Foto vom Ätna beginnen.]
 #pas-a-pas[
+  = Drei Arten von Ausbrüchen
+  #notes[Mit dem Foto vom Ätna beginnen.]
   - Effusiv: Die Lava fließt
   #apparait(2)[- Explosiv: Asche und Bomben]
   #apparait(3)[- Gemischt: von beidem etwas]
@@ -42,7 +51,8 @@ Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblen
 ```
 
 - `#notes[…]`: *nur für Sie* sichtbar, in der Referentenansicht. Nichts davon im PDF.
-- `#pas-a-pas[…]` („Schritt für Schritt“) umschließt eine Folie, die in mehreren Schritten erscheint.
+- `#pas-a-pas[…]` („Schritt für Schritt“) umschließt *die ganze Folie*, samt Titel: Jeder Schritt ist eine Seite, und nur was darin steht, wird wiederholt.
+  Die Schaltfläche #bouton[Schrittweise einblenden] macht das für Sie und fügt bei jedem Klick einen Punkt hinzu.
 - `#apparait(2)[…]` („erscheint“): Dieses Stück erscheint erst beim *2. Schritt*. Das exportierte PDF zeigt die vollständige Folie.
 
 #ecran("images-de/presentation-etape.jpg", [Eine Folie beim ersten Schritt.], largeur: 70%)

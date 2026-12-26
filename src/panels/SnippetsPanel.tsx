@@ -61,7 +61,7 @@ export function SnippetsPanel() {
   const [rec, setRec] = useState<string | null>(null);
   const [closed, setClosed] = useState<Set<string>>(new Set());
 
-  // Enregistrement d'un raccourci : la prochaine combinaison pressée est attribuée au snippet
+  // Recording a shortcut: the next combination pressed is assigned to the snippet
   useEffect(() => {
     if (!rec) return;
     const h = (e: KeyboardEvent) => {
@@ -126,7 +126,7 @@ export function SnippetsPanel() {
             <div key={s.id} className="mb-1.5 rounded bg-raise p-2">
               <div className="flex items-start justify-between gap-1">
                 <div className="min-w-0 flex-1">
-                  {/* Nom sur sa propre ligne (coupé avec « … » s'il est long), étiquette et préfixe en dessous : rien ne passe sous les boutons. */}
+                  {/* Name on its own line (cut with "…" if it is long), label and prefix below: nothing goes under the buttons. */}
                   <div className="truncate font-medium" title={s.name} data-no-i18n>{s.name}</div>
                   <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1">
                     <span className={"shrink-0 rounded px-1 text-[9px] font-normal " + (s.scope === "project" ? "bg-acc text-[var(--on-acc)]" : "bg-line text-dim")} title={s.scope === "project" ? "Stocké dans .vscode/typst.code-snippets du projet" : "Disponible dans tous tes projets"}>{s.scope === "project" ? "Projet" : "Application"}</span>

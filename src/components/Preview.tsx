@@ -14,7 +14,7 @@ import { duration } from "../lib/duration";
 import { useCalmBusy } from "../lib/calm-busy";
 import { attachPinch } from "../lib/pinch";
 
-/** Demande le dessin de la page quand elle approche de l'écran, et signale quand elle s'en éloigne (pour libérer la mémoire). */
+/** Requests the drawing of the page when it gets near the screen, and reports when it moves away (to release memory). */
 function useVisible(root: string, hash: string, needs: boolean, px: number, scroller: React.RefObject<HTMLDivElement | null>) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -42,7 +42,7 @@ function PageView({ root, pg, w, h, ok, px, scroller, children, onClick }: {
 }) {
   const needs = !pg.url || (pg.kind === "png" && pg.px !== px);
   const ref = useVisible(root, pg.hash, needs, px, scroller);
-  // Anti-clignotement : l'ancienne image reste affichée tant que la nouvelle n'est pas entièrement chargée.
+  // Anti-flicker: the old image stays displayed until the new one is fully loaded.
   const [shown, setShown] = useState(pg.url);
   useEffect(() => {
     if (!pg.url || pg.url === shown) return;
@@ -70,7 +70,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const loupe = useLoupe(box);
   const [width, setWidth] = useState(600);
   const [zoom, setZoom] = useState(100);
-  // Zoom à deux doigts / Ctrl + molette : le point sous les doigts reste en place (défilement corrigé après le rendu).
+  // Two-finger zoom / Ctrl + wheel: the point under the fingers stays in place (scrolling corrected after rendering).
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const anchor = useRef<{ x: number; y: number; k: number } | null>(null);
@@ -87,7 +87,8 @@ export function Preview({ root, project }: { root: string; project: Project }) {
       setZoom(next);
     };
     const detach = attachPinch(el, zoomAround, (m) => void api.logEvent("INFO", `aperçu — ${m}`));
-    // Clavier : Ctrl + « + » / « - » / 0 agit sur l'aperçu quand la souris est dessus (avant l'éditeur, même s'il a le curseur).
+    // Keyboard: Ctrl + "+" / "-" / 0 acts on the preview when the mouse is over it (before the editor, even if it has the
+    // cursor).
     let mouse: { x: number; y: number } | null = null;
     const onMove = (e: PointerEvent) => { mouse = { x: e.clientX, y: e.clientY }; };
     const onLeave = () => { mouse = null; };
@@ -120,14 +121,14 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   const hits = useStore((s) => s.previewHits);
   const { pages, diagnostics, ok, done, busy } = project.compile;
   const calm = useCalmBusy(busy);
-  // Bouton « Calque » : seulement si le projet a un calque d’annotations gardé.
+  // "Layer" button: only if the project has a kept annotation layer.
   const hasLayer = project.tree.some((e) => isLayerFile(e.path));
   const layerHidden = useLayerHidden((s) => !!s[project.root]);
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    // Largeur arrondie, et changements de moins de 2 px ignorés : évite toute boucle de mise en page.
+    // Rounded width, and changes under 2 px ignored: avoids any layout loop.
     const measure = () => setWidth((w) => (Math.abs(w - el.clientWidth) < 2 ? w : el.clientWidth));
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -143,7 +144,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
       page() {
         const b = box.current;
         if (!b) return 1;
-        // La page qui occupe le milieu de l'aperçu.
+        // The page occupying the middle of the preview.
         const mid = b.scrollTop + b.clientHeight / 2;
         const el = [...b.querySelectorAll<HTMLElement>("[data-page]")].find((x) => x.offsetTop + x.offsetHeight >= mid);
         return Number(el?.dataset["page"] ?? 0) + 1;
@@ -157,7 +158,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
         const b = box.current;
         if (!el || !b) return;
         const top = el.offsetTop + y * scale;
-        if (top > b.scrollTop + 40 && top < b.scrollTop + b.clientHeight - 60) return; // déjà sous les yeux
+        if (top > b.scrollTop + 40 && top < b.scrollTop + b.clientHeight - 60) return; // already in view
         b.scrollTo({ top: top - b.clientHeight / 3, behavior: "smooth" });
       },
       flash(page, x, y) {
@@ -168,7 +169,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
     return () => { delete previews[root]; };
   }, [root, scale]);
 
-  // Quand la sélection de résultats change dans la recherche, on y défile
+  // When the selected result changes in the search, we scroll to it
   useEffect(() => {
     if (hits.root !== root || !hits.hits.length) return;
     const h = hits.hits[hits.index];
@@ -177,7 +178,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
 
   const errors = diagnostics.filter((d) => d.severity === "error");
   const greedy = errors.find((d) => isGreedy(d.message));
-  // Calque d'annotations abîmé : le moteur l'a laissé de côté (LAYER_IGNORED, engine.rs) ; prévenir sans bloquer.
+  // Damaged annotation layer: the engine left it aside (LAYER_IGNORED, engine.rs); warn without blocking.
   const layerBroken = diagnostics.find((d) => d.severity === "warning" && d.message.startsWith("annotations ignored: "));
 
   const onClick = async (e: React.MouseEvent<HTMLImageElement>, index: number, pw: number, ph: number) => {

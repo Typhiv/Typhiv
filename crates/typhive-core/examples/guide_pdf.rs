@@ -1,4 +1,4 @@
-//! Refait les trois PDF du guide (à lancer après chaque changement de docs/guide) :
+//! Rebuilds the three guide PDFs (run after each change to docs/guide):
 //! `cargo run --release -p typhive-core --example guide_pdf`
 use std::{collections::HashMap, path::PathBuf};
 use typhive_core::engine::{CompileRequest, Engine};

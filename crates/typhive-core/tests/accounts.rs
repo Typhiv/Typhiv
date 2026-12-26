@@ -12,9 +12,9 @@ fn first_account_becomes_active_and_second_can_take_over() {
     assert!(s.accounts().accounts.is_empty());
     s.upsert_account(acc("perso"), false).unwrap();
     assert_eq!(s.active_login().as_deref(), Some("perso"));
-    s.upsert_account(acc("ecole"), false).unwrap(); // ajouté sans prendre la place
+    s.upsert_account(acc("ecole"), false).unwrap(); // added without taking the place
     assert_eq!(s.active_login().as_deref(), Some("perso"));
-    s.upsert_account(acc("pro"), true).unwrap(); // connexion : devient actif
+    s.upsert_account(acc("pro"), true).unwrap(); // sign-in: becomes active
     assert_eq!(s.active_login().as_deref(), Some("pro"));
     assert_eq!(s.accounts().accounts.len(), 3);
 }
@@ -54,7 +54,7 @@ fn removing_the_active_account_hands_over_to_another() {
     let book = s.remove_account("b").unwrap();
     assert_eq!(book.active, None);
     assert!(book.accounts.is_empty());
-    // retirer un compte absent n'est pas une erreur
+    // removing a missing account is not an error
     s.remove_account("zzz").unwrap();
 }
 
@@ -117,7 +117,7 @@ fn a_connection_lasts_six_months_by_default() {
     s.note_sign_in("Camille", Some(T0)).unwrap();
     assert!(!s.connection_over("camille", T0 + 182 * DAY));
     assert!(s.connection_over("CAMILLE", T0 + 183 * DAY));
-    s.note_sign_in("camille", Some(T0 + 183 * DAY)).unwrap(); // reconnexion : on repart pour 6 mois
+    s.note_sign_in("camille", Some(T0 + 183 * DAY)).unwrap(); // signing in again: 6 more months
     assert!(!s.connection_over("camille", T0 + 184 * DAY));
 }
 
@@ -137,7 +137,7 @@ fn the_chosen_duration_applies_and_bad_values_mean_six_months() {
     }
 }
 
-/// Compte connecté avant l'arrivée du réglage, ou horloge reculée : jamais déconnecté par surprise.
+/// Account signed in before the setting existed, or clock moved back: never signed out by surprise.
 #[test]
 fn unknown_or_future_sign_in_dates_start_counting_now() {
     let d = tempfile::tempdir().unwrap();
@@ -148,7 +148,7 @@ fn unknown_or_future_sign_in_dates_start_counting_now() {
     s.note_sign_in("zoe", Some(T0 + 500 * DAY)).unwrap();
     assert!(!s.connection_over("zoe", T0));
     assert!(s.connection_over("zoe", T0 + 183 * DAY));
-    // Déconnexion : date oubliée, sans toucher aux autres comptes ; fichier abîmé : pas d'erreur.
+    // Sign-out: date forgotten, without touching the other accounts; damaged file: no error.
     s.note_sign_in("zoe", None).unwrap();
     assert!(s.connection_over("camille", T0 + 183 * DAY));
     std::fs::write(d.path().join("github-sign-ins.json"), "abîmé").unwrap();

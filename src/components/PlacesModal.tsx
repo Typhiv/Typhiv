@@ -1,4 +1,4 @@
-// Clic dans l'aperçu sur un texte écrit (ou utilisé) à plusieurs endroits : on montre chaque ligne, l'utilisateur choisit.
+// Click in the preview on a text written (or used) in several places: each line is shown, the user chooses.
 import type { JumpChoice } from "../api";
 import { t } from "../i18n";
 import { Dialog, closeModal } from "./Dialog";

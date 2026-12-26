@@ -1,5 +1,5 @@
-//! Journal d'erreurs : un simple fichier texte que l'utilisateur peut envoyer en cas de bug.
-//! Les jetons et mots de passe ne sont jamais écrits (voir `redact`).
+//! Error log: a simple text file the user can send in case of a bug.
+//! Tokens and passwords are never written (see `redact`).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -9,8 +9,8 @@ static FILE: OnceLock<PathBuf> = OnceLock::new();
 static LOCK: Mutex<()> = Mutex::new(());
 const MAX_BYTES: u64 = 1_000_000;
 
-/// Prépare le journal dans `dir` (l'ancien est conservé sous `typhive.old.log` s'il est trop gros)
-/// et enregistre aussi les plantages du programme.
+/// Prepares the log in `dir` (the old one is kept as `typhive.old.log` if it is too large)
+/// and also records program crashes.
 pub fn init(dir: &Path) {
     let _ = std::fs::create_dir_all(dir);
     let path = dir.join("typhive.log");
@@ -32,7 +32,7 @@ pub fn path() -> Option<PathBuf> {
     FILE.get().cloned()
 }
 
-/// Retire ce qui ressemble à un jeton ou à des identifiants dans une adresse.
+/// Removes what looks like a token or credentials in an address.
 pub fn redact(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for word in s.split_inclusive(char::is_whitespace) {

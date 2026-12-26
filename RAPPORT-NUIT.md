@@ -1,123 +1,120 @@
-# Rapport de nuit — Typhive
+# Overnight report — Typhive (December 2026, archived)
 
-**Rien n'a été enregistré dans Git (aucun commit) et rien n'est parti sur GitHub.** Tout est dans votre dossier
-`Typhiv_app`. Pour l'enregistrer et publier une version, dites-le-moi simplement.
+> Kept as a record of the tests and fixes of those two nights. The figures are those of the time: many tests have been added since.
 
-**Aucun fichier n'a été supprimé.** Des fichiers de tests ont été ajoutés (liste plus bas).
+**Nothing was committed to Git and nothing left for GitHub at the time.**
 
-Ce rapport a deux parties : **cette nuit** (les grands tests), puis la **nuit précédente** (le rangement du code).
+**No file was deleted.** Test files were added (list below).
+
+This report has two parts: **the second night** (the large tests), then the **first night** (tidying up the code).
 
 ---
 
-# Cette nuit : de très gros tests, et 20 défauts corrigés
+# Second night: very large tests, and 20 defects fixed
 
-## 1. Les avertissements de GitHub Actions
+## 1. The GitHub Actions warnings
 
-Les avertissements de votre capture sont corrigés dans `.github/workflows/release.yml` et `watch-upstream.yml` :
-- les outils utilisent la nouvelle version de Node (24 au lieu de 20, bientôt abandonnée) ;
-- le réglage `uploadUpdaterJson`, devenu obsolète, est remplacé par son successeur `includeUpdaterJson`.
+The warnings were fixed in `.github/workflows/release.yml` and `watch-upstream.yml`:
+- the tools use the new version of Node (24 instead of 20, soon to be dropped);
+- the `uploadUpdaterJson` setting, now obsolete, is replaced with its successor `includeUpdaterJson`.
 
-Un test vérifie que ces deux avertissements ne reviennent pas. **Pas encore vérifié** : la prochaine vraie
-construction sur GitHub (elle aura lieu à la prochaine étiquette `vX.Y.Z`).
+A test checks that these two warnings do not come back. **Not checked at the time**: the next real
+build on GitHub (at the next tag `vX.Y.Z`).
 
-## 2. Les grands tests ajoutés
+## 2. The large tests added
 
-Ces tests sont faits pour être lancés une fois (les plus longs), pas à chaque fois.
+The longest of these tests are made to be run once, not every time.
 
-| Test | Ce qu'il fait | Résultat |
+| Test | What it does | Result |
 |---|---|---|
-| **Simulation d'équipe** (Git réel) | 2 à 5 personnes virtuelles travaillent sur un même dépôt pendant 200 étapes : elles écrivent, renomment, suppriment, ajoutent des images, créent des versions, synchronisent, se mettent en conflit et choisissent une version. 16 équipes différentes. | **Aucune perte.** 1 710 versions, 293 conflits de texte, 27 d'images, 167 renommages, 117 suppressions (54 minutes de calcul). |
-| **Gestion de fichiers au hasard** | 150 opérations tirées au hasard (créer, renommer, déplacer, supprimer, avec des noms pièges : accents, espaces, `[ ]`, majuscules…). Après **chaque** opération : le document compile, aucun lien cassé, le bon fichier principal, rien écrit hors du projet. Sauvegardes restaurées dans le désordre, export/import zip. | Tout passe (après corrections). |
-| **Modèles tapés de travers** | Chaque modèle fourni est abîmé 30 fois au hasard (caractères en trop, lignes coupées…). Vérifie : jamais de plantage, des messages d'erreur sensés, l'aperçu s'affiche, les outils de l'éditeur tiennent. Aussi : projets aux noms pièges. | Tout passe. |
-| **Couverture du moteur** | Toutes les fonctions du moteur qui n'avaient aucun test : survol, « aller à la définition », protection des noms, polices, bibliographie, réglages… | 17 tests, tout passe. |
-| **Parcours de l'interface** | 7 nouveaux fichiers qui rejouent l'interface comme un utilisateur : ouvrir, taper, renommer, synchroniser, résoudre un conflit, fermer, dupliquer, zip, snippets, dictionnaire, annonces, grammaire, comptes GitHub, export PDF, fermer la fenêtre… avec un faux disque qui peut « refuser d'écrire » et un faux GitHub qui peut être injoignable. | 92 nouveaux tests (avec celui des avertissements GitHub), tout passe. |
+| **Team simulation** (real Git) | 2 to 5 virtual people work on one repository for 200 steps: they write, rename, delete, add images, create versions, synchronise, run into conflicts and choose a version. 16 different teams. | **No loss.** 1,710 versions, 293 text conflicts, 27 image conflicts, 167 renamings, 117 deletions (54 minutes of computation). |
+| **Random file management** | 150 operations drawn at random (create, rename, move, delete, with tricky names: accents, spaces, `[ ]`, capitals…). After **each** operation: the document compiles, no broken link, the right main file, nothing written outside the project. Backups restored out of order, zip export/import. | Everything passes (after fixes). |
+| **Badly typed templates** | Each included template is damaged 30 times at random (extra characters, cut lines…). Checks: never a crash, sensible error messages, the preview is displayed, the editor's tools hold. Also: projects with tricky names. | Everything passes. |
+| **Engine coverage** | All the engine functions that had no test: hovering, "go to the definition", name protection, fonts, bibliography, settings… | 17 tests, everything passes. |
+| **Paths through the interface** | 7 new files that replay the interface like a user: open, type, rename, synchronise, resolve a conflict, close, duplicate, zip, snippets, dictionary, announcements, grammar, GitHub accounts, PDF export, close the window… with a fake disk that can "refuse to write" and a fake GitHub that can be unreachable. | 92 new tests (including the one on the GitHub warnings), everything passes. |
 
-## 3. Les 20 défauts trouvés et corrigés
+## 3. The 20 defects found and fixed
 
-Pour chacun, j'ai d'abord écrit un test qui **échouait**, puis corrigé, puis vérifié qu'il **passe**.
+For each one, a test that **failed** was written first, then the fix, then a check that it **passes**.
 
-**Perte de texte tapé** (le plus important)
-1. Supprimer ou renommer un fichier **moins d'une seconde après avoir tapé** dans un autre effaçait les derniers mots.
-2. « Dossier ▾ → **Fermer ce dossier** » juste après avoir tapé perdait la frappe. Maintenant c'est enregistré avant ;
-   si le disque refuse, Typhive demande.
-3. **Rechercher → Tout remplacer** n'enregistrait pas d'abord : avec l'enregistrement automatique coupé, tout le
-   texte non enregistré des fichiers touchés pouvait disparaître.
-4. **Taper pendant une récupération GitHub** dans un fichier qu'elle modifie : la frappe disparaissait sans rien dire.
-   Maintenant la version reçue s'affiche, avec un message et un bouton **« Remettre ma frappe »**.
-5. **Taper pendant « Mettre en forme le code »** : la frappe était effacée. Maintenant rien n'est changé et un message
-   invite à relancer.
-6. Quand un fichier **refuse d'être enregistré** (disque plein, fichier verrouillé), plusieurs actions pouvaient
-   écraser son texte : récupérer depuis GitHub, renommer une étiquette, déplacer un fichier. Elles attendent
-   maintenant, avec un message clair. « Synchroniser » n'envoie plus rien si la récupération n'a pas eu lieu.
-7. L'**export PDF** ignorait le texte qui n'avait pas pu être enregistré : le PDF est maintenant identique à l'aperçu.
+**Loss of typed text** (the most important)
+1. Deleting or renaming a file **less than a second after typing** in another erased the last words.
+2. « Dossier ▾ → **Fermer ce dossier** » right after typing lost the typing. It is now saved first;
+   if the disk refuses, Typhive asks.
+3. **Search → Replace all** did not save first: with automatic saving turned off, all the
+   unsaved text of the files concerned could disappear.
+4. **Typing during a GitHub pull** in a file it modifies: the typing disappeared silently.
+   Now the version received is displayed, with a message and a **« Remettre ma frappe »** button.
+5. **Typing during code formatting**: the typing was erased. Now nothing is changed and a message
+   invites the user to run it again.
+6. When a file **refuses to be saved** (disk full, locked file), several actions could
+   overwrite its text: pulling from GitHub, renaming a label, moving a file. They now wait,
+   with a clear message. « Synchroniser » no longer pushes anything if the pull did not take place.
+7. The **PDF export** ignored text that could not be saved: the PDF is now identical to the preview.
 
-**Travail en équipe**
-8. Écran de conflit : pour une **image supprimée d'un côté et modifiée de l'autre**, choisir la suppression échouait.
-9. **Dictionnaire du projet** : après une récupération, les mots ajoutés par un collègue n'étaient pas connus, et
-   **ajouter un mot effaçait les siens**. Même chose pour les **snippets du projet**.
-10. Le dictionnaire qui ne peut pas être enregistré : l'erreur passait en silence.
-11. Annonce « Dominique a ajouté 2 versions » → **Récupérer** hors ligne : l'annonce disparaissait sans rien récupérer.
-12. **Mode simple sans compte GitHub** : la fenêtre « votre nom » surgissait toute seule toutes les 10 minutes, en
-    pleine frappe. C'est maintenant un seul message avec un bouton « Indiquer mon nom ».
+**Teamwork**
+8. Conflict screen: for an **image deleted on one side and modified on the other**, choosing the deletion failed.
+9. **Project dictionary**: after a pull, the words added by a colleague were not known, and
+   **adding a word erased theirs**. Same thing for the **project snippets**.
+10. Dictionary that cannot be saved: the error went unnoticed.
+11. "Dominique added 2 versions" announcement → **pulling** offline: the announcement disappeared without pulling anything.
+12. **Simple mode without a GitHub account**: the "your name" window popped up on its own every 10 minutes, in the
+    middle of typing. It is now a single message with an « Indiquer mon nom » button.
 
-**Fichiers et projets**
-13. **Déplacer un dossier** cassait les chemins qui remontent (`../images/…`).
-14. **Renommer `main.typ`** faisait d'un chapitre le fichier principal.
-15. **Export zip puis import** d'un projet entièrement rangé dans un seul dossier : ce dossier était perdu.
-16. **Sauvegarde automatique sautée** si la modification gardait la même taille dans la même seconde (19 fois sur 20
-    dans le test).
-17. Un **nom de projet** commençant par « = », « - », « + » ou « 1. » devenait un titre ou une liste dans le
-    document ; le modèle Présentation ne compilait même plus.
-18. Importer une image puis **« Insérer dans le code »** écrivait un chemin faux quand le fichier ouvert est dans un
-    sous-dossier : l'image était introuvable.
-19. **Déplacer un snippet** dans le projet quand le fichier ne peut pas être écrit : le snippet disparaissait.
+**Files and projects**
+13. **Moving a folder** broke the paths that go up (`../images/…`).
+14. **Renaming `main.typ`** made a chapter the main file.
+15. **Zip export then import** of a project entirely stored in a single folder: that folder was lost.
+16. **Automatic backup skipped** if the change kept the same size within the same second (19 times out of 20
+    in the test).
+17. A **project name** starting with "=", "-", "+" or "1." became a heading or a list in the
+    document; the Presentation template did not even compile any more.
+18. Importing an image then **« Insérer dans le code »** wrote a wrong path when the open file is in a
+    subfolder: the image could not be found.
+19. **Moving a snippet** into the project when the file cannot be written: the snippet disappeared.
 
-**Étiquettes**
-20. Renommer une étiquette en un nom qui **finit par un point** (« fin. ») ou **commence par « : »** cassait toutes
-    ses références `@…`. Ces noms sont maintenant refusés avec une explication.
+**Labels**
+20. Renaming a label to a name that **ends with a dot** ("fin.") or **starts with ":"** broke all
+    its `@…` references. These names are now refused with an explanation.
 
-En plus : les avertissements de GitHub Actions (partie 1), et quelques commentaires du code remis au bon endroit
-(sans effet pour vous).
+In addition: the GitHub Actions warnings (part 1), and a few code comments put back in the right place.
 
-## 4. Ce qui change pour vous à l'écran
+## 4. What changed on screen
 
-- Nouveau message, rare : « … a changé sur le disque pendant que vous tapiez », avec **« Remettre ma frappe »**.
-- Nom d'étiquette : il doit commencer par une lettre et ne pas finir par « . » ni « : ».
-- Mode simple sans compte GitHub : un message avec **« Indiquer mon nom »** au lieu d'une fenêtre.
-- Disque qui refuse d'enregistrer : récupérer, déplacer, remplacer et renommer une étiquette attendent, avec un message.
+- New, rare message: the file changed on disk while you were typing, with **« Remettre ma frappe »**.
+- Label name: it must start with a letter and not end with "." or ":".
+- Simple mode without a GitHub account: a message with **« Indiquer mon nom »** instead of a window.
+- Disk refusing to save: pulling, moving, replacing and renaming a label wait, with a message.
 
-## 5. Les tests : avant / après cette nuit
+## 5. The tests: before / after that night
 
-| | Avant | Maintenant |
+| | Before | After |
 |---|---|---|
-| Interface (`npx vitest run`) | 335 | **427** (lancés 3 fois de suite, toujours verts) |
-| Moteur Rust (`cargo test -p typhive-core`) | 225 | **253**, plus 3 variantes longues lancées à part |
+| Interface (`npx vitest run`) | 335 | **427** (run 3 times in a row, always green) |
+| Rust engine (`cargo test -p typhive-core`) | 225 | **253**, plus 3 long variants run separately |
 
-Typage et construction de l'interface : OK. Vérification de la partie Tauri (`cargo check -p typhive`) : aucun
-avertissement. L'installateur est reconstruit : `target\release\bundle\nsis\Typhive_0.1.0_x64-setup.exe` (sans mise à
-jour automatique, comme toujours pour une construction locale).
+Type checking and interface build: OK. Check of the Tauri part (`cargo check -p typhive`): no
+warning. Installer rebuilt (without automatic updates, as always for a local build).
 
-Variantes longues : simulation d'équipe ✓ ; modèles abîmés ✓ ; gestion de fichiers ✓ (12 séries de 400 opérations, 23 minutes).
+Long variants: team simulation ✓; damaged templates ✓; file management ✓ (12 series of 400 operations, 23 minutes).
 
-## 6. Ce qui n'a PAS été vérifié (honnêtement)
+## 6. What was NOT checked
 
-- **Je n'ai pas cliqué dans la vraie application.** Les parcours de l'interface sont rejoués avec un faux disque et un
-  faux GitHub, et l'éditeur est imité : pas le vrai CodeMirror ni le vrai WebView2.
-- **Rien contre le vrai GitHub** : la simulation d'équipe utilise le vrai Git, mais un « serveur » local.
-- Mac et Linux : rien d'essayé.
-- Le bouton « Remettre ma frappe » : choix de ma part (la version reçue l'emporte, votre frappe est proposée).
-  Dites-moi si vous préférez l'inverse.
-- Si un collègue **supprime** un fichier pendant que vous y tapez, l'onglet se ferme et la frappe non enregistrée est
-  perdue (cas très rare, non corrigé).
+- **Nobody clicked in the real application.** The paths through the interface are replayed with a fake disk and a
+  fake GitHub, and the editor is imitated: neither the real CodeMirror nor the real WebView2.
+- **Nothing against the real GitHub**: the team simulation uses the real Git, but a local "server".
+- Mac and Linux: nothing tried.
+- If a colleague **deletes** a file while you are typing in it, the tab closes and the unsaved typing is
+  lost (very rare case, not fixed that night).
 
-## 7. Nouveaux fichiers de cette nuit (tous des tests)
+## 7. New files of that night (all tests)
 
-- Moteur : `crates/typhive-core/tests/simulation_git.rs`, `simulation_fichiers.rs`, `robustesse.rs`, `couverture.rs` ;
-- Interface : `src/lib/fake-api.ts` (le faux disque et le faux GitHub), `src/lib/parcours-fichiers.test.ts`,
+- Engine: `crates/typhive-core/tests/simulation_git.rs`, `simulation_fichiers.rs`, `robustesse.rs`, `couverture.rs`;
+- Interface: `src/lib/fake-api.ts` (the fake disk and the fake GitHub), `src/lib/parcours-fichiers.test.ts`,
   `parcours-git.test.ts`, `parcours-auto.test.ts`, `parcours-projets.test.ts`, `parcours-equipe.test.ts`,
   `parcours-ecriture.test.ts`, `parcours-fermeture.test.ts`, `workflows.test.ts`.
 
-Pour relancer une fois les variantes longues (la plus longue prend environ une heure) :
+To run the long variants again (the longest takes about an hour):
 
 ```powershell
 cargo test -p typhive-core --test simulation_git -- --ignored
@@ -125,109 +122,102 @@ cargo test -p typhive-core --test simulation_git -- --ignored
 
 ---
 
-# Nuit précédente : rangement du code
----
+# First night: tidying up the code
 
-## 1. Le travail de l'autre discussion est appliqué
+## 1. The other discussion's work applied
 
-L'autre discussion (« Accès au code ») avait préparé ses changements à partir de votre code **du 4 décembre**.
-Depuis, beaucoup de choses ont changé ici (IA, réservations, étiquettes…). Je les ai donc reportés avec soin, sans
-rien perdre de ce que nous avons fait ensemble :
+Another discussion had prepared its changes from the code **of 4 December**. Many things had changed
+since then (AI, claims, tags…), so they were carried over carefully, without losing anything:
 
-- **ses corrections**, appliquées telles quelles et sans conflit :
-  - des sauvegardes et synchronisations automatiques pouvaient être sautées ;
-  - deux projets ouverts côte à côte se gênaient pour la bibliographie ;
-  - les deux-points dans un nom de fichier sont refusés sous Windows ;
-  - l'IA ne peut plus viser un dossier `.git` caché dans un sous-dossier ;
-  - le message « GitHub rencontre un problème temporaire » remplace « pas de connexion » quand GitHub est en panne ;
-- **ses nouveaux tests** : le test de « contrat » entre l'interface et le moteur Rust, les tests à données aléatoires,
-  et ceux de la lecture des sorties de Git ;
-- **son grand rangement de `src/actions.ts`** : je ne l'ai **pas** copié, car il partait de l'ancien code et aurait
-  effacé nos changements récents. J'ai **refait le découpage à partir du code actuel**, avec le même plan, à l'aide
-  d'un programme qui déplace le code sans le modifier. Contrôle : **171 morceaux de code sur 171 identiques** à
-  l'original.
+- **its fixes**, applied as is and without conflict:
+  - automatic backups and synchronisations could be skipped;
+  - two projects open side by side interfered with each other's bibliography;
+  - colons in a file name are refused on Windows;
+  - the AI can no longer target a `.git` folder hidden in a subfolder;
+  - the message "GitHub is having a temporary problem" replaces "no connection" when GitHub is down;
+- **its new tests**: the "contract" test between the interface and the Rust engine, the tests with random data,
+  and those for reading Git's output;
+- **its large tidying of `src/actions.ts`**: **not** copied, because it started from the old code and would have
+  erased recent changes. The splitting was **redone from the current code**, with the same plan, using
+  a program that moves the code without modifying it. Check: **171 pieces of code out of 171 identical** to
+  the original.
 
-## 2. Nouveau rangement : la partie Rust de l'application
+## 2. New layout: the Rust part of the application
 
-`src-tauri/src/lib.rs` faisait 1 490 lignes : toutes les commandes entre l'interface et le moteur, mélangées.
-Il est maintenant rangé par thème, comme `src/actions/` :
+`src-tauri/src/lib.rs` was 1,490 lines long: all the commands between the interface and the engine, mixed together.
+It is now sorted by theme, like `src/actions/`:
 
-| Fichier | Contenu |
+| File | Content |
 |---|---|
-| `lib.rs` (129 lignes) | démarrage et liste des commandes |
-| `cmd_app.rs` | informations, mises à jour, réglages, journal |
-| `cmd_projects.rs` | projets, fichiers, modèles, archives zip |
-| `cmd_document.rs` | compilation, aperçu, export, outils, bibliographie, sauvegardes |
-| `cmd_git.rs` | versions, étiquettes, envoi, conflits, réservations |
-| `cmd_github.rs` | connexion, comptes, dépôts, collaborateurs |
-| `cmd_ai.rs` | assistant IA |
-| `tokens.rs` | jeton GitHub au trousseau |
+| `lib.rs` (129 lines) | startup and list of commands |
+| `cmd_app.rs` | information, updates, settings, log |
+| `cmd_projects.rs` | projects, files, templates, zip archives |
+| `cmd_document.rs` | compilation, preview, export, tools, bibliography, backups |
+| `cmd_git.rs` | versions, tags, pushing, conflicts, claims |
+| `cmd_github.rs` | sign-in, accounts, repositories, collaborators |
+| `cmd_ai.rs` | AI assistant |
+| `tokens.rs` | GitHub token in the keyring |
 
-Contrôles :
-- chaque ligne de code se retrouve une fois et une seule ;
-- la compilation ne donne aucun avertissement ;
-- le test de « contrat » relit maintenant tous ces fichiers. Il vérifie aussi que chaque commande est enregistrée
-  avec le bon fichier. J'ai provoqué deux erreurs exprès pour vérifier qu'il les attrape, puis je les ai annulées.
+Checks:
+- each line of code is found once and only once;
+- the compilation gives no warning;
+- the "contract" test now reads all these files. It also checks that each command is registered
+  with the right file. Two errors were introduced on purpose to check that it catches them, then removed.
 
-## 3. Défauts trouvés cette nuit, et corrigés
+## 3. Defects found that night, and fixed
 
-1. **Une question pouvait surgir toute seule.** Hier soir, j'avais ajouté la question « le document ne compile pas,
-   êtes-vous sûr ? » avant d'envoyer une version. Mais la **synchronisation automatique** (réglage « toutes les
-   N minutes ») passait par le même chemin : la fenêtre aurait pu s'ouvrir en plein travail. Maintenant, la question
-   n'est posée que quand **vous** cliquez.
-2. **Réservation ✋ hors ligne** : si l'envoi échouait et que la relecture échouait aussi, le ✋ restait affiché alors
-   qu'il n'était pas enregistré. Il disparaît maintenant tout de suite.
-3. **Rôle des collaborateurs** : mon message « dépôt personnel » d'hier s'affichait pour *toute* erreur de GitHub.
-   Si GitHub donne une raison précise (par exemple « personne déjà invitée »), c'est elle qui s'affiche maintenant.
-4. **Fichier des consignes de l'IA** : on pouvait le renommer en « notes.md », et l'IA ne le retrouvait plus.
-   Maintenant, on peut le déplacer partout, mais il doit garder un nom reconnu.
-5. **Image collée (Ctrl+V)** : elle était écrite d'un coup ; une coupure à ce moment-là laissait une image abîmée.
-   Elle est maintenant écrite à côté puis renommée, comme tous les autres fichiers.
-6. **Test de contrat** : il a trouvé tout seul un champ ajouté hier côté Rust (`owner`) mais non déclaré côté
-   interface. C'est sans conséquence, et maintenant documenté dans le test.
-7. **Code devenu inutile** retiré : l'ancienne fonction du bouton « Comparer… ».
+1. **A question could pop up on its own.** The question "the document does not compile, are you sure?" had been
+   added before pushing a version. But **automatic synchronisation** ("every N minutes" setting) went through
+   the same path: the window could have opened in the middle of work. The question is now only asked when
+   the **user** clicks.
+2. **✋ claim offline**: if the push failed and the re-reading failed too, the ✋ stayed displayed although
+   it was not saved. It now disappears at once.
+3. **Role of collaborators**: the "personal repository" message was displayed for *any* GitHub error.
+   If GitHub gives a precise reason (for example "person already invited"), that is what is displayed now.
+4. **AI instructions file**: it could be renamed "notes.md", and the AI no longer found it.
+   It can now be moved anywhere, but it must keep a recognised name.
+5. **Pasted image (Ctrl+V)**: it was written in one go; a cut at that moment left a damaged image.
+   It is now written beside then renamed, like all the other files.
+6. **Contract test**: it found on its own a field added on the Rust side (`owner`) but not declared on the
+   interface side. This has no consequence, and is now documented in the test.
+7. **Code that had become useless** removed: the old function of the « Comparer… » button.
 
-Pour chaque correction, j'ai vérifié que le nouveau test **échoue sans la correction** et **passe avec**.
+For each fix, the new test was checked to **fail without the fix** and **pass with it**.
 
-## 4. Les tests : avant / après
+## 4. The tests: before / after
 
-| | Hier soir | Ce matin |
+| | Evening | Morning |
 |---|---|---|
 | Interface (`npx vitest run`) | 253 | **335** |
-| Cœur Rust (`cargo test -p typhive-core`) | environ 210 | **225** |
+| Rust core (`cargo test -p typhive-core`) | about 210 | **225** |
 
-Tout passe :
-- le typage ;
-- la vérification Tauri (`cargo check -p typhive`), sans avertissement ;
-- la construction de l'interface.
+Everything passes:
+- type checking;
+- the Tauri check (`cargo check -p typhive`), without a warning;
+- the interface build.
 
-Les tests de l'interface ont tourné 5 fois de suite sans échec. Un test de chargement était parfois trop lent quand
-tous les tests tournent ensemble ; je lui ai donné plus de temps.
+The interface tests ran 5 times in a row without failure. A loading test was sometimes too slow when
+all the tests run together; it was given more time.
 
-## 5. Ce qui n'a PAS été vérifié (honnêtement)
+## 5. What was NOT checked
 
-- **Je n'ai pas cliqué dans la vraie application.** Les deux rangements sont vérifiés par la compilation, les tests et
-  les contrôles « code identique », mais personne n'a utilisé la fenêtre. Je vous conseille un petit tour :
-  - ouvrir un projet, écrire, compiler, exporter un PDF ;
-  - enregistrer une version, puis synchroniser ;
-  - ouvrir le panneau Partage et l'assistant IA.
-- Rien n'a été essayé contre le vrai GitHub.
-- Mac et Linux : vérifiés seulement par la logique du code.
+- **Nobody clicked in the real application.** Both reorganisations are checked by the compilation, the tests and
+  the "identical code" checks.
+- Nothing was tried against the real GitHub.
+- Mac and Linux: checked only through the logic of the code.
 
-## 6. Nouveaux fichiers
+## 6. New files
 
-- `src/actions/` (11 fichiers et 1 test) ;
-- `src-tauri/src/cmd_*.rs` et `src-tauri/src/tokens.rs` ;
-- `src/lib/instructions.ts`, `src/lib/schedule.ts` ;
-- nouveaux tests : `src/lib/tauri-contract.test.ts`, `src/lib/schedule.test.ts`, `src/lib/ai-edits.property.test.ts`,
-  `crates/typhive-core/tests/git_parsers.rs` ;
-- ce rapport, que vous pouvez supprimer une fois lu.
+- `src/actions/` (11 files and 1 test);
+- `src-tauri/src/cmd_*.rs` and `src-tauri/src/tokens.rs`;
+- `src/lib/instructions.ts`, `src/lib/schedule.ts`;
+- new tests: `src/lib/tauri-contract.test.ts`, `src/lib/schedule.test.ts`, `src/lib/ai-edits.property.test.ts`,
+  `crates/typhive-core/tests/git_parsers.rs`.
 
-`src/actions.ts` et `src-tauri/src/lib.rs` existent toujours : ce sont maintenant des sommaires.
+`src/actions.ts` and `src-tauri/src/lib.rs` still exist: they are now tables of contents.
 
-## 7. Idées pour la suite (pas faites)
+## 7. Ideas for later (not done that night)
 
-- `Modals.tsx` et `Shell.tsx` pourraient être rangés de la même façon. C'est plus délicat sans tester à la souris, donc
-  je ne l'ai pas fait cette nuit.
-- Une étiquette supprimée **hors ligne** n'est pas retirée de GitHub, et elle revient à la synchronisation suivante.
-  C'est un cas rare.
+- `Modals.tsx` and `Shell.tsx` could be sorted in the same way. It is more delicate without testing with the mouse.
+- A tag deleted **offline** is not removed from GitHub, and it comes back at the next synchronisation.
+  This is a rare case.

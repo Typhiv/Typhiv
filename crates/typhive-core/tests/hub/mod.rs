@@ -1,4 +1,4 @@
-// GitHub imité qui garde vraiment ses fichiers et ses versions (modèles et fichiers communs d'une équipe).
+// Imitation GitHub that really keeps its files and versions (templates and shared files of a team).
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -11,9 +11,9 @@ pub type Tree = BTreeMap<String, Vec<u8>>;
 
 #[derive(Default)]
 pub struct Hub {
-    /// dépôt → identifiant de sa dernière version
+    /// repository → identifier of its latest version
     pub heads: HashMap<String, String>,
-    /// versions (et version d'avant), arbres et fichiers envoyés, par identifiant
+    /// versions (and previous version), trees and pushed files, by identifier
     pub commits: HashMap<String, Tree>,
     pub parents: HashMap<String, String>,
     pub trees: HashMap<String, Tree>,
@@ -21,13 +21,13 @@ pub struct Hub {
     pub n: usize,
     pub log: Vec<String>,
     pub admins: Vec<&'static str>,
-    /// Membres de la sous-équipe « redaction », et ses responsables.
+    /// Members of the "redaction" sub-team, and its maintainers.
     pub managers: Vec<&'static str>,
-    /// Qui a créé chaque dépôt (il en est l'administrateur).
+    /// Who created each repository (they administer it).
     pub creators: HashMap<String, String>,
-    /// Un collègue envoie ce fichier juste avant notre prochaine mise à jour de la branche.
+    /// A colleague pushes this file right before our next branch update.
     pub rival: Option<(&'static str, &'static str)>,
-    /// Seulement le droit de lecture.
+    /// Read permission only.
     pub read_only: bool,
 }
 
@@ -87,7 +87,7 @@ impl Hub {
             ("GET", ["git", "trees", at, more @ ..]) => {
                 let Some(t) = self.at(repo, at) else { return no(404, "Not Found") };
                 let list: Vec<Value> = if more.is_empty() {
-                    // Racine : l'empreinte d'un dossier résume son contenu.
+                    // Root: a folder's fingerprint sums up its content.
                     let mut dirs: BTreeMap<&str, Vec<(&String, &Vec<u8>)>> = BTreeMap::new();
                     for (p, b) in &t {
                         dirs.entry(p.split('/').next().unwrap()).or_default().push((p, b));
@@ -127,7 +127,7 @@ impl Hub {
                     } else if let Some(b) = e["sha"].as_str() {
                         t.insert(p, self.blobs[b].clone());
                     } else if t.remove(&p).is_none() {
-                        return no(422, "GitRPC::BadObjectState"); // le vrai GitHub refuse de supprimer ce qui n'existe pas
+                        return no(422, "GitRPC::BadObjectState"); // the real GitHub refuses to delete what does not exist
                     }
                 }
                 let s = self.id("t");
@@ -167,7 +167,7 @@ fn hash(s: &str) -> u64 {
     h.finish()
 }
 
-/// Démarre le faux GitHub. Le jeton envoyé est l'identifiant de la personne.
+/// Starts the fake GitHub. The token sent is the person's login.
 pub fn start() -> (String, Arc<Mutex<Hub>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());

@@ -29,9 +29,9 @@ describe("écran du présentateur", () => {
   it("pause et reprise : le temps en pause n'est pas compté", () => {
     let t: Timer = { since: 1000, kept: 0 };
     expect(elapsed(t, 61_000)).toBe(60_000);
-    t = pause(t, 61_000); // pause à 1 min
+    t = pause(t, 61_000); // pause at 1 min
     expect(elapsed(t, 500_000)).toBe(60_000);
-    t = pause(t, 500_000); // reprise
+    t = pause(t, 500_000); // resuming
     expect(elapsed(t, 530_000)).toBe(90_000);
   });
   it("touches : suivante, précédente, début, fin, bornées", () => {
@@ -52,7 +52,7 @@ describe("survol d'un appel de fonction", () => {
     expect(callParenAfter("  image(\"a.png\")", 4)).toBe(8);
     expect(callParenAfter("#table.cell(x)", 9)).toBe(12);
     expect(callParenAfter("Une figure sans appel", 6)).toBeNull();
-    expect(callParenAfter("#figure(", 7)).toBe(8); // juste avant la parenthèse
+    expect(callParenAfter("#figure(", 7)).toBe(8); // right before the bracket
     expect(callParenAfter("a ( b", 2)).toBeNull();
   });
 });

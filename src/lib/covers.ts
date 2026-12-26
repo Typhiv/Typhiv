@@ -1,8 +1,8 @@
-// Couvertures de l'accueil : couleurs, ordre et recherche. Sans effet de bord, testé seul.
+// Home page covers: colours, order and search. No side effects, tested alone.
 import { currentLang, t } from "../i18n";
 import { isPinned, pathKey, pinnedLabels } from "./pinned";
 
-/** Fond, texte (posé sur ce fond) et nom de chaque couleur. */
+/** Background, text (placed on that background) and name of each colour. */
 export const COVER_COLORS = [
   { name: "Vert", bg: "#9FE1CB", fg: "#085041" },
   { name: "Bleu", bg: "#B5D4F4", fg: "#0C447C" },
@@ -12,17 +12,17 @@ export const COVER_COLORS = [
   { name: "Orange", bg: "#F5C4B3", fg: "#712B13" },
 ] as const;
 
-/** Couleurs proposées d'un clic ; les autres (dont la sixième ci-dessus, gardée pour les projets qui l'ont déjà) : « Autre ». */
+/** Colours offered in one click; the others (including the sixth above, kept for projects that already have it): "Other". */
 export const PICKED = 5;
 
-/** Numéro d'une couleur proposée, ou couleur libre « #rrggbb ». */
+/** Number of an offered colour, or free colour "#rrggbb". */
 export type CoverColor = number | string;
 
-/** Réglage : dossier du projet → couleur. */
+/** Setting: project folder → colour. */
 export const COLORS_PREF = "coverColors";
-/** Réglage : « list » = projets en liste plutôt qu'en couvertures. */
+/** Setting: "list" = projects as a list rather than covers. */
 export const VIEW_PREF = "homeView";
-/** Projets montrés avant « Tout afficher ». */
+/** Projects shown before "Show all". */
 export const SHOWN = 12;
 
 const table = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -30,10 +30,10 @@ const valid = (n: unknown): n is CoverColor => (typeof n === "number" ? Number.i
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const light = (c: number[]) => c.map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i]!, 0);
-/** Contraste entre deux couleurs (4,5 au moins pour lire sans effort). */
+/** Contrast between two colours (at least 4.5 to read without effort). */
 export const contrast = (a: number[], b: number[]) => { const [x, y] = [light(a), light(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-/** Fond et texte d'une couverture. Couleur libre : le texte en est une teinte foncée ou claire, sinon noir ou blanc, toujours lisible. */
+/** Background and text of a cover. Free colour: the text is a dark or light shade of it, otherwise black or white, always readable. */
 export function paint(color: CoverColor): { bg: string; fg: string } {
   if (typeof color === "number" || !valid(color)) return COVER_COLORS[color as number] ?? COVER_COLORS[0];
   const bg = rgb(color), to = (end: number, k: number) => bg.map((x) => Math.round(x + (end - x) * k));
@@ -42,7 +42,7 @@ export function paint(color: CoverColor): { bg: string; fg: string } {
   return { bg: color, fg: "#" + fg.map((x) => x.toString(16).padStart(2, "0")).join("") };
 }
 
-/** Couleur choisie pour ce projet ; sinon une couleur tirée de son nom, toujours la même. */
+/** Colour chosen for this project; otherwise a colour derived from its name, always the same. */
 export function colorOf(prefs: Record<string, unknown>, root: string): CoverColor {
   const key = pathKey(root);
   for (const [k, v] of Object.entries(table(prefs[COLORS_PREF]))) if (pathKey(k) === key && valid(v)) return v;
@@ -61,7 +61,7 @@ export const nameOf = (root: string) => root.split(/[\\/]/).filter(Boolean).pop(
 
 export interface HomeProject { root: string; label: string; pinned: boolean }
 
-/** Projets de l'accueil : les épinglés dans leur ordre, puis les récents ; chacun une fois. Deux projets du même nom : « parent/nom ». */
+/** Home page projects: the pinned ones in their order, then the recent ones; each once. Two projects of the same name: "parent/name". */
 export function homeProjects(recent: string[], pinned: string[]): HomeProject[] {
   const roots = [...pinned, ...recent.filter((r) => !isPinned(pinned, r))];
   const labels = pinnedLabels(roots);
@@ -70,13 +70,13 @@ export function homeProjects(recent: string[], pinned: string[]): HomeProject[] 
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Recherche sans accents ni majuscules, dans le nom et l'emplacement ; tous les mots doivent y être. */
+/** Search ignoring accents and capitals, in the name and location; all the words must be there. */
 export function searchProjects(list: HomeProject[], q: string): HomeProject[] {
   const words = plain(q).split(/\s+/).filter(Boolean);
   return words.length ? list.filter((p) => { const s = plain(`${p.label} ${p.root}`); return words.every((w) => s.includes(w)); }) : list;
 }
 
-/** « aujourd'hui », « hier », « il y a 5 jours », puis la date. `seconds` : depuis 1970 ; 0 = inconnu. */
+/** "today", "yesterday", "5 days ago", then the date. `seconds`: since 1970; 0 = unknown. */
 export function whenLabel(seconds: number, now = new Date()): string {
   if (!seconds) return "";
   const d = new Date(seconds * 1000);

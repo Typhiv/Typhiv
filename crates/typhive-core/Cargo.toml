@@ -12,11 +12,14 @@ typst-eval = "=0.15.1"
 typst-pdf = "0.15.1"
 typst-layout = "0.15.1"
 typst-svg = "0.15.1"
+# Already in Typst: structured document (headings, tables, formulas) for the Word and Excel export, and reading Office files.
+typst-html = "=0.15.1"
+roxmltree = "0.21"
 typst-ide = "0.15.1"
 typstyle-core = { version = "0.15.3", default-features = false }
 typst-syntax = "0.15.1"
 typst-render = "0.15.1"
-# Déjà dans typst-render : dessiner les pages d'un PDF joint AVEC ses commentaires (Typst, lui, les cache).
+# Already in typst-render: draw the pages of an attached PDF WITH its comments (Typst hides them).
 hayro = { version = "0.7.1", default-features = false }
 typst-assets = "0.15"
 comemo = "0.5"
@@ -32,7 +35,7 @@ walkdir = "2"
 tar = "0.4"
 flate2 = "1"
 chrono = "0.4"
-# Corbeille de l'ordinateur : supprimer, lister, remettre.
+# System trash: delete, list, restore.
 trash = "5"
 
 [dev-dependencies]

@@ -1,6 +1,6 @@
-// Fenêtre « Schéma » (menu « / »), comme les graphiques SmartArt : catégories à gauche, schémas au milieu, grand aperçu
-// à droite avec sa description, le texte à taper (une ligne par élément) et les couleurs. Chaque aperçu est compilé
-// par Typst (rien n'est écrit) ; « Insérer » n'est possible que si le schéma compile.
+// "Diagram" window ("/" menu), like SmartArt graphics: categories on the left, diagrams in the middle, large preview
+// on the right with its description, the text to type (one line per item) and the colours. Each preview is compiled
+// by Typst (nothing is written); "Insert" is only possible if the diagram compiles.
 import { useEffect, useMemo, useState } from "react";
 import { api, errMsg } from "../api";
 import { ensureSchemas } from "../actions";
@@ -14,7 +14,7 @@ import { Btn, cx } from "./ui";
 type Shot = { url: string } | { error: string };
 const shots = new Map<string, Promise<Shot>>();
 
-/** Image d'un schéma (gardée : les vignettes ne sont compilées qu'une fois). */
+/** Image of a diagram (kept: thumbnails are only compiled once). */
 function shot(root: string, code: string): Promise<Shot> {
   const key = root + "\n" + code;
   let p = shots.get(key);
@@ -39,7 +39,7 @@ function useShot(root: string, code: string | null, delay = 0): Shot | null {
   return s?.shot ?? null;
 }
 
-/** Exemple dans la langue de l'interface (les lignes décalées d'un organigramme gardent leur décalage). */
+/** Example in the interface language (the indented lines of an organisation chart keep their indentation). */
 const example = (d: SchemaDef) => d.example.map((l) => l.match(/^ */)![0] + t(l.trim())).join("\n");
 
 function Thumb({ root, def, on, pick, insert }: { root: string; def: SchemaDef; on: boolean; pick: () => void; insert: () => void }) {
@@ -57,6 +57,8 @@ function Thumb({ root, def, on, pick, insert }: { root: string; def: SchemaDef; 
 }
 
 export function SchemaPicker({ root }: { root: string }) {
+  // A diagram may have been edited since last time: the thumbnails are redone at each opening.
+  useState(() => { for (const p of shots.values()) void p.then((s) => { if ("url" in s) URL.revokeObjectURL(s.url); }); shots.clear(); });
   const [cat, setCat] = useState<string | null>(null);
   const [def, setDef] = useState<SchemaDef>(SCHEMAS[0]!);
   const [text, setText] = useState(() => example(SCHEMAS[0]!));
@@ -66,7 +68,7 @@ export function SchemaPicker({ root }: { root: string }) {
   const big = useShot(root, code, 250);
   const ok = !!code && !!big && "url" in big;
 
-  /** Autre schéma : le texte tapé est gardé (sinon l'exemple du nouveau schéma). */
+  /** Other diagram: the text typed is kept (otherwise the new diagram's example). */
   const choose = (d: SchemaDef) => {
     setDef(d);
     if (!edited) setText(example(d));
@@ -81,7 +83,7 @@ export function SchemaPicker({ root }: { root: string }) {
     h.insert(schemaInsert(c, line.slice(0, Math.max(0, cur.column - 1))));
     closeModal();
     const file = getProject(root)?.active;
-    if (file) void ensureSchemas(root, file);
+    if (file) void ensureSchemas(root, file, def.fn);
     setTimeout(() => h.focus(), 0);
   };
 
@@ -89,7 +91,7 @@ export function SchemaPicker({ root }: { root: string }) {
   return (
     <Dialog title={t("Choisir un schéma")} wide="full">
       <div className="grid h-[68vh] min-h-[420px] grid-cols-[150px_1fr_minmax(260px,34%)] gap-3" data-testid="schema-picker">
-        {/* Catégories */}
+        {/* Categories */}
         <nav className="flex flex-col gap-0.5 overflow-auto border-r border-line pr-2" aria-label={t("Catégories")}>
           {[null, ...SCHEMA_CATEGORIES].map((c) => (
             <button key={c ?? "*"} data-testid={`schema-cat-${c ?? "tous"}`}
@@ -99,14 +101,14 @@ export function SchemaPicker({ root }: { root: string }) {
             </button>
           ))}
         </nav>
-        {/* Schémas */}
+        {/* Diagrams */}
         <div className="overflow-auto pr-1">
           <div className="mb-2 text-[13px] font-semibold">{cat ? t(cat) : t("Tous")}</div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2" role="listbox" aria-label={t("Schémas")}>
             {list.map((d) => <Thumb key={d.id} root={root} def={d} on={d.id === def.id} pick={() => choose(d)} insert={insert} />)}
           </div>
         </div>
-        {/* Aperçu, description, texte, couleurs */}
+        {/* Preview, description, text, colours */}
         <div className="flex min-w-0 flex-col gap-2 overflow-auto border-l border-line pl-3">
           <div className="grid aspect-[16/10] place-items-center overflow-hidden rounded border border-line bg-white p-2" data-testid="schema-preview">
             {big && "url" in big ? <img src={big.url} alt={t(def.label)} className="max-h-full max-w-full object-contain" />
@@ -122,7 +124,7 @@ export function SchemaPicker({ root }: { root: string }) {
             className="min-h-28 flex-1 resize-none rounded border border-line bg-pane p-2 font-mono text-[12px]"
             value={text} onChange={(e) => { setText(e.target.value); setEdited(true); }}
             onKeyDown={(e) => {
-              // Tab décale la ligne (organigramme) au lieu de quitter le champ.
+              // Tab indents the line (organisation chart) instead of leaving the field.
               if (e.key !== "Tab" || !def.tree) return;
               e.preventDefault();
               const el = e.currentTarget, a = el.selectionStart, start = text.lastIndexOf("\n", a - 1) + 1;
@@ -144,7 +146,7 @@ export function SchemaPicker({ root }: { root: string }) {
         </div>
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <span className="flex-1 text-[11px] text-dim">{t("Ajoute aussi schemas.typ au projet (le fichier qui dessine les schémas, modifiable).")}</span>
+        <span className="flex-1 text-[11px] text-dim">{t("Le fichier qui dessine ce schéma va dans le dossier « schema » du projet : couleurs, tailles, détails, tout y est modifiable.")}</span>
         <Btn onClick={closeModal}>Annuler</Btn>
         <Btn kind="primary" disabled={!ok} onClick={insert} data-testid="schema-insert">{t("Insérer le schéma")}</Btn>
       </div>

@@ -1,4 +1,4 @@
-//! Mesure la compilation pendant la frappe : cargo run --release -p typhive-core --example vitesse -- <dossier> <fichier> [principal]
+//! Measures compilation while typing: cargo run --release -p typhive-core --example vitesse -- <folder> <file> [main]
 use std::{collections::HashMap, time::Instant};
 use typhive_core::engine::{CompileRequest, Engine};
 
@@ -9,7 +9,7 @@ fn main() {
     let text = std::fs::read_to_string(std::path::Path::new(&root).join(&file)).unwrap();
     typhive_core::world::warm_up();
     let e = Engine::new();
-    // On tape au tiers du fichier, à la fin d'une ligne de texte ordinaire.
+    // Types a third of the way into the file, at the end of an ordinary text line.
     let third = text.len() / 3;
     let mut pos = 0;
     let at = text.lines().map(|l| { pos += l.len() + 1; (pos - 1, l) })

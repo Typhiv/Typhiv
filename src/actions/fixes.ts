@@ -1,5 +1,5 @@
-// Corrections d'une erreur de compilation : en un clic (hors ligne, src/lib/quick-fix.ts) ou par l'assistant IA.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Fixes for a compilation error: in one click (offline, src/lib/quick-fix.ts) or by the AI assistant.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, type Diag } from "../api";
 import { t } from "../i18n";
 import { editors, refsCache } from "../lib/bridge";
@@ -11,10 +11,10 @@ import { askFile, getProject, toast } from "../store";
 import { compileTarget } from "./compile";
 import { importWithDialog, openFile, setBuffer } from "./files";
 
-/** Au-delà, le calcul à chaque frappe se sentirait. */
+/** Beyond this, the computation at each keystroke would be felt. */
 const MAX_TEXT = 400_000;
 
-/** `closed` : textes des fichiers fermés, s'ils ont été lus (sinon seuls les fichiers ouverts comptent). */
+/** `closed`: texts of the closed files, if they were read (otherwise only open files count). */
 function contextOf(root: string, path: string, closed: Record<string, string> = {}): FixContext {
   const p = getProject(root);
   const texts = Object.entries({ ...closed, ...p?.buffers }).filter(([f]) => f.endsWith(".typ")).map(([, s]) => s);
@@ -28,7 +28,7 @@ function contextOf(root: string, path: string, closed: Record<string, string> = 
   };
 }
 
-/** Ce que Typhiv sait corriger lui-même pour cette erreur du fichier `path` (rien dans un projet en lecture seule). */
+/** What Typhiv can fix by itself for this error of the file `path` (nothing in a read-only project). */
 export function fixesFor(root: string, path: string, text: string, list: Diag[]): QuickFix[][] {
   if (isReadOnly(root) || text.length > MAX_TEXT || !list.length || !path.endsWith(".typ")) return list.map(() => []);
   const ctx = contextOf(root, path);
@@ -37,7 +37,7 @@ export function fixesFor(root: string, path: string, text: string, list: Diag[])
 
 export const fixLabel = (f: QuickFix) => t(f.label, f.vars);
 
-/** Applique une correction. `text` : le texte pour lequel elle a été calculée ; s'il a changé depuis, rien n'est touché. */
+/** Applies a fix. `text`: the text for which it was computed; if it has changed since, nothing is touched. */
 export async function applyQuickFix(root: string, path: string, text: string, fix: QuickFix): Promise<boolean> {
   if (isReadOnly(root)) return false;
   let edits = fix.edits;
@@ -52,14 +52,14 @@ export async function applyQuickFix(root: string, path: string, text: string, fi
     toast("info", "Le texte a changé entre-temps : la correction n'a pas été appliquée. Réessayez dans un instant.");
     return false;
   }
-  // L'éditeur de ce fichier, s'il est affiché : la correction s'annule alors avec Ctrl+Z.
+  // This file's editor, if displayed: the fix can then be undone with Ctrl+Z.
   const ed = editors[root];
   if (ed && ed.getText() === text) ed.edit(edits);
   else setBuffer(root, path, applyEdits(text, edits));
   return true;
 }
 
-/** Fichiers Typst du projet qui ne sont pas ouverts : leurs étiquettes et leurs fonctions comptent aussi. */
+/** Typst files of the project that are not open: their labels and functions count too. */
 async function closedTexts(root: string): Promise<Record<string, string>> {
   const p = getProject(root);
   const files = (p?.tree ?? []).filter((e) => !e.is_dir && e.path.endsWith(".typ") && !(e.path in p!.buffers)).slice(0, 300).map((e) => e.path);
@@ -67,12 +67,12 @@ async function closedTexts(root: string): Promise<Record<string, string>> {
   return Object.fromEntries(got.filter((x): x is readonly [string, string] => x[1] !== null && x[1].length <= MAX_TEXT));
 }
 
-/** Corrections qui s'enchaînent, au plus : au-delà, mieux vaut demander à l'IA. */
+/** Fixes following one another, at most: beyond this, better ask the AI. */
 const MAX_LOCAL = 6;
 
 /**
- * Corrige les erreurs sans IA (aussitôt, hors ligne) : la correction la plus probable de chacune, essayée en mémoire.
- * Rend des blocs « à accepter », comme l'IA, seulement si le document compile ENTIÈREMENT avec eux ; null sinon.
+ * Fixes errors without AI (at once, offline): the most likely fix of each, tried in memory.
+ * Returns blocks "to accept", like the AI, only if the document compiles ENTIRELY with them; null otherwise.
  */
 export async function localRepair(root: string, allowed: (f: string) => boolean = () => true): Promise<string | null> {
   const p = getProject(root), main = p ? compileTarget(p) ?? p.main : null;
@@ -81,7 +81,7 @@ export async function localRepair(root: string, allowed: (f: string) => boolean 
   const unsaved = Object.fromEntries(Object.entries(p.buffers).filter(([k, v]) => p.saved[k] !== v));
   let closed: Record<string, string> | null = null;
   for (let n = 0; n <= MAX_LOCAL; n++) {
-    // Toujours un essai neuf : les erreurs affichées peuvent dater d'avant la dernière frappe.
+    // Always a fresh trial: the displayed errors may predate the last keystroke.
     const r = await api.checkCompile({ root, main, overlay: { ...unsaved, ...now } }).catch(() => null);
     if (!r) return null;
     const d = r.diagnostics.find((x) => x.severity === "error");
@@ -93,7 +93,7 @@ export async function localRepair(root: string, allowed: (f: string) => boolean 
     closed ??= await closedTexts(root);
     const fix = quickFixes(text, d, contextOf(root, file, { ...closed, [file]: text }))[0];
     if (!fix || fix.pick || !fix.edits.length) return null;
-    // Étiquette inconnue : écrire « \@ » compile, mais supprime le renvoi voulu. Sauf dans une adresse e-mail.
+    // Unknown label: writing "\@" compiles, but removes the intended reference. Except in an e-mail address.
     if (d.message.startsWith("label ") && fix.edits[0]!.insert === "\\" && !/[\p{L}\p{N}]/u.test(text[offsetAt(text, d.line, d.column) - 1] ?? "")) return null;
     before[file] ??= text;
     (why[file] ??= []).push(t("Ligne {line} : {message} → {fix}.", { line: d.line, message: d.message, fix: fixLabel(fix) }));
@@ -102,7 +102,7 @@ export async function localRepair(root: string, allowed: (f: string) => boolean 
   return null;
 }
 
-/** Question du bouton « 🐞 Expliquer » / « ✨ Corriger avec l'IA ». */
+/** Question of the "🐞 Explain" / "✨ Fix with AI" button. */
 export function explainQuestion(d: Pick<Diag, "file" | "line" | "message" | "hints">, main: string | null): string {
   const hints = d.hints.length ? ` (${d.hints.join(" ; ")})` : "";
   return t("Explique simplement cette erreur et corrige-la : {place} : {message}", { place: `${d.file ?? main ?? "?"}:${d.line}`, message: d.message + hints });

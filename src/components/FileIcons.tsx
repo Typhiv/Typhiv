@@ -1,8 +1,8 @@
-// Petits dessins de la liste des fichiers : dossier jaune, feuille colorée selon le type, et boutons de la barre.
+// Small drawings of the file list: yellow folder, sheet coloured by type, and toolbar buttons.
 import type { ReactNode } from "react";
 
 const FOLDER = { back: "#e0a12e", front: "#f7c948" };
-/** Couleur de la feuille, par type de fichier. */
+/** Colour of the sheet, by file type. */
 const SHEET: Record<string, string> = { typst: "#8b7fd6", bib: "#3f9d6b", pdf: "#d6455d", image: "#3d8fd1", text: "#8a93a8", other: "#8a93a8" };
 
 export function FolderIcon({ open }: { open: boolean }) {

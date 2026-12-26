@@ -22,7 +22,7 @@ import { useVideoStatus, VideoCheck } from "./VideoState";
 import { playerOp, shrinkVideo, usePlayers } from "../lib/players";
 import { allSources, needsAttention, placedVideos, stateOf } from "../lib/videos";
 
-/** Annonce au présentateur les vidéos de la diapositive (temps, pause, son) et exécute ses ordres : là où la vidéo joue vraiment. */
+/** Announces the slide's videos to the presenter (time, pause, sound) and carries out their orders: where the video really plays. */
 export function useTellVideos(root: string | undefined, on: boolean) {
   useEffect(() => {
     if (!on || !root || !isTauri()) return;
@@ -36,12 +36,12 @@ export function useTellVideos(root: string | undefined, on: boolean) {
   }, [on, root]);
 }
 
-/** Mode présentation : l'aperçu en plein écran, une page à la fois (flèches, espace, Échap pour quitter). */
+/** Presentation mode: the preview in full screen, one page at a time (arrows, space, Esc to leave). */
 export function Presentation() {
   const on = useStore((s) => s.presenting);
   const root = useStore((s) => s.panes[s.focus] ?? s.panes[0]);
   const pages = useStore((s) => (root ? s.projects[root]?.compile.pages : undefined));
-  /** Écran du présentateur : il prend la place de la diapositive ici, le public la voit dans la fenêtre à part. */
+  /** Presenter screen: it takes the place of the slide here, the audience sees it in the separate window. */
   const bare = usePresenter((s) => !!root && s.root === root);
   const slidesOpen = usePresenter((s) => s.open);
   const bareRef = useRef(bare);
@@ -69,7 +69,7 @@ export function Presentation() {
   const gridRef = useRef(false);
   gridRef.current = grid;
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
-  /** Doigt posé sur la page (pas de zoom, pas d'outil) : un glissement vers la gauche ou la droite change de diapositive. */
+  /** Finger on the page (no zoom, no tool): a swipe left or right changes slide. */
   const swipe = useRef<{ x: number; y: number; t: number; done?: boolean } | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const size = () => { const r = box.current?.getBoundingClientRect(); return { w: r?.width ?? innerWidth, h: r?.height ?? innerHeight }; };
@@ -79,9 +79,9 @@ export function Presentation() {
     const r = zoomAt(zoom, pan, next, cx ?? w / 2, cy ?? h / 2, w, h);
     setZoom(r.zoom); setPan(r.pan);
   };
-  // Typhiv redevient une fenêtre normale : on peut attraper celle des diapositives et la glisser vers l'autre écran.
+  // Typhiv becomes a normal window again: one can grab the slides window and drag it to the other screen.
   useEffect(() => { if (bare) { setTools(false); setTool(null); setGrid(false); void leaveFullscreen(); } }, [bare]);
-  // Vidéos : leur état est lu en entrant ; ce qui reste à régler est montré avant la première diapositive.
+  // Videos: their state is read on entering; what is left to settle is shown before the first slide.
   const video = useVideoStatus(root, allSources(pages ?? []), on);
   const [checked, setChecked] = useState<"wait" | "ask" | "done">("wait");
   const checkRef = useRef(checked);
@@ -94,27 +94,28 @@ export function Presentation() {
   const n = pages?.length ?? 0;
   const slides = slidesOf(pages ?? []);
   const last = () => Math.max((pagesRef.current?.length ?? 0) - 1, 0);
-  // Les raccourcis sont posés une fois ; ils passent par cette référence pour toujours voir le zoom courant.
+  // Shortcuts are set once; they go through this reference to always see the current zoom.
   const zoomRef = useRef<(f: number) => void>(() => {});
   const zoomKey = (f: number) => zoomRef.current(f);
   const quit = () => { useStore.setState({ presenting: false }); void leaveFullscreen(); };
   const op = (o: LayerOp) => { if (root) applyLayerOp(root, o); };
-  // Écran du présentateur (autre fenêtre) : il voit la page montrée et peut en changer.
+  // Presenter screen (other window): it sees the page shown and can change it.
   useEffect(() => {
       if (root) announcePresent({ root, i, n, on, screen, videos: checked === "done" });
   }, [root, i, n, on, screen, checked]);
-  // Annotations : le calque gardé est chargé pour être retouché pendant la présentation.
+  // Annotations: the kept layer is loaded to be edited during the presentation.
   useEffect(() => {
     if (!on || !root) return;
     void startAnnotating(root);
     return () => {
       stopAnnotating(root);
-      // Notes ou annotations pas gardées : la question est posée en quittant (sans réponse, elle revient à la fermeture du projet).
+      // Notes or annotations not kept: the question is asked when leaving (without an answer, it comes back when the project
+      // closes).
       const s = useStore.getState();
       if (!s.presenting && s.panes.includes(root)) void askKeepAnnotations(root);
     };
   }, [on, root]);
-  useTellVideos(root, on && !bare); // présentateur ouvert : la vidéo joue dans l'autre fenêtre
+  useTellVideos(root, on && !bare); // presenter open: the video plays in the other window
   useEffect(() => {
     if (!on || !root || !isTauri()) return;
     const off = listen<{ root: string; i: number }>(EV.go, (e) => {
@@ -134,10 +135,10 @@ export function Presentation() {
     setI(0); setZoom(1); setPan({ x: 0, y: 0 }); setScreen("page"); setGrid(false); setTool(null); setTools(false);
     void enterFullscreen(box.current);
     const key = (e: KeyboardEvent) => {
-      if (bareRef.current) return; // l'écran du présentateur a ses propres touches
+      if (bareRef.current) return; // the presenter screen has its own keys
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
-      if (gridRef.current || checkRef.current === "ask") return; // la grille et la liste des vidéos ont leurs propres touches
-      if (writing()) return; // fenêtre d’écriture d’une annotation ouverte : pas de raccourcis
+      if (gridRef.current || checkRef.current === "ask") return; // the grid and the video list have their own keys
+      if (writing()) return; // annotation writing window open: no shortcuts
       const a = presentKey(e.key);
       if (a === "quit") { if (toolRef.current) setTool(null); else if (!shrinkVideo()) quit(); }
       else if (e.key === "+" || e.key === "=") zoomKey(1.25);
@@ -157,7 +158,7 @@ export function Presentation() {
       else return;
       e.preventDefault(); e.stopPropagation();
     };
-    // Sortie du plein écran de la page (Échap du navigateur) : fin de la présentation. Sous Linux, Échap est géré plus haut.
+    // Leaving the page's full screen (browser's Esc): end of the presentation. On Linux, Esc is handled above.
     const fs = () => { if (!bareRef.current && !windowFullscreen() && !document.fullscreenElement) useStore.setState({ presenting: false }); };
     window.addEventListener("keydown", key, true);
     document.addEventListener("fullscreenchange", fs);
@@ -174,7 +175,7 @@ export function Presentation() {
     loader.current = l;
     return () => { l.close(); loader.current = null; };
   }, [on, root]);
-  // Seules les empreintes comptent : l'aperçu qui dessine une page derrière ne relance rien.
+  // Only fingerprints count: the preview drawing a page behind restarts nothing.
   const hashes = (pages ?? []).map((p) => p.hash).join();
   useEffect(() => {
     if (!bare) loader.current?.want(around(i, n).map((k) => pagesRef.current![k]!.hash));
@@ -185,7 +186,8 @@ export function Presentation() {
   useLayoutEffect(() => {
     if (ready) holder.current?.replaceChildren(ready.canvas); else holder.current?.replaceChildren();
   }, [ready]);
-  // Zoom : le dessin suit le geste sans attendre, l'image nette le remplace dès que le geste s'arrête.
+  // Zoom: the drawing follows the gesture without waiting, the sharp image replaces it as soon as the gesture
+  // stops.
   const [sharp, setSharp] = useState(false);
   useEffect(() => {
     setSharp(false);
@@ -197,17 +199,17 @@ export function Presentation() {
 
   zoomRef.current = (f: number) => { if (f === 0) reset(); else setZ(zoom * f); };
 
-  // Molette / pincement : écouteur natif non passif, sinon la fenêtre elle-même zoomerait avec Ctrl+molette.
+  // Wheel / pinch: native non-passive listener, otherwise the window itself would zoom with Ctrl+wheel.
   const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
   wheelRef.current = (e: WheelEvent) => {
     e.preventDefault();
     const r = box.current?.getBoundingClientRect();
     if (!r) return;
-    if (e.ctrlKey || e.metaKey) { // pincement du pad ou Ctrl+molette
+    if (e.ctrlKey || e.metaKey) { // touchpad pinch or Ctrl+wheel
       setZ(zoom * Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top);
-    } else if (zoom > 1) { // deux doigts sur le pad : on se déplace dans la page zoomée
+    } else if (zoom > 1) { // two fingers on the touchpad: moving around in the zoomed page
       setPan((p) => clampPan({ x: p.x - e.deltaX, y: p.y - e.deltaY }, zoom, r.width, r.height));
-    } else if (Math.abs(e.deltaY) > 30 && wheelTurns(useStore.getState().settings.prefs)) { // page entière : la molette tourne les pages (réglage)
+    } else if (Math.abs(e.deltaY) > 30 && wheelTurns(useStore.getState().settings.prefs)) { // whole page: the wheel turns the pages (setting)
       setI((x) => (e.deltaY > 0 ? Math.min(x + 1, Math.max(n - 1, 0)) : Math.max(x - 1, 0)));
     }
   };
@@ -241,7 +243,7 @@ export function Presentation() {
       onClick={(e) => { if (swipe.current?.done) { swipe.current = null; return; } if (zoom > 1 || tool) return; const r = e.currentTarget.getBoundingClientRect(); setI((x) => e.clientX - r.left < r.width / 3 ? Math.max(x - 1, 0) : Math.min(x + 1, Math.max(n - 1, 0))); }}>
       {n === 0 ? <p className="grid h-full place-items-center text-neutral-400">Rien à présenter : le document n'est pas encore compilé.</p>
         : <>
-          {/* Pas encore prête : l'image de l'aperçu, si elle existe, plutôt qu'un écran noir. */}
+          {/* Not ready yet: the preview's image, if it exists, rather than a black screen. */}
           {!ready && (pg?.url ? <img src={pg.url} alt={`Page ${i + 1}`} className="absolute inset-0 h-full w-full object-contain" style={move} draggable={false} />
             : <p className="grid h-full place-items-center text-neutral-500">Chargement…</p>)}
           <div ref={holder} role="img" aria-label={`Page ${i + 1}`} className="absolute inset-0" style={{ ...move, willChange: zoom > 1 ? "transform" : undefined }} />

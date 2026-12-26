@@ -1,11 +1,11 @@
-//! Fichiers communs d'une équipe ou d'une sous-équipe : logo, bibliographie, couleurs… gardés à un seul endroit.
+//! Shared files of a team or sub-team: logo, bibliography, colours… kept in a single place.
 //!
-//! Ils sont dans le dépôt privé de l'espace (celui des rappels et des modèles), dossier `communs/`, sans sous-dossier. Mêmes
-//! règles que les modèles : tous les membres s'en servent ; les administrateurs (et les responsables d'une sous-équipe) les gèrent.
+//! They are in the private repository of the space (that of reminders and templates), `communs/` folder, without subfolders. Same
+//! rules as templates: all members use them; administrators (and the maintainers of a sub-team) manage them.
 //!
-//! Dans un projet, un fichier commun est une vraie copie (`communs/logo.png`) : le projet compile hors ligne et chez quelqu'un
-//! qui n'est pas dans l'équipe. Un petit fichier de `.typhive/communs/` retient d'où vient la copie et à quoi ressemblait
-//! l'original : c'est ainsi que Typhiv voit que l'original a changé, ou que la copie a été retouchée dans le projet.
+//! In a project, a shared file is a real copy (`communs/logo.png`): the project compiles offline and for someone
+//! who is not in the team. A small file in `.typhive/communs/` remembers where the copy comes from and what the original
+//! looked like: this is how Typhiv sees that the original changed, or that the copy was edited in the project.
 use crate::error::{Error, Result};
 use crate::fsx;
 use crate::github::GitHub;
@@ -17,21 +17,21 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Dossier des originaux dans le dépôt de l'espace, et des copies dans un projet.
+/// Folder of the originals in the space's repository, and of the copies in a project.
 pub const DIR: &str = "communs";
 const LINKS: &str = ".typhive/communs";
 pub const MAX_FILES: usize = 100;
 pub const MAX_FILE: usize = 10_000_000;
 
-// ───────────────────────── petites règles ─────────────────────────
+// ───────────────────────── small rules ─────────────────────────
 
-/// Empreinte d'un contenu, la même sur tous les ordinateurs (FNV-1a ; elle repère un changement, elle ne protège rien).
+/// Fingerprint of a content, the same on all computers (FNV-1a; it detects a change, it protects nothing).
 pub(crate) fn fingerprint(bytes: &[u8]) -> String {
     let h = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3));
     format!("{h:016x}")
 }
 
-/// Empreinte d'un fichier. Texte : sans les fins de ligne de Windows, que Git peut ajouter ou enlever tout seul.
+/// Fingerprint of a file. Text: without Windows line endings, which Git may add or remove on its own.
 fn mark(bytes: &[u8]) -> String {
     if bytes.contains(&0) || !bytes.contains(&b'\r') {
         return fingerprint(bytes);
@@ -39,7 +39,7 @@ fn mark(bytes: &[u8]) -> String {
     fingerprint(&bytes.iter().copied().filter(|b| *b != b'\r').collect::<Vec<_>>())
 }
 
-/// Nouveau chemin d'un fichier quand `old` (lui ou l'un de ses dossiers) devient `new` ; `None` : il n'a pas bougé.
+/// New path of a file when `old` (itself or one of its folders) becomes `new`; `None`: it did not move.
 pub(crate) fn follow(path: &str, old: &str, new: &str) -> Option<String> {
     let (old, new) = (old.trim_matches('/'), new.trim_matches('/'));
     if path == old {
@@ -48,7 +48,7 @@ pub(crate) fn follow(path: &str, old: &str, new: &str) -> Option<String> {
     path.strip_prefix(&format!("{old}/")).map(|rest| format!("{new}/{rest}"))
 }
 
-/// Nom de fichier accepté partout (Windows compris), sans dossier.
+/// File name accepted everywhere (Windows included), without a folder.
 fn check_name(name: &str) -> Result<()> {
     let bad = name.is_empty()
         || name.starts_with('.')
@@ -61,7 +61,7 @@ fn check_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-// ───────────────────────── originaux (copie gardée sur l'ordinateur) ─────────────────────────
+// ───────────────────────── originals (copy kept on the computer) ─────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CommonFile {
@@ -79,7 +79,7 @@ fn read_zip(zip: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut out = BTreeMap::new();
     for i in 0..za.len() {
         let mut f = za.by_index(i).map_err(bad)?;
-        // « equipe-typhive-equipe-abc123/communs/logo.png »
+        // "team-typhive-equipe-abc123/communs/logo.png"
         let full = f.name().to_string();
         let mut parts = full.splitn(3, '/').skip(1);
         let (Some(DIR), Some(name)) = (parts.next(), parts.next()) else { continue };
@@ -93,7 +93,7 @@ fn read_zip(zip: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     Ok(out)
 }
 
-/// Les originaux connus ; `None` : cet espace n'a jamais été lu sur cet ordinateur.
+/// Known originals; `None`: this space has never been read on this computer.
 fn originals(data: &Path, org: &str, sub: Option<&str>) -> Option<BTreeMap<String, Vec<u8>>> {
     let zip = zip_file(data, org, sub);
     if zip.is_file() {
@@ -108,11 +108,11 @@ pub fn list(data: &Path, org: &str, sub: Option<&str>) -> Vec<CommonFile> {
     v
 }
 
-/// Relit les fichiers communs sur GitHub ; rien n'est téléchargé s'ils n'ont pas changé.
+/// Reads the shared files on GitHub again; nothing is downloaded if they have not changed.
 pub async fn refresh(gh: &GitHub, data: &Path, org: &str, sub: Option<&str>, at: Option<&str>) -> Result<()> {
     let zip = zip_file(data, org, sub);
     refresh_dir(gh, &zip, org, sub, at, DIR, |p| read_zip(p).map(|_| ())).await?;
-    // « Lu, et il n'y en a pas » n'est pas « jamais lu ».
+    // "Read, and there are none" is not "never read".
     let none = zip.with_extension("vide");
     if zip.is_file() {
         let _ = std::fs::remove_file(none);
@@ -133,7 +133,7 @@ async fn must_manage(gh: &GitHub, at: &Place<'_>) -> Result<()> {
     }))
 }
 
-/// Ajoute ces fichiers de l'ordinateur ; un fichier du même nom est remplacé (l'interface le demande avant).
+/// Adds these files from the computer; a file with the same name is replaced (the interface asks first).
 pub async fn add(gh: &GitHub, data: &Path, at: &Place<'_>, sources: &[PathBuf]) -> Result<()> {
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for s in sources {
@@ -157,7 +157,7 @@ pub async fn add(gh: &GitHub, data: &Path, at: &Place<'_>, sources: &[PathBuf]) 
     let mut changes = BTreeMap::new();
     let mut total = known.len();
     for (name, b) in &files {
-        // « Logo.png » et « logo.png » sont le même fichier sous Windows : l'ancien est remplacé.
+        // "Logo.png" and "logo.png" are the same file on Windows: the old one is replaced.
         let same: Vec<_> = known.iter().filter(|k| k.to_lowercase() == name.to_lowercase()).collect();
         total = total + 1 - same.len();
         for k in same {
@@ -173,19 +173,19 @@ pub async fn add(gh: &GitHub, data: &Path, at: &Place<'_>, sources: &[PathBuf]) 
     refresh(gh, data, at.org, at.sub, Some(&commit)).await
 }
 
-/// Retire un fichier commun. Les copies déjà dans les projets y restent.
+/// Removes a shared file. Copies already in projects stay there.
 pub async fn remove(gh: &GitHub, data: &Path, at: &Place<'_>, name: &str) -> Result<()> {
     must_manage(gh, at).await?;
     let (branch, remote) = remote_files(gh, at).await?;
     let path = format!("{DIR}/{name}");
     if !remote.contains(&path) {
-        return refresh(gh, data, at.org, at.sub, None).await; // un collègue vient de le retirer
+        return refresh(gh, data, at.org, at.sub, None).await; // a colleague just removed it
     }
     let commit = gh.commit_files(at.org, &space_repo(at.sub), &branch, &[(path, None)], &format!("Fichier commun retiré : {name}")).await?;
     refresh(gh, data, at.org, at.sub, Some(&commit)).await
 }
 
-// ───────────────────────── copies dans un projet ─────────────────────────
+// ───────────────────────── copies in a project ─────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Link {
@@ -193,26 +193,26 @@ struct Link {
     #[serde(default)]
     sub: Option<String>,
     name: String,
-    /// La copie, dans le projet.
+    /// The copy, in the project.
     path: String,
-    /// Empreinte de l'original au moment de la copie.
+    /// Fingerprint of the original when it was copied.
     hash: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LinkState {
-    /// Rien à faire.
+    /// Nothing to do.
     Same,
-    /// L'original a changé, la copie n'a pas été touchée.
+    /// The original changed, the copy was not touched.
     Outdated,
-    /// L'original a changé, et la copie a été retouchée dans le projet.
+    /// The original changed, and the copy was edited in the project.
     Clash,
-    /// La copie a été retouchée, l'original non.
+    /// The copy was edited, the original was not.
     Edited,
-    /// L'original n'existe plus.
+    /// The original no longer exists.
     Gone,
-    /// Espace jamais lu sur cet ordinateur (ou pas d'accès).
+    /// Space never read on this computer (or no access).
     Unknown,
 }
 
@@ -248,7 +248,7 @@ fn save_link(root: &Path, l: &Link) -> Result<()> {
     Ok(())
 }
 
-/// Espaces d'où viennent les copies de ce projet (à relire avant de comparer).
+/// Spaces the copies of this project come from (to read again before comparing).
 pub fn spaces(root: &Path) -> Vec<(String, Option<String>)> {
     let mut v: Vec<_> = links(root).into_iter().map(|l| (l.org, l.sub)).collect();
     v.sort();
@@ -256,7 +256,7 @@ pub fn spaces(root: &Path) -> Vec<(String, Option<String>)> {
     v
 }
 
-/// Où en est chaque copie du projet. Une copie supprimée du projet n'est plus suivie.
+/// Where each copy of the project stands. A copy deleted from the project is no longer followed.
 pub fn status(data: &Path, root: &Path) -> Vec<Linked> {
     let mut known: BTreeMap<(String, Option<String>), Option<BTreeMap<String, Vec<u8>>>> = BTreeMap::new();
     links(root)
@@ -279,7 +279,8 @@ pub fn status(data: &Path, root: &Path) -> Vec<Linked> {
         .collect()
 }
 
-/// Copie ces fichiers communs dans le projet. Renvoie leurs chemins. Tout est vérifié avant d'écrire le premier.
+/// Copies these shared files into the project. Returns their paths. Everything is checked before writing the first
+/// one.
 pub fn use_in(data: &Path, root: &Path, org: &str, sub: Option<&str>, names: &[String]) -> Result<Vec<String>> {
     let files = originals(data, org, sub).unwrap_or_default();
     let old = links(root);
@@ -287,7 +288,7 @@ pub fn use_in(data: &Path, root: &Path, org: &str, sub: Option<&str>, names: &[S
     for name in names {
         let bytes = files.get(name).ok_or_else(|| Error::msg(format!("« {name} » n'est plus dans les fichiers communs : actualisez la liste.")))?;
         let mut l = Link { org: org.into(), sub: sub.map(String::from), name: name.clone(), path: format!("{DIR}/{name}"), hash: mark(bytes) };
-        // Déjà dans le projet (peut-être rangé ailleurs) : on ne fait pas une deuxième copie.
+        // Already in the project (perhaps moved elsewhere): no second copy is made.
         if let Some(o) = old.iter().find(|o| link_file(root, o) == link_file(root, &l) && resolve(root, &o.path).is_ok_and(|p| p.is_file())) {
             l.path = o.path.clone();
             todo.push((l, None));
@@ -313,14 +314,14 @@ pub fn use_in(data: &Path, root: &Path, org: &str, sub: Option<&str>, names: &[S
     Ok(out)
 }
 
-/// Un nom libre à côté : « logo (ma version).png ».
+/// A free name next to it: "logo (ma version).png".
 fn aside(path: &Path) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     (1..).map(|i| path.with_file_name(if i == 1 { format!("{stem} (ma version){ext}") } else { format!("{stem} (ma version {i}){ext}") })).find(|p| !p.exists()).unwrap()
 }
 
-/// Met ces copies à jour. Une copie retouchée dans le projet est d'abord gardée à côté (« … (ma version) »).
+/// Updates these copies. A copy edited in the project is first kept next to it ("… (ma version)").
 pub fn update(data: &Path, root: &Path, paths: &[String]) -> Result<Vec<Linked>> {
     for l in links(root).into_iter().filter(|l| paths.contains(&l.path)) {
         let files = originals(data, &l.org, l.sub.as_deref()).unwrap_or_default();
@@ -339,7 +340,7 @@ pub fn update(data: &Path, root: &Path, paths: &[String]) -> Result<Vec<Linked>>
     Ok(status(data, root))
 }
 
-/// « Ne plus suivre » : la copie devient un fichier ordinaire du projet.
+/// "Stop following": the copy becomes an ordinary file of the project.
 pub fn unlink(data: &Path, root: &Path, path: &str) -> Result<Vec<Linked>> {
     for l in links(root).iter().filter(|l| l.path == path) {
         std::fs::remove_file(link_file(root, l))?;
@@ -347,7 +348,7 @@ pub fn unlink(data: &Path, root: &Path, path: &str) -> Result<Vec<Linked>> {
     Ok(status(data, root))
 }
 
-/// Un fichier ou un dossier a été renommé : les copies suivies aussi.
+/// A file or folder was renamed: followed copies too.
 pub fn moved(root: &Path, old: &str, new: &str) {
     for l in links(root) {
         if let Some(path) = follow(&l.path, old, new) {

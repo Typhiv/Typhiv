@@ -1,4 +1,4 @@
-//! Vidéos d'une présentation : marque lue dans le document, recherche du fichier, accords, lecture par morceaux.
+//! Videos of a presentation: mark read in the document, finding the file, consents, reading in pieces.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,7 @@ fn place_et_options_viennent_du_document() {
     assert_eq!(out.pages.len(), 3);
     let a = &out.pages[0].mark.videos;
     assert_eq!(a.len(), 1);
-    // Toute la largeur (400 − 2 × 20), en 16:9.
+    // The whole width (400 − 2 × 20), in 16:9.
     assert!(near(a[0].x, 20.0) && near(a[0].y, 20.0) && near(a[0].width, 360.0) && near(a[0].height, 202.5), "{a:?}");
     assert!(!a[0].autoplay && !a[0].muted && !a[0].looped && a[0].start == 0.0 && a[0].end.is_none(), "rien ne démarre tout seul par défaut");
     assert!(out.pages[1].mark.videos.is_empty());
@@ -77,7 +77,7 @@ fn pas_de_lecteur_avant_l_etape_ou_la_video_apparait() {
 
 #[test]
 fn un_ancien_projet_recoit_video_sans_perdre_ses_retouches() {
-    // `diapo.typ` tel qu'il était dans la 0.5.6, retouché par l'utilisateur.
+    // `diapo.typ` as it was in 0.5.6, edited by the user.
     let new_line = slides::DIAPO_TYP.lines().find(|l| l.contains("typhiv-cache")).expect("ligne qui cache une étape");
     let old = slides::DIAPO_TYP.replace(new_line.trim_end(), "    if e.montre >= k { corps } else { hide(corps) }") + "\n#let a-moi = 1\n";
     assert!(!old.contains("typhiv-cache"));
@@ -92,7 +92,7 @@ fn un_ancien_projet_recoit_video_sans_perdre_ses_retouches() {
     let out = Engine::new().compile(&CompileRequest { root: d.path().to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() });
     assert!(out.ok, "{:?}", out.diagnostics);
     assert_eq!(out.pages.iter().map(|p| p.mark.videos.len()).collect::<Vec<_>>(), [0, 1]);
-    // Un `video.typ` retouché n'est jamais écrasé.
+    // An edited `video.typ` is never overwritten.
     std::fs::write(d.path().join("video.typ"), "// à moi").unwrap();
     assert!(!slides::ensure_video(d.path()).unwrap());
     assert_eq!(std::fs::read_to_string(d.path().join("video.typ")).unwrap(), "// à moi");
@@ -108,7 +108,7 @@ fn le_document_compile_et_s_exporte_sans_la_video() {
     assert!(bytes.windows(21).any(|w| w == b"https://exemple.org/v"), "le lien internet est dans le PDF");
 }
 
-// ───────────────────────── fichiers ─────────────────────────
+// ───────────────────────── files ─────────────────────────
 
 const MP4: &[u8] = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00isommp42suite de la video";
 const WEBM: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\x82\x84webm\x42\x87\x81\x04";
@@ -179,16 +179,16 @@ fn hors_du_projet_accord_pour_ce_fichier_et_ce_projet_seulement() {
     let path = st.path.unwrap();
     assert!(path.ends_with("PDGS/sur vol é.mp4"), "chemin entier montré : {path}");
     assert!(pc.on(|v| v.open(src)).is_err(), "pas ouvert sans accord");
-    // Non : retenu, et toujours pas ouvert.
+    // No: remembered, and still not opened.
     assert_eq!(pc.on(|v| v.decide(src, &path, false)).unwrap().state, State::Denied);
     assert_eq!(pc.state(src), State::Denied);
     assert!(pc.on(|v| v.open(src)).is_err());
-    // Oui, mais pour un autre chemin que celui qui était montré : refusé.
+    // Yes, but for a path other than the one shown: refused.
     assert!(pc.on(|v| v.decide(src, "C:/autre.mp4", true)).is_err());
     assert_eq!(pc.on(|v| v.decide(src, &path, true)).unwrap().state, State::Ready);
     assert!(pc.on(|v| v.open(src)).is_ok());
     assert_eq!(pc.state(&a), if cfg!(windows) || a.starts_with('/') { State::Ready } else { State::Missing }, "même fichier, écrit autrement");
-    // Ni le voisin, ni un autre projet.
+    // Neither its neighbour, nor another project.
     assert_eq!(pc.state("bureau:PDGS/autre.mp4"), State::Ask);
     std::fs::create_dir_all(pc.p("projet2")).unwrap();
     let other = pc.p("projet2");
@@ -240,7 +240,7 @@ fn faux_mp4_et_formats_refuses() {
         assert!(st.message.is_some(), "{s}");
         assert!(pc.on(|v| v.open(s)).is_err(), "{s}");
     }
-    // Hors du projet, un faux est refusé même autorisé, et ne peut pas être choisi.
+    // Outside the project, a fake one is refused even if allowed, and cannot be chosen.
     let f = pc.put("moi/OneDrive/Bureau/faux.mp4", b"pas une video du tout, vraiment pas");
     assert_eq!(pc.on(|v| v.decide("bureau:faux.mp4", &v.status("bureau:faux.mp4").path.unwrap(), true)).unwrap().state, State::Refused);
     assert!(pc.on(|v| v.link("bureau:faux.mp4", &f)).is_err());
@@ -257,7 +257,7 @@ fn chemins_reseau_et_adresses_refuses() {
     assert!(pc.on(|v| v.link("a.mp4", r"\\serveur\partage\a.mp4")).is_err());
     assert!(pc.on(|v| v.copy("//serveur/partage/a.mp4")).is_err());
     assert!(pc.on(|v| v.describe(r#""\\serveur\partage\a.mp4""#)).is_err());
-    // Un dossier du système déplacé sur le réseau (entreprise) : refusé aussi.
+    // A system folder moved to the network (company): refused too.
     let places = Places { desktop: Some(PathBuf::from(r"\\serveur\moi\Bureau")), ..Default::default() };
     let root = pc.p("projet");
     assert_eq!(Videos { root: &root, places: &places, permissions: &pc.perms }.status("bureau:a.mp4").state, State::Refused);
@@ -275,7 +275,7 @@ fn liens_internet_dont_partage_onedrive() {
     assert_eq!(Pc::new().state("https://1drv.ms/v/s!abc"), State::Web);
 }
 
-/// Lien vers un dossier : jonction sous Windows (sans droit particulier), lien symbolique ailleurs.
+/// Link to a folder: junction on Windows (no special permission), symbolic link elsewhere.
 fn link_dir(target: &Path, link: &Path) -> bool {
     #[cfg(windows)]
     {
@@ -296,7 +296,7 @@ fn un_lien_du_projet_vers_l_exterieur_montre_le_vrai_fichier() {
     let st = pc.on(|v| v.status("videos/journal.mp4"));
     assert_eq!(st.state, State::Ask, "dans le projet en apparence seulement : {st:?}");
     assert!(st.path.unwrap().ends_with("moi/prive/journal.mp4"));
-    // Et un lien vers un autre dossier du projet reste dans le projet.
+    // And a link to another folder of the project stays in the project.
     pc.put("projet/films/a.mp4", MP4);
     assert!(link_dir(&pc.p("projet/films"), &pc.p("projet/raccourci")));
     assert_eq!(pc.state("raccourci/a.mp4"), State::Ready);
@@ -329,7 +329,7 @@ fn video_deplacee_puis_retrouvee() {
     assert!(st.path.unwrap().ends_with("Bureau/a.mp4"), "où elle était attendue");
     let new = pc.p("moi/Documents/rangé/a.mp4").to_string_lossy().to_string();
     assert_eq!(pc.on(|v| v.link(src, &new)).unwrap().state, State::Ready);
-    // De nouveau déplacée : le document ne plante pas, elle est à retrouver.
+    // Moved again: the document does not crash, the video must be found again.
     std::fs::remove_file(&new).unwrap();
     assert_eq!(pc.state(src), State::Missing);
 }
@@ -366,13 +366,13 @@ fn copier_dans_le_projet() {
     assert_eq!(pc.on(|v| v.copy(&a)).unwrap(), "videos/a b.mp4");
     assert_eq!(pc.state("videos/a b.mp4"), State::Ready);
     assert_eq!(pc.on(|v| v.copy(&a)).unwrap(), "videos/a b.mp4", "déjà copiée : pas deux fois");
-    // Même nom, autre vidéo : rien n'est écrasé.
+    // Same name, other video: nothing is overwritten.
     let mut other = MP4.to_vec();
     other.extend_from_slice(b"fin differente");
     let b = pc.put("moi/Documents/a b.mp4", &other);
     assert_eq!(pc.on(|v| v.copy(&b)).unwrap(), "videos/a b (1).mp4");
     assert_eq!(std::fs::read(pc.p("projet/videos/a b.mp4")).unwrap(), MP4);
-    // Déjà dans le projet : son chemin, sans copie.
+    // Already in the project: its path, without a copy.
     let inside = pc.put("projet/Films/C.mp4", MP4);
     assert_eq!(pc.on(|v| v.copy(&inside)).unwrap(), "Films/C.mp4");
     assert!(!pc.p("projet/videos/C.mp4").exists());
@@ -380,14 +380,14 @@ fn copier_dans_le_projet() {
 
 #[test]
 fn onedrive_en_ligne_seulement() {
-    // Valeurs lues sur de vrais fichiers OneDrive (23.12.2026).
+    // Values read from real OneDrive files (23 Dec 2026).
     assert!(online_attributes(0x401620), "nuage bleu");
     for local in [0x420, 0x80420, 0x180020, 0x20] {
         assert!(!online_attributes(local), "{local:x} : sur l'ordinateur");
     }
     #[cfg(windows)]
     {
-        // L'attribut « hors ligne » posé sur un fichier ordinaire le fait passer pour un fichier en ligne.
+        // The "offline" attribute set on an ordinary file makes it look like an online file.
         let pc = Pc::new();
         let p = pc.put("projet/a.mp4", MP4).replace('/', "\\");
         let set = |a: &str| assert!(std::process::Command::new("attrib").args([a, &p]).status().unwrap().success());
@@ -415,7 +415,7 @@ fn morceaux_demandes_par_le_lecteur() {
     big.extend((0..CHUNK * 2 + 1000).map(|i| (i % 251) as u8));
     pc.put("projet/gros.mp4", &big);
     let s = pc.on(|v| v.open("gros.mp4")).unwrap();
-    // Relu par morceaux comme le fait le lecteur : le fichier entier, jamais plus d'un morceau à la fois.
+    // Read back in pieces as the player does: the whole file, never more than one piece at a time.
     let mut all = vec![];
     while all.len() < big.len() {
         let p = s.read(Some(&format!("bytes={}-", all.len()))).unwrap();

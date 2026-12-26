@@ -1,21 +1,21 @@
-// Historique d'un fichier : ses versions Git et ses sauvegardes automatiques dans une seule liste, et la reprise d'un
-// ancien passage. Règles sans effet de bord (l'affichage est dans components/FileHistory.tsx).
+// History of a file: its Git versions and automatic backups in a single list, and taking back an
+// old passage. Rules without side effects (the display is in components/FileHistory.tsx).
 import type { Commit, FileVersion } from "../api";
 import type { Row } from "./linediff";
 
 export interface Version {
   key: string;
-  /** Millisecondes depuis 1970. */
+  /** Milliseconds since 1970. */
   time: number;
   source: "git" | "backup";
-  /** Titre de la version Git ("" pour une sauvegarde). */
+  /** Title of the Git version ("" for a backup). */
   title: string;
   who: string;
-  /** Texte déjà connu (sauvegarde) ; une version Git est lue quand on la choisit. */
+  /** Text already known (backup); a Git version is read when it is chosen. */
   text?: string;
 }
 
-/** Les deux sources ensemble, la plus récente d'abord. */
+/** Both sources together, the most recent first. */
 export function versionsOf(log: Commit[], backups: FileVersion[]): Version[] {
   return [
     ...log.map((c): Version => ({ key: c.hash, time: new Date(typeof c.date === "number" ? (c.date as number) * 1000 : c.date).getTime(), source: "git", title: c.subject, who: c.author })),
@@ -23,13 +23,13 @@ export function versionsOf(log: Commit[], backups: FileVersion[]): Version[] {
   ].sort((a, b) => b.time - a.time);
 }
 
-/** Jour d'une version, compté sur le calendrier : 0 = aujourd'hui, 1 = hier… */
+/** Day of a version, counted on the calendar: 0 = today, 1 = yesterday… */
 export function daysAgo(time: number, now: number): number {
   const day = (x: number) => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; };
   return day(now) - day(time);
 }
 
-/** Passage différent : `at` = sa première ligne dans la comparaison, `old` = les lignes de l'ancienne version, `line` / `count` = celles d'aujourd'hui (à partir de 0). */
+/** Differing passage: `at` = its first line in the comparison, `old` = the lines of the old version, `line` / `count` = today's (starting from 0). */
 export interface Passage { at: number; old: string[]; line: number; count: number }
 
 export function passages(rows: Row[]): Passage[] {
@@ -44,14 +44,14 @@ export function passages(rows: Row[]): Passage[] {
   return out;
 }
 
-/** Changement à faire dans le texte d'aujourd'hui pour y remettre l'ancien passage. */
+/** Change to make in today's text to put the old passage back. */
 export function takeBack(text: string, p: Passage): { from: number; to: number; insert: string } {
   const lines = text === "" ? [] : text.split("\n");
   const start = (n: number) => lines.slice(0, n).reduce((s, l) => s + l.length + 1, 0);
   const old = p.old.join("\n");
   if (!lines.length) return { from: 0, to: 0, insert: old };
   if (p.count === 0) return p.line >= lines.length ? { from: text.length, to: text.length, insert: "\n" + old } : { from: start(p.line), to: start(p.line), insert: old + "\n" };
-  const from = start(p.line), to = start(p.line + p.count) - 1; // sans le retour à la ligne de la fin
+  const from = start(p.line), to = start(p.line + p.count) - 1; // without the final line break
   if (p.old.length) return { from, to, insert: old };
   return p.line + p.count < lines.length ? { from, to: to + 1, insert: "" } : { from: Math.max(0, from - 1), to, insert: "" };
 }

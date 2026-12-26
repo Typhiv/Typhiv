@@ -1,4 +1,4 @@
-// « 🔧 Corriger » du début à la fin : l'erreur, la correction, le fichier changé — et les cas où il ne faut rien toucher.
+// "🔧 Fix" from start to finish: the error, the fix, the changed file — and the cases where nothing must be touched.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,7 +32,7 @@ describe("corriger une erreur en un clic", () => {
     const shown = html(createElement(ProblemsPanel));
     expect(shown).toContain("data-fix");
     expect(shown).toContain("🔧 Remplacer par text");
-    expect(shown).not.toContain("data-explain"); // l'assistant IA est désactivé
+    expect(shown).not.toContain("data-explain"); // the AI assistant is disabled
     const text = p().buffers["main.typ"]!;
     const [fixes] = fixesFor(ROOT, "main.typ", text, [unknown]);
     expect(fixLabel(fixes![0]!)).toBe("Remplacer par text");

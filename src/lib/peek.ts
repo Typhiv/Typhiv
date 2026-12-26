@@ -1,17 +1,17 @@
-// « Voir la définition ici » (Alt+F12) : un encart sous la ligne montre le code d'une fonction, d'une étiquette ou le début
-// d'un fichier, sans quitter l'endroit où l'on écrit. Rien n'y est modifiable ; Échap le ferme.
+// "See the definition here" (Alt+F12): an inset under the line shows the code of a function, of a label or the start
+// of a file, without leaving the place where one is writing. Nothing can be edited there; Esc closes it.
 import { EditorState, StateEffect, StateField, Prec, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, WidgetType, type DecorationSet } from "@codemirror/view";
 import { t } from "../i18n";
 import { typstHighlight, typstLanguage } from "./typst-lang";
 
-export interface Peek { file: string; line: number; /** première ligne montrée */ first: number; text: string; open: () => void }
+export interface Peek { file: string; line: number; /** first line shown */ first: number; text: string; open: () => void }
 
 const MOST = 200;
 
 /**
- * Lignes à montrer pour la définition écrite à la ligne `line` : un `#let` en entier (jusqu'à la fermeture de ses crochets),
- * avec les commentaires juste au-dessus ; sinon (étiquette, fichier) quelques lignes autour.
+ * Lines to show for the definition written on line `line`: a whole `#let` (up to the closing of its brackets),
+ * with the comments right above; otherwise (label, file) a few lines around.
  */
 export function definitionLines(text: string, line: number): { first: number; text: string } {
   const lines = text.split("\n");
@@ -26,9 +26,9 @@ export function definitionLines(text: string, line: number): { first: number; te
   return show(first, Math.min(last, first + MOST - 1, lines.length - 1));
 }
 
-/** Position de la fin de l'instruction commencée à `from` : première fin de ligne hors de tout crochet. */
+/** Position of the end of the statement started at `from`: first end of line outside any bracket. */
 function closing(text: string, from: number): number {
-  const stack: string[] = []; // crochets encore ouverts ; dans « [ » on est dans du texte : un guillemet n'y ouvre rien
+  const stack: string[] = []; // brackets still open; within "[" we are in text: a quote opens nothing there
   for (let i = from; i < text.length; i++) {
     const c = text[i]!, inText = stack[stack.length - 1] === "[";
     if (c === "\\" && inText) { i++; continue; }
@@ -71,7 +71,7 @@ class PeekWidget extends WidgetType {
     const button = (label: string, title: string, run: () => void) => {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = label; b.title = title;
-      b.onmousedown = (e) => e.preventDefault(); // le curseur reste où il est
+      b.onmousedown = (e) => e.preventDefault(); // the cursor stays where it is
       b.onclick = run;
       return b;
     };
@@ -119,5 +119,5 @@ export function closePeek(v: EditorView): boolean {
   return true;
 }
 
-/** À ajouter à l'éditeur : l'encart, et Échap pour le fermer. */
+/** To add to the editor: the inset, and Esc to close it. */
 export const peekExtension: Extension = [field, Prec.highest(keymap.of([{ key: "Escape", run: closePeek }]))];

@@ -1,4 +1,4 @@
-// Discussions et sous-équipes : espaces, « non lu », annonces qui s'effacent une fois lues, rappels des sous-équipes.
+// Discussions and sub-teams: spaces, "unread", announcements that disappear once read, sub-team reminders.
 import { describe, expect, it } from "vitest";
 import type { Reminder, SubTeam, Team, TeamRepo, Topic } from "../api";
 import type { Notice } from "../store";
@@ -27,7 +27,7 @@ describe("noms des espaces (les mêmes que le moteur)", () => {
     expect(spaceRepo(null)).toBe("typhive-equipe");
     expect(spaceRepo(undefined)).toBe("typhive-equipe");
     expect(spaceRepo("redaction")).toBe("typhive-equipe-redaction");
-    // Nom trop long pour GitHub : coupé à 100 caractères, jamais terminé par un tiret ou un point.
+    // Name too long for GitHub: cut at 100 characters, never ending with a hyphen or a dot.
     const long = spaceRepo(`${"a".repeat(84)}-b`);
     expect(long.length).toBeLessThanOrEqual(100);
     expect(long).toMatch(/^typhive-equipe-a+$/);
@@ -51,7 +51,7 @@ describe("espaces d'une équipe", () => {
     const spaces = teamSpaces(t);
     expect(spaces.map((s) => [s.sub, s.label])).toEqual([[null, null], ["redaction", "Redaction"], ["figures", "Rédaction › Figures"]]);
     expect(spaces[0]!.repos.map((r) => r.name)).toEqual(["memoire", "figures", "budget"]);
-    // « labo/disparu » n'est pas (ou plus) visible : il n'est pas affiché.
+    // "labo/disparu" is not (or no longer) visible: it is not displayed.
     expect(spaces[1]!.repos.map((r) => r.name)).toEqual(["memoire", "figures"]);
     expect(spaces[2]!.repos).toEqual([]);
     expect(allSpaces([t]).map((s) => s.sub)).toEqual([null, "redaction", "figures"]);
@@ -76,7 +76,7 @@ describe("discussions non lues", () => {
     expect(seen[spaceKey("labo", null)]).toBe("2026-12-07T09:00:00Z");
     expect(seen[spaceKey("labo", "redaction")]).toBe("2026-12-07T09:00:00Z");
     expect(unreadTopics(seen, allSpaces([t]))).toEqual([]);
-    // Rien de nouveau : la liste « déjà lu » ne change pas.
+    // Nothing new: the "already read" list does not change.
     expect(baseline(seen, allSpaces([t]), "2026-12-08T09:00:00Z")).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe("discussions non lues", () => {
     expect(upsertTopic(l, topic(1, "2026-12-06T10:00:00Z", { replies: 1 })).map((x) => [x.number, x.replies])).toEqual([[1, 1], [2, 0]]);
     expect(upsertTopic(l, topic(3, "2026-12-01T00:00:00Z")).map((x) => x.number)).toEqual([2, 1, 3]);
     expect(upsertTopic([], topic(4, "2026-12-01T00:00:00Z")).map((x) => x.number)).toEqual([4]);
-    // Même date : le plus récent numéro d'abord, comme le moteur.
+    // Same date: the most recent number first, like the engine.
     expect(upsertTopic([topic(1, "2026-12-01T00:00:00Z")], topic(2, "2026-12-01T00:00:00Z")).map((x) => x.number)).toEqual([2, 1]);
   });
 });
@@ -161,7 +161,7 @@ describe("cloche : annonces des sous-équipes et des discussions", () => {
     const isSeen = (org: string, s: string | null, number: number, updated: string) => { const v = seen[topicKey(org, s, number)]; return !!v && v >= updated; };
     const notices = [n("lu", 1, "2026-12-07T10:00:00Z"), n("plus-recent", 1, "2026-12-07T11:00:00Z"), n("autre-espace", 1, "2026-12-07T08:00:00Z", "redaction"), n("redac-lu", 2, "2026-12-07T08:00:00Z", "redaction")];
     expect(freshNotices(notices, () => undefined, () => undefined, () => undefined, isSeen).map((x) => x.id)).toEqual(["plus-recent", "autre-espace"]);
-    // Sans information (anciens appels) : rien n'est retiré.
+    // Without information (old calls): nothing is removed.
     expect(freshNotices(notices, () => undefined).length).toBe(4);
   });
 });

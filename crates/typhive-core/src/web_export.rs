@@ -1,5 +1,5 @@
-//! Export « Présentation web » : un dossier avec `presentation.html`, une image SVG par page et une copie des vidéos.
-//! Il s'ouvre par double-clic, sans internet ni installation. Les notes du présentateur n'y sont pas (le public pourrait les lire).
+//! "Web presentation" export: a folder with `presentation.html`, one SVG image per page and a copy of the videos.
+//! It opens with a double-click, without internet or installation. Speaker notes are not included (the audience could read them).
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +12,7 @@ use crate::video::{State, Videos};
 
 const PAGE: &str = include_str!("web_export.html");
 
-/// Phrases de la page, dans la langue de l'interface (clés : voir `web_export.html`).
+/// Sentences of the page, in the interface language (keys: see `web_export.html`).
 pub type Texts = HashMap<String, String>;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -23,19 +23,19 @@ pub struct WebVideo {
     pub state: State,
 }
 
-/// Ce que contient (ou contiendra) le dossier.
+/// What the folder contains (or will contain).
 #[derive(Debug, Clone, Serialize)]
 pub struct WebExport {
     pub pages: usize,
-    /// Taille totale, en octets.
+    /// Total size, in bytes.
     pub bytes: u64,
-    /// Une vidéo est copiée si elle est « prête » ; les autres sont remplacées par leur image.
+    /// A video is copied if it is "ready"; the others are replaced by their image.
     pub videos: Vec<WebVideo>,
-    /// `presentation.html` ; `None` : simple calcul de la taille, rien n'a été écrit.
+    /// `presentation.html`; `None`: mere size computation, nothing was written.
     pub file: Option<String>,
 }
 
-/// Nom de fichier lisible partout (clé USB, Mac, adresse d'une page) : lettres et chiffres simples.
+/// File name readable everywhere (USB stick, Mac, page address): plain letters and digits.
 fn simple(name: &str) -> String {
     let s: String = name
         .chars()
@@ -59,8 +59,8 @@ fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// `into` : dossier choisi ; la présentation va dans un nouveau dossier `name` à l'intérieur (rien n'est jamais remplacé).
-/// `None` : calcule seulement la taille.
+/// `into`: chosen folder; the presentation goes into a new folder `name` inside (nothing is ever replaced).
+/// `None`: only computes the size.
 pub fn export(engine: &Engine, req: &CompileRequest, videos: &Videos, into: Option<&Path>, name: &str, lang: &str, texts: &Texts) -> Result<WebExport> {
     let pages = engine.pages_svg(req)?;
     let mut found: Vec<WebVideo> = vec![];
@@ -87,7 +87,7 @@ pub fn export(engine: &Engine, req: &CompileRequest, videos: &Videos, into: Opti
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
     });
-    // « < » écrit autrement : un texte du document ne peut pas fermer la balise ni ajouter du code.
+    // "<" written differently: a text from the document cannot close the tag or add code.
     let data = data.to_string().replace('<', "\\u003c");
     let lang: String = lang.chars().filter(char::is_ascii_alphabetic).take(3).collect();
     let html = PAGE.replacen("__LANG__", &lang, 1).replacen("__TITLE__", &escape(name), 1).replacen("__DATA__", &data, 1);
@@ -103,7 +103,7 @@ pub fn export(engine: &Engine, req: &CompileRequest, videos: &Videos, into: Opti
     let clean = match clean.trim_matches(|c: char| c == '.' || c == ' ') { "" => "presentation", s => s };
     let mut dir = into.join(clean);
     let mut n = 2;
-    // `create_dir` refuse un dossier qui existe déjà : on n'écrit jamais dans celui de quelqu'un d'autre.
+    // `create_dir` refuses an existing folder: we never write into someone else's.
     while let Err(e) = std::fs::create_dir(&dir) {
         if e.kind() != std::io::ErrorKind::AlreadyExists {
             return Err(e.into());
@@ -122,7 +122,7 @@ pub fn export(engine: &Engine, req: &CompileRequest, videos: &Videos, into: Opti
         for (source, rel) in &files {
             videos.open(source)?.save(&dir.join(rel))?;
         }
-        // En dernier : si la page est là, tout le reste y est aussi.
+        // Last: if the page is there, everything else is too.
         let file = dir.join("presentation.html");
         std::fs::write(&file, &html)?;
         Ok(file)
@@ -133,7 +133,7 @@ pub fn export(engine: &Engine, req: &CompileRequest, videos: &Videos, into: Opti
             Ok(out)
         }
         Err(e) => {
-            let _ = std::fs::remove_dir_all(&dir); // disque plein : pas de moitié de présentation (dossier créé à l'instant)
+            let _ = std::fs::remove_dir_all(&dir); // disk full: no half presentation (folder created just now)
             Err(Error::msg(format!("La présentation web n'a pas pu être écrite : {e}")))
         }
     }

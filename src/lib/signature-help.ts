@@ -1,10 +1,11 @@
-// Bulle des paramètres (comme dans les autres éditeurs) : en tapant `#figure(`, tous les paramètres possibles avec leurs
-// types en pastilles, la valeur par défaut et l'aide du paramètre en cours. Le moteur lit tout dans Typst (hors ligne).
+// Parameter tooltip (as in other editors): when typing `#figure(`, all the possible parameters with their
+// types as badges, the default value and the help of the current parameter. The engine reads everything from Typst
+// (offline).
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { EditorView, keymap, showTooltip, ViewPlugin, type Tooltip, type ViewUpdate } from "@codemirror/view";
 import type { Signature } from "../api";
 
-/** Famille de couleur d'une pastille de type. */
+/** Colour family of a type badge. */
 export function typeKind(t: string): string {
   if (t === "content") return "content";
   if (t === "str" || t.startsWith('"')) return "str";
@@ -17,7 +18,7 @@ export function typeKind(t: string): string {
   return "other";
 }
 
-/** Bulle en éléments, sans rien d'autre (testée seule). */
+/** Tooltip as elements, nothing else (tested alone). */
 export function sigDom(sig: Signature, doc: Document = document): HTMLElement {
   const el = (tag: string, cls: string, text?: string) => {
     const e = doc.createElement(tag);
@@ -63,7 +64,7 @@ const sigField = StateField.define<Tooltip | null>({
         pos, above: true, strictSide: false,
         create: () => {
           const dom = sigDom(sig);
-          // Le paramètre en cours reste visible dans une longue liste (« text » en a plus de trente).
+          // The current parameter stays visible in a long list ("text" has more than thirty).
           return { dom, mount: () => dom.querySelector(".cm-sig-active")?.scrollIntoView({ block: "nearest" }) };
         },
       };
@@ -73,7 +74,7 @@ const sigField = StateField.define<Tooltip | null>({
   provide: (f) => showTooltip.from(f),
 });
 
-/** À demander seulement si une parenthèse ouverte précède le curseur (pas d'aller-retour inutile vers le moteur). */
+/** To be asked only if an open bracket precedes the cursor (no useless round trip to the engine). */
 export function mayBeInCall(text: string, pos: number): boolean {
   const before = text.slice(Math.max(0, pos - 3000), pos);
   let depth = 0;
@@ -85,7 +86,7 @@ export function mayBeInCall(text: string, pos: number): boolean {
   return false;
 }
 
-/** `ask(text, pos)` : signature au curseur, ou null. `on()` : la bulle est permise (réglage « aide au survol », fichier .typ). */
+/** `ask(text, pos)`: signature at the cursor, or null. `on()`: the tooltip is allowed ("hover help" setting, .typ file). */
 export function signatureHelp(ask: (text: string, pos: number) => Promise<Signature | null>, on: () => boolean): Extension {
   const plugin = ViewPlugin.fromClass(class {
     timer: ReturnType<typeof setTimeout> | undefined;
@@ -103,7 +104,7 @@ export function signatureHelp(ask: (text: string, pos: number) => Promise<Signat
         if (visible) queueMicrotask(() => view.dispatch({ effects: setSig.of(null) }));
         return;
       }
-      // Bulle déjà ouverte : on suit vite ; sinon on attend une petite pause dans la frappe.
+      // Tooltip already open: we follow quickly; otherwise we wait for a short pause in typing.
       this.timer = setTimeout(() => {
         void ask(text, sel.head).catch(() => null).then((sig) => {
           if (seq !== this.seq || view.state.doc.toString() !== text) return;

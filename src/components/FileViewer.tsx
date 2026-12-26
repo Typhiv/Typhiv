@@ -4,13 +4,13 @@ import { replacePicture } from "../actions";
 import { getProject, toast, useStore } from "../store";
 import { Btn } from "./ui";
 
-/** Affiche une image ou un PDF du projet (non modifiable ici). */
+/** Displays an image or PDF of the project (not editable here). */
 export function FileViewer({ root, path, kind }: { root: string; path: string; kind: string | undefined }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const readOnly = useStore((s) => s.readOnly[root]);
-  const rev = useStore(() => getProject(root)?.rev[path] ?? 0); // change quand le fichier est remplacé
+  const rev = useStore(() => getProject(root)?.rev[path] ?? 0); // changes when the file is replaced
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

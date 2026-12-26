@@ -1,20 +1,20 @@
-// Zoom par geste, quel que soit l'appareil :
-//  - pavé tactile (deux doigts) : Chromium / WebView2 l'envoie comme une molette avec Ctrl enfoncé ;
-//  - souris : Ctrl + molette ;
-//  - écran tactile (deux doigts sur l'écran) : deux « pointeurs » tactiles dont on suit l'écartement.
-// Le premier geste de chaque sorte est noté dans le journal (pour savoir ce que l'ordinateur envoie vraiment).
+// Gesture zoom, whatever the device:
+//  - touchpad (two fingers): Chromium / WebView2 sends it as a wheel with Ctrl pressed;
+//  - mouse: Ctrl + wheel;
+//  - touch screen (two fingers on the screen): two touch "pointers" whose gap is followed.
+// The first gesture of each kind is recorded in the log (to know what the computer really sends).
 import { pinchFactor, zoomKey } from "./zoom";
 
 export type ZoomFn = (factor: number, clientX: number, clientY: number) => void;
 
-/** Rapport d'écartement entre deux mesures, borné pour qu'un saut de mesure ne fasse pas bondir le zoom. */
+/** Ratio of the gap between two measurements, bounded so that a measurement jump does not make the zoom leap. */
 export function spreadFactor(prev: number, next: number): number {
   if (!(prev > 0) || !(next > 0)) return 1;
   return Math.min(1.25, Math.max(0.8, next / prev));
 }
 
 const seen = new Set<string>();
-/** Note une seule fois par session chaque sorte de geste reçue. `log` : écriture dans le journal. */
+/** Records each kind of gesture received only once per session. `log`: writes to the log. */
 export function noteGesture(kind: string, detail: string, log: (msg: string) => void) {
   if (seen.has(kind)) return;
   seen.add(kind);
@@ -22,17 +22,17 @@ export function noteGesture(kind: string, detail: string, log: (msg: string) => 
 }
 
 /**
- * Branche le zoom par geste sur un élément. Renvoie la fonction qui le débranche.
- * `log` : écrit dans le journal (facultatif).
+ * Connects gesture zoom to an element. Returns the function that disconnects it.
+ * `log`: writes to the log (optional).
  */
 export function attachPinch(el: HTMLElement, onZoom: ZoomFn, log: (msg: string) => void = () => {}): () => void {
   const onWheel = (e: WheelEvent) => {
     if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault(); // sinon toute la fenêtre zoome
+    e.preventDefault(); // otherwise the whole window zooms
     noteGesture("molette avec Ctrl", `deltaY=${Math.round(e.deltaY * 10) / 10}, mode=${e.deltaMode}`, log);
     onZoom(pinchFactor(e.deltaY), e.clientX, e.clientY);
   };
-  // Écran tactile : deux doigts posés, on suit leur écartement.
+  // Touch screen: two fingers down, we follow their gap.
   const touches = new Map<number, { x: number; y: number }>();
   let spread = 0;
   const dist = () => {
@@ -56,7 +56,7 @@ export function attachPinch(el: HTMLElement, onZoom: ZoomFn, log: (msg: string) 
     onZoom(f, (a!.x + b!.x) / 2, (a!.y + b!.y) / 2);
   };
   const onUp = (e: PointerEvent) => { touches.delete(e.pointerId); if (touches.size < 2) spread = 0; };
-  // Safari / certains pilotes : événements « gesture » (scale cumulée depuis le début du geste).
+  // Safari / some drivers: "gesture" events (scale accumulated since the start of the gesture).
   let lastScale = 1;
   const onGestureStart = (e: Event) => { e.preventDefault(); lastScale = 1; noteGesture("geste (gesturestart)", "pilote particulier", log); };
   const onGestureChange = (e: Event) => {
@@ -87,10 +87,11 @@ export function attachPinch(el: HTMLElement, onZoom: ZoomFn, log: (msg: string) 
 }
 
 /**
- * Le pincement du pavé tactile n'arrive à Typhiv que si le zoom de WebView2 est activé (`zoomHotkeysEnabled`
- * dans tauri.conf.json : Tauri coupe sinon le pincement en même temps). En échange, on empêche ici le zoom de
- * TOUTE la fenêtre : Ctrl + molette / pincement et Ctrl + « + » / « - » ne font rien ailleurs que sur l'aperçu
- * et le code (qui gèrent ces gestes eux-mêmes avant). Ctrl + 0 reste libre : il remet la fenêtre à 100 % au besoin.
+ * The touchpad pinch only reaches Typhiv if WebView2's zoom is enabled (`zoomHotkeysEnabled`
+ * in tauri.conf.json: otherwise Tauri cuts the pinch at the same time). In exchange, we prevent here the zoom of
+ * the WHOLE window: Ctrl + wheel / pinch and Ctrl + "+" / "-" do nothing elsewhere than on the preview
+ * and the code (which handle these gestures themselves first). Ctrl + 0 stays free: it resets the window to 100 %
+ * if needed.
  */
 export function blockPageZoom(win: Pick<Window, "addEventListener" | "removeEventListener">): () => void {
   const onWheel = (e: WheelEvent) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); };

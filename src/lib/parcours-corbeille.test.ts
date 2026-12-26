@@ -1,5 +1,5 @@
-// Page Corbeille (accueil) : supprimer un fichier, le voir dans la liste, le remettre ou l'effacer. Faux disque : src/lib/fake-api.ts.
-// La vraie corbeille de Windows est essayée par crates/typhive-core/tests/recycle.rs.
+// Trash page (home page): delete a file, see it in the list, restore or erase it. Fake disk: src/lib/fake-api.ts.
+// The real Windows trash is tried by crates/typhive-core/tests/recycle.rs.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -90,7 +90,7 @@ it("projets regardés : récents et épinglés, chacun une fois", () => {
 });
 
 it("dans un projet, le bouton n'existe que si quelque chose y a été supprimé ; une autre page referme la corbeille", async () => {
-  // Rendu « serveur » : React lit l'état de départ du store, on y met donc l'état du moment.
+  // "Server" rendering: React reads the store's initial state, so we put the current state there.
   const init = useStore.getInitialState(), saved = { ...init };
   const bar = () => { Object.assign(init, useStore.getState()); try { return renderToStaticMarkup(createElement(ActivityBar)); } finally { Object.assign(init, saved); } };
   await until(() => useStore.getState().trashCount[ROOT] === 1, "corbeille comptée");
@@ -118,7 +118,7 @@ it("dans un projet, le bouton n'existe que si quelque chose y a été supprimé 
 it("accueil : les boutons se déplacent, dans l'ordre choisi, et un bouton caché n'est jamais perdu", () => {
   expect(homeButtons({})).toEqual(["teams", "contacts", "trash", "snippets"]);
   expect(homeButtons({ homeOrder: ["trash", "inconnu", "trash", "files"] })).toEqual(["trash", "teams", "contacts", "snippets"]);
-  // Sans compte GitHub, « Équipes » est caché.
+  // Without a GitHub account, "Teams" is hidden.
   const seen = ["contacts", "trash", "snippets"];
   expect(movedOrder(seen, homeButtons({}), "snippets", 0)).toEqual(["snippets", "contacts", "trash", "teams"]);
   expect(movedOrder(seen, homeButtons({}), "contacts", 3)).toEqual(["trash", "snippets", "contacts", "teams"]);

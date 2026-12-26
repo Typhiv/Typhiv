@@ -1,5 +1,5 @@
-// « Ce qui a changé dans ce fichier » (panneau Versions) : chaque passage a son bouton « Aller voir », et un clic sur une
-// ligne ouvre le fichier à cette ligne.
+// "What changed in this file" (Versions panel): each passage has its "Go and see" button, and a click on a
+// line opens the file at that line.
 import { useEffect, useMemo, useState } from "react";
 import { followJump, openFile } from "../actions";
 import { api, errMsg } from "../api";
@@ -10,7 +10,7 @@ import { getProject } from "../store";
 import { Dialog, closeModal } from "./Dialog";
 import { Btn, cx } from "./ui";
 
-/** Ouvre le fichier à l'endroit de cette ligne (retrouvée si le texte a bougé depuis le dernier enregistrement). */
+/** Opens the file at the place of this line (found again if the text moved since the last save). */
 export async function goToChange(root: string, path: string, at: DiffLine) {
   closeModal();
   await openFile(root, path);
@@ -18,7 +18,7 @@ export async function goToChange(root: string, path: string, at: DiffLine) {
   await followJump(root, { kind: "file", file: path, line: text === undefined ? at.line : lineInText(text, at), column: 1, url: null, page: 0, x: 0, y: 0 });
 }
 
-export function DiffParts({ view, onGo }: { view: DiffView; /** absent : nulle part où aller */ onGo?: (l: DiffLine) => void }) {
+export function DiffParts({ view, onGo }: { view: DiffView; /** absent: nowhere to go */ onGo?: (l: DiffLine) => void }) {
   return (
     <div className="max-h-[60vh] space-y-3 overflow-auto rounded bg-bg p-2 font-mono text-[12px]" data-testid="diff-parts">
       {view.parts.map((p, k) => {

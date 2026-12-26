@@ -1,6 +1,6 @@
-// Parcours complets du gestionnaire de fichiers et des onglets, de bout en bout dans l'interface, avec un faux
-// disque en mémoire derrière les mêmes commandes que l'application (src/lib/fake-api.ts). Les délais réels
-// (enregistrement automatique 0,8 s après la dernière frappe) sont gardés : c'est là que se cachent les défauts.
+// Full paths through the file manager and the tabs, end to end in the interface, with a fake
+// in-memory disk behind the same commands as the application (src/lib/fake-api.ts). The real delays
+// (automatic save 0.8 s after the last keystroke) are kept: that is where the defects hide.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeTab, deleteEntry, importDropped, moveEntry, newFile, newFolder, openFile, openProjectAt, removeEntries, renameEntry, replacePicture, saveAll, setActive, setBuffer, setMainFile, reloadAll } from "../actions";
 import { api } from "../api";
@@ -52,7 +52,7 @@ describe("ouvrir, écrire, enregistrer", () => {
     }
     await until(() => disk.files.get("main.typ") === text, "dernier texte enregistré", 3000);
     expect(disk.writes.length).toBeLessThanOrEqual(2);
-    // Enregistrements explicites concurrents (Ctrl+S répété pendant la frappe) : le disque finit sur le dernier texte
+    // Concurrent explicit saves (Ctrl+S repeated while typing): the disk ends up with the last text
     const saves: Promise<boolean>[] = [];
     for (let i = 0; i < 10; i++) {
       text += i;
@@ -73,14 +73,14 @@ describe("ouvrir, écrire, enregistrer", () => {
     expect(toasts().some((t) => t.startsWith("error:") && t.includes("accès refusé"))).toBe(true);
     expect(p().buffers["notes.typ"]).toBe("N modifié");
     expect(dirtyPaths(p())).toEqual(["notes.typ"]);
-    // Fermer : on demande ; « non » garde l'onglet et le texte
+    // Closing: we ask; "no" keeps the tab and the text
     const closing = closeTab(ROOT, "notes.typ");
     const m = await answerModal(false);
     expect(m.title).toBe("Fichier non enregistré");
     await closing;
     expect(p().tabs).toContain("notes.typ");
     expect(p().buffers["notes.typ"]).toBe("N modifié");
-    // Le disque redevient accessible : l'enregistrement suivant passe
+    // The disk becomes accessible again: the next save goes through
     disk.failWrite.clear();
     expect(await saveAll(ROOT)).toBe(true);
     expect(disk.files.get("notes.typ")).toBe("N modifié");
@@ -93,7 +93,7 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
   it("supprimer un fichier juste après avoir tapé dans un autre ne perd pas la frappe", async () => {
     await open({ "main.typ": "Début", "brouillon.typ": "x" });
     setBuffer(ROOT, "main.typ", "Début et la suite tapée à l'instant");
-    // Moins de 0,8 s plus tard (avant l'enregistrement automatique) : suppression d'un autre fichier
+    // Less than 0.8 s later (before the automatic save): deletion of another file
     const del = deleteEntry(ROOT, "brouillon.typ");
     await answerModal(true);
     await del;
@@ -131,14 +131,14 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
     await open({ "main.typ": "M", "garder.typ": "g", "jeter.typ": "j" });
     disk.trashRefused = true;
     const keep = deleteEntry(ROOT, "garder.typ");
-    await answerModal(true); // « Mettre à la corbeille »
-    const q = (await answerModal(false)) as unknown as { title: string; message: string }; // « Supprimer définitivement ? » → non
+    await answerModal(true); // "Move to trash"
+    const q = (await answerModal(false)) as unknown as { title: string; message: string }; // "Delete permanently?" → no
     await keep;
     expect(q.title).toBe("Supprimer définitivement ?");
     expect(q.message).toContain("pas de corbeille sur ce disque");
     expect(q.message).toContain("« garder.typ » ne pourra pas aller à la corbeille");
     expect(disk.files.has("garder.typ")).toBe(true);
-    expect(useStore.getState().toasts.some((x) => /corbeille/.test(x.text))).toBe(false); // un « non » n'est pas une erreur
+    expect(useStore.getState().toasts.some((x) => /corbeille/.test(x.text))).toBe(false); // a "no" is not an error
 
     const go = deleteEntry(ROOT, "jeter.typ");
     await answerModal(true);
@@ -185,8 +185,8 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
     expect(disk.files.get("code.typ")).toBe("C");
     expect(p().active).toBe("code.typ");
     expect(useStore.getState().toasts.some((t) => t.kind === "info" && t.text.includes("« code.typ »"))).toBe(true);
-    // Un vrai nouveau nom sans extension : l'extension suit aussi (la mise à jour des #include est faite par le
-    // moteur Rust et testée là-bas ; le faux disque ne la simule pas)
+    // A real new name without an extension: the extension follows too (updating the #include lines is done by the
+    // Rust engine and tested there; the fake disk does not simulate it)
     const r2 = renameEntry(ROOT, "code.typ");
     await answerModal("chapitres/annexe");
     await r2;
@@ -218,14 +218,14 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
     expect(p().active).toBe("parties/chap1.typ");
     expect(p().buffers["parties/chap1.typ"]).toBe("C modifié");
     expect(disk.files.get("parties/chap1.typ")).toBe("C modifié");
-    // Annuler (bouton du message)
+    // Undo (button of the message)
     const undo = useStore.getState().toasts.find((t) => t.action?.label === "Annuler");
     expect(undo).toBeDefined();
     undo!.action!.run();
     await until(() => disk.files.has("chap.typ"), "annulation");
     await until(() => p().tabs.includes("chap.typ"), "onglet revenu");
     expect(p().buffers["chap.typ"]).toBe("C modifié");
-    // Le fichier principal renommé reste le fichier principal
+    // The renamed main file remains the main file
     const r2 = renameEntry(ROOT, "main.typ");
     await answerModal("these.typ");
     await r2;
@@ -253,7 +253,7 @@ describe("renommer, déplacer, supprimer pendant qu'on écrit", () => {
     expect(disk.files.has("settings/consignes-ia.md")).toBe(true);
     expect(await removeEntries(ROOT, ["main.typ", "settings/consignes-ia.md"])).toEqual([]);
     expect(useStore.getState().modal).toBeNull();
-    // Renommer les consignes sous un autre nom : refusé ; les déplacer : permis
+    // Renaming the instructions to another name: refused; moving them: allowed
     const r = renameEntry(ROOT, "settings/consignes-ia.md");
     await answerModal("settings/notes.md");
     await r;
@@ -282,7 +282,7 @@ describe("créer", () => {
     await answerModal("notes.md");
     await c;
     expect(disk.files.get("notes.md")).toBe("");
-    // Fenêtre fermée sans nom : rien
+    // Window closed without a name: nothing
     const n = disk.files.size;
     const d = newFile(ROOT, "");
     await answerModal(null);
@@ -301,7 +301,7 @@ describe("dossiers fermés au départ, et création au bon endroit", () => {
     saveSession(ROOT, { tabs: ["main.typ"], active: "main.typ", compileMode: "main", view: "code" });
     useStore.setState({ panes: [], projects: {} });
     await openProjectAt(ROOT, 0, { remember: false });
-    expect(p().view).toBe("code"); // le reste est bien retrouvé
+    expect(p().view).toBe("code"); // the rest is found again
     expect([...p().collapsed].sort()).toEqual(["chapitres", "chapitres/annexes"]);
     expect(p().selectedDir).toBe("");
   });
@@ -317,7 +317,7 @@ describe("dossiers fermés au départ, et création au bon endroit", () => {
     await a;
     expect(disk.files.has("chapitres/annexes/b.typ")).toBe(true);
     expect(p().collapsed).toEqual(["images"]);
-    // Parti d'un dossier (bouton ＋ de la ligne), on peut encore revenir à la racine.
+    // Starting from a folder (＋ button of the line), one can still go back to the root.
     const b = newFile(ROOT, "chapitres");
     await until(() => !!useStore.getState().modal, "fenêtre ouverte");
     const n = useStore.getState().modal as unknown as typeof m;
@@ -339,11 +339,11 @@ describe("relire le disque", () => {
     await reloadAll(ROOT);
     expect(p().buffers["main.typ"]).toBe("v2 venue de GitHub");
     expect(p().rev["main.typ"]).toBe(rev + 1);
-    // Fichier disparu du disque : son onglet se ferme
+    // File gone from the disk: its tab closes
     disk.files.delete("b.typ");
     await reloadAll(ROOT);
     expect(p().tabs).toEqual(["main.typ"]);
-    // Frappe pas encore enregistrée, fichier inchangé sur le disque : la frappe reste
+    // Typing not saved yet, file unchanged on disk: the typing stays
     setBuffer(ROOT, "main.typ", "v2 venue de GitHub + ma phrase");
     await reloadAll(ROOT);
     expect(p().buffers["main.typ"]).toBe("v2 venue de GitHub + ma phrase");
@@ -370,7 +370,7 @@ describe("importer, dossiers, fichier principal", () => {
     const t = useStore.getState().toasts.at(-1)!;
     expect(t.text).toBe("1 fichier(s) importé(s) dans chapitres/figures/");
     t.action!.run();
-    // Typst lit le chemin depuis le dossier de chapitres/intro.typ
+    // Typst reads the path from the folder of chapitres/intro.typ
     expect(inserted).toEqual(["#image(\"figures/carte.png\", width: 80%)\n"]);
     delete editors[ROOT];
   });
@@ -391,7 +391,7 @@ describe("importer, dossiers, fichier principal", () => {
     expect(disk.files.has("logo.png")).toBe(true);
     expect(p().buffers["main.typ"]).toBe("#image(\"logo.png\")\nMa frappe\n");
     expect(toasts().some((t) => t.startsWith("error:") && t.includes("rien n'a été déplacé"))).toBe(true);
-    // Disque de nouveau d'accord : le déplacement se fait ; glisser un dossier dans lui-même : ignoré
+    // Disk working again: the move happens; dragging a folder into itself: ignored
     disk.failWrite.clear();
     await moveEntry(ROOT, "logo.png", "images");
     expect(disk.files.has("images/logo.png")).toBe(true);

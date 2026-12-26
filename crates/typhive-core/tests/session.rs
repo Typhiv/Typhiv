@@ -1,5 +1,5 @@
-//! Renouvellement automatique de la connexion GitHub, contre un faux GitHub qui se comporte comme le vrai :
-//! chaque clé de renouvellement ne sert qu'une fois, et l'ancien jeton meurt dès qu'elle est utilisée.
+//! Automatic renewal of the GitHub sign-in, against a fake GitHub that behaves like the real one:
+//! each refresh token works only once, and the old token dies as soon as it is used.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -17,26 +17,26 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-// ───────────── faux GitHub ─────────────
+// ───────────── fake GitHub ─────────────
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Mode {
     Ok,
-    /// Panne de GitHub (503)
+    /// GitHub failure (503)
     Down,
-    /// Page d'un Wi-Fi public à la place de GitHub
+    /// Public Wi-Fi page instead of GitHub
     Portal,
-    /// Trop de demandes, avec un message d'erreur JSON
+    /// Too many requests, with a JSON error message
     Limited,
 }
 
 struct Gh {
-    /// Seule clé valable en ce moment, et jeton qui va avec.
+    /// The only refresh token valid right now, and the token that goes with it.
     refresh: String,
     access: String,
     n: u32,
     mode: Mode,
-    /// Lenteur de la réponse (pour faire se croiser les demandes)
+    /// Slowness of the answer (to make requests cross)
     delay_ms: u64,
     requests: Vec<String>,
 }
@@ -91,12 +91,12 @@ fn github() -> (String, Arc<Mutex<Gh>>) {
     (url, gh)
 }
 
-// ───────────── faux coffre-fort ─────────────
+// ───────────── fake vault ─────────────
 
 #[derive(Default)]
 struct Mem {
     map: Mutex<HashMap<String, (String, Option<Renewal>)>>,
-    /// Le rangement échoue (disque plein…)
+    /// Storing fails (full disk…)
     broken: bool,
 }
 
@@ -116,7 +116,7 @@ impl Vault for Mem {
     }
 }
 
-/// Connexion faite il y a `hours` heures, telle que la page de connexion la range.
+/// Sign-in done `hours` hours ago, as the sign-in page stores it.
 fn signed_in(hours: i64) -> Mem {
     let v = Mem::default();
     sign_in(&v, "camille", hours);
@@ -143,18 +143,18 @@ async fn a_recent_connection_is_used_as_is() {
     assert_eq!(count(&gh), 0, "rien n'est demandé à GitHub tant que la connexion est bonne");
 }
 
-/// Le cas de tous les matins : PC éteint la nuit, la connexion de 8 h est terminée au démarrage.
+/// The every-morning case: PC off at night, the 8-hour sign-in is over at startup.
 #[tokio::test]
 async fn every_morning_for_a_month_without_signing_in_again() {
     let (web, gh) = github();
     let (d, v) = (tempfile::tempdir().unwrap(), signed_in(12));
     for day in 1..=30 {
-        let r = Renewer::new(web.clone()); // Typhiv redémarre : seul le coffre-fort est conservé
+        let r = Renewer::new(web.clone()); // Typhiv restarts: only the vault is kept
         let t = r.token(&v, d.path(), "camille", None).await.unwrap().unwrap();
         assert_eq!(t, gh.lock().unwrap().access, "jour {day} : le jeton donné est celui que GitHub accepte");
         assert_eq!(r.token(&v, d.path(), "camille", None).await.unwrap().unwrap(), t);
         assert_eq!(count(&gh), day, "jour {day} : un seul renouvellement");
-        // La nuit passe.
+        // The night goes by.
         let mut night = v.renewal("camille").unwrap();
         assert!(night.expires_at > now() + H8 - 60, "la nouvelle connexion repart pour 8 h");
         night.expires_at = now() - 4 * 3600;
@@ -173,7 +173,7 @@ async fn renewed_just_before_the_end_so_that_an_action_is_not_cut() {
     assert_eq!(count(&gh), 1);
 }
 
-/// Au démarrage, plusieurs actions partent ensemble (équipes, invitations, réservations…) : la clé ne sert qu'une fois.
+/// At startup, several actions leave together (teams, invitations, claims…): the refresh token is used only once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn many_actions_at_once_renew_only_once() {
     let (web, gh) = github();
@@ -190,7 +190,7 @@ async fn many_actions_at_once_renew_only_once() {
     assert_eq!(count(&gh), 1);
 }
 
-/// Deux fenêtres de Typhiv : deux programmes, un seul coffre-fort (verrou de fichier).
+/// Two Typhiv windows: two programs, a single vault (file lock).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_typhive_windows_do_not_burn_the_key_twice() {
     let (web, gh) = github();
@@ -211,7 +211,7 @@ async fn two_typhive_windows_do_not_burn_the_key_twice() {
 async fn offline_or_github_down_loses_nothing() {
     let (web, gh) = github();
     let (d, v) = (tempfile::tempdir().unwrap(), signed_in(12));
-    // Pas d'internet du tout
+    // No internet at all
     let e = Renewer::new("http://127.0.0.1:1").token(&v, d.path(), "camille", None).await.unwrap_err().to_string();
     assert!(e.starts_with("Erreur réseau"), "{e} (la boîte d'envoi d'équipe reconnaît ce début et garde l'envoi)");
     for mode in [Mode::Down, Mode::Portal, Mode::Limited] {
@@ -221,7 +221,7 @@ async fn offline_or_github_down_loses_nothing() {
         assert!(!e.contains("reconnectez-vous"), "{mode:?} : une panne ne déconnecte pas");
         assert!(v.renewal("camille").is_some(), "{mode:?} : la clé est gardée");
     }
-    // Retour à la normale : ça repart sans reconnexion.
+    // Back to normal: it starts again without signing in.
     gh.lock().unwrap().mode = Mode::Ok;
     assert_eq!(Renewer::new(web).token(&v, d.path(), "camille", None).await.unwrap().as_deref(), Some("gho_access_number_1"));
 }
@@ -240,8 +240,8 @@ async fn github_down_but_connection_still_good_for_a_minute() {
     assert_eq!(count(&gh), 1, "après un échec, on ne harcèle pas GitHub");
 }
 
-/// Clé périmée (plus de 6 mois) ou accès retiré sur GitHub : le jeton est rendu tel quel, GitHub le refusera et Typhiv
-/// proposera de se reconnecter ; la clé morte n'est plus essayée.
+/// Refresh token expired (over 6 months) or access withdrawn on GitHub: the token is returned as is, GitHub will
+/// refuse it and Typhiv will offer to sign in again; the dead refresh token is no longer tried.
 #[tokio::test]
 async fn a_dead_key_is_tried_once_then_forgotten() {
     let (web, gh) = github();
@@ -254,14 +254,14 @@ async fn a_dead_key_is_tried_once_then_forgotten() {
     assert!(v.renewal("camille").is_none());
 }
 
-/// Horloge déréglée : le jeton semble bon mais GitHub le refuse. On le remplace une fois, sans boucler.
+/// Wrong clock: the token looks good but GitHub refuses it. It is replaced once, without looping.
 #[tokio::test]
 async fn a_refused_token_is_replaced_even_if_it_looked_fine() {
     let (web, gh) = github();
     let (d, v, r) = (tempfile::tempdir().unwrap(), signed_in(1), Renewer::new(web));
     let t = r.token(&v, d.path(), "camille", Some("gho_access_number_0")).await.unwrap().unwrap();
     assert_eq!(t, "gho_access_number_1");
-    // Une autre action, refusée avec l'ANCIEN jeton, reçoit simplement le nouveau.
+    // Another action, refused with the OLD token, simply receives the new one.
     assert_eq!(r.token(&v, d.path(), "camille", Some("gho_access_number_0")).await.unwrap().unwrap(), t);
     assert_eq!(count(&gh), 1);
 }
@@ -277,7 +277,7 @@ async fn tokens_without_an_end_date_work_as_before() {
     assert_eq!(count(&gh), 0);
 }
 
-/// Une ancienne version de Typhiv a rangé un autre jeton sans toucher à la clé : elle ne le concerne pas.
+/// An older Typhiv stored another token without touching the refresh token: the latter does not concern it.
 #[tokio::test]
 async fn a_key_is_never_used_for_another_token() {
     let (web, gh) = github();
@@ -288,7 +288,7 @@ async fn a_key_is_never_used_for_another_token() {
     assert_eq!(count(&gh), 0);
 }
 
-/// Se déconnecter (ou se reconnecter) pendant un renouvellement : le choix de l'utilisateur gagne.
+/// Signing out (or in again) during a renewal: the user's choice wins.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn signing_out_during_a_renewal_stays_signed_out() {
     let (web, gh) = github();

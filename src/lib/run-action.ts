@@ -10,7 +10,7 @@ const PANEL_OF: Partial<Record<ActionId, Panel>> = {
   search: "search", files: "files", git: "git", snippets: "snippets", symbols: "symbols", refs: "refs", comments: "comments", spell: "spell", outline: "outline", format: "format",
 };
 
-/** Exécute une action de l'application (raccourci clavier ou palette). */
+/** Runs an action of the application (keyboard shortcut or palette). */
 export function runAction(id: ActionId) {
   const st = useStore.getState();
   const root = st.panes[st.focus] ?? st.panes[0];

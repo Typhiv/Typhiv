@@ -1,5 +1,5 @@
-// Snippets au format VS Code (`$1`, `${1:texte}`, `${1|a,b|}`, `$0`) → modèle CodeMirror (`${1:texte}`, `${}`).
-// Les accolades du code Typst sont échappées pour ne pas être prises pour des champs.
+// Snippets in VS Code format (`$1`, `${1:text}`, `${1|a,b|}`, `$0`) → CodeMirror template (`${1:text}`, `${}`).
+// The braces of Typst code are escaped so as not to be taken for fields.
 
 const esc = (s: string) => s.replace(/[{}]/g, (c) => "\\" + c);
 
@@ -24,7 +24,7 @@ export function toCmTemplate(body: string): string {
       m = /^\{(\d+)\|([^|{}]*)\|\}/.exec(rest);
       if (m) { out += `\${${m[1]}:${esc(m[2]!.split(",")[0]!)}}`; i += 1 + m[0].length; continue; }
       m = /^(?:\{[A-Z_a-z]\w*(?::[^{}]*)?\}|[A-Z_a-z]\w*)/.exec(rest);
-      if (m) { // variable VS Code inconnue (TM_FILENAME…) : ignorée
+      if (m) { // unknown VS Code variable (TM_FILENAME…): ignored
         const dflt = /^\{[A-Z_a-z]\w*:([^{}]*)\}/.exec(rest);
         out += dflt ? esc(dflt[1]!) : "";
         i += 1 + m[0].length;
@@ -37,14 +37,14 @@ export function toCmTemplate(body: string): string {
   return out;
 }
 
-/** Vrai si le texte contient au moins un champ à remplir (sinon on l'insère tel quel). */
+/** True if the text contains at least one field to fill in (otherwise it is inserted as is). */
 export const hasFields = (body: string) => /(^|[^\\])\$(\d|\{\d)/.test(body);
 
-// ───────── fichier .code-snippets ─────────
+// ───────── .code-snippets file ─────────
 
 export interface VsSnippet { name: string; prefix: string; body: string; description: string }
 
-/** Retire commentaires et virgules finales (les .code-snippets de VS Code sont du JSON « avec commentaires »). */
+/** Removes comments and trailing commas (VS Code's .code-snippets are JSON "with comments"). */
 export function parseJsonc(text: string): unknown {
   let out = "";
   let inStr = false;
@@ -66,7 +66,7 @@ export function parseCodeSnippets(text: string): VsSnippet[] {
   if (!text.trim()) return [];
   const data = parseJsonc(text);
   if (!data || typeof data !== "object" || Array.isArray(data)) return [];
-  // Fichier parfois écrit à la main : tout ce qui n'a pas la bonne forme est ignoré ou converti en texte.
+  // File sometimes written by hand: anything without the right form is ignored or converted to text.
   const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "");
   return Object.entries(data as Record<string, unknown>).flatMap(([name, raw]) => {
     if (!raw || typeof raw !== "object") return [];

@@ -1,4 +1,4 @@
-// Affichage en direct de ce que fait l'IA : recoller les morceaux, rendre lisible le code en train de s'écrire, l'afficher.
+// Live display of what the AI does: joining the pieces, making the code being written readable, displaying it.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ describe("morceaux reçus", () => {
     addLive(f, { kind: "start", text: "" });
     addLive(f, { kind: "text", text: "Entière" });
     expect(f.parts).toEqual([{ kind: "thought", text: "Je lis" }, { kind: "step", text: "Lit « a.typ »" }, { kind: "text", text: "Entière" }]);
-    // Deux réponses de suite ne sont pas collées l'une à l'autre.
+    // Two answers in a row are not stuck to one another.
     nextCall(f); addLive(f, { kind: "text", text: "Suite" });
     expect(f.parts.map((p) => p.text).slice(-2)).toEqual(["Entière", "Suite"]);
   });
@@ -34,7 +34,7 @@ describe("morceaux reçus", () => {
     expect(liveCode(json)).toBe("✎ a.typ\n= Été\n\"b\" \\ c\n✎ b.typ\nFin");
     for (let i = 0; i <= json.length; i++) expect(liveCode(json.slice(0, i))).not.toMatch(/\\n|\\"|\\u/);
     expect(liveCode('{"file":"a","new":"\\u00c9t\\u00')).toBe("✎ a\nÉt");
-    expect(liveCode('{"path":"intro.typ"}')).toBe(""); // lire un fichier : l'étape le dit déjà
+    expect(liveCode('{"path":"intro.typ"}')).toBe(""); // reading a file: the step already says so
   });
 
   it("les marques des blocs deviennent lisibles", () => {
@@ -64,7 +64,7 @@ describe("dans le panneau", () => {
     heard({ id: "une-autre", kind: "text", text: "INTRUS" });
     expect(html()).toMatch(/data-live="text"[^]*Voici[^]*L&#x27;IA écrit…/);
     expect(html()).not.toContain("INTRUS");
-    // Caché au choix de l'utilisateur.
+    // Hidden by the user's choice.
     const prefs = useStore.getState().settings.prefs;
     useStore.setState((s) => ({ settings: { ...s.settings, prefs: { ...prefs, aiLive: false } } }));
     expect(html()).not.toContain("data-live-box");

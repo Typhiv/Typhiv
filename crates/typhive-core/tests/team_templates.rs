@@ -1,5 +1,5 @@
-// Modèles d'une équipe ou d'une sous-équipe, contre un GitHub imité qui garde vraiment ses fichiers et ses versions
-// (jamais contre le vrai GitHub).
+// Templates of a team or sub-team, against an imitation GitHub that really keeps its files and versions
+// (never against the real GitHub).
 mod hub;
 
 use hub::{start, Tree};
@@ -14,7 +14,7 @@ fn content(list: &[(&str, &[u8])]) -> Option<Content> {
     Some(Content { files: files(list), preview: None })
 }
 
-/// Une personne et son ordinateur.
+/// A person and their computer.
 struct Pc {
     gh: GitHub,
     who: &'static str,
@@ -63,7 +63,7 @@ async fn an_administrator_shares_a_template_and_a_colleague_creates_a_project_wi
     assert_eq!((t.id.as_str(), t.description.as_str(), t.author.as_deref(), t.source.as_str()), ("team:labo/typhive-equipe:rapport-de-stage", "Avec le logo", Some("lea"), "labo"));
     assert!(t.preview.unwrap().starts_with("data:image/png;base64,"));
 
-    // Créer un projet ne demande rien à GitHub : le modèle est sur l'ordinateur.
+    // Creating a project asks GitHub nothing: the template is on the computer.
     let out = tempfile::tempdir().unwrap();
     let p = templates::instantiate(malik.data.path(), &t.id, out.path(), "Mon stage").unwrap();
     assert_eq!(std::fs::read_to_string(p.join("main.typ")).unwrap(), "= Mon stage\n");
@@ -106,7 +106,7 @@ async fn only_administrators_manage_the_templates_of_the_whole_team() {
     lea.add(None, "Lettre", &[("main.typ", b"v1"), ("vieux.typ", b"z")]).await.unwrap();
     let id = lea.id(None, "Lettre");
 
-    // Un simple membre s'en sert, mais n'ajoute, ne change et ne supprime rien.
+    // A plain member uses it, but adds, changes and deletes nothing.
     let before = hub.lock().unwrap().heads.clone();
     malik.refresh(None).await;
     assert_eq!(malik.names(None), ["Lettre"]);
@@ -119,15 +119,15 @@ async fn only_administrators_manage_the_templates_of_the_whole_team() {
     assert_eq!(hub.lock().unwrap().heads, before, "rien n'a été envoyé");
     assert_eq!((malik.manages(None).await, lea.manages(None).await), (false, true));
 
-    // Nouveau contenu : l'ancien fichier disparaît, le dossier reste le même.
+    // New content: the old file disappears, the folder stays the same.
     save(&lea.gh, lea.data.path(), &lea.at(None), Some(&id), "Lettre", "neuve", content(&[("main.typ", b"v2")])).await.unwrap();
     assert_eq!(lea.files(&id), files(&[("main.typ", b"v2")]));
-    // Un autre administrateur change seulement le nom : les fichiers et l'auteur restent.
+    // Another administrator only changes the name: the files and author stay.
     save(&chef.gh, chef.data.path(), &chef.at(None), Some(&id), "Lettre officielle", "", None).await.unwrap();
     let t = list(chef.data.path(), "labo", None, "").remove(0);
     assert_eq!((t.id.as_str(), t.name.as_str(), t.author.as_deref()), (id.as_str(), "Lettre officielle", Some("lea")));
     assert_eq!(chef.files(&id), files(&[("main.typ", b"v2")]));
-    // Un modèle d'un autre espace ne se change pas en passant par celui-ci.
+    // A template from another space cannot be changed through this one.
     assert!(remove(&chef.gh, chef.data.path(), &chef.at(Some("redaction")), &id).await.is_err());
     remove(&chef.gh, chef.data.path(), &chef.at(None), &id).await.unwrap();
     lea.refresh(None).await;
@@ -142,7 +142,7 @@ async fn the_person_in_charge_of_a_subteam_manages_its_templates_and_only_those(
     let (lea, nora, malik) = (Pc::new(&url, "lea"), Pc::new(&url, "nora"), Pc::new(&url, "malik"));
     let sub = Some("redaction");
     lea.add(sub, "Interne", &[("main.typ", b"a")]).await.unwrap();
-    // Nora est responsable de la sous-équipe (pas administratrice), Malik n'en est que membre.
+    // Nora is a maintainer of the sub-team (not an administrator), Malik is only a member.
     nora.add(sub, "Article", &[("main.typ", b"b")]).await.unwrap();
     assert_eq!(nora.names(sub), ["Article", "Interne"]);
     remove(&nora.gh, nora.data.path(), &nora.at(sub), &nora.id(sub, "Interne")).await.unwrap();
@@ -150,7 +150,7 @@ async fn the_person_in_charge_of_a_subteam_manages_its_templates_and_only_those(
     let e = malik.add(sub, "B", &[("main.typ", b"c")]).await.unwrap_err();
     assert!(e.contains("les responsables de la sous-équipe"), "{e}");
     assert_eq!((nora.manages(sub).await, nora.manages(None).await, nora.manages(Some("compta")).await, malik.manages(sub).await), (true, false, false, false));
-    // Plus responsable : plus le droit, aussitôt.
+    // No longer a maintainer: no longer allowed, at once.
     hub.lock().unwrap().managers.clear();
     assert!(nora.add(sub, "C", &[("main.typ", b"c")]).await.is_err());
 }
@@ -185,7 +185,7 @@ async fn nothing_is_downloaded_again_when_only_reminders_changed() {
     lea.refresh(None).await;
     assert_eq!(zips(), n + 1);
     assert_eq!(lea.files("team:labo/typhive-equipe:lettre")["main.typ"], b"change");
-    // Panne de réseau : la copie reste. Plus d'accès à l'espace : elle s'en va.
+    // Network failure: the copy stays. No more access to the space: it goes.
     let offline = GitHub::new("lea").with_api("http://127.0.0.1:9");
     assert!(refresh(&offline, lea.data.path(), "labo", None, None).await.is_err());
     assert_eq!(lea.names(None), ["Lettre"]);
@@ -220,7 +220,7 @@ async fn bad_content_is_refused_before_anything_is_sent_and_read_only_changes_no
     let e = lea.add(None, "A", &[("main.typ", b"x")]).await.unwrap_err();
     assert!(!e.is_empty());
     assert!(lea.names(None).is_empty());
-    // Identifiants fabriqués : jamais un chemin hors du dossier des modèles.
+    // Forged identifiers: never a path outside the template folder.
     for id in ["team:../x:y", "team:labo/..:y", "team:labo/typhive-equipe:../y", "team:", "team:labo/typhive-equipe:absent"] {
         assert!(team_templates::files(lea.data.path(), id).is_err(), "{id}");
     }
@@ -260,14 +260,14 @@ async fn sharing_and_changing_a_template_sends_only_what_changed_and_downloads_n
     lea.add(None, "Rapport", &c).await.unwrap();
     assert_eq!((count("/git/blobs"), count("zipball")), (12, 0), "douze polices, et rien à retélécharger");
     let id = lea.id(None, "Rapport");
-    // Chaque police est arrivée avec son propre contenu (envois en parallèle).
+    // Each font arrived with its own content (parallel uploads).
     malik.refresh(None).await;
     assert_eq!(malik.files(&id), lea.files(&id));
     for (p, b) in &fonts {
         assert_eq!(&malik.files(&id)[p], b);
     }
 
-    // Un texte et une police changés, un fichier enlevé, un nouveau nom : seule la police change est envoyée à part.
+    // One text and one font changed, one file removed, a new name: only the changed font is sent separately.
     let other = [PNG, &[99]].concat();
     c[3].1 = &other;
     c.retain(|(p, _)| *p != "vieux.typ");
@@ -279,7 +279,7 @@ async fn sharing_and_changing_a_template_sends_only_what_changed_and_downloads_n
     assert_eq!(malik.names(None), ["Rapport 2026"]);
     assert_eq!(malik.files(&id), lea.files(&id));
     assert_eq!((malik.files(&id)["main.typ"].as_slice(), malik.files(&id).contains_key("vieux.typ"), &malik.files(&id)["polices/3.ttf"]), (&b"= Deux"[..], false, &other));
-    // La copie locale est reconnue à jour ; un collègue a changé un modèle entre-temps : elle est relue.
+    // The local copy is recognised as up to date; a colleague changed a template in the meantime: it is read again.
     let n = count("zipball");
     lea.refresh(None).await;
     assert_eq!(count("zipball"), n);

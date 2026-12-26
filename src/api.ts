@@ -1,5 +1,6 @@
-// Pont typé vers les commandes Rust (src-tauri/src/lib.rs).
-// Les arguments sont en camelCase côté JS : Tauri les convertit en snake_case côté Rust.
+// Typed bridge to the Rust commands (src-tauri/src/lib.rs).
+// Arguments are in camelCase on the JS side: Tauri converts them to snake_case on the Rust side.
+import type { ImportReport, OfficeExport, OfficeKind } from "./lib/convert";
 import type { AgentMsg, AgentStep, ToolSpec } from "./lib/ai-agent";
 import { invoke } from "@tauri-apps/api/core";
 import { READ_ONLY, refuses } from "./lib/readonly";
@@ -9,10 +10,10 @@ import { trackGit } from "./lib/git-activity";
 import { announceTemplates } from "./lib/template-watch";
 
 export type EntryKind = "dir" | "typst" | "image" | "pdf" | "bib" | "text" | "other";
-export interface Entry { path: string; is_dir: boolean; kind: EntryKind; size: number; /** dernière modification, en millisecondes */ modified?: number }
+export interface Entry { path: string; is_dir: boolean; kind: EntryKind; size: number; /** last change, in milliseconds */ modified?: number }
 
-/** Question à l'assistant IA (les champs restent en camelCase : Rust les lit tels quels). */
-/** Fonction définie dans le projet (`#let nom(…)`). */
+/** Question to the AI assistant (the fields stay in camelCase: Rust reads them as is). */
+/** Function defined in the project (`#let name(…)`). */
 export interface FnDef { name: string; params: string; file: string; line: number; doc: string }
 
 export interface AiRequest {
@@ -25,55 +26,57 @@ export interface AiRequest {
   rootPath: string | null;
   main: string | null;
   active: string | null;
-  /** Demande courte sur un texte : une seule réponse, réflexion réduite. */
+  /** Short request about a text: a single answer, reduced thinking. */
   quick?: boolean;
-  /** Relecture de tout le document : le texte est dans la question, consignes faites pour elle. */
+  /** Review of the whole document: the text is in the question, instructions made for it. */
   review?: boolean;
-  /** Ligne du curseur dans le fichier ouvert (à partir de 1). */
+  /** Line of the cursor in the open file (starting from 1). */
   line: number | null;
-  /** Erreurs de compilation actuelles, en texte (null : aucune). */
+  /** Current compilation errors, as text (null: none). */
   problems: string | null;
-  /** Le document entier compile en ce moment, sans erreur. */
+  /** The whole document compiles right now, without error. */
   compiles?: boolean;
   unsaved: Record<string, string>;
-  /** Fichiers du projet cités dans la question : toujours joints. */
+  /** Project files mentioned in the question: always attached. */
   mentioned?: string[];
-  /** L'utilisateur a choisi les fichiers à lire : seuls ceux de `mentioned` sont joints. */
+  /** The user chose the files to read: only those of `mentioned` are attached. */
   onlyListed?: boolean;
-  /** L'IA a le droit de lire tout le projet, même si un seul fichier est joint (demande courte). */
+  /** The AI may read the whole project, even if a single file is attached (short request). */
   whole?: boolean;
-  /** Numéro de la question, pour pouvoir l'arrêter (`aiStop`). */
+  /** Number of the question, to be able to stop it (`aiStop`). */
   requestId?: string;
-  /** Mode « Débogage Typst » : guide des erreurs fréquentes et code autour de chaque erreur. */
+  /** "Typst debugging" mode: guide to common errors and code around each error. */
   debug?: boolean;
-  /** L'IA consulte le projet elle-même : les fichiers qu'elle a le droit de lire. */
+  /** The AI consults the project itself: the files it is allowed to read. */
   readable?: string[];
-  /** `files` : pièces jointes (chemins complets de PDF / images), envoyées avec ce message seulement. */
+  /** `files`: attachments (full paths of PDFs / images), sent with this message only. */
   messages: { role: string; content: string; files?: string[] }[];
 }
 
 export interface AiStepRequest {
   provider: string; kind: AiRequest["kind"]; base: string | null; model: string; system: string;
   messages: AgentMsg[]; tools: ToolSpec[]; requestId: string;
-  /** Pleine réflexion : plus lent, seulement quand la réponse rapide n'a pas suffi. */
+  /** Full thinking: slower, only when the quick answer was not enough. */
   deep?: boolean;
 }
 
-/** `notes` : notes du présentateur de la page ; `group` : même numéro pour les étapes d'une même diapositive (voir slides.rs). */
+/** `notes`: speaker notes of the page; `group`: same number for the steps of one slide (see slides.rs). */
 export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[] }
-/** Vidéo du document : ce qui est écrit dans `#video("…")`, et sa place sur la page en points (voir slides.rs). */
+/** Video of the document: what is written in `#video("…")`, and its place on the page in points (see slides.rs). */
 export interface VideoMark { source: string; x: number; y: number; width: number; height: number; autoplay: boolean; looped: boolean; muted: boolean; start: number; end: number | null }
-/** Où en est une vidéo (voir video.rs). `path` : vrai chemin, ou l'endroit où elle est attendue. */
+/** Where a video stands (see video.rs). `path`: real path, or the place where it is expected. */
 export interface VideoStatus {
   source: string; state: "ready" | "ask" | "denied" | "choose" | "missing" | "online" | "refused" | "web";
   path: string | null; name: string; size: number; inside: boolean; online: boolean; share: boolean; choices: string[]; message: string | null;
 }
-/** Vidéo choisie ou collée : `source` = le texte à écrire dans le document. */
-/** Dossier « Présentation web » (`file` null : taille calculée, rien d'écrit). */
+/** Video chosen or pasted: `source` = the text to write in the document. */
+/** "Web presentation" folder (`file` null: size computed, nothing written). */
+/** Rendering of a suggested change, not accepted yet (`changed`: pages differing from the current preview). */
+export interface ProposalView { error: Diag | null; total: number; changed: number[]; page: number; width: number; height: number; image: { kind: "svg" | "png"; data: string } | null }
 export interface WebExport { pages: number; bytes: number; videos: { source: string; name: string; size: number; state: VideoStatus["state"] }[]; file: string | null }
 export interface VideoPicked { source: string; path: string | null; name: string; size: number; inside: boolean; online: boolean; web: boolean; share: boolean }
-/** Endroit d'une note `#notes[…]` dans le texte (positions des textes du JavaScript), pour la retoucher depuis l'écran du présentateur. */
-/** Endroit possible pour une nouvelle note : `before` + `#notes[…]` + `after` à la position `at`. */
+/** Place of a `#notes[…]` note in the text (positions of JavaScript strings), to edit it from the presenter screen. */
+/** Possible place for a new note: `before` + `#notes[…]` + `after` at position `at`. */
 export interface NoteSpot { file: string; at: number; before: string; after: string }
 export interface NoteSpots { note: NotePlace | null; spots: NoteSpot[] }
 export interface NotePlace { file: string; from: number; to: number; text: string }
@@ -84,32 +87,42 @@ export interface Diag {
   message: string; hints: string[];
 }
 export interface RenderedPage { kind: "svg" | "png"; data: string; bytes: number }
-export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOut[]; diagnostics: Diag[]; ms: number; words: number; /** Essai seulement : fichiers du projet lus par Typst. */ files?: string[] }
-/** `loose` : fichier posé seul dans un grand dossier (Bureau, Téléchargements…). */
+export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOut[]; diagnostics: Diag[]; ms: number; words: number; /** Trial only: project files read by Typst. */ files?: string[] }
+/** `loose`: file placed alone in a large folder (Desktop, Downloads…). */
 export interface Opened { root: string; file: string | null; loose: string | null }
-/** `cover` : image de la première page ; `modified` : secondes depuis 1970, 0 = inconnu. */
-export interface ProjectCard { cover: string | null; modified: number; /** chapitres finis, si le projet suit son avancement */ progress?: { done: number; total: number } | null }
-export type ProgressState = "todo" | "doing" | "review" | "done";
-/** Avancement d'un chapitre (.typhive/avancement/). `who` : responsable (identifiant GitHub ou nom), vide : personne. */
-export interface ProgressStep { path: string; state: ProgressState; who: string; by: string; at: string }
-/** Fichier commun d'une équipe (logo, bibliographie…). */
+/** `cover`: image of the first page; `modified`: seconds since 1970, 0 = unknown. */
+export interface ProjectCard { cover: string | null; modified: number; /** project label */ status?: ProjectStatus | null }
+export type ProjectState = "todo" | "draft" | "review" | "done";
+/** Label of a project, and who chose it. */
+export interface ProjectStatus { state: ProjectState; by: string; at: string }
+/** Shared file of a team (logo, bibliography…). */
 export interface CommonFile { name: string; size: number }
-/** Copie d'un fichier commun dans un projet. `outdated` : l'original a changé ; `clash` : la copie aussi ; `edited` : la copie seulement. */
+/** Copy of a shared file in a project. `outdated`: the original changed; `clash`: the copy too; `edited`: only the copy. */
 export interface LinkedCommon { org: string; sub: string | null; name: string; path: string; state: "same" | "outdated" | "clash" | "edited" | "gone" | "unknown" }
 export interface CachedPreview { main: string; words: number; pages: { width: number; height: number; kind: "svg" | "png" | null; data: string | null }[] }
+export interface DataCell { text: string; number: number | null }
+export interface DataTable { sheets: string[]; sheet: string; columns: string[]; rows: DataCell[][]; cut: boolean }
+export interface AccessFix { file: string; at: number; before: string; after: string }
+export interface AccessIssue { kind: "title" | "alt" | "heading" | "other"; file: string | null; line: number; column: number; message: string; code: string; image: string | null; fix: AccessFix | null }
+export interface AccessReport { ok: boolean; issues: AccessIssue[]; formulas: number; title: string }
+export interface RefPart { level: number; title: string; file: string; line: number }
+export interface RefTarget { label: string | null; kind: "image" | "table" | "chart" | "code" | "equation" | "heading" | "other"; title: string; file: string; line: number; part: number }
+export interface RefMap { parts: RefPart[]; targets: RefTarget[]; links: { part: number; target: number; count: number; file: string; line: number }[] }
+export interface MergeInfo { table: DataTable; used: string[]; names: string[] }
+export interface MergeReport { folder: string; done: number; failed: [string, string][]; stopped: boolean }
 export interface CompileRequest { root: string; main: string; overlay: Record<string, string> }
 export interface JumpTarget {
   kind: "file" | "url" | "page";
   file: string | null; line: number; column: number; url: string | null;
   page: number; x: number; y: number;
-  /** Plusieurs endroits possibles : on demande lequel. */
+  /** Several possible places: we ask which one. */
   choices?: JumpChoice[];
 }
 export interface JumpChoice { file: string; line: number; column: number; text: string }
 export interface FileIssue { kind: "broken" | "mentioned" | "unused"; file: string; line: number; target: string; bytes: number; mentions: string[] }
 export interface ReduceReport { files: number; before: number; after: number; folder: string }
 export interface CommentItem { file: string; line: number; start: number; end: number; raw: string; author: string | null; message: string; block: boolean }
-/** Correction proposée à la relecture (`.typhive/relecture/`). */
+/** Correction suggested during a review (`.typhive/relecture/`). */
 export interface Suggestion { id: string; file: string; before: string; after: string; pre: string; post: string; note: string; author: string; login: string; date: string }
 export interface BibEntry { key: string; kind: string; title: string; authors: string; year: string; file: string; line: number }
 export interface DialogAsk { mode: "open" | "folder" | "save"; multiple: boolean; title: string | null; defaultPath: string | null; filters: { name: string; extensions: string[] }[] }
@@ -121,20 +134,20 @@ export interface UniTemplate {
   template_path: string; entrypoint: string; updated_at: number;
 }
 export interface UniCatalog { items: UniTemplate[]; fetched: number | null; stale: boolean }
-export interface TemplateInfo { id: string; name: string; description: string; source: string; preview: string | null; /** qui l'a partagé (modèles d'équipe) */ author: string | null }
+export interface TemplateInfo { id: string; name: string; description: string; source: string; preview: string | null; /** who shared it (team templates) */ author: string | null }
 
 export interface PackageFetch { spec: string; ok: boolean; cached: boolean; error: string | null }
 
 export interface GrammarMatch { offset: number; length: number; message: string; replacements: string[]; rule: string }
 
-/** Texte qu'avait un fichier dans une sauvegarde automatique (`time` en secondes). */
+/** Text a file had in an automatic backup (`time` in seconds). */
 export interface FileVersion { id: string; time: number; text: string }
 export interface Backup { id: string; time: number; bytes: number }
 
 export interface ReceivedInvitation { id: number; repo: string; html_url: string; clone_url: string; inviter: string; inviter_avatar: string; role: string; created_at: string }
 export interface PreviewHit { page: number; x: number; y: number; w: number; h: number }
 
-/** Bulle des paramètres (`#figure(`) : tous les paramètres d'une fonction, celui en cours d'écriture. */
+/** Parameter tooltip (`#figure(`): all the parameters of a function, and the one being written. */
 export interface SigParam { name: string; types: string[]; default: string | null; positional: boolean; named: boolean; required: boolean; variadic: boolean; docs: string }
 export interface Signature { name: string; docs: string; params: SigParam[]; active: number | null; returns: string[] }
 export interface FileStatus { path: string; index: string; worktree: string; conflicted: boolean }
@@ -143,7 +156,7 @@ export interface GitStatus {
   files: FileStatus[]; has_remote: boolean; in_merge: boolean; identity_missing: boolean;
 }
 export interface Commit { hash: string; short: string; subject: string; body: string; author: string; email: string; date: string; tags: string[]; unpushed: boolean }
-/** Les titres automatiques de Git/GitHub (« Merge remote-tracking branch… ») sont affichés dans la langue de l'interface. */
+/** Git/GitHub's automatic titles ("Merge remote-tracking branch…") are displayed in the interface language. */
 const readable = (list: Commit[]): Commit[] => list.map((c) => ({ ...c, subject: friendlySubject(c.subject, currentLang()) }));
 export type Claims = Record<string, { who: string; since: string; login?: string }>;
 export interface PullOutcome { up_to_date: boolean; conflicts: string[]; message: string }
@@ -153,13 +166,13 @@ export type Segment =
 export type Choice = { choice: "ours" } | { choice: "theirs" } | { choice: "both" } | { choice: "custom"; text: string };
 
 export interface CatalogItem { name: string; category: string; prefix: string; body: string; description: string; repo: string }
-export interface Snippet { id: string; name: string; category: string; prefix: string; shortcut: string; body: string; /** « project » = stocké dans .vscode/typst.code-snippets du projet */ scope?: "global" | "project"; description?: string }
+export interface Snippet { id: string; name: string; category: string; prefix: string; shortcut: string; body: string; /** "project" = stored in the project's .vscode/typst.code-snippets */ scope?: "global" | "project"; description?: string }
 export interface Settings { github_client_id: string | null; recent_projects: string[]; autosave: boolean; auto_sync_minutes: number; prefs: Record<string, unknown> }
 export interface AppInfo {
   client_id_builtin: boolean; updater: boolean; version: string; typst: string; git: string | null; git_bundled: boolean; os: string; profile: string; log_path: string | null }
 export interface TypstUpdate { current: string; latest: string; update_available: boolean; url: string }
 
-/** `over` : comptes déconnectés parce que la durée maximale de connexion (Réglages) est atteinte. */
+/** `over`: accounts signed out because the maximum sign-in duration (Settings) was reached. */
 export interface AccountsOut { active: string | null; accounts: GhUser[]; over?: string[] }
 export interface GhUser { login: string; id: number; name: string; avatar_url: string; noreply_email: string }
 export interface DeviceCode { device_code: string; user_code: string; verification_uri: string; expires_in: number; interval: number }
@@ -167,49 +180,49 @@ export interface Repo { name: string; full_name: string; private: boolean; html_
 export interface Collaborator { login: string; avatar_url: string; role: "read" | "write" | "admin"; pending: boolean; invitation_id: number | null }
 export interface RepoInfo { owner: string; name: string; private: boolean; html_url: string; personal?: boolean; can_write?: boolean; can_admin?: boolean }
 export interface Published { repo: Repo; pushed: boolean; note: string | null }
-/** Rappel interne à une équipe (fichier rappels.json du dépôt privé « typhive-equipe » de l'équipe). */
+/** Internal reminder of a team (file rappels.json of the team's private repository "typhive-equipe"). */
 export interface Reminder { id: string; text: string; due: string | null; project: string | null; author: string; created: string; done_by: string | null; done_at: string | null;
-  /** Confié à cette personne (identifiant GitHub) ; absent : pour tout le monde. */
+  /** Assigned to this person (GitHub login); absent: for everyone. */
   assignee?: string | null;
-  /** Fichier du projet concerné. */
+  /** Project file concerned. */
   file?: string | null;
-  /** Demande de relecture. */
+  /** Review request. */
   review?: boolean }
-/** Projet d'une équipe (dépôt d'une organisation GitHub). `local_path` : copie déjà présente sur cet ordinateur. */
-export interface TeamRepo { name: string; full_name: string; private: boolean; html_url: string; clone_url: string; description: string | null; pushed_at: string | null; can_write: boolean; can_admin: boolean; local_path: string | null; /** dans la corbeille de l'équipe depuis ce jour (AAAA-MM-JJ) */ trashed?: string | null }
-/** Sujet de discussion d'un espace (une « issue » du dépôt privé de l'équipe ou de la sous-équipe). */
+/** A team's project (repository of a GitHub organisation). `local_path`: copy already on this computer. */
+export interface TeamRepo { name: string; full_name: string; private: boolean; html_url: string; clone_url: string; description: string | null; pushed_at: string | null; can_write: boolean; can_admin: boolean; local_path: string | null; /** in the team's trash since that day (YYYY-MM-DD) */ trashed?: string | null }
+/** Discussion topic of a space (an "issue" of the team's or sub-team's private repository). */
 export interface Topic { number: number; title: string; body: string; author: string; created: string; updated: string; replies: number; open: boolean }
 export interface Message { id: number; author: string; body: string; created: string }
 export interface ReplyOut { message: Message; topic: Topic }
-/** Membre, membre d'une sous-équipe contenue, propriétaire de l'organisation, ou rien (on ne voit que le nom). */
+/** Member, member of a nested sub-team, organisation owner, or nothing (only the name is visible). */
 export type TeamAccess = "member" | "inherited" | "owner" | "none";
-/** Équipe d'une organisation (« team » GitHub) : `repos` = projets auxquels elle a accès (« organisation/projet »). */
+/** Team of an organisation (GitHub "team"): `repos` = projects it has access to ("organisation/project"). */
 export interface SubTeam { slug: string; name: string; description: string | null; parent: string | null; parent_slug: string | null; access: TeamAccess; secret: boolean; html_url: string | null; repos: string[]; reminders: Reminder[]; reminders_error: string | null; topics: Topic[]; topics_error: string | null }
-/** Sous-équipe supprimée, encore dans la corbeille : `repo` = dépôt où elle est rangée. */
+/** Deleted sub-team, still in the trash: `repo` = repository where it is stored. */
 export interface TrashedTeam { repo: string; name: string; trashed: string }
 export interface Team {
-  /** Projets et sous-équipes supprimés par un administrateur, gardés 30 jours. */
+  /** Projects and sub-teams deleted by an administrator, kept 30 days. */
   trash?: TeamRepo[]; trash_teams?: TrashedTeam[];
   login: string; avatar_url: string; repos: TeamRepo[]; reminders: Reminder[]; reminders_error: string | null;
   topics: Topic[]; topics_error: string | null; subteams: SubTeam[];
-  /** GitHub a-t-il donné la liste complète des équipes (sinon : seulement les siennes) ? */
+  /** Did GitHub give the full list of teams (otherwise: only one's own)? */
   all_subteams: boolean;
-  /** La personne connectée est-elle propriétaire de l'organisation ? */
+  /** Is the signed-in person an owner of the organisation? */
   owner: boolean;
-  /** Tous les membres voient-ils tous les projets ? `null` : GitHub ne le dit pas à ce compte. */
+  /** Do all members see all projects? `null`: GitHub does not tell this account. */
   everyone_sees_all: boolean | null;
 }
 export interface Person { login: string; avatar_url: string }
-/** Membres d'une organisation, et de chacune de ses équipes (absente = GitHub ne l'a pas dit). */
+/** Members of an organisation, and of each of its teams (absent = GitHub did not say). */
 export interface People {
   everyone: Person[]; subteams: Record<string, Person[]>;
-  /** Administrateurs et invitations en attente : vides si l'on n'est pas administrateur. */
+  /** Administrators and pending invitations: empty if one is not an administrator. */
   admins: string[]; invited: PendingMember[];
-  /** Responsables de chaque sous-équipe (lus seulement pour un administrateur). */
+  /** Maintainers of each sub-team (only read for an administrator). */
   managers?: Record<string, string[]>;
 }
-export interface PendingMember { id: number; /** identifiant GitHub ou adresse e-mail */ name: string }
-/** Changement demandé par l'administrateur d'une équipe (voir org_admin.rs). `sub` : identifiant d'une sous-équipe. */
+export interface PendingMember { id: number; /** GitHub login or e-mail address */ name: string }
+/** Change requested by a team administrator (see org_admin.rs). `sub`: identifier of a sub-team. */
 export type OrgOp =
   | { kind: "set_member"; who: string; admin: boolean }
   | { kind: "remove_member"; login: string }
@@ -227,9 +240,9 @@ export type OrgOp =
   | { kind: "restore_project"; repo: string }
   | { kind: "restore_team"; repo: string }
   | { kind: "purge_trash"; repo: string; expired: boolean };
-export interface OrgDone { pending: boolean; sub: string | null; /** sous-équipe remise : ce qui n'a pas pu l'être */ problems?: string[] }
+export interface OrgDone { pending: boolean; sub: string | null; /** sub-team restored: what could not be */ problems?: string[] }
 export interface Relocated { path: string; left_behind: boolean; repo: string | null }
-/** Autorisation GitHub demandée seulement quand on en a besoin. */
+/** GitHub permission only requested when needed. */
 export type ExtraAccess = "delete_repo" | "admin:org";
 export interface TeamsOut { teams: Team[]; fetched_at: string | null; error: string | null }
 export type ReminderOp =
@@ -242,30 +255,30 @@ export interface SearchOptions { query: string; case_sensitive: boolean; only: s
 export interface SearchHit { path: string; line: number; column: number; text: string }
 export interface Heading { level: number; title: string; line: number }
 
-/** Appelle le moteur. Un projet en lecture seule refuse ici toute commande qui le modifierait (voir lib/readonly.ts). */
-/** Appel d'une commande Rust ; les opérations Git longues s'affichent dans la fenêtre « Git travaille… » (`lib/git-activity.ts`). */
+/** Calls the engine. A read-only project refuses here any command that would modify it (see lib/readonly.ts). */
+/** Call of a Rust command; long Git operations are displayed in the "Git is working…" window (`lib/git-activity.ts`). */
 const c = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   refuses(cmd, args) ? Promise.reject(new Error(READ_ONLY)) : trackGit(cmd, () => announceTemplates(cmd, invoke<T>(cmd, args)));
 
-/** Élément de la corbeille venant du projet ; `deleted` : secondes depuis 1970 (0 : inconnu). */
+/** Trash item coming from the project; `deleted`: seconds since 1970 (0: unknown). */
 export interface Trashed { id: string; rel: string; deleted: number }
 
 export const api = {
   appInfo: () => c<AppInfo>("app_info"),
   logEvent: (level: string, message: string) => c<void>("log_event", { level, message }).catch(() => {}),
-  /** Dossier ou fichier .typ que l'ordinateur demande d'ouvrir (double-clic) ; donné une seule fois. */
-  openedPath: () => c<Opened | null>("opened_path"),
+  /** Folder or .typ file the computer asks to open (double-click); given only once. */
+  openedPath: (dropped?: string) => c<Opened | null>("opened_path", { dropped }),
   projectFromFile: (parent: string, file: string) => c<string>("project_from_file", { parent, file }),
-  /** Couverture et date de chaque projet de l'accueil, dans le même ordre. */
+  /** Cover and date of each home page project, in the same order. */
   projectCards: (roots: string[]) => c<ProjectCard[]>("project_cards", { roots }),
   previewSave: (rootPath: string, main: string) => c<boolean>("preview_save", { rootPath, main }),
   previewCached: (rootPath: string, main: string) => c<CachedPreview | null>("preview_cached", { rootPath, main }),
   defaultProjectsDir: () => c<string>("default_projects_dir"),
   checkTypstUpdate: () => c<TypstUpdate>("check_typst_update"),
   getSettings: () => c<Settings>("get_settings"),
-  /** Projets récents dont le dossier existe encore. */
+  /** Recent projects whose folder still exists. */
   recentList: () => c<string[]>("recent_list"),
-  /** Retire des projets récents, ou note leur nouvelle adresse. */
+  /** Removes projects from the recent ones, or records their new address. */
   recentChange: (changes: [string, string | null][]) => c<string[]>("recent_change", { changes }),
   saveSettings: (settings: Settings) => c<void>("save_settings", { settings }),
   snippetCatalog: (refresh: boolean) => c<{ items: CatalogItem[]; problems: string[] }>("snippet_catalog", { refresh }),
@@ -276,28 +289,28 @@ export const api = {
   openProject: (rootPath: string, remember = true) => c<string>("open_project", { rootPath, remember }),
   listTree: (rootPath: string) => c<Entry[]>("list_tree", { rootPath }),
   readText: (rootPath: string, rel: string) => c<string>("read_text", { rootPath, rel }),
-  /** Guide complet de Typhiv (PDF inclus dans le programme). */
+  /** Typhiv's complete guide (PDF included in the program). */
   guidePdf: (lang: string) => c<Blob>("guide_pdf", { lang }),
   guideSave: (lang: string, path: string) => c<void>("guide_save", { lang, path }),
   readBlob: (rootPath: string, rel: string) => c<Blob>("read_blob", { rootPath, rel }),
   writeText: (rootPath: string, rel: string, content: string) => c<void>("write_text", { rootPath, rel, content }),
   createFile: (rootPath: string, rel: string, content: string) => c<void>("create_file", { rootPath, rel, content }),
   createDir: (rootPath: string, rel: string) => c<void>("create_dir", { rootPath, rel }),
-  /** Fichiers supprimés de ce projet, encore dans la corbeille de l'ordinateur. */
-  /** Tout le dossier d’un projet (fermé) à la corbeille de l’ordinateur. */
+  /** Deleted files of this project, still in the system trash. */
+  /** The whole folder of a (closed) project to the system trash. */
   trashProject: (folder: string) => c<void>("trash_project", { folder }),
-  /** Dossiers de projet supprimés en entier (`rel` : chemin complet), encore dans la corbeille ; `known` : projets de l'accueil. */
+  /** Project folders deleted as a whole (`rel`: full path), still in the trash; `known`: projects of the home page. */
   trashProjects: (known: string[]) => c<Trashed[]>("trash_projects", { known }),
   trashProjectRestore: (id: string) => c<string>("trash_project_restore", { id }),
   trashProjectPurge: (id: string) => c<void>("trash_project_purge", { id }),
   trashLists: (roots: string[]) => c<Trashed[][]>("trash_lists", { roots }),
   trashRestore: (rootPath: string, id: string) => c<string>("trash_restore", { rootPath, id }),
   trashPurge: (rootPath: string, ids: string[]) => c<number>("trash_purge", { rootPath, ids }),
-  /** À la corbeille de l'ordinateur ; `permanent` : suppression définitive (seulement si la corbeille a refusé). */
+  /** To the system trash; `permanent`: permanent deletion (only if the trash refused). */
   deleteEntry: (rootPath: string, rel: string, permanent = false) => c<void>("delete_entry", { rootPath, rel, permanent }),
   openInSystem: (rootPath: string, rel: string) => c<void>("open_in_system", { rootPath, rel }),
   renameEntry: (rootPath: string, old: string, newPath: string) => c<string[]>("rename_entry", { rootPath, old, new: newPath }),
-  /** Image ou PDF remplacé par `source` : même nom, même dossier (l'extension suit le format). */
+  /** Image or PDF replaced by `source`: same name, same folder (the extension follows the format). */
   replaceFile: (rootPath: string, rel: string, source: string, permanent = false) => c<{ path: string; changed: string[] }>("replace_file", { rootPath, rel, source, permanent }),
   importPaths: (rootPath: string, dest: string, sources: string[]) => c<string[]>("import_paths", { rootPath, dest, sources }),
   getMainFile: (rootPath: string) => c<string | null>("get_main_file", { rootPath }),
@@ -307,12 +320,12 @@ export const api = {
     c<[string, number][]>("replace_project", { rootPath, options, with: withText }),
 
   compile: (request: CompileRequest) => c<CompileOutput>("compile", { request }),
-  /** À appeler avant une compilation demandée à la main : un document mis en pause (mémoire remplie) repart. */
+  /** To be called before a compilation requested by hand: a paused document (memory full) starts again. */
   compileRetry: (rootPath: string) => c<void>("compile_retry", { rootPath }),
-  /** Compilation d'essai (modifications de l'IA pas encore acceptées) : ne touche pas l'aperçu. */
+  /** Trial compilation (AI changes not accepted yet): does not touch the preview. */
   checkCompile: (request: CompileRequest) => c<CompileOutput>("check_compile", { request }),
   noteSpots: (request: CompileRequest, first: number, last: number) => c<NoteSpots>("note_spots", { request, first, last }),
-  /** Essai en mémoire d'une note : « ok », « error » (ne compile pas), « moved » (une page change, ou la note tombe ailleurs). */
+  /** In-memory trial of a note: "ok", "error" (does not compile), "moved" (a page changes, or the note lands elsewhere). */
   noteFits: (request: CompileRequest, changed: Record<string, string>, first: number, last: number, wanted: boolean) =>
     c<"ok" | "error" | "moved">("note_fits", { request, changed, first, last, wanted }),
   slidesHelper: (rootPath: string) => c<boolean>("slides_helper", { rootPath }),
@@ -323,22 +336,36 @@ export const api = {
   videoDescribe: (rootPath: string, text: string) => c<VideoPicked>("video_describe", { rootPath, text }),
   videoCopy: (rootPath: string, path: string) => c<string>("video_copy", { rootPath, path }),
   videoKeepOffline: (rootPath: string, source: string) => c<void>("video_keep_offline", { rootPath, source }),
-  /** `source` : vidéo du document (accord vérifié) ; `picked` : fichier que l'utilisateur vient de choisir. Renvoie le nom de son adresse interne. */
+  /** `source`: video of the document (consent checked); `picked`: file the user just chose. Returns the name of its internal address. */
   videoOpen: (rootPath: string, source: string | null, picked: string | null) => c<string>("video_open", { rootPath, source, picked }),
   videoClose: (id: string) => c<void>("video_close", { id }),
-  schemasHelper: (rootPath: string) => c<boolean>("schemas_helper", { rootPath }),
+  /** File drawing a diagram (`schema-cycle` → `schema/cycle.typ`), written if it is not there. */
+  schemasHelper: (rootPath: string, name: string) => c<{ file: string; added: boolean }>("schemas_helper", { rootPath, name }),
+  chartsHelper: (rootPath: string) => c<boolean>("charts_helper", { rootPath }),
+  chartPreview: (rootPath: string, code: string, csv: string) => c<{ svg: string; width: number; height: number }>("chart_preview", { rootPath, code, csv }),
+  tableRead: (file: string, sheet: string | null, lang: string) => c<DataTable>("table_read", { file, sheet, lang }),
+  tablePaste: (text: string) => c<DataTable>("table_paste", { text }),
+  accessCheck: (request: CompileRequest) => c<AccessReport>("access_check", { request }),
+  refMap: (rootPath: string, main: string, overrides: Record<string, string>) => c<RefMap>("ref_map", { rootPath, main, overrides }),
+  mergeInfo: (request: CompileRequest, file: string, sheet: string | null, pattern: string, lang: string) => c<MergeInfo>("merge_info", { request, file, sheet, pattern, lang }),
+  mergeCompile: (request: CompileRequest, file: string, sheet: string | null, row: number, lang: string) => c<CompileOutput>("merge_compile", { request, file, sheet, row, lang }),
+  mergeRun: ({ request, file, sheet, rows, parent, folder, pattern, lang }: { request: CompileRequest; file: string; sheet: string | null; rows: number[]; parent: string; folder: string; pattern: string; lang: string }) =>
+    c<MergeReport>("merge_run", { request, file, sheet, rows, parent, folder, pattern, lang }),
+  mergeStop: () => c<void>("merge_stop"),
   schemaPreview: (rootPath: string, code: string) => c<{ svg: string; width: number; height: number }>("schema_preview", { rootPath, code }),
   annotationsRead: (rootPath: string) => c<string | null>("annotations_read", { rootPath }),
   annotationsTidy: (rootPath: string) => c<boolean>("annotations_tidy", { rootPath }),
   annotationsWrite: (rootPath: string, json: string) => c<void>("annotations_write", { rootPath, json }),
   annotationPreview: (rootPath: string, code: string, width?: number, size?: number) => c<{ svg: string; width: number; height: number; pad?: number }>("annotation_preview", { rootPath, code, width: width ?? null, size: size ?? null }),
   renderPage: (rootPath: string, index: number, hash: string, widthPx: number) => c<RenderedPage | null>("render_page", { rootPath, index, hash, widthPx }),
+  convertImport: (file: string, parent: string, name: string, clean: boolean, lang: string) => c<ImportReport>("convert_import", { file, parent, name, clean, lang }),
+  convertExport: (request: CompileRequest, dest: string, kind: OfficeKind, slides: "exact" | "editable", notes: boolean, lang: string, model: string | null) => c<OfficeExport>("convert_export", { request, dest, kind, slides, notes, lang, model }),
   exportWeb: (request: CompileRequest, into: string | null, name: string, lang: string, texts: Record<string, string>) => c<WebExport>("export_web", { request, into, name, lang, texts }),
-  exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "png" | "svg" | "handout" | "handout-notes", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
+  exportPages: (request: CompileRequest, dest: string, format: "pdf" | "pdfa" | "pdfua" | "png" | "svg" | "handout" | "handout-notes", ppi: number) => c<string[]>("export_pages", { request, dest, format, ppi }),
   savePastedImage: (rootPath: string, rel: string, base64: string) => c<string>("save_pasted_image", { rootPath, rel, base64 }),
   scanComments: (rootPath: string, overrides?: Record<string, string>) => c<CommentItem[]>("scan_comments", { rootPath, overrides: overrides ?? null }),
-  progressList: (rootPath: string) => c<ProgressStep[]>("progress_list", { rootPath }),
-  progressSet: (rootPath: string, path: string, state: ProgressState | "", who: string, by: string) => c<ProgressStep[]>("progress_set", { rootPath, path, state, who, by }),
+  statusGet: (rootPath: string) => c<ProjectStatus | null>("status_get", { rootPath }),
+  statusSet: (rootPath: string, state: ProjectState | "", by: string) => c<ProjectStatus | null>("status_set", { rootPath, state, by }),
   commonsStatus: (rootPath: string, refresh: boolean) => c<LinkedCommon[]>("commons_status", { rootPath, refresh }),
   commonsUse: (rootPath: string, org: string, sub: string | null, names: string[]) => c<string[]>("commons_use", { rootPath, org, sub, names }),
   commonsUpdate: (rootPath: string, paths: string[]) => c<LinkedCommon[]>("commons_update", { rootPath, paths }),
@@ -387,11 +414,11 @@ export const api = {
   backupVersions: (rootPath: string, path: string) => c<FileVersion[]>("backup_versions", { rootPath, path }),
   backupRestore: (rootPath: string, id: string) => c<number>("backup_restore", { rootPath, id }),
   githubReceivedInvitations: () => c<ReceivedInvitation[]>("github_received_invitations"),
-  /** Équipes (organisations GitHub) qui m'invitent et que je n'ai pas encore rejointes. */
+  /** Teams (GitHub organisations) inviting me that I have not joined yet. */
   githubOrgInvitations: () => c<{ org: string; role: string }[]>("github_org_invitations"),
   githubAnswerInvitation: (id: number, accept: boolean) => c<void>("github_answer_invitation", { id, accept }),
   claimsLoad: (rootPath: string) => c<Claims>("claims_load", { rootPath }),
-  /** `keepOthers` : ne pas écraser la réservation d'une autre personne (l'état actuel est alors renvoyé tel quel). */
+  /** `keepOthers`: do not overwrite another person's claim (the current state is then returned as is). */
   claimsSet: (rootPath: string, path: string, claim: { who: string; since: string; login?: string } | null, author: string, keepOthers = false) => c<Claims>("claims_set", { rootPath, path, claim, author, keepOthers }),
   gitIncoming: (rootPath: string) => c<Commit[]>("git_incoming", { rootPath }).then(readable),
   zipExport: (rootPath: string, dest: string, withGit: boolean) => c<number>("zip_export", { rootPath, dest, withGit }),
@@ -400,7 +427,7 @@ export const api = {
   checkFiles: (rootPath: string) => c<FileIssue[]>("check_files", { rootPath }),
   reduceImages: (rootPath: string, minKb: number, maxPx: number, quality: number) => c<ReduceReport>("reduce_images", { rootPath, minKb, maxPx, quality }),
   exportPdf: (request: CompileRequest, dest: string) => c<number>("export_pdf", { request, dest }),
-  /** `direct` : l'endroit qui dessine ce qu'on voit, même à l'intérieur d'une fonction (Alt + clic). */
+  /** `direct`: the place that draws what is seen, even inside a function (Alt + click). */
   previewClick: (rootPath: string, page: number, x: number, y: number, direct: boolean) => c<JumpTarget | null>("preview_click", { rootPath, page, x, y, direct }),
   previewLocate: (rootPath: string, file: string, line: number, column: number) =>
     c<JumpTarget | null>("preview_locate", { rootPath, file, line, column }),
@@ -410,26 +437,26 @@ export const api = {
   gitStatus: (rootPath: string) => c<GitStatus>("git_status", { rootPath }),
   gitInit: (rootPath: string) => c<void>("git_init", { rootPath }),
   gitStage: (rootPath: string, paths: string[]) => c<void>("git_stage", { rootPath, paths }),
-  /** Renvoie les fichiers laissés de côté parce que GitHub les refuserait (plus de 100 Mo). */
+  /** Returns the files left aside because GitHub would refuse them (over 100 MB). */
   gitStageAll: (rootPath: string) => c<string[]>("git_stage_all", { rootPath }),
   gitRepairPush: (rootPath: string) => c<{ files: string[]; versions: number }>("git_repair_push", { rootPath }),
   gitUnstage: (rootPath: string, paths: string[]) => c<void>("git_unstage", { rootPath, paths }),
   gitDiscard: (rootPath: string, path: string) => c<void>("git_discard", { rootPath, path }),
   gitCommit: (rootPath: string, subject: string, body: string) => c<string>("git_commit", { rootPath, subject, body }),
-  /** `path` : seulement les versions qui ont changé ce fichier. */
+  /** `path`: only the versions that changed this file. */
   gitLog: (rootPath: string, limit: number, path?: string) => c<Commit[]>("git_log", { rootPath, limit, path }).then(readable),
   gitDiff: (rootPath: string, path: string, staged: boolean) => c<string>("git_diff", { rootPath, path, staged }),
   gitCreateTag: (rootPath: string, name: string, commit: string, message: string | null) =>
     c<void>("git_create_tag", { rootPath, name, commit, message }),
   gitDeleteTag: (rootPath: string, name: string) => c<void>("git_delete_tag", { rootPath, name }),
-  /** Envoie (ou retire, `remove`) une étiquette sur GitHub tout de suite. */
+  /** Sends (or removes, `remove`) a tag on GitHub at once. */
   gitShareTag: (rootPath: string, name: string, remove: boolean) => c<void>("git_share_tag", { rootPath, name, remove }),
   gitRestoreVersion: (rootPath: string, commit: string, force: boolean) => c<void>("git_restore_version", { rootPath, commit, force }),
   gitChangedBetween: (rootPath: string, a: string, b: string) => c<{ status: string; path: string }[]>("git_changed_between", { rootPath, a, b }),
   gitFileAt: (rootPath: string, commit: string, path: string) => c<string>("git_file_at", { rootPath, commit, path }),
   gitSetIdentity: (rootPath: string, name: string, email: string) => c<void>("git_set_identity", { rootPath, name, email }),
   gitFetch: (rootPath: string) => c<void>("git_fetch", { rootPath }),
-  /** `fetched` : `gitFetch` vient d'être fait, il ne reste qu'à réunir les versions. */
+  /** `fetched`: `gitFetch` was just done, only merging the versions is left. */
   gitPull: (rootPath: string, fetched: boolean) => c<PullOutcome>("git_pull", { rootPath, fetched }),
   gitPush: (rootPath: string) => c<string>("git_push", { rootPath }),
   gitConflictSegments: (rootPath: string, path: string) => c<Segment[]>("git_conflict_segments", { rootPath, path }),
@@ -445,23 +472,24 @@ export const api = {
   aiChat: (req: AiRequest) => c<string>("ai_chat", { req }),
   aiModels: (provider: string, kind: AiRequest["kind"], base: string | null) => c<string[]>("ai_models", { provider, kind, base }),
   aiPrompt: (req: AiRequest) => c<string>("ai_prompt", { req }),
-  /** Consignes de départ quand l'IA consulte le projet elle-même (voir lib/ai-agent.ts), puis une étape de la boucle. */
+  /** Starting instructions when the AI consults the project itself (see lib/ai-agent.ts), then one step of the loop. */
   aiAgentSystem: (req: AiRequest) => c<string>("ai_agent_system", { req }),
   aiAgentStep: (req: AiStepRequest) => c<AgentStep>("ai_agent_step", { req }),
-  /** Documentation de Typst, hors ligne. */
-  /** Un chapitre du guide « comment coder en Typst » (src : typst_guide.rs). */
+  /** Typst documentation, offline. */
+  /** A chapter of the "how to code in Typst" guide (src: typst_guide.rs). */
   typstGuide: (topic: string) => c<string>("typst_guide", { topic }),
   typstDocs: (query: string) => c<string | null>("typst_docs", { query }),
-  /** Internet pour l'IA (ai_web.rs). `ask` : adresse à faire accepter d'abord par l'utilisateur. */
+  /** Internet for the AI (ai_web.rs). `ask`: address to be accepted by the user first. */
   aiWebSearch: (query: string) => c<string>("ai_web_search", { query }),
   aiWebRead: (url: string, part: number, allowed: boolean) => c<{ ask: string | null; text: string }>("ai_web_read", { url, part, allowed }),
-  /** Image d'une page (PNG en base64) et nombre de pages ; l'aperçu n'est pas touché. */
+  /** Image of a page (PNG in base64) and number of pages; the preview is not touched. */
+  proposalView: (request: CompileRequest, file: string, from: number, to: number, page: number | null, widthPx: number) => c<ProposalView>("proposal_view", { request, file, from, to, page, widthPx }),
   pageImage: (request: CompileRequest, page: number) => c<[string, number]>("page_image", { request, page }),
-  /** Coupe la réponse en cours (la connexion au service est fermée). */
-  /** Parmi ces pièces jointes, celles qui existent encore. */
+  /** Cuts the answer in progress (the connection to the service is closed). */
+  /** Among these attachments, those that still exist. */
   aiFilesLeft: (files: string[]) => c<string[]>("ai_files_left", { files }),
   aiStop: (requestId: string) => c<boolean>("ai_stop", { requestId }),
-  /** Image collée dans la question : rangée hors du projet, renvoie son chemin (pour la joindre). */
+  /** Image pasted into the question: stored outside the project, returns its path (to attach it). */
   fileDialog: (ask: DialogAsk) => c<string[] | null>("file_dialog", { ask }),
   aiSavePasted: (data: string, ext: string, name?: string) => c<string>("ai_save_pasted", { data, ext, name: name ?? null }),
   projectFunctions: (rootPath: string, unsaved: Record<string, string>) => c<FnDef[]>("project_functions", { rootPath, unsaved }),
@@ -475,12 +503,12 @@ export const api = {
   githubLoginCancel: () => c<void>("github_login_cancel"),
   githubTokenLogin: (token: string) => c<GhUser>("github_token_login", { token }),
   githubUser: () => c<GhUser | null>("github_user"),
-  /** Compte enregistré sur cet ordinateur, sans réseau (affichage immédiat « connecté »). */
+  /** Account saved on this computer, without network (immediate "signed in" display). */
   githubUserCached: () => c<GhUser | null>("github_user_cached"),
   githubLogout: (login?: string) => c<AccountsOut>("github_logout", { login: login ?? null }),
   githubAccounts: () => c<AccountsOut>("github_accounts"),
   githubSwitch: (login: string) => c<GhUser | null>("github_switch", { login }),
-  /** `owner` : une équipe (organisation GitHub) ; absent = le compte personnel. `team` : une sous-équipe qui reçoit le droit d'écrire. */
+  /** `owner`: a team (GitHub organisation); absent = the personal account. `team`: a sub-team that gets write access. */
   githubPublish: (rootPath: string, name: string, isPrivate: boolean, description: string, owner?: string | null, team?: string | null) =>
     c<Published>("github_publish", { rootPath, name, private: isPrivate, description, owner: owner ?? null, team: team ?? null }),
   teamList: (refresh: boolean) => c<TeamsOut>("team_list", { refresh }),
@@ -488,26 +516,26 @@ export const api = {
   teamPeople: (org: string, refresh: boolean) => c<People>("team_people", { org, refresh }),
   teamCanManage: () => c<boolean>("team_can_manage"),
   teamAdmin: (org: string, op: OrgOp) => c<OrgDone>("team_admin", { org, op }),
-  /** Modèles d'une équipe (`sub` null) ou d'une sous-équipe ; `refresh` : les relire sur GitHub. */
+  /** Templates of a team (`sub` null) or a sub-team; `refresh`: read them again on GitHub. */
   teamTemplates: (org: string, sub: string | null, refresh: boolean) => c<TemplateInfo[]>("team_templates", { org, sub, refresh }),
-  /** Relit ceux de toutes mes équipes (la liste arrive ensuite avec templateList). */
+  /** Reads again those of all my teams (the list then arrives with templateList). */
   teamTemplatesRefresh: () => c<void>("team_templates_refresh"),
-  /** `source` : « mine:x », dossier d'un projet, ou null (garder les fichiers). */
+  /** `source`: "mine:x", a project's folder, or null (keep the files). */
   teamTemplateSave: (org: string, sub: string | null, id: string | null, name: string, description: string, source: string | null) =>
     c<TemplateInfo[]>("team_template_save", { org, sub, id, name, description, source }),
   teamTemplateRemove: (org: string, sub: string | null, id: string) => c<TemplateInfo[]>("team_template_remove", { org, sub, id }),
-  /** La personne connectée gère-t-elle ces modèles (administrateur, ou responsable de la sous-équipe) ? */
+  /** Does the signed-in person manage these templates (administrator, or maintainer of the sub-team)? */
   teamTemplatesManager: (org: string, sub: string | null) => c<boolean>("team_templates_manager", { org, sub }),
   teamCommons: (org: string, sub: string | null, refresh: boolean) => c<CommonFile[]>("team_commons", { org, sub, refresh }),
   teamCommonsAdd: (org: string, sub: string | null, sources: string[]) => c<CommonFile[]>("team_commons_add", { org, sub, sources }),
   teamCommonsRemove: (org: string, sub: string | null, name: string) => c<CommonFile[]>("team_commons_remove", { org, sub, name }),
-  /** Fichiers d'un modèle de l'équipe à changer dans l'éditeur : un travail commencé attend-il, l'ouvrir, l'oublier. */
+  /** Files of a team template to change in the editor: is started work waiting, open it, forget it. */
   teamTemplateStarted: (id: string) => c<boolean>("team_template_started", { id }),
   teamTemplateOpen: (id: string, resume: boolean) => c<string>("team_template_open", { id, resume }),
   teamTemplateForget: (id: string) => c<void>("team_template_forget", { id }),
   teamTemplateCopy: (id: string) => c<string>("team_template_copy", { id }),
   teamClone: (cloneUrl: string, name: string) => c<string>("team_clone", { cloneUrl, name }),
-  /** `sub` : une sous-équipe (son identifiant GitHub) ; `null` = toute l'équipe. */
+  /** `sub`: a sub-team (its GitHub identifier); `null` = the whole team. */
   teamReminder: (org: string, sub: string | null, op: ReminderOp) => c<Reminder[]>("team_reminder", { org, sub, op }),
   teamTopicNew: (org: string, sub: string | null, title: string, body: string) => c<Topic>("team_topic_new", { org, sub, title, body }),
   teamMessages: (org: string, sub: string | null, number: number, refresh: boolean) => c<Message[]>("team_messages", { org, sub, number, refresh }),
@@ -517,8 +545,8 @@ export const api = {
   githubClone: (cloneUrl: string, parent: string) => c<string>("github_clone", { cloneUrl, parent }),
   githubRenameRepo: (fullName: string, name: string) => c<string>("github_rename_repo", { fullName, name }),
   githubBestAccount: (rootPath: string, prefer: string | null) => c<string | null>("github_best_account", { rootPath, prefer }),
-  /** Renomme ou déplace le dossier ; `repoName` : nouveau nom sur GitHub en même temps. */
-  /** Nom du projet sur GitHub (« propriétaire/nom »), `null` s'il n'y est pas ; erreur si l'on n'en est pas administrateur. */
+  /** Renames or moves the folder; `repoName`: new name on GitHub at the same time. */
+  /** Name of the project on GitHub ("owner/name"), `null` if it is not there; error if one is not an administrator. */
   projectRenameRight: (rootPath: string) => c<string | null>("project_rename_right", { rootPath }),
   projectRelocate: (rootPath: string, o: { parent?: string; name?: string; repoName?: string }) =>
     c<Relocated>("project_relocate", { rootPath, parent: o.parent ?? null, name: o.name ?? null, repoName: o.repoName ?? null }),
@@ -530,5 +558,5 @@ export const api = {
   githubCancelInvitation: (rootPath: string, id: number) => c<void>("github_cancel_invitation", { rootPath, id }),
 };
 
-/** Les erreurs Rust arrivent sous forme de texte. */
+/** Rust errors arrive as text. */
 export const errMsg = (e: unknown): string => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));

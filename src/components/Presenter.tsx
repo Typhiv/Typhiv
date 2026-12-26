@@ -1,5 +1,5 @@
-// Écran du présentateur : dans la fenêtre de Typhiv (page actuelle, suivante, notes, chronomètre, heure). Le public, lui, voit la
-// fenêtre des diapositives (Audience.tsx). Les deux ne se parlent que par messages : voir lib/second-window.ts.
+// Presenter screen: in Typhiv's window (current page, next one, notes, stopwatch, time). The audience sees the
+// slides window (Audience.tsx). The two only talk through messages: see lib/second-window.ts.
 import { emit, listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
@@ -11,7 +11,7 @@ import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, typ
 import { Page, SlideGrid } from "./PageImage";
 import { VideoBar, VideoMirror } from "./PresenterVideo";
 
-/** Taille d'un élément, suivie quand la fenêtre change, même si l'élément n'apparaît qu'après coup (voir `sizeWatcher`). */
+/** Size of an element, followed when the window changes, even if the element only appears later (see `sizeWatcher`). */
 export function useSize() {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [ref] = useState(() => sizeWatcher(setSize));
@@ -28,14 +28,14 @@ export function usePages(root: string) {
   return pages;
 }
 
-/** Plus grande page qui tient dans la place donnée. */
+/** Largest page that fits in the given room. */
 const fitWidth = (pg: PageInfo | undefined, w: number, h: number) => (pg ? Math.max(40, Math.min(w, (h * pg.width) / Math.max(pg.height, 1))) : 0);
 
 const NOTES_SIZE = "typhiv-notes-size";
 const PLANNED = "typhiv-duree-prevue";
 const readPlanned = () => { try { const n = Number(localStorage.getItem(PLANNED)); return n > 0 && n < 1000 ? n : 0; } catch { return 0; } };
 
-/** Poignée à tirer entre deux zones de l'écran du présentateur. */
+/** Handle to drag between two areas of the presenter screen. */
 function Splitter({ dir, onMove, label }: { dir: "x" | "y"; onMove: (clientX: number, clientY: number) => void; label: string }) {
   const [on, setOn] = useState(false);
   return (
@@ -51,10 +51,10 @@ function Splitter({ dir, onMove, label }: { dir: "x" | "y"; onMove: (clientX: nu
 const readSize = () => { try { const n = Number(localStorage.getItem(NOTES_SIZE)); return n >= 12 && n <= 48 ? n : 20; } catch { return 20; } };
 
 /**
- * Écran du présentateur : diapositive montrée et suivante, les plus grandes possible, notes en dessous, chronomètre, heure,
- * grille de toutes les diapositives (G), écran noir / blanc (B / W), pointeur laser (L) et annotations (D), vus par le public.
+ * Presenter screen: slide shown and next one, as large as possible, notes below, stopwatch, time,
+ * grid of all the slides (G), black / white screen (B / W), laser pointer (L) and annotations (D), seen by the audience.
  */
-export function Presenter({ root, closed, onReopen }: { root: string; /** la fenêtre des diapositives a été fermée */ closed?: boolean; onReopen?: () => void }) {
+export function Presenter({ root, closed, onReopen }: { root: string; /** the slides window was closed */ closed?: boolean; onReopen?: () => void }) {
   const pages = usePages(root);
   const [st, setSt] = useState<PresentMsg | null>(null);
   const [timer, setTimer] = useState<Timer>({ since: Date.now(), kept: 0 });
@@ -67,7 +67,7 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
   const [size, setSize] = useState(readSize);
   const [split, setSplit] = useState<Split>(readSplit);
   const [planned, setPlanned] = useState(readPlanned);
-  /** Notes tapées, pas encore dans le document (clé : première page de la diapositive) ; la fenêtre principale en garde une copie. */
+  /** Notes typed, not in the document yet (key: first page of the slide); the main window keeps a copy. */
   const [drafts, setDrafts] = useState<Record<number, NoteDraft>>({});
   const [writingNote, setWritingNote] = useState(false);
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
@@ -95,10 +95,10 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
     const off4 = listen<VideosMsg>(EV.videos, (e) => { if (e.payload.root === root) setVideos(e.payload.videos); });
     return () => { for (const o of [off, off2, off3, off4, offD]) void o.then((f) => f()).catch(() => {}); };
   }, [root]);
-  useEffect(() => { if (closed) setVideos([]); }, [closed]); // elles jouaient dans la fenêtre fermée
+  useEffect(() => { if (closed) setVideos([]); }, [closed]); // they were playing in the closed window
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, []);
-  useEffect(() => { try { localStorage.setItem(NOTES_SIZE, String(size)); } catch { /* stockage indisponible */ } }, [size]);
-  useEffect(() => { try { localStorage.setItem(PLANNED, String(planned)); } catch { /* stockage indisponible */ } }, [planned]);
+  useEffect(() => { try { localStorage.setItem(NOTES_SIZE, String(size)); } catch { /* storage unavailable */ } }, [size]);
+  useEffect(() => { try { localStorage.setItem(PLANNED, String(planned)); } catch { /* storage unavailable */ } }, [planned]);
   useEffect(() => saveSplit(split), [split]);
   const all = pages ?? [];
   const slides = slidesOf(all);
@@ -113,8 +113,8 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (grid) return; // la grille a ses propres touches
-      if (writing()) return; // fenêtre d’écriture d’une annotation ouverte
+      if (grid) return; // the grid has its own keys
+      if (writing()) return; // annotation writing window open
       if ((e.key === "p" || e.key === "P") && closed && !e.ctrlKey && !e.metaKey) { e.preventDefault(); onReopen?.(); return; }
       const a = presentKey(e.key);
       if (!a || ((a === "play" || a === "mute") && (e.repeat || e.ctrlKey || e.metaKey))) return;
@@ -134,7 +134,7 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }); // nouvelle page ou nombre de pages : l'écouteur est reposé
+  }); // new page or number of pages: the listener is set again
   useEffect(() => { if (tool !== "laser" && laser) sendLaser(null); }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
   const page = all[i], next = all[i + 1];
   const notes = notesAt(all, slides, i);
@@ -143,7 +143,7 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
   firstRef.current = slide?.first ?? -1;
   useEffect(() => { setWritingNote(false); setNoteMsg(null); }, [slide?.first]);
   const draft = slide ? drafts[slide.first] : undefined;
-  /** Une note peut être écrite ici : celle du document, ou une nouvelle s'il n'y en a pas. */
+  /** A note can be written here: the document's, or a new one if there is none. */
   const canWrite = !!slide && (!!place || !notes);
   const pos = n ? positionText(slides, i, n) : null;
   const spent = elapsed(timer, now);
@@ -168,7 +168,7 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
     void emit(EV.noteEdit, { root, draft } satisfies NoteSaveMsg).catch(() => {});
   };
   const startNote = () => { if (canWrite) { setNoteMsg(null); setWritingNote(true); } };
-  // Glisser le doigt sur la diapositive montrée : suivante (vers la gauche) ou précédente (vers la droite), si aucun outil n'est pris.
+  // Swiping a finger on the slide shown: next (to the left) or previous (to the right), if no tool is taken.
   const swipeStart = (e: React.PointerEvent) => { if (!tool && e.pointerType !== "mouse") swipe.current = { x: e.clientX, y: e.clientY, t: Date.now() }; };
   const swipeEnd = (e: React.PointerEvent) => {
     const s0 = swipe.current;
@@ -247,7 +247,7 @@ export function Presenter({ root, closed, onReopen }: { root: string; /** la fen
                   ) : <p className="text-neutral-500">Fin du document</p>}
                 </div>
                 <div className="mt-2 flex gap-2">
-                  {/* Zone étroite : flèches seules (avant, le texte passait sur deux lignes). */}
+                  {/* Narrow area: arrows alone (before, the text took two lines). */}
                   <button className="min-h-12 min-w-0 flex-1 truncate whitespace-nowrap rounded bg-neutral-800 px-2 py-2.5 text-lg hover:bg-neutral-700 disabled:opacity-40" disabled={i <= 0} onClick={() => go(i - 1)}
                     title="Précédente" aria-label="Précédente" data-testid="presenter-prev">◀<span className="hidden @[260px]:inline"> Précédente</span></button>
                   <button className="min-h-12 min-w-0 flex-1 truncate whitespace-nowrap rounded bg-neutral-700 px-2 py-2.5 text-lg hover:bg-neutral-600 disabled:opacity-40" disabled={i >= n - 1} onClick={() => go(i + 1)}

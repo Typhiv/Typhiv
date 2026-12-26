@@ -1,4 +1,4 @@
-// Filets de sécurité : une fenêtre qui plante est fermée proprement, un panneau qui plante peut être réessayé.
+// Safety nets: a crashing window is closed cleanly, a crashing panel can be tried again.
 import { describe, expect, it } from "vitest";
 import { LocalBoundary } from "../components/ErrorBoundary";
 import { askChoice, askConfirm, askText, dismissModal, useStore } from "../store";
@@ -19,7 +19,7 @@ describe("fermer une fenêtre après un plantage", () => {
     dismissModal();
     await expect(p).resolves.toBeNull();
 
-    dismissModal(); // rien d'ouvert : sans effet
+    dismissModal(); // nothing open: no effect
     expect(useStore.getState().modal).toBeNull();
   });
 });
@@ -28,9 +28,9 @@ describe("panneau qui plante", () => {
   it("l'erreur est retenue, puis oubliée quand on change de panneau", () => {
     const err = new Error("boum");
     expect(LocalBoundary.getDerivedStateFromError(err)).toEqual({ error: err });
-    // Même panneau : l'erreur reste affichée.
+    // Same panel: the error stays displayed.
     expect(LocalBoundary.getDerivedStateFromProps({ resetKey: "git" }, { error: err, key: "git" })).toBeNull();
-    // Autre panneau : on réessaie.
+    // Other panel: we try again.
     expect(LocalBoundary.getDerivedStateFromProps({ resetKey: "files" }, { error: err, key: "git" })).toEqual({ error: null, key: "files" });
   });
 });

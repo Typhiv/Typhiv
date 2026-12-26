@@ -1,5 +1,5 @@
-// « Ce projet est un modèle » dans le projet d'une équipe : il va dans les modèles de l'équipe. Faux moteur (fake-api.ts) ;
-// l'envoi vers GitHub est testé dans crates/typhive-core/tests/team_templates.rs.
+// "This project is a template" in a team's project: it goes into the team's templates. Fake engine (fake-api.ts);
+// sending to GitHub is tested in crates/typhive-core/tests/team_templates.rs.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type SubTeam, type Team, type TemplateInfo } from "../api";
 import { makeTemplate, templateNotShared, templateSpaces, toggleTemplateFlag, updateTemplate } from "../actions";

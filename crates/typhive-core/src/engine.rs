@@ -1,4 +1,4 @@
-//! Compilation Typst, aperçu SVG, export PDF et navigation code ⇄ aperçu.
+//! Typst compilation, SVG preview, PDF export and code ⇄ preview navigation.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
@@ -26,9 +26,9 @@ use crate::world::{file_label, ProjectWorld};
 #[derive(Debug, Clone, Deserialize)]
 pub struct CompileRequest {
     pub root: String,
-    /// Fichier à compiler, relatif à la racine (`main.typ`).
+    /// File to compile, relative to the root (`main.typ`).
     pub main: String,
-    /// Contenu non sauvegardé des onglets ouverts : chemin relatif → texte.
+    /// Unsaved content of the open tabs: relative path → text.
     #[serde(default)]
     pub overlay: HashMap<String, String>,
 }
@@ -43,13 +43,13 @@ pub struct SvgPage {
 #[derive(Debug, Clone, Serialize)]
 pub struct PageOut {
     pub index: usize,
-    /// Dimensions en points typographiques.
+    /// Dimensions in typographic points.
     pub width: f64,
     pub height: f64,
-    /// Empreinte du contenu de la page : identique tant que la page ne change pas.
-    /// Texte hexadécimal : un nombre de 64 bits ne passerait pas intact par le JavaScript.
+    /// Fingerprint of the page content: identical as long as the page does not change.
+    /// Hexadecimal text: a 64-bit number would not survive JavaScript intact.
     pub hash: String,
-    /// Notes du présentateur et étapes de diapositive (voir `slides`).
+    /// Speaker notes and slide steps (see `slides`).
     #[serde(flatten)]
     pub mark: crate::slides::PageMark,
 }
@@ -58,7 +58,7 @@ pub struct PageOut {
 pub struct Diag {
     pub severity: &'static str,
     pub file: Option<String>,
-    /// Numéros de ligne et de colonne à partir de 1.
+    /// Line and column numbers starting at 1.
     pub line: usize,
     pub column: usize,
     pub end_line: usize,
@@ -70,20 +70,20 @@ pub struct Diag {
 #[derive(Debug, Clone, Serialize)]
 pub struct CompileOutput {
     pub ok: bool,
-    /// `true` si une demande plus récente a remplacé celle-ci avant son démarrage : à ignorer.
+    /// `true` if a more recent request replaced this one before it started: to be ignored.
     pub superseded: bool,
     pub pages: Vec<PageOut>,
     pub diagnostics: Vec<Diag>,
     pub ms: u64,
-    /// Nombre de mots du texte rendu (hors code).
+    /// Number of words of the rendered text (excluding code).
     pub words: usize,
-    /// Essai seulement (`check`) : fichiers du projet que Typst a lus (bibliographies et données comprises). Un fichier absent n'est pas utilisé par le document.
+    /// Trial only (`check`): project files Typst read (bibliographies and data included). A missing file is not used by the document.
     pub files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct JumpTarget {
-    /// "file", "url" ou "page"
+    /// "file", "url" or "page"
     pub kind: &'static str,
     pub file: Option<String>,
     pub line: usize,
@@ -92,12 +92,12 @@ pub struct JumpTarget {
     pub page: usize,
     pub x: f64,
     pub y: f64,
-    /// Plusieurs endroits possibles (voir `click_back`) : l'interface demande lequel.
+    /// Several possible places (see `click_back`): the interface asks which one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<JumpChoice>,
 }
 
-/// Un des endroits possibles, avec sa ligne de code pour le reconnaître.
+/// One of the possible places, with its line of code to recognise it.
 #[derive(Debug, Clone, Serialize)]
 pub struct JumpChoice {
     pub file: String,
@@ -129,42 +129,67 @@ struct Session {
 #[derive(Default)]
 pub struct Engine {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
-    /// Une seule compilation à la fois par projet (sinon la mémoire explose quand on tape pendant une compilation longue).
+    /// Only one compilation at a time per project (otherwise memory explodes when typing during a long compilation).
     locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
-    /// Numéro de la demande la plus récente, par projet.
+    /// Number of the most recent request, per project.
     latest: Mutex<HashMap<String, u64>>,
 }
 
-/// Résultat du dessin d'une page de l'aperçu.
+/// Result of drawing a preview page.
 #[derive(Debug, Clone, Serialize)]
 pub struct RenderedPage {
-    /// "svg" (texte SVG) ou "png" (adresse `data:` base64, pour les pages lourdes en photos)
+    /// "svg" (SVG text) or "png" (base64 `data:` address, for pages heavy with photos)
     pub kind: &'static str,
     pub data: String,
-    /// Poids approximatif en octets, pour que l'interface borne sa mémoire.
+    /// Approximate weight in bytes, so the interface can bound its memory.
     pub bytes: usize,
 }
 
-/// Dernière compilation, prête à être gardée sur le disque (voir `preview_cache`).
+/// Rendering of a suggested change, before accepting it.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProposalView {
+    /// The document does not compile with it: no image.
+    pub error: Option<Diag>,
+    pub total: usize,
+    /// Pages that differ from the current preview, from 1 (empty if the preview shows another document).
+    pub changed: Vec<usize>,
+    /// Page drawn, from 1.
+    pub page: usize,
+    pub width: f64,
+    pub height: f64,
+    pub image: Option<RenderedPage>,
+}
+
+/// PDF standard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfNorm {
+    Plain,
+    /// PDF/A-2b: archiving.
+    Archive,
+    /// PDF/UA-1: accessible to screen readers (see `access`).
+    Accessible,
+}
+
+/// Last compilation, ready to be kept on disk (see `preview_cache`).
 pub struct Snapshot {
     pub words: usize,
     pub pages: Vec<SnapshotPage>,
-    /// Petite image (PNG) de la première page.
+    /// Small image (PNG) of the first page.
     pub cover: Option<Vec<u8>>,
 }
 
 pub struct SnapshotPage {
     pub width: f64,
     pub height: f64,
-    /// Genre ("svg" ou "png") et contenu ; seulement pour les premières pages.
+    /// Kind ("svg" or "png") and content; only for the first pages.
     pub image: Option<(&'static str, Vec<u8>)>,
 }
 
-/// Largeur de la couverture montrée sur l'accueil, et des pages lourdes gardées, en pixels.
+/// Width of the cover shown on the home page, and of the heavy pages kept, in pixels.
 const COVER_PX: f64 = 420.0;
 const SNAPSHOT_PX: f64 = 1200.0;
 
-/// Au-delà, les images d'une page sont trop lourdes pour le SVG : on affiche une image à la résolution de l'écran.
+/// Beyond this, a page's images are too heavy for SVG: an image at screen resolution is displayed.
 const HEAVY_IMAGE_BYTES: usize = 600_000;
 const HEAVY_SVG_BYTES: usize = 2_500_000;
 
@@ -173,8 +198,8 @@ impl Engine {
         Self::default()
     }
 
-    /// Compile le projet. Les demandes sont traitées une par une ; si une demande plus récente arrive pendant
-    /// l'attente, la plus ancienne est abandonnée (`superseded`).
+    /// Compiles the project. Requests are handled one by one; if a more recent request arrives while
+    /// waiting, the older one is dropped (`superseded`).
     pub fn compile(&self, req: &CompileRequest) -> CompileOutput {
         let t0 = Instant::now();
         let generation = {
@@ -192,12 +217,12 @@ impl Engine {
             let d = Diag { severity: "error", file: Some(req.main.clone()), line: 1, column: 1, end_line: 1, end_column: 1, message: crate::guard::PAUSED.into(), hints: vec![] };
             return CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics: vec![d], ms: 0, words: 0, files: vec![] };
         }
-        // Un plantage interne de Typst (rare) devient une erreur affichée, au lieu d'arrêter la compilation pour de bon.
+        // An internal Typst crash (rare) becomes a displayed error, instead of stopping compilation for good.
         let out = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.compile_now(req))) {
             Ok(out) => out,
             Err(p) => internal_failure(&p, t0),
         };
-        // Sans cela, le cache de calculs de Typst grossit à chaque compilation et ne se vide jamais.
+        // Without this, Typst's computation cache grows with each compilation and is never emptied.
         comemo::evict(3);
         if out.ms > 2000 || out.pages.len() > 150 {
             crate::journal::log(
@@ -208,8 +233,8 @@ impl Engine {
         out
     }
 
-    /// Compilation d'essai (modifications de l'IA pas encore acceptées) : mêmes erreurs qu'une vraie compilation, mais
-    /// l'aperçu n'est pas touché et aucune compilation en attente n'est abandonnée. Pas de pages ni de mots en retour.
+    /// Trial compilation (AI changes not accepted yet): same errors as a real compilation, but the
+    /// preview is untouched and no pending compilation is dropped. No pages or words in return.
     pub fn check(&self, req: &CompileRequest) -> CompileOutput {
         let t0 = Instant::now();
         let world = match ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone()) {
@@ -219,7 +244,7 @@ impl Engine {
                 return CompileOutput { ok: false, superseded: false, pages: vec![], diagnostics: vec![d], ms: 0, words: 0, files: vec![] };
             }
         };
-        // Un essai qui change le calque lui-même doit compiler tel quel : ses erreurs restent des erreurs.
+        // A trial that changes the layer itself must compile as is: its errors remain errors.
         let touches_layer = LAYER_CODE.iter().any(|f| req.overlay.contains_key(*f));
         let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
             let Built { world, output, warnings, ignored, files } = if touches_layer {
@@ -243,8 +268,8 @@ impl Engine {
         out.unwrap_or_else(|p| internal_failure(&p, t0))
     }
 
-    /// Image d'une page (PNG en base64) avec des modifications pas encore acceptées : l'IA regarde le résultat. L'aperçu n'est
-    /// pas touché. Renvoie aussi le nombre de pages ; une erreur de compilation est renvoyée telle quelle.
+    /// Image of a page (PNG in base64) with changes not accepted yet: the AI looks at the result. The preview is
+    /// untouched. Also returns the number of pages; a compilation error is returned as is.
     pub fn page_image(&self, req: &CompileRequest, page: usize) -> Result<(String, usize)> {
         let failed = || Error::msg("Image de la page impossible à fabriquer.");
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
@@ -256,7 +281,7 @@ impl Engine {
             })?;
             let total = doc.pages().len();
             let p = doc.pages().get(page.saturating_sub(1)).ok_or_else(|| Error::msg(format!("La page {page} n'existe pas : le document a {total} page(s).")))?;
-            // Assez fin pour lire le texte, assez petit pour ne pas coûter cher en jetons.
+            // Fine enough to read the text, small enough not to cost many tokens.
             let longest = p.frame.width().to_pt().max(p.frame.height().to_pt()).max(1.0);
             let ppp = (1200.0 / longest).clamp(0.2, 4.0);
             let png = typst_render::render(p, &typst_render::RenderOptions { pixel_per_pt: ppp.into(), render_bleed: false }).encode_png().map_err(|_| failed())?;
@@ -266,15 +291,58 @@ impl Engine {
         .unwrap_or_else(|_| Err(failed()))
     }
 
-    /// Aperçu d'un schéma de la fenêtre « Schéma », en SVG, sur une page de présentation (rien n'est écrit).
-    /// Le `schemas.typ` du projet sert s'il existe (on a pu le modifier), sinon celui de Typhiv, en mémoire.
+    /// Rendering of a suggested change (AI or colleague), not accepted yet; the preview is untouched. `req` contains the
+    /// modified text; `from`..`to` (UTF-16): the new passage in `file`, to show the page where it lands. `page`: a given page.
+    pub fn proposal_view(&self, req: &CompileRequest, file: &str, from: usize, to: usize, page: Option<usize>, width_px: u32) -> Result<ProposalView> {
+        let t0 = Instant::now();
+        let none = |d: Diag| ProposalView { error: Some(d), total: 0, changed: vec![], page: 0, width: 0.0, height: 0.0, image: None };
+        if crate::guard::asleep(&req.root, &req.overlay) {
+            return Err(Error::msg(crate::guard::PAUSED));
+        }
+        let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
+        let old = self.session(&req.root).filter(|s| file_label(typst::World::main(&s.world)) == req.main);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let Built { world, output, .. } = build(world, req);
+            let doc = match output {
+                Ok(d) => d,
+                Err(errors) => return Ok(none(errors.first().map(|d| convert(&world, d)).ok_or_else(|| Error::msg("Erreur de Typst"))?)),
+            };
+            let pages = doc.pages();
+            let before: std::collections::HashSet<u64> = old.iter().flat_map(|s| s.doc.pages()).map(|p| frame_hash(&p.frame)).collect();
+            let changed: Vec<usize> = if old.is_none() { vec![] } else {
+                pages.iter().enumerate().filter(|(_, p)| !before.contains(&frame_hash(&p.frame))).map(|(i, _)| i + 1).collect()
+            };
+            // Page of the new text; otherwise (setting, deletion) the first one that changes.
+            let written = || {
+                let source = typst::World::source(&world, world.project_file(file)?).ok()?;
+                let (a, b) = (source.lines().utf16_to_byte(from)?, source.lines().utf16_to_byte(to)?);
+                let mut at = vec![];
+                text_spots(&typst_syntax::LinkedNode::new(source.root()), a, b, &mut at);
+                at.into_iter().take(200).find_map(|byte| jump_from_cursor(&doc, &source, byte).into_iter().next()).map(|p| p.page.get())
+            };
+            let n = page.or_else(written).or_else(|| changed.first().copied()).unwrap_or(1).clamp(1, pages.len().max(1));
+            let p = pages.get(n - 1).ok_or_else(|| Error::msg("Document vide."))?;
+            Ok(ProposalView {
+                error: None, total: pages.len(), changed, page: n, width: p.frame.width().to_pt(), height: p.frame.height().to_pt(), image: draw_page(p, width_px),
+            })
+        }))
+        .unwrap_or_else(|p| Ok(none(internal_failure(&p, t0).diagnostics.remove(0))))
+    }
+
+    /// Preview of a diagram of the "Diagram" window, in SVG, on a presentation page (nothing is written).
+    /// The project's files are used if they exist (they may have been edited), otherwise Typhiv's, in memory.
     pub fn schema_svg(&self, root: &str, code: &str) -> Result<(String, f64, f64)> {
         const MAIN: &str = ".typhive/schema-apercu.typ";
         let mut overlay = HashMap::new();
-        if !Path::new(root).join(crate::slides::SCHEMAS_FILE).exists() {
-            overlay.insert(crate::slides::SCHEMAS_FILE.to_string(), crate::slides::SCHEMAS_TYP.to_string());
+        let name: String = code.trim_start().trim_start_matches('#').chars().take_while(|c| c.is_ascii_alphabetic() || *c == '-').collect();
+        let files = crate::slides::schema_files(&name).ok_or_else(|| Error::msg(format!("Schéma inconnu : {name}")))?;
+        let import = if crate::slides::own_schemas(Path::new(root)) { crate::slides::SCHEMAS_FILE.to_string() } else { files[0].0.clone() };
+        for (path, text) in files {
+            if !Path::new(root).join(&path).exists() {
+                overlay.insert(path, text);
+            }
         }
-        overlay.insert(MAIN.to_string(), format!("#import \"/{}\": *\n#set page(width: 25.4cm, height: auto, margin: 0.6cm, fill: white)\n#set text(size: 18pt)\n{code}\n", crate::slides::SCHEMAS_FILE));
+        overlay.insert(MAIN.to_string(), format!("#import \"/{import}\": {name}\n#set page(width: 25.4cm, height: auto, margin: 0.6cm, fill: white)\n#set text(size: 18pt)\n{code}\n"));
         let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let doc = compile_doc(Path::new(root), &world).output.map_err(|errors| {
@@ -286,9 +354,9 @@ impl Engine {
         .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
     }
 
-    /// Une annotation Typst seule, en SVG (aperçu pendant la présentation, avant de la garder dans le calque).
-    /// Renvoie l'image, la largeur et la hauteur de l'encadré en points, et la marge autour de lui dans l'image
-    /// (`sticker_pad`) ; une erreur de Typst est renvoyée telle quelle.
+    /// A single Typst annotation, as SVG (preview during the presentation, before keeping it in the layer).
+    /// Returns the image, the width and height of the box in points, and the margin around it in the image
+    /// (`sticker_pad`); a Typst error is returned as is.
     pub fn sticker_svg(&self, root: &str, code: &str, width_pt: Option<f64>, size_pt: Option<f64>) -> Result<(String, f64, f64, f64)> {
         const MAIN: &str = ".typhive/annotation-essai.typ";
         let mut overlay = HashMap::new();
@@ -343,7 +411,7 @@ impl Engine {
                 CompileOutput { ok: true, superseded: false, pages, diagnostics, ms: t0.elapsed().as_millis() as u64, words, files: vec![] }
             }
             Err(errors) => {
-                // On garde la dernière session valide : l'aperçu reste cliquable.
+                // The last valid session is kept: the preview stays clickable.
                 let mut diagnostics: Vec<Diag> = errors.iter().map(|d| convert(&world, d)).collect();
                 diagnostics.extend(ignored);
                 diagnostics.extend(warnings.iter().map(|d| convert(&world, d)));
@@ -352,28 +420,37 @@ impl Engine {
         }
     }
 
-    /// Compile et écrit le PDF. Échoue s'il reste des erreurs.
+    /// Compiles and writes the PDF. Fails if errors remain.
     pub fn export_pdf(&self, req: &CompileRequest, dest: &Path) -> Result<u64> {
-        self.export_pdf_as(req, dest, false)
+        self.export_pdf_as(req, dest, PdfNorm::Plain)
     }
 
-    /// Comme `export_pdf` ; `archival` : PDF/A-2b (norme d'archivage demandée par certaines écoles et administrations).
-    pub fn export_pdf_as(&self, req: &CompileRequest, dest: &Path, archival: bool) -> Result<u64> {
+    /// Like `export_pdf`, in a standard required by some schools and public bodies.
+    pub fn export_pdf_as(&self, req: &CompileRequest, dest: &Path, norm: PdfNorm) -> Result<u64> {
         let _turn = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
         let _turn = _turn.lock().unwrap_or_else(|e| e.into_inner());
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.export_pdf_now(req, dest, archival)))
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.export_pdf_now(req, dest, norm)))
             .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))));
         comemo::evict(3);
         r
     }
 
-    fn export_pdf_now(&self, req: &CompileRequest, dest: &Path, archival: bool) -> Result<u64> {
+    fn export_pdf_now(&self, req: &CompileRequest, dest: &Path, norm: PdfNorm) -> Result<u64> {
+        if norm == PdfNorm::Accessible {
+            let bytes = accessible_pdf(req)?.map_err(|_| Error::msg("Il manque encore des informations pour un PDF accessible : ouvrez « PDF accessible (PDF/UA) » dans le menu Exporter."))?;
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(dest, &bytes)?;
+            return Ok(bytes.len() as u64);
+        }
+        let archival = norm == PdfNorm::Archive;
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
         let doc = build(world, req).output.map_err(|errs| {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
         })?;
-        let bytes = typst_pdf::pdf(&doc, &pdf_options(archival)?).map_err(|errs| {
+        let bytes = typst_pdf::pdf(&doc, &pdf_options(norm)?).map_err(|errs| {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             if archival {
                 Error::msg(format!("Ce document ne peut pas être exporté en PDF/A : {first}. Le PDF normal, lui, fonctionne."))
@@ -388,12 +465,12 @@ impl Engine {
         Ok(bytes.len() as u64)
     }
 
-    /// Exporte le document en `pdf`, `png` ou `svg`. Pour png/svg, une page = un fichier :
-    /// `nom.png` si une seule page, sinon `nom-1.png`, `nom-2.png`… `ppi` : résolution du PNG.
-    /// Renvoie les fichiers écrits.
+    /// Exports the document as `pdf`, `png` or `svg`. For png/svg, one page = one file:
+    /// `name.png` if there is a single page, otherwise `name-1.png`, `name-2.png`… `ppi`: PNG resolution.
+    /// Returns the files written.
     pub fn export(&self, req: &CompileRequest, dest: &Path, format: &str, ppi: u32) -> Result<Vec<String>> {
-        if format == "pdf" || format == "pdfa" {
-            self.export_pdf_as(req, dest, format == "pdfa")?;
+        if matches!(format, "pdf" | "pdfa" | "pdfua") {
+            self.export_pdf_as(req, dest, match format { "pdfa" => PdfNorm::Archive, "pdfua" => PdfNorm::Accessible, _ => PdfNorm::Plain })?;
             let mut out = vec![dest.to_string_lossy().into_owned()];
             if let Some(p) = self.write_pdfpc(req, dest) {
                 out.push(p);
@@ -412,8 +489,8 @@ impl Engine {
         r
     }
 
-    /// Présentation avec notes ou étapes : `nom.pdfpc` à côté du PDF (`None` : rien à écrire, ou écriture impossible ;
-    /// le PDF, lui, est déjà là).
+    /// Presentation with notes or steps: `name.pdfpc` next to the PDF (`None`: nothing to write, or cannot be written;
+    /// the PDF itself is already there).
     fn write_pdfpc(&self, req: &CompileRequest, dest: &Path) -> Option<String> {
         let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone()).ok()?;
         let doc = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build(world, req).output.ok())).ok()??;
@@ -426,7 +503,7 @@ impl Engine {
         Some(file.to_string_lossy().into_owned())
     }
 
-    /// Polycopié en PDF : dernière étape de chaque diapositive, deux par feuille (trois avec les notes à côté).
+    /// Handout as PDF: last step of each slide, two per sheet (three with the notes beside them).
     pub fn export_handout(&self, req: &CompileRequest, dest: &Path, with_notes: bool) -> Result<u64> {
         let _turn = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
         let _turn = _turn.lock().unwrap_or_else(|e| e.into_inner());
@@ -446,7 +523,7 @@ impl Engine {
         let title = dest.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let sizes: Vec<(f64, f64)> = doc.pages().iter().map(|p| (p.frame.width().to_pt(), p.frame.height().to_pt())).collect();
         let (src, pages) = crate::slides::handout_source(&marks, &sizes, &title, with_notes);
-        // Les images des diapositives et le document du polycopié, en mémoire seulement : rien n'est écrit dans le projet.
+        // The slide images and the handout document, in memory only: nothing is written in the project.
         const DIR: &str = ".typhive/polycopie";
         let mut overlay = HashMap::new();
         for (k, &i) in pages.iter().enumerate() {
@@ -458,7 +535,7 @@ impl Engine {
         let hdoc = compile_doc(Path::new(&req.root), &hw).output.map_err(|errs| {
             Error::msg(format!("Polycopié impossible : {}", errs.first().map(|d| d.message.to_string()).unwrap_or_default()))
         })?;
-        let bytes = typst_pdf::pdf(&hdoc, &pdf_options(false)?).map_err(|errs| {
+        let bytes = typst_pdf::pdf(&hdoc, &pdf_options(PdfNorm::Plain)?).map_err(|errs| {
             Error::msg(format!("Polycopié impossible : {}", errs.first().map(|d| d.message.to_string()).unwrap_or_default()))
         })?;
         if let Some(parent) = dest.parent() {
@@ -468,7 +545,7 @@ impl Engine {
         Ok(bytes.len() as u64)
     }
 
-    /// Chaque page en SVG, avec ses étapes et ses vidéos (export « Présentation web »).
+    /// Each page as SVG, with its steps and videos ("Web presentation" export).
     pub fn pages_svg(&self, req: &CompileRequest) -> Result<Vec<SvgPage>> {
         let _turn = self.locks.lock().unwrap_or_else(|e| e.into_inner()).entry(req.root.clone()).or_default().clone();
         let _turn = _turn.lock().unwrap_or_else(|e| e.into_inner());
@@ -522,32 +599,19 @@ impl Engine {
         self.sessions.lock().unwrap_or_else(|e| e.into_inner()).get(root).cloned()
     }
 
-    /// Dessine une page de l'aperçu. `hash` est l'empreinte vue par l'interface : si le document a changé
-    /// entre-temps, on renvoie `None` et l'interface redemandera après la compilation suivante.
-    /// `width_px` : largeur d'affichage en pixels (utilisée seulement pour les pages lourdes, dessinées en image).
+    /// Draws a preview page. `hash` is the fingerprint seen by the interface: if the document changed in
+    /// the meantime, `None` is returned and the interface will ask again after the next compilation.
+    /// `width_px`: display width in pixels (used only for heavy pages, drawn as an image).
     pub fn render_page(&self, root: &str, index: usize, hash: u64, width_px: u32) -> Option<RenderedPage> {
         let s = self.session(root)?;
         let page = s.doc.pages().get(index)?;
         if frame_hash(&page.frame) != hash {
             return None;
         }
-        if image_weight(&page.frame) <= HEAVY_IMAGE_BYTES {
-            let svg = typst_svg::svg(page, &SvgOptions::default());
-            if svg.len() <= HEAVY_SVG_BYTES {
-                let bytes = svg.len();
-                return Some(RenderedPage { kind: "svg", data: svg, bytes });
-            }
-        }
-        let ppp: f64 = (width_px.clamp(200, 2400) as f64 / page.frame.width().to_pt()).clamp(0.3, 4.0);
-        let pixmap = typst_render::render(page, &typst_render::RenderOptions { pixel_per_pt: ppp.into(), render_bleed: false });
-        let png = pixmap.encode_png().ok()?;
-        let bytes = png.len();
-        use base64::Engine as _;
-        let data = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png));
-        Some(RenderedPage { kind: "png", data, bytes })
+        draw_page(page, width_px)
     }
 
-    /// Les `n` premières pages dessinées et la couverture, si la dernière compilation réussie est bien celle de `main`.
+    /// The first `n` pages drawn and the cover, if the last successful compilation really is that of `main`.
     pub fn snapshot(&self, root: &str, main: &str, n: usize) -> Option<Snapshot> {
         let s = self.session(root)?;
         if file_label(typst::World::main(&s.world)) != main || s.doc.pages().is_empty() {
@@ -584,7 +648,7 @@ impl Engine {
         .ok()
     }
 
-    /// Clic dans l'aperçu (coordonnées en points depuis le coin haut-gauche) → position dans le code.
+    /// Click in the preview (coordinates in points from the top left corner) → position in the code.
     pub fn jump_from_click(&self, root: &str, page: usize, x: f64, y: f64) -> Option<JumpTarget> {
         let s = self.session(root)?;
         let pos = PagedPosition { page: NonZeroUsize::new(page)?, point: Point::new(Abs::pt(x), Abs::pt(y)) };
@@ -613,8 +677,8 @@ impl Engine {
         }
     }
 
-    /// Clic dans l'aperçu : l'endroit où l'utilisateur a écrit ce qu'il voit, plutôt que l'intérieur de la fonction qui le
-    /// dessine (voir `click_back`). Sans meilleure réponse, comme `jump_from_click`.
+    /// Click in the preview: the place where the user wrote what they see, rather than the inside of the function that
+    /// draws it (see `click_back`). Without a better answer, like `jump_from_click`.
     pub fn jump_to_written(&self, root: &str, page: usize, x: f64, y: f64) -> Option<JumpTarget> {
         let s = self.session(root)?;
         let click = Point::new(Abs::pt(x), Abs::pt(y));
@@ -622,7 +686,7 @@ impl Engine {
         let drawn = match jump_from_click(&s.world, &s.doc, &pos) {
             Some(Jump::File(file, offset)) => Some(crate::click_back::Place { file, offset }),
             None => None,
-            Some(_) => return self.jump_from_click(root, page, x, y), // un lien
+            Some(_) => return self.jump_from_click(root, page, x, y), // a link
         };
         let places = crate::click_back::climb(&s.world, &s.doc.pages().get(page - 1)?.frame, click, drawn);
         let mut choices: Vec<JumpChoice> = vec![];
@@ -636,7 +700,7 @@ impl Engine {
             let text = source.text().lines().nth(l).unwrap_or("").trim().chars().take(90).collect();
             choices.push(JumpChoice { file, line: l + 1, column: c + 1, text });
         }
-        // La même ligne répétée juste en dessous (un vers bissé) : demander laquelle n'aiderait personne, la première suffit.
+        // The same line repeated just below (a verse sung twice): asking which one would help nobody, the first is enough.
         choices.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
         if choices.windows(2).all(|w| w[0].file == w[1].file && w[0].line + 1 == w[1].line && w[0].text == w[1].text) {
             choices.truncate(1);
@@ -652,7 +716,7 @@ impl Engine {
         Some(t)
     }
 
-    /// Aide au survol : documentation d'une fonction, valeur d'une variable… (`(type, texte)`).
+    /// Hover help: documentation of a function, value of a variable… (`(kind, text)`).
     pub fn hover(&self, root: &str, file: &str, line: usize, column: usize) -> Option<(String, String)> {
         let s = self.session(root)?;
         let id = s.world.project_file(file)?;
@@ -664,7 +728,7 @@ impl Engine {
         }
     }
 
-    /// Aller à la définition (fonction, variable, fichier importé). Rien pour les fonctions natives de Typst.
+    /// Go to definition (function, variable, imported file). Nothing for Typst's native functions.
     pub fn definition(&self, root: &str, file: &str, line: usize, column: usize) -> Option<JumpTarget> {
         let s = self.session(root)?;
         let id = s.world.project_file(file)?;
@@ -686,7 +750,7 @@ impl Engine {
         Some(t)
     }
 
-    /// Curseur dans le code → position dans l'aperçu (pour faire défiler et surligner).
+    /// Cursor in the code → position in the preview (to scroll and highlight).
     pub fn jump_to_preview(&self, root: &str, file: &str, line: usize, column: usize) -> Option<JumpTarget> {
         let s = self.session(root)?;
         let id = s.world.project_file(file)?;
@@ -700,7 +764,33 @@ impl Engine {
         Some(t)
     }
 
-    /// Recherche de texte dans le document rendu (les glyphes de l'aperçu SVG ne sont pas du texte).
+    /// What is missing for an accessible PDF (PDF/UA-1). `ok`: it was really built, in memory. Nothing is written.
+    pub fn access_check(&self, req: &CompileRequest) -> Result<crate::access::AccessReport> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| access_now(req)))
+            .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+    }
+
+    /// Preview of a chart ("Chart" window): `code` reads its data from `CHART_DATA`, given in memory. Nothing is written.
+    pub fn chart_svg(&self, root: &str, code: &str, csv: &str) -> Result<(String, f64, f64)> {
+        const MAIN: &str = ".typhive/graphique-apercu.typ";
+        let mut overlay = HashMap::new();
+        if !Path::new(root).join(crate::slides::CHARTS_FILE).exists() {
+            overlay.insert(crate::slides::CHARTS_FILE.to_string(), crate::slides::CHARTS_TYP.to_string());
+        }
+        overlay.insert(CHART_DATA.trim_start_matches('/').to_string(), csv.to_string());
+        overlay.insert(MAIN.to_string(), format!("#import \"/{}\": *\n#set page(width: 16cm, height: auto, margin: 0.4cm, fill: white)\n{code}\n", crate::slides::CHARTS_FILE));
+        let world = ProjectWorld::new(Path::new(root), MAIN, overlay)?;
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let doc = compile_doc(Path::new(root), &world).output.map_err(|errors| {
+                Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()))
+            })?;
+            let p = doc.pages().first().ok_or_else(|| Error::msg("Graphique vide."))?;
+            Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt(), p.frame.height().to_pt()))
+        }))
+        .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+    }
+
+    /// Text search in the rendered document (the glyphs of the SVG preview are not text).
     pub fn search_preview(&self, root: &str, query: &str, case_sensitive: bool) -> Vec<PreviewHit> {
         let Some(s) = self.session(root) else { return vec![] };
         if query.is_empty() {
@@ -714,12 +804,12 @@ impl Engine {
     }
 }
 
-/// Texte d'un plantage (pour le journal et le message).
+/// Text of a crash (for the log and the message).
 fn panic_text(p: &Box<dyn std::any::Any + Send>) -> String {
     p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_else(|| "inconnue".into())
 }
 
-/// Résultat d'une compilation qui a planté à l'intérieur de Typst : une erreur lisible, rien d'autre ne change.
+/// Result of a compilation that crashed inside Typst: a readable error, nothing else changes.
 fn internal_failure(p: &Box<dyn std::any::Any + Send>, t0: Instant) -> CompileOutput {
     let msg = panic_text(p);
     crate::journal::log("ERROR", &format!("plantage interne de Typst pendant la compilation : {msg}"));
@@ -743,31 +833,33 @@ fn internal_failure(p: &Box<dyn std::any::Any + Send>, t0: Instant) -> CompileOu
     }
 }
 
-/// Réglages du PDF : date de création (sinon le PDF n'en a pas), PDF balisé (accessible, par défaut dans Typst),
-/// et PDF/A-2b sur demande. Le texte reste du texte (net à tout zoom), les polices sont intégrées, les images gardent
-/// leur résolution d'origine.
-pub fn pdf_options(archival: bool) -> Result<PdfOptions> {
+/// PDF settings: creation date (otherwise the PDF has none), tagged PDF (accessible, default in Typst),
+/// and PDF/A-2b on request. Text stays text (sharp at any zoom), fonts are embedded, images keep
+/// their original resolution.
+pub fn pdf_options(norm: PdfNorm) -> Result<PdfOptions> {
     let now = chrono::Utc::now();
     use chrono::{Datelike, Timelike};
     let ts = typst::foundations::Datetime::from_ymd_hms(now.year(), now.month() as u8, now.day() as u8, now.hour() as u8, now.minute() as u8, now.second() as u8)
         .map(typst_pdf::Timestamp::new_utc);
     let mut o = PdfOptions { timestamp: ts, ..PdfOptions::default() };
-    if archival {
-        o.standards = typst_pdf::PdfStandards::new(&[typst_pdf::PdfStandard::A_2b])
-            .map_err(|e| Error::msg(format!("PDF/A indisponible : {}", e.message())))?;
-    }
+    let standard = match norm {
+        PdfNorm::Plain => return Ok(o),
+        PdfNorm::Archive => typst_pdf::PdfStandard::A_2b,
+        PdfNorm::Accessible => typst_pdf::PdfStandard::Ua_1,
+    };
+    o.standards = typst_pdf::PdfStandards::new(&[standard]).map_err(|e| Error::msg(format!("PDF/A indisponible : {}", e.message())))?;
     Ok(o)
 }
 
-/// Dimensions et empreinte de chaque page. Le dessin (SVG) n'est fait qu'à la demande, pour les pages
-/// réellement visibles : sur 300 pages, c'est l'essentiel du gain de temps.
+/// Dimensions and fingerprint of each page. The drawing (SVG) is only done on demand, for the pages
+/// really visible: over 300 pages, this is most of the time saved.
 fn frame_hash(frame: &Frame) -> u64 {
     let mut h = DefaultHasher::new();
     frame.hash(&mut h);
     h.finish()
 }
 
-/// Poids cumulé des images d'une page (octets d'origine, avant intégration au SVG).
+/// Total weight of a page's images (original bytes, before embedding in the SVG).
 fn image_weight(frame: &Frame) -> usize {
     frame
         .items()
@@ -798,7 +890,39 @@ fn page_infos(doc: &PagedDocument, world: &ProjectWorld) -> Vec<PageOut> {
         .collect()
 }
 
-/// Toute compilation du document passe par ici : elle est surveillée, et arrêtée si elle dévore la mémoire (voir `guard`).
+/// Every compilation of the document goes through here: it is watched, and stopped if it eats up the memory (see `guard`).
+/// A page as SVG, or as an image if it is too heavy.
+fn draw_page(page: &typst_layout::Page, width_px: u32) -> Option<RenderedPage> {
+    if image_weight(&page.frame) <= HEAVY_IMAGE_BYTES {
+        let svg = typst_svg::svg(page, &SvgOptions::default());
+        if svg.len() <= HEAVY_SVG_BYTES {
+            let bytes = svg.len();
+            return Some(RenderedPage { kind: "svg", data: svg, bytes });
+        }
+    }
+    let ppp: f64 = (width_px.clamp(200, 2400) as f64 / page.frame.width().to_pt()).clamp(0.3, 4.0);
+    let pixmap = typst_render::render(page, &typst_render::RenderOptions { pixel_per_pt: ppp.into(), render_bleed: false });
+    let png = pixmap.encode_png().ok()?;
+    let bytes = png.len();
+    use base64::Engine as _;
+    let data = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png));
+    Some(RenderedPage { kind: "png", data, bytes })
+}
+
+/// Places of written text (words, formulas) between two bytes: what `jump_from_cursor` can find on the page.
+fn text_spots(node: &typst_syntax::LinkedNode, from: usize, to: usize, out: &mut Vec<usize>) {
+    let r = node.range();
+    if r.end <= from || r.start >= to {
+        return;
+    }
+    if matches!(node.kind(), typst_syntax::SyntaxKind::Text | typst_syntax::SyntaxKind::MathText) {
+        out.push(r.start.max(from));
+    }
+    for c in node.children() {
+        text_spots(&c, from, to, out);
+    }
+}
+
 fn compile_doc(root: &Path, world: &ProjectWorld) -> Warned<typst::diag::SourceResult<PagedDocument>> {
     let watch = crate::guard::watch(root);
     let mut out = typst::compile::<PagedDocument>(world);
@@ -808,32 +932,32 @@ fn compile_doc(root: &Path, world: &ProjectWorld) -> Warned<typst::diag::SourceR
                 out.output = Err(typst::ecow::eco_vec![SourceDiagnostic::error(d.span, crate::guard::TOO_MUCH)]);
             }
         }
-        // Rien de ce calcul interrompu ne doit rester : ni sa mémoire, ni son erreur.
+        // Nothing of this interrupted computation must remain: neither its memory nor its error.
         comemo::evict(0);
     }
     out
 }
 
-/// Fichiers du calque d'annotations (dossier `annotations`, ou racine du projet avant la 0.6.1).
+/// Files of the annotation layer (`annotations` folder, or project root before 0.6.1).
 const LAYER_CODE: [&str; 2] = [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE];
 const LAYER_FILES: [&str; 4] =
     [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE, crate::slides::ANNOTATIONS_DATA, crate::slides::OLD_ANNOTATIONS_DATA];
-/// Début de l'avertissement montré quand le calque est laissé de côté (traduit par `typst-errors.ts`).
+/// Start of the warning shown when the layer is set aside (translated by `typst-errors.ts`).
 pub const LAYER_IGNORED: &str = "annotations ignored: ";
 
-/// Document compilé. `ignored` : avertissement si le calque d'annotations, abîmé, a été laissé de côté.
+/// Compiled document. `ignored`: warning if the annotation layer, damaged, was set aside.
 pub(crate) struct Built {
     pub world: ProjectWorld,
     pub output: typst::diag::SourceResult<PagedDocument>,
     pub warnings: typst::ecow::EcoVec<SourceDiagnostic>,
     pub ignored: Vec<Diag>,
-    /// Fichiers lus avant de laisser le calque de côté.
+    /// Files read before setting the layer aside.
     pub files: Vec<String>,
 }
 
-/// Compile. Un calque d'annotations abîmé (fichier manquant, illisible, code faux) n'empêche jamais le document de
-/// se compiler : il est remplacé en mémoire par un calque vide, et son erreur devient un avertissement.
-/// Deuxième compilation dans ce cas seulement.
+/// Compiles. A damaged annotation layer (missing or unreadable file, wrong code) never prevents the document from
+/// compiling: it is replaced in memory by an empty layer, and its error becomes a warning.
+/// Second compilation in that case only.
 pub(crate) fn build(world: ProjectWorld, req: &CompileRequest) -> Built {
     let Warned { output, warnings } = compile_doc(Path::new(&req.root), &world);
     let culprit = output.as_ref().err().and_then(|errors| {
@@ -849,13 +973,117 @@ pub(crate) fn build(world: ProjectWorld, req: &CompileRequest) -> Built {
     }
     let Ok(bare) = ProjectWorld::new(Path::new(&req.root), &req.main, overlay) else { return plain(world, output, warnings) };
     let again = compile_doc(Path::new(&req.root), &bare);
-    // Calque réécrit à la main, qui fournit autre chose que `annotations` : on ne sait pas le remplacer.
+    // Layer rewritten by hand, which provides something other than `annotations`: we cannot replace it.
     if again.output.as_ref().is_err_and(|e| e.iter().any(|d| d.message.starts_with("unresolved import"))) {
         return plain(world, output, warnings);
     }
     d.severity = "warning";
     d.message = format!("{LAYER_IGNORED}{}", d.message);
     Built { files: world.read_files(), world: bare, output: again.output, warnings: again.warnings, ignored: vec![d] }
+}
+
+/// Data of a chart during its preview.
+pub const CHART_DATA: &str = "/.typhive/graphique-apercu.csv";
+
+/// PDF of a document already prepared in memory (mail merge). The error message is Typst's.
+pub(crate) fn pdf_bytes(req: &CompileRequest) -> Result<Vec<u8>> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let first = |errors: &[SourceDiagnostic]| Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()));
+        let doc = build(ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?, req).output.map_err(|e| first(&e))?;
+        typst_pdf::pdf(&doc, &pdf_options(PdfNorm::Plain)?).map_err(|e| first(&e))
+    }))
+    .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+}
+
+/// PDF/UA with formulas described. Inner `Err`: what Typst still refuses, with the world in which to read it.
+#[allow(clippy::type_complexity)]
+fn accessible_pdf(req: &CompileRequest) -> Result<std::result::Result<Vec<u8>, (ProjectWorld, Vec<SourceDiagnostic>)>> {
+    let (overlay, _) = crate::access::described(Path::new(&req.root), &req.overlay)?;
+    let req = CompileRequest { overlay, ..req.clone() };
+    let Built { world, output, .. } = build(ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?, &req);
+    let options = pdf_options(PdfNorm::Accessible)?;
+    Ok(match output.and_then(|doc| typst_pdf::pdf(&doc, &options)) {
+        Ok(bytes) => Ok(bytes),
+        Err(e) => Err((world, e.into_iter().collect())),
+    })
+}
+
+fn access_now(req: &CompileRequest) -> Result<crate::access::AccessReport> {
+    use crate::access::*;
+    let root = Path::new(&req.root);
+    let (_, formulas) = described(root, &req.overlay)?;
+    let mut out = AccessReport { formulas, title: suggested_title(root, &req.main, &req.overlay), ..Default::default() };
+    // First the text as it is written: its positions are the right ones.
+    let Built { world, output, .. } = build(ProjectWorld::new(root, &req.main, req.overlay.clone())?, req);
+    let doc = output.map_err(|errors| {
+        let d = errors.first().map(|d| convert(&world, d)).map(|d| format!("{}:{} : {}", d.file.unwrap_or_default(), d.line, d.message));
+        Error::msg(format!("Le document ne compile pas : {}", d.unwrap_or_default()))
+    })?;
+    if let Err(errors) = typst_pdf::pdf(&doc, &pdf_options(PdfNorm::Accessible)?) {
+        for i in errors.iter().filter_map(|d| access_issue(&world, d, &req.main, true)) {
+            // A repeated image (header, loop) is only asked about once.
+            if !out.issues.iter().any(|x| (x.kind, &x.file, x.line, x.column) == (i.kind, &i.file, i.line, i.column)) {
+                out.issues.push(i);
+            }
+        }
+    }
+    drop(doc);
+    if out.issues.is_empty() {
+        match accessible_pdf(req)? {
+            Ok(_) => out.ok = true,
+            // What we could not describe (formula from a package…): shown, never hidden.
+            Err((world, errors)) => out.issues = errors.iter().filter_map(|d| access_issue(&world, d, &req.main, false)).collect(),
+        }
+    }
+    Ok(out)
+}
+
+/// `None`: a formula of the project, described automatically. `exact`: the code read is that of the files (it can be
+/// written to).
+fn access_issue(world: &ProjectWorld, d: &SourceDiagnostic, main: &str, exact: bool) -> Option<crate::access::AccessIssue> {
+    use crate::access::*;
+    let at = convert(world, d);
+    let message = at.message.trim_start_matches("PDF/UA-1 error: ").to_string();
+    let kind = match message.as_str() {
+        m if m.contains("document title") => "title",
+        m if m.contains("alt text") => "alt",
+        m if m.contains("heading") => "heading",
+        _ => "other",
+    };
+    let mut out = AccessIssue { kind, file: at.file.clone(), line: at.line, column: at.column, message, code: String::new(), image: None, fix: None };
+    if kind == "title" {
+        out.file = Some(main.to_string());
+        out.fix = Some(Fix { file: main.to_string(), at: 0, before: "#set document(title: \"".into(), after: "\")\n".into() });
+        return Some(out);
+    }
+    let id = match d.span.get() {
+        DiagSpanKind::Number { id, .. } | DiagSpanKind::Range { id, .. } => id,
+        DiagSpanKind::Detached => return Some(out),
+    };
+    let (Some(range), Ok(source)) = (world.range(d.span), typst::World::source(world, id)) else { return Some(out) };
+    let text = source.text();
+    out.code = text[range.clone()].chars().take(120).collect::<String>().replace(['\r', '\n'], " ");
+    let tree = typst_syntax::LinkedNode::new(source.root());
+    let node = tree.leaf_at(range.start, typst_syntax::Side::After).and_then(|leaf| {
+        let mut n = leaf;
+        while n.range().end < range.end {
+            n = n.parent()?.clone();
+        }
+        owner(&n)
+    });
+    if let (Some(n), Some(file), "alt") = (node, at.file.filter(|f| !f.starts_with('@')), kind) {
+        if n.kind() == typst_syntax::SyntaxKind::Equation {
+            return if exact { None } else { Some(out) };
+        }
+        out.image = image_path(text, &n).map(|p| match p.strip_prefix('/') {
+            Some(r) => crate::project::normalize(r),
+            None => crate::project::normalize(&format!("{}/{p}", file.rsplit_once('/').map(|x| x.0).unwrap_or(""))),
+        });
+        if exact {
+            out.fix = alt_fix(text, &n, &file);
+        }
+    }
+    Some(out)
 }
 
 fn convert(world: &ProjectWorld, d: &SourceDiagnostic) -> Diag {
@@ -914,14 +1142,14 @@ fn collect_hits(
                 collect_hits(&g.frame, inner, page, query, case_sensitive, hits);
             }
             FrameItem::Text(t) => {
-                // Mêmes règles Unicode que la recherche dans les fichiers (positions en octets du texte d'origine).
+                // Same Unicode rules as the search in files (byte positions in the original text).
                 let found: Vec<(usize, usize)> = if case_sensitive {
                     t.text.match_indices(query).map(|(s, m)| (s, s + m.len())).collect()
                 } else {
                     crate::project::find_ci(&t.text, query)
                 };
                 for (start, end) in found {
-                    // Largeur cumulée des glyphes avant et dans la correspondance.
+                    // Total width of the glyphs before and within the match.
                     let mut x0 = 0.0;
                     let mut x1 = 0.0;
                     let mut cursor = 0.0;
@@ -960,7 +1188,7 @@ fn collect_hits(
     }
 }
 
-/// Compte les mots du texte réellement affiché (le code Typst n'est pas compté).
+/// Counts the words of the text really displayed (Typst code is not counted).
 fn count_words(doc: &PagedDocument) -> usize {
     fn walk(f: &Frame, out: &mut String) {
         for (_, item) in f.items() {
@@ -982,8 +1210,8 @@ fn count_words(doc: &PagedDocument) -> usize {
 }
 
 impl Engine {
-    /// Bulle des paramètres à la position `byte` du texte (tel qu'il est dans l'éditeur, enregistré ou non).
-    /// Fonctions de Typst : toujours. Fonctions du projet (`#let`) : quand le dernier calcul porte sur ce même texte.
+    /// Parameter tooltip at position `byte` of the text (as it is in the editor, saved or not).
+    /// Typst functions: always. Project functions (`#let`): when the last computation is about this same text.
     pub fn signature(&self, root: &str, file: &str, text: &str, byte: usize) -> Option<crate::signature::Signature> {
         let session = self.session(root);
         let resolve = |callee: &typst_syntax::LinkedNode| -> Option<typst::foundations::Value> {

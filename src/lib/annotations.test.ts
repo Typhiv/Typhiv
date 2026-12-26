@@ -112,9 +112,10 @@ describe("retoucher une annotation (poignées)", () => {
     expect(handles(c).map((x) => x.h)).toEqual(["nw", "ne", "sw", "se"]);
     expect(resized(c, "se", [210, 120])).toMatchObject({ x: 10, y: 20, l: 200, h: 100 });
     expect(resized(c, "nw", [0, 0])).toMatchObject({ x: 0, y: 0, l: 110, h: 70 });
-    // coin bas-droit tiré au-dessus et à gauche du coin haut-gauche : le cadre se retourne, sans taille négative
+    // bottom-right corner dragged above and to the left of the top-left corner: the frame flips, without a negative
+    // size
     expect(resized(c, "se", [0, 0])).toMatchObject({ x: 0, y: 0, l: 10, h: 20 });
-    // jamais plus petit que 4 points
+    // never smaller than 4 points
     expect(resized(c, "se", [10, 20])).toMatchObject({ l: 4, h: 4 });
   });
   it("trait : agrandi sans être déformé depuis le coin en haut à gauche", () => {
@@ -162,7 +163,7 @@ describe("flèches et formes", () => {
     expect(g.line[0]).toEqual([0, 0]);
     expect(g.line[1][0]).toBeLessThan(100);
     expect(g.line[1][0]).toBeGreaterThan(80);
-    // pointe symétrique de part et d'autre du trait
+    // tip symmetrical on both sides of the line
     expect(g.heads[0]![1][1]).toBeCloseTo(-g.heads[0]![3][1]);
   });
   it("deux pointes, ou aucune ; une flèche très courte garde une pointe plus petite qu'elle", () => {

@@ -1,5 +1,5 @@
-// Relecture : proposer une correction, la montrer dans le texte (rouge / vert), l'accepter ou la refuser.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Review: suggest a correction, show it in the text (red / green), accept or reject it.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { api, type Suggestion } from "../api";
 import { t } from "../i18n";
 import { addReviews, decide, hasReview, keepReviews, setSuggestionDecider } from "../lib/ai-review";
@@ -22,7 +22,7 @@ const show = (root: string, list: Suggestion[]) => {
   useStore.setState((s) => ({ suggestions: { ...s.suggestions, [root]: list } }));
   if (isReadOnly(root)) return;
   keepReviews(root, (key) => !key.startsWith(REVIEW_PREFIX) || list.some((s) => suggestionKey(s.id) === key));
-  // Une simple remarque de l'IA n'a rien à montrer dans le texte : elle est dans le panneau.
+  // A plain remark from the AI has nothing to show in the text: it is in the panel.
   addReviews(root, list.filter((s) => !isPlain(s)).map((s) => ({
     key: suggestionKey(s.id), file: s.file, search: s.before, replace: s.after, count: 1,
     by: (isAiRemark(s) ? `✨ ${t("IA")} · ${t(KIND_NAMES[s.kind])}` : isMySuggestion(s) ? t("Votre correction") : t("Correction de {who}", { who: s.author || s.login || "?" })) + (s.note ? ` — ${s.note}` : ""),
@@ -30,7 +30,7 @@ const show = (root: string, list: Suggestion[]) => {
   })));
 };
 
-/** Relit les corrections en attente (ouverture du projet, versions récupérées) et annonce celles des autres, une seule fois. */
+/** Reads the pending corrections again (project opened, versions pulled) and announces those of others, only once. */
 export async function loadSuggestions(root: string) {
   const list = await api.suggestionsList(root).catch(() => null);
   if (!Array.isArray(list) || !getProject(root)) return;
@@ -46,25 +46,25 @@ export async function loadSuggestions(root: string) {
   }, true);
 }
 
-/** Nouvelles remarques de l'IA : gardées sur cet ordinateur, jamais envoyées aux collègues. */
+/** New remarks from the AI: kept on this computer, never sent to colleagues. */
 export function showAiRemarks(root: string, add: AiRemark[]) {
   const kept = loadRemarks(root);
   saveRemarks(root, { ...kept, list: [...kept.list, ...add] });
   show(root, [...(useStore.getState().suggestions[root] ?? []), ...add]);
 }
-/** Oublie ces remarques, sans les retenir comme refusées. */
+/** Forgets these remarks, without remembering them as rejected. */
 export function forgetAiRemarks(root: string, ids: string[]) {
   const kept = loadRemarks(root);
   saveRemarks(root, { ...kept, list: kept.list.filter((r) => !ids.includes(r.id)) });
   show(root, (useStore.getState().suggestions[root] ?? []).filter((s) => !ids.includes(s.id)));
 }
-/** Un fichier ou un dossier a changé de place : les remarques de l'IA le suivent (celles des collègues sont suivies par le moteur). */
+/** A file or folder moved: the AI's remarks follow it (colleagues' ones are followed by the engine). */
 export function moveAiRemarks(root: string, map: (file: string) => string) {
   const kept = loadRemarks(root);
   if (kept.list.length) saveRemarks(root, { ...kept, list: kept.list.map((r) => ({ ...r, file: map(r.file) })) });
 }
 
-/** Enregistre une correction. Elle part chez les autres avec la prochaine version. */
+/** Saves a correction. It reaches the others with the next version. */
 export async function suggest(root: string, s: Pick<Suggestion, "file" | "before" | "after" | "pre" | "post" | "note">): Promise<boolean> {
   if (refuseIfReadOnly(root)) return false;
   const full: Suggestion = { ...s, id: crypto.randomUUID(), author: myName(), login: useStore.getState().user?.login ?? "", date: new Date().toISOString() };
@@ -75,16 +75,16 @@ export async function suggest(root: string, s: Pick<Suggestion, "file" | "before
   return true;
 }
 
-/** Texte actuel d'un fichier : ce qui est tapé, sinon le disque. null : le fichier n'existe plus. */
+/** Current text of a file: what is typed, otherwise the disk. null: the file no longer exists. */
 export const textOf = async (root: string, file: string): Promise<string | null> =>
   getProject(root)?.buffers[file] ?? await api.readText(root, file).catch(() => null);
 
-/** Accepter (le texte change) ou refuser (il ne change pas), depuis le panneau. */
+/** Accept (the text changes) or reject (it does not change), from the panel. */
 export async function decideSuggestion(root: string, s: Suggestion, accepted: boolean) {
   if (refuseIfReadOnly(root)) return;
   const key = suggestionKey(s.id);
   if (accepted) {
-    // Affichée dans l'éditeur : c'est cet endroit-là, même si on a retouché le passage depuis.
+    // Displayed in the editor: it is that very place, even if the passage was edited since.
     if (getProject(root)?.active === s.file && editors[root]?.aiDecide(key, true)) return;
     const text = await textOf(root, s.file);
     const at = text === null ? "missing" : placeSuggestion(text, s);
@@ -94,7 +94,7 @@ export async function decideSuggestion(root: string, s: Suggestion, accepted: bo
   decide(root, key, accepted ? "ok" : "no");
 }
 
-/** Ouvre le fichier à l'endroit de la correction. */
+/** Opens the file at the place of the correction. */
 export async function showSuggestion(root: string, s: Suggestion) {
   if ((await textOf(root, s.file)) === null) return toast("info", t("Le fichier « {file} » n'existe plus dans le projet.", { file: s.file }));
   await openFile(root, s.file);
@@ -110,7 +110,7 @@ export async function showSuggestion(root: string, s: Suggestion) {
   }
 }
 
-// Décision prise, dans le texte ou dans le panneau : la correction quitte la liste. Introuvable : elle y reste, à voir à la main.
+// Decision made, in the text or in the panel: the correction leaves the list. Not found: it stays there, to be looked at by hand.
 setSuggestionDecider((root, key, state) => {
   if (state !== "ok" && state !== "no") return;
   const before = useStore.getState().suggestions[root] ?? [];
@@ -119,13 +119,13 @@ setSuggestionDecider((root, key, state) => {
   useStore.setState((st) => ({ suggestions: { ...st.suggestions, [root]: before.filter((x) => x !== s) } }));
   if (isAiRemark(s)) {
     const kept = loadRemarks(root);
-    // Écartée : une nouvelle relecture ne la redira pas.
+    // Dismissed: a new review will not say it again.
     saveRemarks(root, { list: kept.list.filter((r) => r.id !== s.id), no: state === "no" ? [...kept.no, sameAs(s)] : kept.no });
     if (state === "no") toast("info", "Remarque retirée", { label: "Annuler", run: () => { saveRemarks(root, { ...loadRemarks(root), no: kept.no }); showAiRemarks(root, [s]); } });
     return;
   }
   void guard(async () => { await api.suggestionDelete(root, s.id); return true; }).then((ok) => {
-    if (!ok) return void loadSuggestions(root); // pas retirée du disque : elle reste à décider
+    if (!ok) return void loadSuggestions(root); // not removed from disk: it is still to be decided
     void refreshGit(root);
     if (state === "no") toast("info", isMySuggestion(s) ? "Correction retirée" : "Correction refusée", { label: "Annuler", run: () => void guard(() => api.suggestionSave(root, s)).then(() => loadSuggestions(root)) });
   });

@@ -1,4 +1,4 @@
-// Annotations de la présentation, de bout en bout côté interface : en mémoire, question à la fermeture, calque gardé.
+// Presentation annotations, end to end on the interface side: in memory, question on closing, kept layer.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: [string, Record<string, unknown>][] = [];
@@ -77,7 +77,7 @@ describe("annotations pendant la présentation", () => {
     expect(disk["main.typ"]).toContain('#set page(paper: "presentation-16-9")\n#import "annotations/annotations.typ": annotations\n#set page(foreground: annotations)');
     expect(disk["main.typ"]).toContain("= Bonjour");
     expect(hasUnkept(R)).toBe(false);
-    // Une deuxième fois : les lignes ne sont pas recopiées.
+    // A second time: the lines are not copied again.
     addAnn(R, 2, arrow("b"));
     await keepAnnotations(R);
     expect(disk["main.typ"]!.match(/annotations\.typ/g)).toHaveLength(1);
@@ -92,7 +92,7 @@ describe("annotations pendant la présentation", () => {
     expect(parseLayer(previewOverlay.get(R)?.[J]).pages).toEqual({});
     stopAnnotating(R);
     expect(previewOverlay.has(R)).toBe(false);
-    // Oublier les changements : on revient au calque gardé, pas à rien.
+    // Forgetting the changes: we go back to the kept layer, not to nothing.
     dropAnnotations(R);
     expect(onPage(layerOf(R), 1).map((a) => a.type)).toEqual(["cadre"]);
     expect(hasUnkept(R)).toBe(false);

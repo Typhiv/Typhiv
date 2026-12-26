@@ -1,4 +1,4 @@
-// La deuxième fenêtre (aperçu seul, présentateur) se ferme avec son projet, et avec Typhiv.
+// The second window (preview alone, presenter) closes with its project, and with Typhiv.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const w = vi.hoisted(() => ({ open: new Map<string, string>(), log: [] as string[], created: [] as (() => void)[], gone: [] as (() => void)[], slow: false, stuck: false }));
@@ -70,9 +70,9 @@ describe("fermer la deuxième fenêtre", () => {
     announcePresent(msg(A, true));
     await openSecondWindow("preview", A);
     await openSecondWindow("slides", A);
-    expect(usePresenter.getState()).toEqual({ root: A, open: true }); // Typhiv devient l'écran du présentateur
+    expect(usePresenter.getState()).toEqual({ root: A, open: true }); // Typhiv becomes the presenter screen
     announcePresent({ ...msg(A, true), i: 1 });
-    announcePresent(msg(B, false)); // un autre projet
+    announcePresent(msg(B, false)); // another project
     await new Promise((r) => setTimeout(r, 10));
     expect([...w.open.keys()]).toEqual(["apercu", "diapositives"]);
     announcePresent(msg(A, false));
@@ -87,7 +87,7 @@ describe("fermer la deuxième fenêtre", () => {
     w.gone.length = 0;
     announcePresent({ root: A, i: 0, n: 3, on: true });
     await openSecondWindow("slides", A);
-    for (const f of w.gone) f(); // annonce en retard d'une fenêtre d'avant : celle-ci est toujours là
+    for (const f of w.gone) f(); // late announcement from an earlier window: this one is still there
     await new Promise((r) => setTimeout(r, 350));
     expect(usePresenter.getState()).toEqual({ root: A, open: true });
     w.open.delete("diapositives");
@@ -109,7 +109,7 @@ describe("fermer la deuxième fenêtre", () => {
   });
 
   it("quitter Typhiv la ferme avant la fenêtre principale, même si elle ne répond plus", async () => {
-    // Module neuf à chaque fois : « en train de fermer » y est retenu.
+    // Fresh module each time: "closing" is remembered there.
     for (const stuck of [false, true]) {
       vi.resetModules();
       w.log.length = 0;

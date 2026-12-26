@@ -1,4 +1,5 @@
-// Vidéos d'une présentation : liens reconnus, faux sites refusés, lecteur gardé d'une étape à l'autre, ordres et messages.
+// Videos of a presentation: links recognised, fake sites refused, player kept from one step to the next, orders and
+// messages.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VideoMark, VideoStatus, WebExport } from "../api";
 import { dropPlayer, playerOp, setPlayer, usePlayers } from "./players";
@@ -156,10 +157,10 @@ describe("affichage du lecteur", { timeout: 30_000 }, () => {
     expect(show(status({ state: "online", online: true }))).toContain("Rendre disponible hors connexion");
     const bar = renderToStaticMarkup(createElement(VideoBar, { v: { key: "k", name: "a.mp4", ready: true, paused: false, muted: true, t: 65, d: 125, ...REST, started: true }, run: () => {} }));
     for (const x of ["⏸ Arrêter la vidéo", "🔇 Remettre le son", "1:05 / 2:05", "reste 1:00", 'data-testid="presenter-video-volume"', 'data-testid="presenter-video-seek"', "× 1.5"]) expect(bar).toContain(x);
-    // Écran du présentateur ouvert : le public ne voit plus de bouton sur la vidéo.
+    // Presenter screen open: the audience no longer sees a button on the video.
     expect(file).toContain('data-testid="video-big"');
     expect(show(status({}), {}, true)).not.toContain('data-testid="video-big"');
-    // La même image chez le présentateur, à sa place, toujours muette.
+    // The same picture for the presenter, in its place, always muted.
     const v = { key: "k", name: "a.mp4", ready: true, paused: false, muted: false, t: 3, d: 60, ...REST, box: { x: 100, y: 50, width: 200, height: 100 }, started: true };
     const mirror = renderToStaticMarkup(createElement(VideoMirror, { root: "C:/p", v, page: { width: 800, height: 400 } }));
     expect(mirror).toContain("left:12.5%;top:12.5%;width:25%;height:25%");

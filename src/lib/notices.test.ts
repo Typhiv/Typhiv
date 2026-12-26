@@ -21,17 +21,17 @@ describe("notifications de réservation", () => {
   const moi = { who: "Camille", since: "2026-12-05T11:00:00Z", login: "camille" };
   const mine = (c: { login?: string }) => c.login === "camille";
   it("annonce les nouvelles réservations des autres, pas les miennes ni les anciennes", () => {
-    expect(newClaims(undefined, { "a.typ": malik }, mine)).toEqual([]); // première lecture : rien
+    expect(newClaims(undefined, { "a.typ": malik }, mine)).toEqual([]); // first read: nothing
     expect(newClaims({}, { "a.typ": malik, "b.typ": moi }, mine)).toEqual([["a.typ", malik]]);
-    expect(newClaims({ "a.typ": malik }, { "a.typ": malik }, mine)).toEqual([]); // déjà connue
+    expect(newClaims({ "a.typ": malik }, { "a.typ": malik }, mine)).toEqual([]); // already known
     const reprise = { ...malik, since: "2026-12-05T12:00:00Z" };
-    expect(newClaims({ "a.typ": moi }, { "a.typ": reprise }, mine)).toEqual([["a.typ", reprise]]); // il me l'a reprise
+    expect(newClaims({ "a.typ": moi }, { "a.typ": reprise }, mine)).toEqual([["a.typ", reprise]]); // they took it over from me
   });
   it("une réservation retirée efface sa notification", () => {
     const list: Notice[] = [{ id: "c", kind: "claim", title: "", detail: "", time: "", root: "A", path: "a.typ" }];
     expect(freshNotices(list, () => 3, () => ({ "a.typ": malik }))).toHaveLength(1);
     expect(freshNotices(list, () => 3, () => ({}))).toHaveLength(0);
-    expect(freshNotices(list, () => 3, () => undefined)).toHaveLength(1); // réservations pas encore lues
+    expect(freshNotices(list, () => 3, () => undefined)).toHaveLength(1); // claims not read yet
   });
   it("après synchronisation : versions et réservations du projet effacées, invitations et autres projets gardés", () => {
     const list: Notice[] = [

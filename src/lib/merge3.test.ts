@@ -7,7 +7,7 @@ describe("réunir la frappe et le travail d'un collègue", () => {
   const base = "= Titre\n\nUn début.\n\nUne fin.\n";
   it("des endroits différents : les deux y sont", () => {
     expect(merge3(base, base.replace("fin.", "fin. Et moi"), base.replace("Titre", "Autre titre"))).toBe("= Autre titre\n\nUn début.\n\nUne fin. Et moi\n");
-    expect(merge3("un deux trois", "un deux trois quatre", "UN deux trois")).toBe("UN deux trois quatre"); // même ligne
+    expect(merge3("un deux trois", "un deux trois quatre", "UN deux trois")).toBe("UN deux trois quatre"); // same line
     expect(merge3("a\r\nb\r\n", "a\nb moi\n", "A\r\nb\r\n")).toBe("A\nb moi\n");
   });
   it("deux ajouts au même endroit : l'un après l'autre", () => {
@@ -44,7 +44,7 @@ describe("réunir la frappe et le travail d'un collègue", () => {
     const l = changesBetween(big, "Début\n" + big + "\nFin");
     expect(l.length).toBe(2);
     expect(merge3(big, big + " moi", "Début\n" + big)).toBe("Début\n" + big + " moi");
-    expect(changesBetween(big, big.replace(/Ligne/g, "Autre")).length).toBe(1); // trop différent : un seul morceau
+    expect(changesBetween(big, big.replace(/Ligne/g, "Autre")).length).toBe(1); // too different: a single piece
     expect(performance.now() - t0).toBeLessThan(3000);
   });
 });

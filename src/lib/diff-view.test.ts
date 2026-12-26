@@ -1,4 +1,4 @@
-// « Aller voir » depuis la fenêtre des modifications d'un fichier : la bonne ligne, même si le texte a bougé.
+// "Go and see" from the window of a file's changes: the right line, even if the text has moved.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,7 +28,7 @@ describe("lecture des modifications", () => {
   it("texte retouché depuis : la ligne la plus proche qui a le même texte, jamais après la fin", () => {
     const at = { text: "neuf", kind: "add" as const, line: 3 };
     expect(lineInText("a\nb\nneuf\nc", at)).toBe(3);
-    expect(lineInText("neuf\nb\nc\nneuf\r\nc", at)).toBe(4); // deux fois : la plus proche
+    expect(lineInText("neuf\nb\nc\nneuf\r\nc", at)).toBe(4); // twice: the closest one
     expect(lineInText("a\nb", at)).toBe(2);
     expect(lineInText("a\nb\nc\nd", { ...at, kind: "del", line: 9 })).toBe(4);
   });

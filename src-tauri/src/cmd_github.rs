@@ -1,4 +1,4 @@
-//! Commandes GitHub : connexion par code, comptes, dépôts, partage, collaborateurs et invitations.
+//! GitHub commands: sign-in with a code, accounts, repositories, sharing, collaborators and invitations.
 use super::*;
 
 #[tauri::command]
@@ -35,7 +35,7 @@ impl From<GhUser> for UserOut {
 
 #[derive(Serialize, Clone)]
 pub(crate) struct LoginEvent {
-    /// "done", "expired", "cancelled" ou "error"
+    /// "done", "expired", "cancelled" or "error"
     status: &'static str,
     user: Option<UserOut>,
     error: Option<String>,
@@ -44,8 +44,8 @@ pub(crate) struct LoginEvent {
 #[tauri::command]
 pub async fn github_login_start(app: AppHandle, state: S<'_>, extra: Option<String>) -> Result<DeviceCode> {
     let cid = client_id(&state.store)?;
-    // `extra` : une autorisation de plus (supprimer un dépôt, gérer une équipe). Celles déjà accordées sont redemandées
-    // avec elle : sinon, la nouvelle connexion les ferait perdre.
+    // `extra`: one more permission (deleting a repository, managing a team). Those already granted are requested again
+    // with it: otherwise, the new sign-in would lose them.
     let mut scopes = vec![];
     if let Some(x) = extra.as_deref().and_then(|x| github::EXTRA_SCOPES.into_iter().find(|s| *s == x)) {
         if let Ok(token) = require_token(&state).await {
@@ -95,12 +95,12 @@ pub fn github_login_cancel(state: S<'_>) {
     }
 }
 
-/// Alternative sans OAuth App : jeton d'accès personnel (scope « repo »).
+/// Alternative without an OAuth App: personal access token ("repo" scope).
 #[tauri::command]
 pub async fn github_token_login(state: S<'_>, token: String) -> Result<UserOut> {
     let token = token.trim().to_string();
     let user = GitHub::new(token.clone()).user().await?;
-    register_account(&state.store, &user, &token, None)?; // sa durée se choisit sur GitHub
+    register_account(&state.store, &user, &token, None)?; // its lifetime is chosen on GitHub
     Ok(user.into())
 }
 
@@ -108,8 +108,8 @@ pub(crate) fn user_of(a: &Account) -> UserOut {
     UserOut { login: a.login.clone(), id: a.id, name: if a.name.is_empty() { a.login.clone() } else { a.name.clone() }, avatar_url: a.avatar_url.clone(), noreply_email: a.noreply_email.clone() }
 }
 
-/// Compte actif tel qu'il est enregistré sur cet ordinateur, sans aucun accès au réseau : sert à afficher « connecté »
-/// tout de suite à l'ouverture. La validité du jeton est vérifiée ensuite, en arrière-plan, par `github_user`.
+/// Active account as saved on this computer, without any network access: used to show "signed in"
+/// at once on opening. The token's validity is checked afterwards, in the background, by `github_user`.
 #[tauri::command]
 pub async fn github_user_cached(state: S<'_>) -> Result<Option<UserOut>> {
     let st = state.inner().clone();
@@ -117,7 +117,7 @@ pub async fn github_user_cached(state: S<'_>) -> Result<Option<UserOut>> {
         let book = st.store.accounts();
         let Some(active) = book.active.clone() else { return Ok(None) };
         let Some(acc) = book.accounts.iter().find(|a| a.login.eq_ignore_ascii_case(&active)) else { return Ok(None) };
-        // Le jeton doit exister ici ; sinon il faudra se reconnecter, autant l'indiquer tout de suite.
+        // The token must exist here; otherwise signing in again will be needed, better say so at once.
         if account_token(&st.store, &acc.login).is_none() {
             typhive_core::journal::log("ERREUR", &format!("Jeton GitHub introuvable pour {} (trousseau et fichier privé)", acc.login));
             return Ok(None);
@@ -127,12 +127,12 @@ pub async fn github_user_cached(state: S<'_>) -> Result<Option<UserOut>> {
     .await
 }
 
-/// Utilisateur connecté (compte actif), ou `None` (pas de jeton, ou jeton refusé par GitHub).
-/// Une panne de réseau ou de GitHub ne déconnecte jamais : on garde le dernier profil connu.
+/// Signed-in user (active account), or `None` (no token, or token refused by GitHub).
+/// A network or GitHub failure never signs out: the last known profile is kept.
 #[tauri::command]
 pub async fn github_user(state: S<'_>) -> Result<Option<UserOut>> {
     let book = state.store.accounts();
-    // Première ouverture après la mise à jour : l'ancien jeton unique devient le premier compte.
+    // First opening after the update: the old single token becomes the first account.
     if book.accounts.is_empty() {
         let Some(token) = legacy_token(&state.store) else { return Ok(None) };
         return match GitHub::new(token.clone()).user().await {
@@ -147,8 +147,8 @@ pub async fn github_user(state: S<'_>) -> Result<Option<UserOut>> {
     let Some(active) = book.active.clone() else { return Ok(None) };
     let known = book.accounts.iter().find(|a| a.login.eq_ignore_ascii_case(&active)).cloned();
     let offline = || Ok(known.as_ref().map(user_of));
-    // Durée maximale choisie dans les Réglages : on ne déconnecte que si GitHub répond. Hors ligne, se reconnecter serait
-    // impossible, et le travail en cours doit continuer.
+    // Maximum duration chosen in Settings: we only sign out if GitHub answers. Offline, signing in again would be
+    // impossible, and the work in progress must go on.
     if connection_over(&state.store, &active) {
         let Some(token) = account_token(&state.store, &active) else { return Ok(None) };
         if matches!(GitHub::new(token).user().await, Err(e) if github::is_transient(&e)) {
@@ -164,8 +164,8 @@ pub async fn github_user(state: S<'_>) -> Result<Option<UserOut>> {
         Err(_) => return offline(),
     };
     let mut answer = GitHub::new(token.clone()).user().await;
-    // Refusé alors qu'il semblait encore bon (horloge déréglée, renouvelé entre-temps par une autre action) : un essai avec
-    // un jeton neuf avant de demander une reconnexion.
+    // Refused while it still seemed good (wrong clock, renewed in the meantime by another action): one attempt with
+    // a new token before asking to sign in again.
     if matches!(&answer, Err(e) if e.to_string().contains("reconnectez-vous")) {
         match fresh_token(&state, &active, Some(&token)).await {
             Ok(Some(t)) if t != token => answer = GitHub::new(t).user().await,
@@ -181,12 +181,12 @@ pub async fn github_user(state: S<'_>) -> Result<Option<UserOut>> {
             );
             Ok(Some(u.into()))
         }
-        // Jeton refusé : il faut se reconnecter.
+        // Token refused: the user must sign in again.
         Err(e) if e.to_string().contains("reconnectez-vous") => {
             typhive_core::journal::log("ERREUR", &format!("GitHub a refusé le jeton de {active} (401) : reconnexion nécessaire"));
             Ok(None)
         }
-        // Pas d'internet : on reste « connecté » avec le dernier profil connu de ce compte, le travail local continue.
+        // No internet: we stay "signed in" with this account's last known profile, local work goes on.
         Err(_) => offline(),
     }
 }
@@ -195,7 +195,7 @@ pub async fn github_user(state: S<'_>) -> Result<Option<UserOut>> {
 pub(crate) struct AccountsOut {
     active: Option<String>,
     accounts: Vec<UserOut>,
-    /// Comptes déconnectés parce que la durée maximale choisie dans les Réglages est atteinte.
+    /// Accounts signed out because the maximum duration chosen in Settings was reached.
     over: Vec<String>,
 }
 
@@ -206,15 +206,15 @@ pub fn github_accounts(state: S<'_>) -> AccountsOut {
     AccountsOut { active: b.active, accounts: b.accounts.iter().map(user_of).collect(), over }
 }
 
-/// Passe à un autre compte déjà connecté.
+/// Switches to another account already signed in.
 #[tauri::command]
 pub async fn github_switch(state: S<'_>, login: String) -> Result<Option<UserOut>> {
     state.store.set_active_account(&login)?;
     github_user(state).await
 }
 
-/// Plusieurs comptes connectés : celui qui peut modifier ce projet (`prefer` = celui déjà associé, essayé en premier).
-/// `None` : pas de dépôt GitHub, ou aucun compte n'y a accès.
+/// Several signed-in accounts: the one that can modify this project (`prefer` = the one already associated, tried
+/// first). `None`: no GitHub repository, or no account has access to it.
 #[tauri::command]
 pub async fn github_best_account(state: S<'_>, root_path: String, prefer: Option<String>) -> Result<Option<String>> {
     let url = blocking(move || Ok(Git::new(root(&root_path)).remote_url())).await?;
@@ -222,7 +222,7 @@ pub async fn github_best_account(state: S<'_>, root_path: String, prefer: Option
     github::best_account(all_accounts(&state, prefer.as_deref(), &owner).await, &owner, &name).await
 }
 
-/// Les comptes connectés, dans l'ordre où les essayer pour un dépôt de `owner`.
+/// The signed-in accounts, in the order in which to try them for a repository of `owner`.
 pub(crate) async fn all_accounts(state: &AppState, prefer: Option<&str>, owner: &str) -> Vec<(String, GitHub)> {
     let book = state.store.accounts();
     let known: Vec<String> = book.accounts.iter().map(|a| a.login.clone()).collect();
@@ -235,7 +235,7 @@ pub(crate) async fn all_accounts(state: &AppState, prefer: Option<&str>, owner: 
     out
 }
 
-/// Déconnecte un compte (par défaut le compte actif) : son jeton est effacé de cet ordinateur.
+/// Signs out an account (the active one by default): its token is erased from this computer.
 #[tauri::command]
 pub fn github_logout(state: S<'_>, login: Option<String>) -> AccountsOut {
     let target = login.or_else(|| state.store.active_login());
@@ -257,19 +257,19 @@ pub(crate) struct Published {
     note: Option<String>,
 }
 
-/// Crée le dépôt sur GitHub (privé ou public), le relie au dossier et pousse le contenu.
+/// Creates the repository on GitHub (private or public), links it to the folder and pushes the content.
 #[tauri::command]
 pub async fn github_publish(state: S<'_>, root_path: String, name: String, private: bool, description: String, owner: Option<String>, team: Option<String>) -> Result<Published> {
     let token = require_token(&state).await?;
     let gh = GitHub::new(token.clone());
     let user = gh.user().await?;
-    // `owner` = une équipe (organisation GitHub) : le projet lui appartient et tous ses membres le voient.
+    // `owner` = a team (GitHub organisation): the project belongs to it and all its members see it.
     let mut grant_note: Option<String> = None;
     let repo = match owner.as_deref().map(str::trim).filter(|o| !o.is_empty() && !o.eq_ignore_ascii_case(&user.login)) {
         Some(org) => {
             let repo = gh.create_org_repo(org, &name, private, &description, false).await?;
-            // `team` = une sous-équipe : elle reçoit le droit d'écrire dans ce nouveau projet.
-            // Un échec ici n'empêche pas d'envoyer le projet : on le signale seulement.
+            // `team` = a sub-team: it gets write access to this new project.
+            // A failure here does not prevent the project from being pushed: it is only reported.
             if let Some(slug) = team.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                 if let Err(e) = gh.grant_team(org, slug, org, &repo.name, "push").await {
                     grant_note = Some(format!("Projet publié dans l'équipe, mais la sous-équipe « {slug} » n'a pas reçu l'accès (un administrateur peut le donner sur GitHub). {e}"));
@@ -308,7 +308,7 @@ pub async fn github_list_repos(state: S<'_>) -> Result<Vec<Repo>> {
     GitHub::new(require_token(&state).await?).list_repos().await
 }
 
-/// La connexion GitHub actuelle peut-elle déjà supprimer des dépôts ? (sinon : une seule nouvelle connexion)
+/// Can the current GitHub sign-in already delete repositories? (otherwise: a single new sign-in)
 #[tauri::command]
 pub async fn github_can_delete(state: S<'_>) -> Result<bool> {
     GitHub::new(require_token(&state).await?).can_delete_repos().await
@@ -344,15 +344,15 @@ pub(crate) struct RepoInfo {
     name: String,
     private: bool,
     html_url: String,
-    /// Dépôt d'un compte personnel : un seul rôle possible pour les collaborateurs.
+    /// Repository of a personal account: a single possible role for collaborators.
     personal: bool,
-    /// Le compte connecté peut-il envoyer des versions ? (`true` si GitHub ne le dit pas : on ne verrouille jamais par erreur.)
+    /// Can the signed-in account push versions? (`true` if GitHub does not say: we never lock by mistake.)
     can_write: bool,
-    /// Est-il administrateur du projet (il peut alors le renommer sur GitHub) ?
+    /// Is it an administrator of the project (it can then rename it on GitHub)?
     can_admin: bool,
 }
 
-/// Dépôt GitHub lié au dossier (via `origin`), ou `None`.
+/// GitHub repository linked to the folder (through `origin`), or `None`.
 #[tauri::command]
 pub async fn github_repo_info(state: S<'_>, root_path: String) -> Result<Option<RepoInfo>> {
     let rp = root_path.clone();
@@ -365,7 +365,7 @@ pub async fn github_repo_info(state: S<'_>, root_path: String) -> Result<Option<
     let personal = repo.is_personal();
     let can_write = repo.can_write().unwrap_or(true);
     let can_admin = repo.permissions.as_ref().is_some_and(|p| p.admin);
-    // Quelqu'un a renommé le projet sur GitHub : GitHub redirige l'ancienne adresse, on note la nouvelle dans cette copie.
+    // Someone renamed the project on GitHub: GitHub redirects the old address, the new one is recorded in this copy.
     let (owner, name) = match repo.full_name.split_once('/') {
         Some((o, n)) if !(o.eq_ignore_ascii_case(&owner) && n.eq_ignore_ascii_case(&name)) && repo.clone_url.starts_with("https://github.com/") => {
             let (rp, to) = (root_path.clone(), repo.clone_url.clone());
@@ -377,7 +377,7 @@ pub async fn github_repo_info(state: S<'_>, root_path: String) -> Result<Option<
     Ok(Some(RepoInfo { owner, name, can_admin, private: repo.private, html_url: repo.html_url, personal, can_write }))
 }
 
-/// Renomme un projet sur GitHub seulement (il n'est pas sur cet ordinateur).
+/// Renames a project on GitHub only (it is not on this computer).
 #[tauri::command]
 pub async fn github_rename_repo(state: S<'_>, full_name: String, name: String) -> Result<String> {
     let gh = GitHub::new(require_token(&state).await?);

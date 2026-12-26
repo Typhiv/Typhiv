@@ -1,5 +1,5 @@
-// « ✋ Je travaille dessus » : la réservation s'affiche tout de suite, sans relire GitHub d'abord,
-// et n'écrase jamais celle d'une autre personne sans le demander.
+// "✋ I am working on it": the claim is displayed at once, without reading GitHub first,
+// and never overwrites someone else's without asking.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type GhUser } from "../api";
 import { toggleClaim } from "../actions";
@@ -19,7 +19,7 @@ function setup(claims: Record<string, C>) {
   });
 }
 const shown = () => useStore.getState().claims[ROOT] ?? {};
-/** Répond à la question ouverte (confirmation). */
+/** Answers the open question (confirmation). */
 async function answer(yes: boolean) {
   for (let i = 0; i < 20 && !useStore.getState().modal; i++) await new Promise((r) => setTimeout(r, 0));
   const m = useStore.getState().modal as { resolve?: (v: boolean) => void } | null;
@@ -41,7 +41,7 @@ describe("réservation rapide", () => {
     const set = vi.spyOn(api, "claimsSet").mockImplementation(() => new Promise((r) => { finish = r; }));
     const done = toggleClaim(ROOT, "main.typ");
     await Promise.resolve();
-    expect(shown()["main.typ"]?.login).toBe("camille"); // déjà affiché
+    expect(shown()["main.typ"]?.login).toBe("camille"); // already displayed
     expect(load).not.toHaveBeenCalled();
     expect(set).toHaveBeenCalledWith(ROOT, "main.typ", expect.objectContaining({ who: "Camille", login: "camille" }), "Camille", true);
     finish({ "main.typ": { who: "Camille", since: "x", login: "camille" } });
@@ -56,7 +56,7 @@ describe("réservation rapide", () => {
     await toggleClaim(ROOT, "main.typ");
     await new Promise((r) => setTimeout(r, 0));
     expect(shown()["main.typ"]).toBeUndefined();
-    expect(shown()["autre.typ"]?.login).toBe("sofia"); // les réservations des autres restent affichées
+    expect(shown()["autre.typ"]?.login).toBe("sofia"); // the others' claims stay displayed
   });
 
   it("retrait qui échoue hors ligne : ma réservation reste affichée (elle existe toujours)", async () => {
@@ -82,15 +82,15 @@ describe("réservation rapide", () => {
     setup({});
     const malik = { who: "Malik", since: "y", login: "malik" };
     const set = vi.spyOn(api, "claimsSet")
-      .mockResolvedValueOnce({ "main.typ": malik }) // keepOthers : rien écrasé
+      .mockResolvedValueOnce({ "main.typ": malik }) // keepOthers: nothing overwritten
       .mockResolvedValueOnce({ "main.typ": { who: "Camille", since: "x", login: "camille" } });
     const done = toggleClaim(ROOT, "main.typ");
-    await answer(false); // « non, je le laisse »
+    await answer(false); // "no, I leave it to them"
     await done;
     expect(set).toHaveBeenCalledTimes(1);
     expect(shown()["main.typ"]?.who).toBe("Malik");
 
-    const again = toggleClaim(ROOT, "main.typ"); // réservé par Malik d'après l'état connu : on demande d'abord
+    const again = toggleClaim(ROOT, "main.typ"); // claimed by Malik according to the known state: we ask first
     await answer(true);
     await again;
     expect(set).toHaveBeenLastCalledWith(ROOT, "main.typ", expect.objectContaining({ login: "camille" }), "Camille", false);

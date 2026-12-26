@@ -28,7 +28,7 @@ fn lists_and_instantiates_bundled_repo_and_mine() {
     assert!(main.contains("Mon rapport") && !main.contains("{{name}}"));
     assert!(instantiate(data.path(), "bundled:report", out.path(), "Mon rapport").is_err());
 
-    // dépôt en cache
+    // cached repository
     let zip = data.path().join("templates/repos/org__tpl.zip");
     fake_repo_zip(&zip);
     let l = list(data.path(), &["org/tpl".to_string()]);
@@ -37,7 +37,7 @@ fn lists_and_instantiates_bundled_repo_and_mine() {
     let r2 = instantiate(data.path(), &t.id, out.path(), "Ma thèse").unwrap();
     assert_eq!(std::fs::read_to_string(r2.join("main.typ")).unwrap(), "= Ma thèse\n");
 
-    // modèle personnel
+    // personal template
     let id = save_mine(data.path(), &r2, "Ma base", "perso").unwrap();
     assert!(list(data.path(), &[]).iter().any(|t| t.id == id && t.source == "Mes modèles"));
     let r3 = instantiate(data.path(), &id, out.path(), "Copie").unwrap();
@@ -48,7 +48,7 @@ fn lists_and_instantiates_bundled_repo_and_mine() {
     assert!(!valid_repo("a/b/c") && valid_repo("a/b"));
 }
 
-/// Chaque modèle inclus doit se compiler tel quel, hors ligne : aucune erreur, aucun avertissement, aucun paquet.
+/// Each bundled template must compile as is, offline: no error, no warning, no package.
 #[test]
 fn every_bundled_template_compiles_cleanly_offline() {
     use std::collections::HashMap;
@@ -58,7 +58,7 @@ fn every_bundled_template_compiles_cleanly_offline() {
     let engine = Engine::new();
     let all: Vec<_> = list(data.path(), &[]).into_iter().filter(|t| t.id.starts_with("bundled:")).collect();
     let ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
-    for want in ["bundled:report", "bundled:letter", "bundled:cv", "bundled:lab", "bundled:minutes", "bundled:slides", "bundled:semester"] {
+    for want in ["bundled:report", "bundled:letter", "bundled:cv", "bundled:lab", "bundled:minutes", "bundled:slides", "bundled:demo", "bundled:semester"] {
         assert!(ids.contains(&want), "modèle manquant : {want} (présents : {ids:?})");
     }
     for t in &all {
@@ -91,13 +91,13 @@ fn manage_my_templates_rename_duplicate_delete() {
     let b = make_mine(data.path(), "Autre", "", "= Autre\n");
     assert_eq!((a.as_str(), b.as_str()), ("mine:mon-rapport", "mine:autre"));
 
-    // description seule : l'identifiant ne change pas
+    // description only: the identifier does not change
     let same = rename_mine(data.path(), &a, "Mon rapport", "Nouvelle description").unwrap();
     assert_eq!(same, a);
     let t = list(data.path(), &[]).into_iter().find(|t| t.id == a).unwrap();
     assert_eq!((t.name.as_str(), t.description.as_str()), ("Mon rapport", "Nouvelle description"));
 
-    // renommage : nouvel identifiant, l'ancien disparaît, le contenu suit
+    // renaming: new identifier, the old one disappears, the content follows
     let renamed = rename_mine(data.path(), &a, "Rapport de stage", "").unwrap();
     assert_eq!(renamed, "mine:rapport-de-stage");
     let l = list(data.path(), &[]);
@@ -108,14 +108,14 @@ fn manage_my_templates_rename_duplicate_delete() {
     assert_eq!(std::fs::read_to_string(p.join("main.typ")).unwrap(), "= Projet\n");
     assert!(p.join("img/a.txt").is_file());
 
-    // refus : nom vide, nom déjà pris, identifiants piégés, modèle fourni
+    // refusals: empty name, name already taken, tricky identifiers, bundled template
     assert!(rename_mine(data.path(), &renamed, "  ", "").is_err());
     assert!(rename_mine(data.path(), &renamed, "Autre", "").is_err(), "nom déjà pris");
     assert!(rename_mine(data.path(), "mine:../x", "Z", "").is_err());
     assert!(rename_mine(data.path(), "bundled:report", "Z", "").is_err());
     assert!(duplicate_mine(data.path(), "bundled:report").is_err());
 
-    // duplication : « (copie) », puis « (copie) » encore sans écraser
+    // duplication: "(copie)", then "(copie)" again without overwriting
     let c1 = duplicate_mine(data.path(), &renamed).unwrap();
     let c2 = duplicate_mine(data.path(), &renamed).unwrap();
     assert_ne!(c1, c2);
@@ -136,7 +136,7 @@ fn edited_template_files_and_workfiles() {
     let data = tempfile::tempdir().unwrap();
     let id = make_mine(data.path(), "Base", "", "= v1\n");
     let d = mine_dir(data.path(), &id).unwrap();
-    // L'édition « sur place » ajoute des fichiers de travail : ils ne doivent pas se retrouver dans les projets créés.
+    // "In place" editing adds work files: they must not end up in created projects.
     std::fs::create_dir_all(d.join(".typhive")).unwrap();
     std::fs::write(d.join(".typhive/etat.json"), "{}").unwrap();
     std::fs::create_dir_all(d.join("build")).unwrap();
@@ -159,26 +159,26 @@ fn preview_is_cached_and_invalidated_by_edits() {
     let u1 = preview_of(data.path(), &id, &engine).unwrap();
     assert!(u1.starts_with("data:image/png;base64,"));
     assert!(d.join("preview.png").is_file(), "aperçu mis en cache");
-    // le cache sert l'aperçu tel quel…
+    // the cache serves the preview as is…
     std::fs::write(d.join("main.typ"), "#set page(width: 100pt, height: 100pt, fill: red)\n= Rouge\n").unwrap();
     assert_eq!(preview_of(data.path(), &id, &engine).unwrap(), u1);
-    // …jusqu'à ce qu'on signale la modification
+    // …until the change is reported
     touch_mine(data.path(), &id).unwrap();
     assert!(!d.join("preview.png").exists());
     let u2 = preview_of(data.path(), &id, &engine).unwrap();
     assert_ne!(u1, u2);
-    // les modèles fournis ont aussi un aperçu, sans cache sur disque
+    // bundled templates have a preview too, without a disk cache
     let u3 = preview_of(data.path(), "bundled:cv", &engine).unwrap();
     assert!(u3.starts_with("data:image/png;base64,"));
-    // un modèle qui ne compile pas : message d'erreur, pas de panique
+    // a template that does not compile: error message, no panic
     let bad = make_mine(data.path(), "Cassé", "", "#undefined-function()\n");
     assert!(preview_of(data.path(), &bad, &engine).is_err());
-    // aucun dossier temporaire laissé derrière
+    // no temporary folder left behind
     let leftovers = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&format!("typhive-apercu-{}-", std::process::id()))).count();
     assert_eq!(leftovers, 0);
 }
 
-/// Anglais et allemand : mêmes fichiers, même mise en page, aucun avertissement, et plus un mot de français.
+/// English and German: same files, same layout, no warning, and not a word of French left.
 #[test]
 fn bundled_templates_exist_in_english_and_german() {
     use std::collections::HashMap;
@@ -190,7 +190,7 @@ fn bundled_templates_exist_in_english_and_german() {
         assert!(r.ok && r.diagnostics.is_empty(), "{} : {:#?}", root.display(), r.diagnostics);
         r.pages.len()
     };
-    // Dans le code, seuls les noms de fonctions de diapo.typ et le nom de la police restent les mêmes partout.
+    // In the code, only the function names of diapo.typ and the font name stay the same everywhere.
     let french = ["Prénom", "Nom ", "Résum", "Méthode", "Résultats", "Titre", "Bibliographie", "exemple", "Exemple", "Conclusion :", " vous ", " votre ", " vos ", " les ", " une ", " pour ", " avec ", "fond", "gris", "quand", "chapitres", "Étape", "Éditeur"];
     for t in list(data.path(), &[]).into_iter().filter(|t| t.id.starts_with("bundled:")) {
         let out = tempfile::tempdir().unwrap();
@@ -211,11 +211,34 @@ fn bundled_templates_exist_in_english_and_german() {
             assert_eq!(run(&root), pages, "{} {lang} : nombre de pages", t.id);
         }
     }
-    // Langue inconnue : français. Nouveau projet vide : même règle.
+    // Unknown language: French. New empty project: same rule.
     let out = tempfile::tempdir().unwrap();
     for (lang, word) in [("en", "Start writing here."), ("de", "Beginnen Sie hier"), ("xx", "Commencez à écrire")] {
         let p = typhive_core::project::create_project_in(out.path(), &format!("Vide {lang}"), lang).unwrap();
         assert!(std::fs::read_to_string(p.join("main.typ")).unwrap().contains(word));
         run(&p);
     }
+}
+
+/// Updating a template: the old one only leaves once the new one is entirely written.
+#[test]
+fn updating_a_template_never_loses_the_old_one() {
+    let (data, project) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(project.path().join("main.typ"), "= Un\n").unwrap();
+    save_mine(data.path(), project.path(), "Ma base", "").unwrap();
+    let kept = data.path().join("templates/mine/ma-base/main.typ");
+    assert_eq!(std::fs::read_to_string(&kept).unwrap(), "= Un\n");
+
+    std::fs::write(project.path().join("main.typ"), "= Deux\n").unwrap();
+    // Something prevents the writing.
+    let blocked = data.path().join("templates/nouveau-ma-base");
+    std::fs::write(&blocked, "").unwrap();
+    assert!(save_mine(data.path(), project.path(), "Ma base", "").is_err());
+    assert_eq!(std::fs::read_to_string(&kept).unwrap(), "= Un\n", "the old template is still there");
+
+    std::fs::remove_file(&blocked).unwrap();
+    save_mine(data.path(), project.path(), "Ma base", "").unwrap();
+    assert_eq!(std::fs::read_to_string(&kept).unwrap(), "= Deux\n");
+    let left: Vec<_> = std::fs::read_dir(data.path().join("templates")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left, ["mine"], "nothing left behind");
 }

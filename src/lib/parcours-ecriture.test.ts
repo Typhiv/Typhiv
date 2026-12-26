@@ -1,6 +1,6 @@
-// Aides à l'écriture, de bout en bout dans l'interface : mise en forme du code, renommer une étiquette dans tout le
-// projet, image collée, export PDF/PNG, compilation du fichier ouvert. L'éditeur est remplacé par un petit éditeur en
-// mémoire (même interface que CodeMirror pour ce qui sert ici). Faux disque : src/lib/fake-api.ts.
+// Writing aids, end to end in the interface: code formatting, renaming a label in the whole
+// project, pasted image, PDF/PNG export, compiling the open file. The editor is replaced with a small in-memory
+// editor (same interface as CodeMirror for what is used here). Fake disk: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ save: [] as unknown[] }));
@@ -20,7 +20,7 @@ const toasts = () => useStore.getState().toasts.map((t) => `${t.kind}: ${t.text}
 const called = (k: keyof typeof api) => vi.mocked(api[k]).mock.calls;
 
 let disk: FakeDisk;
-/** Éditeur en mémoire : le texte du fichier actif, relié au store comme le vrai (chaque changement = setBuffer). */
+/** In-memory editor: the text of the active file, linked to the store like the real one (each change = setBuffer). */
 let editorText = "";
 const inserted: string[] = [];
 function fakeEditor(): EditorHandle {
@@ -90,7 +90,7 @@ describe("renommer une étiquette", () => {
     setBuffer(ROOT, "chapitres/intro.typ", "= Intro <intro>\nVoir @intro. Et la suite.\n");
     vi.mocked(api.renameLabel).mockImplementation((async (_r: string, old: string, name: string) => {
       const t = disk.files.get("chapitres/intro.typ")!;
-      expect(t).toContain("Et la suite"); // enregistré avant
+      expect(t).toContain("Et la suite"); // saved before
       disk.files.set("chapitres/intro.typ", t.replaceAll(`<${old}>`, `<${name}>`).replaceAll(`@${old}`, `@${name}`));
       return ["chapitres/intro.typ"];
     }) as never);
@@ -101,7 +101,7 @@ describe("renommer une étiquette", () => {
     expect(called("renameLabel").at(-1)).toEqual([ROOT, "intro", "sec:intro"]);
     expect(p().buffers["chapitres/intro.typ"]).toBe("= Intro <sec:intro>\nVoir @sec:intro. Et la suite.\n");
     expect(toasts().at(-1)).toBe("success: Étiquette renommée dans 1 fichier(s)");
-    // Même nom, ou fenêtre fermée : rien
+    // Same name, or window closed: nothing
     const r2 = renameLabel(ROOT, "sec:intro");
     await answerModal("@sec:intro");
     await r2;
@@ -196,7 +196,7 @@ describe("compiler et exporter", () => {
     const pages = Array.from({ length: 40 }, (_, i) => ({ index: i, width: 595, height: 842, hash: `p${i}`, url: null }));
     useStore.setState((s) => ({ projects: { ...s.projects, [ROOT]: { ...s.projects[ROOT]!, compile: { ...s.projects[ROOT]!.compile, ok: true, pages } } } }));
     vi.mocked(api.renderPage).mockImplementation((async (_r: string, i: number) => ({ kind: "png", data: `data:image/png;base64,${i}`, bytes: 8 * MB })) as never);
-    // On fait défiler tout le document : seules les 3 pages autour de l'écran sont « proches »
+    // We scroll through the whole document: only the 3 pages around the screen are "near"
     for (let i = 0; i < 40; i++) {
       if (i >= 3) setNear(ROOT, `p${i - 3}`, false);
       setNear(ROOT, `p${i}`, true);
@@ -204,12 +204,12 @@ describe("compiler et exporter", () => {
       const live = p().compile.pages.filter((pg) => pg.url);
       const total = live.reduce((n, pg) => n + (pg.bytes ?? 0), 0);
       expect(total).toBeLessThanOrEqual(60 * MB);
-      for (let k = Math.max(0, i - 2); k <= i; k++) expect(p().compile.pages[k]!.url).not.toBeNull(); // à l'écran : gardées
+      for (let k = Math.max(0, i - 2); k <= i; k++) expect(p().compile.pages[k]!.url).not.toBeNull(); // on screen: kept
     }
-    // Les plus anciennes ont été libérées, les plus récentes gardées
+    // The oldest were released, the most recent kept
     expect(p().compile.pages[0]!.url).toBeNull();
     expect(p().compile.pages[39]!.url).not.toBeNull();
-    // Revenir en haut redessine la page libérée
+    // Going back to the top redraws the released page
     setNear(ROOT, "p0", true);
     await ensurePage(ROOT, "p0", 800);
     expect(p().compile.pages[0]!.url).toBe("data:image/png;base64,0");

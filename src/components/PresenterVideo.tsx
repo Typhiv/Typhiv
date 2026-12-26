@@ -1,5 +1,5 @@
-// Vidéo de la diapositive dans l'écran du présentateur : la même image, sans son et recalée sur celle du public, et ses
-// commandes (lecture, volume, vitesse, avancement). Le vrai son sort une seule fois, de la présentation.
+// Video of the slide in the presenter screen: the same image, without sound and kept in step with the audience's, and
+// its controls (playback, volume, speed, progress). The real sound comes out only once, from the presentation.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { streamUrl } from "../actions/videos";
@@ -30,8 +30,8 @@ function FileMirror({ root, v }: { root: string; v: PlayerState }) {
     if (v.paused && !x.paused) x.pause();
     else if (!v.paused && x.paused) void x.play().catch(() => {});
   };
-  useEffect(follow); // à chaque nouvelle du lecteur du public
-  if (bad) return null; // l'image de la diapositive reste ; les commandes marchent quand même
+  useEffect(follow); // at each news from the audience's player
+  if (bad) return null; // the slide's image stays; the controls work anyway
   return <video ref={el} src={url ?? undefined} muted playsInline preload="auto" disablePictureInPicture className={FULL + " object-contain"} data-testid="presenter-video-image" onLoadedMetadata={follow} onError={() => url && setBad(true)} />;
 }
 
@@ -47,7 +47,7 @@ function SiteMirror({ v, embed }: { v: PlayerState; embed: Embed }) {
       const n = siteNews(embed.site, e.data);
       if (!n || n.error !== undefined) return;
       setHeard(true);
-      if (n.muted === false) for (const m of siteOrder(embed.site, "mute")) post(m); // jamais le son en double
+      if (n.muted === false) for (const m of siteOrder(embed.site, "mute")) post(m); // never the sound twice
       Object.assign(mine.current, n);
     };
     window.addEventListener("message", on);
@@ -56,7 +56,7 @@ function SiteMirror({ v, embed }: { v: PlayerState; embed: Embed }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = mine.current, now = Date.now();
-    if (!heard || now - m.asked < 1500) return; // laisser au site le temps d'obéir
+    if (!heard || now - m.asked < 1500) return; // give the site time to obey
     const orders: string[] = [];
     if (m.paused !== v.paused) orders.push(...siteOrder(embed.site, v.paused ? "pause" : "play"));
     if (m.rate !== v.rate) orders.push(siteSet(embed.site, "rate", v.rate));
@@ -66,7 +66,7 @@ function SiteMirror({ v, embed }: { v: PlayerState; embed: Embed }) {
   return <iframe ref={frame} src={src} title={v.name} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" className={FULL + " border-0"} style={{ opacity: heard ? 1 : 0 }} data-testid="presenter-video-site" />;
 }
 
-/** L'image de la vidéo, à sa place sur la diapositive du présentateur (les clics et le stylo passent au travers). */
+/** The video's image, at its place on the presenter's slide (clicks and pen go through it). */
 export function VideoMirror({ root, v, page }: { root: string; v: PlayerState; page: Pick<PageInfo, "width" | "height"> }) {
   const embed = parseEmbed(v.source);
   const pc = (x: number, of: number) => `${(x / of) * 100}%`;
@@ -78,16 +78,16 @@ export function VideoMirror({ root, v, page }: { root: string; v: PlayerState; p
   );
 }
 
-/** Curseur qui suit la vidéo, sauf pendant qu'on le tire. */
+/** Slider following the video, except while it is being dragged. */
 function Slide({ value, max, step, onSet, label, testid, className }: { value: number; max: number; step: number; onSet: (x: number) => void; label: string; testid: string; className: string }) {
   const [own, setOwn] = useState<number | null>(null);
-  // La vidéo met un instant à obéir : le curseur garde sa place d'ici là, au lieu de revenir en arrière.
+  // The video takes a moment to obey: the slider keeps its place until then, instead of going back.
   useEffect(() => { if (own === null) return; const id = setTimeout(() => setOwn(null), 700); return () => clearTimeout(id); }, [own]);
   return <input type="range" min={0} max={max} step={step} value={own ?? Math.min(value, max)} aria-label={label} title={label} data-testid={testid} className={"accent-sky-500 " + className}
     onChange={(e) => { const x = Number(e.target.value); setOwn(x); onSet(x); }} onPointerUp={(e) => e.currentTarget.blur()} />;
 }
 
-/** Commandes de la vidéo ; elles agissent sur celle que voit le public. */
+/** Video controls; they act on the one the audience sees. */
 export function VideoBar({ v, run }: { v: PlayerState; run: (op: PlayerOp) => void }) {
   const b = "min-h-10 rounded bg-neutral-700 px-3 py-1.5 text-[15px] hover:bg-neutral-600 disabled:opacity-40";
   const rates = RATES.includes(v.rate) ? RATES : [...RATES, v.rate].sort((x, y) => x - y);

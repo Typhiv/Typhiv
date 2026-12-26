@@ -1,5 +1,5 @@
-//! Corbeille d'un projet : ce qui a été supprimé de CE dossier et se trouve encore dans la corbeille de l'ordinateur.
-//! Typhiv n'a pas de corbeille à lui. Le reste de la corbeille n'est jamais montré, ni touché.
+//! Trash of a project: what was deleted from THIS folder and is still in the system trash.
+//! Typhiv has no trash of its own. The rest of the trash is never shown, nor touched.
 use crate::error::{Error, Result};
 use serde::Serialize;
 #[allow(unused_imports)]
@@ -8,35 +8,35 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Trashed {
     pub id: String,
-    /// Chemin d'origine dans le projet (« chapitres/intro.typ »).
+    /// Original path in the project ("chapitres/intro.typ").
     pub rel: String,
-    /// Secondes depuis 1970 ; 0 : inconnu.
+    /// Seconds since 1970; 0: unknown.
     pub deleted: i64,
 }
 
-/// Met un fichier ou un dossier à la corbeille de l'ordinateur.
+/// Sends a file or folder to the system trash.
 pub fn delete(path: &Path) -> std::result::Result<(), String> {
     trash::delete(path).map_err(|e| e.to_string())
 }
 
-/// Dossiers personnels que l'on ne met jamais à la corbeille d'un coup, même s'ils contiennent un projet.
+/// Personal folders that are never sent to the trash at once, even if they contain a project.
 const PERSONAL: &[&str] = &["Desktop", "Bureau", "Documents", "Downloads", "Téléchargements", "Pictures", "Images", "Music", "Musique", "Videos", "Vidéos", "OneDrive", "Dropbox", "Library", "AppData"];
 
-/// Dossier de l'utilisateur (`C:\Users\nom`, `/home/nom`).
+/// User's folder (`C:\Users\name`, `/home/name`).
 pub fn home() -> Option<PathBuf> {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).filter(|p| !p.as_os_str().is_empty())
 }
 
-/// Vérifie qu'un dossier de projet peut partir à la corbeille d'un coup (« Supprimer le dossier… » de l'accueil).
-/// Refusé : ce qui n'est pas un dossier, la racine d'un disque, le dossier de l'utilisateur ou un dossier qui le contient,
-/// ses dossiers personnels (Bureau, Documents…), et tout dossier qui n'a pas l'air d'un projet (aucun fichier .typ ni .git).
+/// Checks that a project folder can be sent to the trash at once ("Delete the folder…" on the home page).
+/// Refused: what is not a folder, the root of a disk, the user's folder or a folder containing it,
+/// their personal folders (Desktop, Documents…), and any folder that does not look like a project (no .typ file nor .git).
 pub fn project_folder(path: &Path, home: Option<&Path>) -> std::result::Result<PathBuf, String> {
     let shown = path.display();
     if !path.is_absolute() || !path.is_dir() {
         return Err(format!("« {shown} » n'est pas un dossier de cet ordinateur."));
     }
     let p = parts(path);
-    // « C:\ » (Windows) ou « / », « /home » (Mac, Linux) : un disque ou un dossier du système.
+    // "C:\" (Windows) or "/", "/home" (Mac, Linux): a disk or a system folder.
     if p.len() < 2 {
         return Err(format!("« {shown} » est un disque ou un dossier du système : Typhiv ne le supprime pas."));
     }
@@ -57,7 +57,7 @@ pub fn project_folder(path: &Path, home: Option<&Path>) -> std::result::Result<P
     Ok(path.to_path_buf())
 }
 
-/// Un dossier « qui a l'air d'un projet » : un fichier .typ, typst.toml ou .git directement dedans.
+/// A folder that "looks like a project": a .typ file, typst.toml or .git directly inside.
 fn looks_like_project(path: &Path) -> std::io::Result<bool> {
     Ok(std::fs::read_dir(path)?.flatten().any(|e| {
         let n = e.file_name().to_string_lossy().to_lowercase();
@@ -65,7 +65,7 @@ fn looks_like_project(path: &Path) -> std::io::Result<bool> {
     }))
 }
 
-/// Met tout le dossier d'un projet à la corbeille de l'ordinateur (récupérable), après les vérifications de `project_folder`.
+/// Sends a project's whole folder to the system trash (recoverable), after the checks of `project_folder`.
 pub fn delete_project(path: &Path) -> Result<()> {
     let p = project_folder(path, home().as_deref()).map_err(Error::msg)?;
     delete(&p).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur n'a pas accepté le dossier : {e}. Rien n'a été supprimé.")))
@@ -77,7 +77,7 @@ fn parts(p: &Path) -> Vec<String> {
     s.split('/').filter(|x| !x.is_empty() && *x != ".").map(String::from).collect()
 }
 
-/// Chemin de `p` dans le dossier `root`, s'il est dedans (Windows : sans tenir compte des majuscules).
+/// Path of `p` in the folder `root`, if it is inside (Windows: ignoring case).
 pub fn inside(root: &Path, p: &Path) -> Option<String> {
     let (r, f) = (parts(root), parts(p));
     let same = |a: &String, b: &String| if cfg!(windows) { a.to_lowercase() == b.to_lowercase() } else { a == b };
@@ -112,8 +112,8 @@ mod os {
         Ok(show(items(root)?))
     }
 
-    /// Plusieurs projets d'un coup, dans le même ordre : la corbeille n'est lue qu'une fois.
-    /// Un projet rangé dans un autre : l'élément n'est donné qu'au dossier le plus proche. Dossier disparu : rien.
+    /// Several projects at once, in the same order: the trash is read only once.
+    /// A project stored inside another: the item is only given to the closest folder. Missing folder: nothing.
     pub fn lists(roots: &[PathBuf]) -> Result<Vec<Vec<Trashed>>> {
         if roots.is_empty() {
             return Ok(vec![]);
@@ -131,13 +131,13 @@ mod os {
         Ok(out.into_iter().map(show).collect())
     }
 
-    /// Où se trouve vraiment l'élément pendant qu'il est dans la corbeille.
+    /// Where the item really is while in the trash.
     fn content(i: &TrashItem) -> Option<PathBuf> {
         let id = Path::new(&i.id);
         if cfg!(windows) {
-            return Some(id.to_path_buf()); // « C:\$Recycle.Bin\…\$Rxxxx »
+            return Some(id.to_path_buf()); // "C:\$Recycle.Bin\…\$Rxxxx"
         }
-        // Linux : « Trash/info/nom.trashinfo » décrit « Trash/files/nom ».
+        // Linux: "Trash/info/name.trashinfo" describes "Trash/files/name".
         Some(id.parent()?.parent()?.join("files").join(id.file_stem()?))
     }
 
@@ -146,14 +146,14 @@ mod os {
         Ok(all()?
             .into_iter()
             .filter(|i| content(i).is_some_and(|c| c.is_dir() && looks_like_project(&c).unwrap_or(false)))
-            // Un dossier de chapitres d'un projet connu est déjà montré avec ce projet.
+            // A chapter folder of a known project is already shown with that project.
             .filter(|i| !known.iter().any(|k| inside(k, &i.original_path()).is_some()))
             .map(|i| { let p = i.original_path().to_string_lossy().into_owned(); (i, p) })
             .collect())
     }
 
-    /// Dossiers de projet supprimés en entier (« Supprimer le dossier… », ou depuis l'Explorateur) : `rel` est le chemin complet.
-    /// Le projet n'est plus dans les récents, il est donc reconnu à son contenu ; tout autre dossier de la corbeille est ignoré.
+    /// Project folders deleted as a whole ("Delete the folder…", or from Explorer): `rel` is the full path.
+    /// The project is no longer in the recent list, so it is recognised by its content; any other folder in the trash is ignored.
     pub fn projects(known: &[PathBuf]) -> Result<Vec<Trashed>> {
         Ok(show(deleted_projects(known)?))
     }
@@ -162,7 +162,7 @@ mod os {
         deleted_projects(&[])?.into_iter().find(|(i, _)| i.id.to_string_lossy() == id).ok_or_else(|| Error::msg("Cet élément n'est plus dans la corbeille."))
     }
 
-    /// Remet un dossier de projet entier à sa place et donne son chemin. Jamais par-dessus un dossier du même nom.
+    /// Puts a whole project folder back in place and gives its path. Never on top of a folder with the same name.
     pub fn restore_project(id: &str) -> Result<String> {
         let (item, path) = deleted_project(id)?;
         let dest = PathBuf::from(&path);
@@ -179,7 +179,7 @@ mod os {
         Ok(path)
     }
 
-    /// Efface pour toujours un dossier de projet de la corbeille (et rien d'autre).
+    /// Erases a project folder from the trash forever (and nothing else).
     pub fn purge_project(id: &str) -> Result<()> {
         let (item, _) = deleted_project(id)?;
         os_limited::purge_all([item]).map_err(|e| Error::msg(format!("La corbeille de l'ordinateur a refusé : {e}")))
@@ -197,7 +197,7 @@ mod os {
         if std::fs::symlink_metadata(&dest).is_ok() {
             return Err(Error::msg(format!("« {rel} » existe déjà dans le projet : renommez-le d'abord, puis recommencez.")));
         }
-        // Le dossier d'origine a pu être supprimé depuis.
+        // The original folder may have been deleted since.
         if let Some(d) = dest.parent() {
             std::fs::create_dir_all(d)?;
         }
@@ -208,7 +208,7 @@ mod os {
         Ok(rel)
     }
 
-    /// Supprime pour toujours les éléments `ids` (et seulement ceux qui viennent de ce projet).
+    /// Deletes the items `ids` forever (and only those coming from this project).
     pub fn purge(root: &Path, ids: &[String]) -> Result<usize> {
         let mine: Vec<TrashItem> = items(root)?.into_iter().map(|(i, _)| i).filter(|i| ids.iter().any(|x| *x == i.id.to_string_lossy())).collect();
         let n = mine.len();
@@ -219,7 +219,7 @@ mod os {
     }
 }
 
-/// macOS ne laisse pas les applications lire la corbeille.
+/// macOS does not let applications read the trash.
 #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
 mod os {
     use super::*;
@@ -250,7 +250,7 @@ mod project_folder_tests {
         let t = tempfile::tempdir().unwrap();
         let p = project(&t.path().join("Mon projet"));
         assert_eq!(project_folder(&p, None).unwrap(), p);
-        // aussi un projet sans .typ à la racine mais avec Git
+        // also a project without a .typ at the root but with Git
         let g = t.path().join("avec git");
         std::fs::create_dir_all(g.join(".git")).unwrap();
         assert!(project_folder(&g, None).is_ok());
@@ -277,7 +277,7 @@ mod project_folder_tests {
         let home = project(&t.path().join("Users").join("amel"));
         let users = t.path().join("Users");
         let desk = project(&home.join("Desktop"));
-        let docs = project(&home.join("documents")); // écrit autrement
+        let docs = project(&home.join("documents")); // written differently
         let inner = project(&desk.join("Thèse"));
         for bad in [&home, &users, &desk] {
             let e = project_folder(bad, Some(&home)).unwrap_err();

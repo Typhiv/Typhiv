@@ -15,7 +15,7 @@ eine Tabelle schreiben, das ganze Dokument prüfen… Der Assistent ist *anfangs
 
 #etapes(
   [*Einstellungen → KI-Assistent* → *KI-Assistent einschalten* aktivieren.],
-  [Wählen Sie einen *Dienst* in der Liste (siehe Tabelle). „Bereit“ erscheint, wenn der Schlüssel gespeichert und das Internet verfügbar ist.],
+  [Wählen Sie einen *Dienst* in der Liste (siehe Tabelle). Die empfohlenen und Ihre eigenen stehen oben, die übrigen unter *Andere Dienste*. „Bereit“ erscheint, wenn der Schlüssel gespeichert und das Internet verfügbar ist.],
   [Fügen Sie Ihren *Schlüssel* ein (bei den meisten Diensten kostenlos): Er liegt im *gesicherten Schlüsselbund* des Computers, nie in Ihren Projekten.],
   [Die Schaltfläche *Assistent* erscheint in der linken Leiste.],
 )
@@ -41,7 +41,8 @@ Weitere Optionen auf derselben Seite: Wahl des *Modells*, Modus *in Schritten* (
     - 📎 ein PDF oder ein Bild anhängen (eine Aufgabe, ein Bewertungsschema, ein Tafelfoto);
       👁 eine Seite der Vorschau zeigen;
       🐞 Modus zur Fehlersuche in Typst.
-    - Vor dem Senden erscheint eine *Schätzung* der Größe der Anfrage.
+    - Sind die zu lesenden Dateien lang, *warnt* Sie eine Meldung vor dem Senden.
+    - *KI wechseln*: Klicken Sie ganz unten auf den Namen des Dienstes. ⚙ daneben stellt Schlüssel und Modell ein. Die Wahl gilt für das geöffnete Projekt, und die Unterhaltung geht weiter.
     - Eine Schaltfläche stoppt eine zu lange Antwort.
     - #bouton[Anweisungen dieses Projekts für die KI schreiben] legt die Datei `consignes-ia.md` an: „Duze mich“, „Stil eines Praktikumsberichts“… Sie werden jeder Frage beigelegt.
   ],
@@ -54,8 +55,11 @@ Die KI ändert Ihre Dateien nie direkt. Sie *schlägt vor*: der alte Text in Rot
 #ecran("images/ia.png", [Ein Vorschlag der KI, anzunehmen oder abzulehnen (Bild auf Französisch).])
 
 - #bouton[Annehmen] oder #bouton[Ablehnen], für jeden Vorschlag einzeln oder für *alle* auf einmal.
+- *Vor dem Annehmen ansehen*: Lassen Sie die Maus auf der grünen Stelle oder klicken Sie auf #bouton[👁 Ergebnis ansehen]. Die Seite erscheint so, wie sie aussähe; geändert ist noch nichts.
 - Ein angenommener Vorschlag lässt sich danach *rückgängig machen*.
-- Typhiv *kompiliert jeden Vorschlag, bevor Sie ihn sehen*. Macht er das Dokument kaputt, muss die KI ihn neu machen; gelingt das nicht, wird er mit einer Erklärung des Fehlers entfernt.
+- Typhiv *kompiliert jeden Vorschlag, bevor Sie ihn sehen*. Macht er das Dokument kaputt, muss die KI ihn neu machen; gelingt das nicht, wird er entfernt.
+- Ungenaue Anfrage („mach es schöner“): Die KI stellt zuerst eine Frage mit Antworten zum Anklicken. Sie können auch eine eigene schreiben.
+- *Details* unter der Antwort: das verwendete Modell, die Dauer, was die KI angesehen hat und die aufgetretenen Fehler.
 - Eine Antwort in LaTeX statt in Typst wird neu angefordert.
 - Möchte die KI eine Datei lesen, die Sie nicht erlaubt haben, oder eine alte Version, *fragt* sie: #bouton[Erlauben] / #bouton[Ablehnen].
 

@@ -1,8 +1,8 @@
-//! Commandes des projets et des fichiers : créer, ouvrir, lire, écrire, renommer, chercher, modèles, archives zip.
+//! Project and file commands: create, open, read, write, rename, search, templates, zip archives.
 use super::*;
 
-/// Ouvre un fichier du projet avec l'application du système (PDF, image…). Le chemin est vérifié côté Rust :
-/// seul un fichier du projet peut être ouvert, sans dépendre d'une permission de fichiers très large.
+/// Opens a project file with the system's application (PDF, image…). The path is checked on the Rust side:
+/// only a file of the project can be opened, without depending on a very broad file permission.
 #[tauri::command]
 pub async fn open_in_system(app: AppHandle, root_path: String, rel: String) -> Result<()> {
     use tauri_plugin_opener::OpenerExt;
@@ -30,7 +30,7 @@ pub async fn create_project(state: S<'_>, parent: String, name: String, lang: Op
     .await
 }
 
-/// Dépôts de modèles : celui par défaut (désactivable) + ceux ajoutés dans les réglages.
+/// Template repositories: the default one (can be disabled) + those added in the settings.
 pub(crate) fn template_repos(store: &Store) -> Vec<String> {
     let prefs = store.settings().prefs;
     let mut repos = vec![];
@@ -50,7 +50,7 @@ pub async fn template_list(state: S<'_>) -> Result<Vec<typhive_core::templates::
     let repos = template_repos(&state.store);
     let st = state.inner().clone();
     blocking(move || {
-        let mut v = crate::cmd_team::known_templates(&st.store); // ceux des équipes d'abord
+        let mut v = crate::cmd_team::known_templates(&st.store); // those of the teams first
         v.extend(typhive_core::templates::list(&dir, &repos));
         Ok(v)
     })
@@ -60,7 +60,7 @@ pub async fn template_list(state: S<'_>) -> Result<Vec<typhive_core::templates::
 #[tauri::command]
 pub async fn template_refresh(state: S<'_>) -> Result<Vec<String>> {
     let dir = state.store.dir().to_path_buf();
-    // Les modèles publics se lisent aussi sans connexion : un renouvellement impossible n'empêche pas d'essayer.
+    // Public templates can also be read without signing in: a renewal that is impossible does not prevent trying.
     let token = load_token(&state).await.unwrap_or(None);
     let mut problems = vec![];
     for repo in template_repos(&state.store) {
@@ -90,7 +90,7 @@ pub async fn template_create(state: S<'_>, id: String, parent: String, name: Str
         let p = path.to_string_lossy().into_owned();
         st.store.add_recent(&p)?;
         if from_catalog {
-            // Les modèles de Typst importent des paquets : on les télécharge maintenant, pour que le premier aperçu ne les attende pas.
+            // Typst templates import packages: they are downloaded now, so that the first preview does not wait for them.
             let dir = path.clone();
             std::thread::spawn(move || {
                 let _ = typhive_core::world::prefetch_packages(Some(&dir), false);
@@ -101,21 +101,21 @@ pub async fn template_create(state: S<'_>, id: String, parent: String, name: Str
     .await
 }
 
-/// Catalogue des modèles de Typst : contenu du cache local (aucun accès réseau).
+/// Catalogue of Typst templates: content of the local cache (no network access).
 #[tauri::command]
 pub async fn universe_list(state: S<'_>) -> Result<typhive_core::universe::Catalog> {
     let dir = state.store.dir().to_path_buf();
     blocking(move || Ok(typhive_core::universe::load(&dir))).await
 }
 
-/// Télécharge le catalogue. Renvoie le nombre de modèles.
+/// Downloads the catalogue. Returns the number of templates.
 #[tauri::command]
 pub async fn universe_refresh(state: S<'_>) -> Result<usize> {
     let dir = state.store.dir().to_path_buf();
     typhive_core::universe::refresh(&dir, typhive_core::universe::BASE).await
 }
 
-/// Vignette (première page) d'un modèle du catalogue, en data URL.
+/// Thumbnail (first page) of a catalogue template, as a data URL.
 #[tauri::command]
 pub async fn universe_thumb(state: S<'_>, name: String, version: String, large: Option<bool>) -> Result<String> {
     let dir = state.store.dir().to_path_buf();
@@ -152,7 +152,7 @@ pub async fn template_preview(state: S<'_>, id: String) -> Result<String> {
     blocking(move || typhive_core::templates::preview_of(st.store.dir(), &id, &st.engine)).await
 }
 
-/// Dossier d'un modèle personnel, pour l'ouvrir dans l'éditeur.
+/// Folder of a personal template, to open it in the editor.
 #[tauri::command]
 pub async fn template_path(state: S<'_>, id: String) -> Result<String> {
     let dir = state.store.dir().to_path_buf();
@@ -226,8 +226,8 @@ pub async fn create_dir(root_path: String, rel: String) -> Result<()> {
     blocking(move || project::create_dir(&root(&root_path), &rel)).await
 }
 
-/// Supprime une entrée du projet : à la corbeille de l'ordinateur (récupérable), ou définitivement si `permanent`
-/// (proposé seulement quand la corbeille refuse, par exemple sur certains disques réseau ou clés USB).
+/// Deletes an entry of the project: to the system trash (recoverable), or permanently if `permanent`
+/// (offered only when the trash refuses, for example on some network drives or USB sticks).
 #[tauri::command]
 pub async fn delete_entry(root_path: String, rel: String, permanent: bool) -> Result<()> {
     blocking(move || {
@@ -241,27 +241,27 @@ pub async fn delete_entry(root_path: String, rel: String, permanent: bool) -> Re
     .await
 }
 
-/// « Supprimer le dossier… » (accueil) : tout le dossier du projet à la corbeille de l'ordinateur, jamais effacé
-/// définitivement. Refuse un disque, le dossier personnel, Bureau, Documents… et un dossier sans fichier Typst (`recycle::project_folder`).
-/// Le projet doit être fermé avant (fait par l'interface).
+/// "Delete the folder…" (home page): the project's whole folder to the system trash, never erased
+/// permanently. Refuses a disk, the home folder, Desktop, Documents… and a folder without a Typst file (`recycle::project_folder`).
+/// The project must be closed first (done by the interface).
 #[tauri::command]
 pub async fn trash_project(folder: String) -> Result<()> {
     blocking(move || typhive_core::recycle::delete_project(&root(&folder))).await
 }
 
-/// Fichiers supprimés de ces projets (une liste par projet) et encore dans la corbeille de l'ordinateur.
+/// Deleted files of these projects (one list per project) still in the system trash.
 #[tauri::command]
 pub async fn trash_lists(roots: Vec<String>) -> Result<Vec<Vec<typhive_core::recycle::Trashed>>> {
     blocking(move || typhive_core::recycle::lists(&roots.iter().map(|r| root(r).to_path_buf()).collect::<Vec<_>>())).await
 }
 
-/// Dossiers de projet supprimés en entier et encore dans la corbeille de l'ordinateur (`known` : projets de l'accueil).
+/// Project folders deleted as a whole and still in the system trash (`known`: projects of the home page).
 #[tauri::command]
 pub async fn trash_projects(known: Vec<String>) -> Result<Vec<typhive_core::recycle::Trashed>> {
     blocking(move || typhive_core::recycle::projects(&known.iter().map(|r| root(r).to_path_buf()).collect::<Vec<_>>())).await
 }
 
-/// Remet un dossier de projet entier à sa place, et sur l'accueil.
+/// Puts a whole project folder back in place, and on the home page.
 #[tauri::command]
 pub async fn trash_project_restore(state: S<'_>, id: String) -> Result<String> {
     let st = state.inner().clone();
@@ -283,7 +283,7 @@ pub async fn trash_restore(root_path: String, id: String) -> Result<String> {
     blocking(move || typhive_core::recycle::restore(&root(&root_path), &id)).await
 }
 
-/// Efface pour toujours (seulement des éléments qui viennent de ce projet).
+/// Erases forever (only items coming from this project).
 #[tauri::command]
 pub async fn trash_purge(root_path: String, ids: Vec<String>) -> Result<usize> {
     blocking(move || typhive_core::recycle::purge(&root(&root_path), &ids)).await
@@ -302,14 +302,14 @@ pub async fn project_duplicate(root_path: String, parent: String, name: String, 
 #[derive(Serialize)]
 pub(crate) struct RelocateOut {
     path: String,
-    /// L'ancien dossier n'a pas pu être entièrement supprimé (déplacement vers un autre disque).
+    /// The old folder could not be fully deleted (move to another disk).
     left_behind: bool,
-    /// Nouveau nom sur GitHub, s'il a changé.
+    /// New name on GitHub, if it changed.
     repo: Option<String>,
 }
 
-/// Le compte administrateur du projet et son nom sur GitHub ; `None` : le dossier n'est pas relié à GitHub, il est donc
-/// à la personne. Une erreur explique pourquoi le renommage est refusé.
+/// The project's administrator account and its name on GitHub; `None`: the folder is not linked to GitHub, so it
+/// belongs to the person. An error explains why the renaming is refused.
 async fn rename_right(state: &AppState, root_path: &str) -> Result<Option<(String, String)>> {
     let dir = root(root_path);
     let url = blocking(move || Ok(Git::new(dir).remote_url())).await?;
@@ -319,15 +319,15 @@ async fn rename_right(state: &AppState, root_path: &str) -> Result<Option<(Strin
     typhive_core::github::rename_account(&known, accounts, &owner, &name).await.map(Some)
 }
 
-/// A-t-on le droit de renommer ce projet ? Renvoie son nom sur GitHub (« propriétaire/nom »), ou `None` s'il n'y est pas.
+/// Is renaming this project allowed? Returns its name on GitHub ("owner/name"), or `None` if it is not there.
 #[tauri::command]
 pub async fn project_rename_right(state: S<'_>, root_path: String) -> Result<Option<String>> {
     Ok(rename_right(&state, &root_path).await?.map(|(_, full)| full))
 }
 
-/// Renomme (`name`) ou déplace (`parent`) le dossier d'un projet et, si `repo_name` est donné, le renomme aussi sur
-/// GitHub. Renommer est réservé à l'administrateur du projet ; déplacer sa copie est toujours permis.
-/// Si GitHub refuse, le dossier reprend son ancien nom : jamais un changement à moitié fait.
+/// Renames (`name`) or moves (`parent`) a project's folder and, if `repo_name` is given, also renames it on
+/// GitHub. Renaming is reserved for the project administrator; moving one's copy is always allowed.
+/// If GitHub refuses, the folder gets its old name back: never a half-done change.
 #[tauri::command]
 pub async fn project_relocate(state: S<'_>, root_path: String, parent: Option<String>, name: Option<String>, repo_name: Option<String>) -> Result<RelocateOut> {
     let from = root(&root_path);
@@ -360,7 +360,7 @@ pub async fn project_relocate(state: S<'_>, root_path: String, parent: Option<St
         match renamed {
             Ok(r) => {
                 let (dir, url) = (moved.path.clone(), r.clone_url.clone());
-                // Sans gravité si cela échoue : GitHub redirige l'ancienne adresse, et elle est corrigée à l'ouverture.
+                // Harmless if this fails: GitHub redirects the old address, and it is corrected on opening.
                 let _ = blocking(move || Git::new(dir).set_remote(&url)).await;
                 repo = Some(r.full_name);
             }
@@ -374,13 +374,13 @@ pub async fn project_relocate(state: S<'_>, root_path: String, parent: Option<St
         }
     }
     let path = moved.path.to_string_lossy().into_owned();
-    // Les réglages liés au dossier (récents, épinglés…) suivent côté interface : voir src/lib/relocate.ts.
+    // Settings tied to the folder (recent, pinned…) follow on the interface side: see src/lib/relocate.ts.
     typhive_core::backup::follow(state.store.dir(), &from, &moved.path);
     typhive_core::preview_cache::follow(state.store.dir(), &from, &moved.path);
     Ok(RelocateOut { path, left_behind: moved.left_behind, repo })
 }
 
-/// Couverture et date de chaque projet de l'accueil, dans le même ordre.
+/// Cover and date of each home page project, in the same order.
 #[tauri::command]
 pub async fn project_cards(state: S<'_>, roots: Vec<String>) -> Result<Vec<typhive_core::preview_cache::Card>> {
     let st = state.inner().clone();
@@ -397,7 +397,8 @@ pub async fn project_template_set(root_path: String, name: Option<String>) -> Re
     blocking(move || project::set_template_flag(&root(&root_path), name)).await
 }
 
-/// Remplace une image ou un PDF du projet par un autre fichier ; l'ancien va à la corbeille (ou disparaît si `permanent`).
+/// Replaces an image or PDF of the project with another file; the old one goes to the trash (or disappears if
+/// `permanent`).
 #[tauri::command]
 pub async fn replace_file(root_path: String, rel: String, source: String, permanent: bool) -> Result<project::Replaced> {
     blocking(move || {

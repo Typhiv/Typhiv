@@ -6,12 +6,12 @@ const sub = (slug: string, parent: string | null = null, access: TeamAccess = "m
   slug, name, description: null, parent, parent_slug: parent, access, secret: false, html_url: null, repos: [], reminders: [], reminders_error: null, topics: [], topics_error: null,
 });
 const team = (login: string, subteams: SubTeam[]): Team => ({ login, avatar_url: "", repos: [], reminders: [], reminders_error: null, topics: [], topics_error: null, subteams, all_subteams: true, owner: false, everyone_sees_all: null });
-/** « a(b c(d)) » : l'arbre en une ligne. */
+/** "a(b c(d))": the tree on one line. */
 const show = (nodes: TreeNode[]): string => nodes.map((n) => n.team.slug + (n.children.length ? `(${show(n.children)})` : "")).join(" ");
 
 describe("organigramme", () => {
   it("range chaque sous-équipe sous celle qui la contient, sans en perdre", () => {
-    expect(show(buildTeamTree([sub("a"), sub("c", "a"), sub("d", "c"), sub("b", "a"), sub("z")]))).toBe("a(b c(d)) z"); // rangées par ordre alphabétique
+    expect(show(buildTeamTree([sub("a"), sub("c", "a"), sub("d", "c"), sub("b", "a"), sub("z")]))).toBe("a(b c(d)) z"); // sorted alphabetically
   });
   it("parent inconnu ou invisible : la sous-équipe reste affichée, à la racine", () => {
     expect(show(buildTeamTree([sub("a", "secret-invisible"), sub("b")]))).toBe("a b");

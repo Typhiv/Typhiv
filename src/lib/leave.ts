@@ -1,23 +1,23 @@
-/** Ce qu'il faut demander avant de fermer un projet (retour à l'accueil). */
+/** What must be asked before closing a project (return to the home page). */
 export type LeaveQuestion =
-  | "none" // rien en attente : on ferme sans rien demander
-  | "send" // relié à GitHub et en ligne : enregistrer une version (si besoin) puis l'envoyer
-  | "send-later" // relié à GitHub mais hors ligne : enregistrer une version, envoyée au retour d'internet
-  | "version"; // Git sans GitHub : proposer d'enregistrer une version
+  | "none" // nothing pending: we close without asking anything
+  | "send" // linked to GitHub and online: save a version (if needed) then push it
+  | "send-later" // linked to GitHub but offline: save a version, pushed when the internet is back
+  | "version"; // Git without GitHub: offer to save a version
 
 export interface LeaveState {
   isRepo: boolean;
   hasRemote: boolean;
   inMerge: boolean;
-  /** fichiers modifiés depuis la dernière version */
+  /** files modified since the last version */
   changed: number;
-  /** versions pas encore envoyées */
+  /** versions not sent yet */
   ahead: number;
   online: boolean;
 }
 
 export function leaveQuestion(s: LeaveState): LeaveQuestion {
-  // Une fusion en cours se règle dans le panneau Git : on ne crée pas de version par-dessus.
+  // A merge in progress is settled in the Git panel: no version is created on top of it.
   if (!s.isRepo || s.inMerge) return "none";
   if (s.hasRemote) {
     if (!s.changed && !s.ahead) return "none";

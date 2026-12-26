@@ -47,12 +47,24 @@ Tippen Sie *`/`* am Zeilenanfang (oder nach einem Leerzeichen): Ein Menü zeigt,
   [Zwei Spalten], [`#columns(2)[…]`],
   [Seitenumbruch], [`#pagebreak()`],
   [Diagramm], [Das Diagrammfenster, wie SmartArt (nächstes Kapitel)],
+  [Datendiagramm], [Linien, Balken, Punkte oder Torte aus Excel (siehe unten)],
   [Notiz für den Vortragenden], [`#notes[…]`: beim Präsentieren nur für Sie sichtbar],
   [Schrittweise einblenden], [`#pas-a-pas` und `#apparait(2)[…]`],
   [Inhaltsverzeichnis], [`#outline()`],
 )
 
-#savoir[Das Menü „/“ lässt sich in den Einstellungen abschalten, wenn Sie Ihre Schrägstriche lieber in Ruhe tippen.]
+In einer leeren Zeile erinnert ein grauer Text an dieses Menü; er steht nie im Dokument. Dieselben Elemente gibt es als Schaltflächen im Bereich #bouton[Format].
+
+#savoir[Das Menü „/“ und sein grauer Hinweis lassen sich in den Einstellungen abschalten, wenn Sie Ihre Schrägstriche lieber in Ruhe tippen.]
+
+== Die Fortsetzung Ihrer Änderungen
+
+Machen Sie dieselbe Änderung in zwei Zeilen: ein „/“ am Ende, Fettdruck, ein Strich am Anfang, ein ersetztes Wort… Typhiv schlägt die nächsten vor, in Grün.
+- #bouton[Tab] nimmt den Vorschlag an und zeigt den nächsten. Ist er weit weg, bringt Sie das erste #bouton[Tab] dorthin.
+- #bouton[Alt] + #bouton[Eingabe] nimmt alle an; ein einziges #bouton[Strg] + #bouton[Z] macht sie rückgängig.
+- #bouton[Esc] lehnt ab. Auch Weiterschreiben lässt ihn verschwinden.
+
+Alles geschieht auf Ihrem Computer, ohne KI. Die KI kann auch weniger offensichtliche Änderungen vorschlagen: in ihren Einstellungen einschalten, denn sie erhält dann von selbst die Stelle, die Sie ändern.
 
 == Tabellen ohne Mühe
 
@@ -69,6 +81,23 @@ Tippen Sie *`/`* am Zeilenanfang (oder nach einem Leerzeichen): Ein Menü zeigt,
 - Mit einer *Beschriftung* und einem *Label* (zum Beispiel `tab:messungen`) können Sie danach „siehe `@tab:messungen`“ schreiben.
 - Die *Vorschau* zeigt das echte Ergebnis, während Sie tippen; dann #bouton[Tabelle einfügen].
 
+== Datendiagramme aus Excel
+
+Menü „/“ → *Datendiagramm* oder dieselbe Schaltfläche im Bereich #bouton[Format].
+
+#ecran("images-de/graphique.jpg", [Das Fenster „Datendiagramm“.], largeur: 92%)
+
+#etapes(
+  [Wählen Sie eine *Excel*- oder *CSV*-Datei oder fügen Sie eine kopierte Tabelle ein.],
+  [Klicken Sie auf eine Zeichnung: Balken, liegende oder gestapelte Balken, Linien, Punkte oder Torte. Die Vorschau zeigt das echte Ergebnis.],
+  [Kreuzen Sie die Spalten an, fügen Sie bei Bedarf eine Beschriftung hinzu, dann #bouton[Diagramm einfügen].],
+)
+
+Die Daten werden in den Ordner `donnees/` des Projekts kopiert; Ihre Excel-Datei wird nicht verändert.
+*Die Tabelle hat sich geändert?* Öffnen Sie das Fenster erneut mit derselben Datei: Typhiv bietet an, *vorhandene Diagramme zu aktualisieren*.
+
+#savoir[Zu eng stehende Zahlen werden nicht in die Zeichnung geschrieben, und ab mehr als 10 Teilen fasst ein Tortendiagramm die kleinsten zusammen.]
+
 == Formeln per Klick
 
 #ecran("images-de/formule.jpg", [Das Fenster „Formel“.], largeur: 92%)
@@ -83,11 +112,19 @@ Die Formel wird *live gezeichnet*, während Sie sie aufbauen; fehlt etwas, ersch
 
 == Der Bereich „Formatierung“ (Format)
 
-#ecran("images-de/panneau-format.jpg", [Der Bereich „Formatierung“.], largeur: 42%)
+#ecran("images-de/panneau-format.jpg", [Der Bereich „Formatierung“.], largeur: 36%)
 
 Wählen Sie Text aus und klicken Sie: *fett, kursiv, unterstrichen, durchgestrichen, markiert, hochgestellt, tiefgestellt, Farbe, Code*;
 *Überschrift 1 bis 4*; *Aufzählung, nummerierte Liste, Zitat, zentrieren, Fußnote, Trennlinie, Seitenumbruch*;
-*Link, Bild, Tabelle, Formel*. Ohne Auswahl wird ein Beispiel eingefügt: Ersetzen Sie es einfach. Ganz unten: #bouton[Code aufräumen].
+
+*Einfügen* enthält alles, was das Menü „/“ anbietet: Link, Tabelle, Bild, Video, Formeln, Codeblock, Verweis, Rahmen, zwei Spalten,
+Diagramm, Inhaltsverzeichnis. *Präsentation* fügt eine Folie, eine Referentennotiz oder ein schrittweises Erscheinen hinzu.
+Lassen Sie die Maus auf einer Schaltfläche: Ein Hinweis sagt, wozu sie dient und wie es mit der Tastatur geht.
+
+#bouton[Textfeld] öffnet ein schon ausgefülltes Fenster: Textgröße, Position, Breite, Höhe, Hintergrund, Rahmen. Die Vorschau ist Ihre echte Seite:
+*Ziehen Sie darauf*, um das Feld zu verschieben. Im Code hat jede Einstellung ihre eigene Zeile und einen klaren Namen; ändern Sie die Zahlen, wann Sie möchten.
+
+Ohne Auswahl wird ein Beispiel eingefügt: Ersetzen Sie es einfach. Ganz unten: #bouton[Code aufräumen].
 
 == Symbole
 

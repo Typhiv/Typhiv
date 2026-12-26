@@ -1,4 +1,4 @@
-// Palette de symboles : [nom Typst, caractère affiché, mots-clés pour la recherche].
+// Symbol palette: [Typst name, displayed character, keywords for the search].
 export interface Sym { name: string; ch: string; kw?: string }
 export interface SymGroup { title: string; items: Sym[] }
 
@@ -39,7 +39,7 @@ export const SYMBOL_GROUPS: SymGroup[] = [
   ] },
 ];
 
-/** Vrai si la position est à l'intérieur d'une formule `$ … $` (comptage simple des `$` non échappés avant le curseur). */
+/** True if the position is inside a `$ … $` formula (simple count of unescaped `$` before the cursor). */
 export function insideMath(textBefore: string): boolean {
   let n = 0;
   for (let i = 0; i < textBefore.length; i++) {
@@ -49,7 +49,7 @@ export function insideMath(textBefore: string): boolean {
   return n % 2 === 1;
 }
 
-/** Code à insérer : le nom seul dans une formule, `$nom$` dans le texte. */
+/** Code to insert: the name alone in a formula, `$name$` in the text. */
 export function symbolCode(name: string, inMath: boolean): string {
   return inMath ? name : `$${name}$`;
 }

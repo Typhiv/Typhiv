@@ -41,4 +41,11 @@ Typst formatiert die Bibliografie im gewählten Stil (`style: "apa"`, `"ieee"`, 
 Bei jeder neuen Quelle in Zotero aktualisiert sich die Datei; Typhiv liest sie neu ein, sobald Sie in sein Fenster zurückkehren.
 Der Bereich „Literatur“ zeigt dann alle Ihre Schlüssel (`@schlüssel`).
 
+== Die Verweiskarte
+
+Bereich „Literatur“ → #bouton[Verweiskarte…]. Links die Teile des Textes, rechts Abbildungen, Tabellen und Formeln; eine Linie verbindet, was sich aufeinander bezieht.
+Oben die Punkte zum Prüfen: eine Abbildung, die der Text nie erwähnt, eine Abbildung ohne Label, ein Verweis, den es nicht gibt. Ein Klick führt an die Stelle.
+
+#savoir[Abbildungen aus eigenen Funktionen oder aus einem Paket erscheinen nicht in der Karte.]
+
 #astuce[*Bereit zur Abgabe?* (Menü #bouton[⬇ Exportieren]) meldet auch fehlerhafte Verweise und Abbildungen ohne Beschriftung.]

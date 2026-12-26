@@ -1,4 +1,4 @@
-// Projets « lecture seule » : la règle (quand verrouiller) et la porte de sortie vers le moteur, avec la vraie `api`.
+// "Read-only" projects: the rule (when to lock) and the gateway to the engine, with the real `api`.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

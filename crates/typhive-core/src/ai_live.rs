@@ -1,15 +1,15 @@
-//! Réponse reçue au fil de l'eau : ce que l'IA pense et écrit s'affiche pendant qu'elle travaille. Chaque service envoie des
-//! petits morceaux ; on les montre, et on les recolle en UNE réponse au format habituel, lue ensuite par `parse_reply` ou
-//! `parse_step` comme avant. Un service qui répond d'un bloc malgré la demande est lu normalement.
+//! Streamed answer: what the AI thinks and writes is displayed while it works. Each service sends small
+//! pieces; we show them, and glue them back into ONE answer in the usual format, then read by `parse_reply` or
+//! `parse_step` as before. A service that answers in one block despite the request is read normally.
 use super::*;
 use std::sync::Arc;
 
-/// Morceau à montrer : « start » (un essai commence, oublier le précédent), « thought » (réflexion), « text », « code » (arguments d'un outil).
+/// Piece to show: "start" (an attempt begins, forget the previous one), "thought" (thinking), "text", "code" (tool arguments).
 pub type Watcher = Arc<dyn Fn(&'static str, &str) + Send + Sync>;
 
 tokio::task_local! { static WATCHER: Watcher; }
 
-/// Exécute une question en montrant sa réponse au fil de l'eau.
+/// Runs a question while showing its streamed answer.
 pub async fn watched<T>(show: Watcher, fut: impl std::future::Future<Output = T>) -> T {
     WATCHER.scope(show, fut).await
 }
@@ -18,7 +18,7 @@ pub(super) fn watcher() -> Option<Watcher> {
     WATCHER.try_with(Clone::clone).ok()
 }
 
-/// La même demande, en réclamant une réponse au fil de l'eau.
+/// The same request, asking for a streamed answer.
 pub fn streaming(kind: Kind, p: &Prepared) -> Prepared {
     let mut q = p.clone();
     if kind == Kind::Gemini {
@@ -26,25 +26,25 @@ pub fn streaming(kind: Kind, p: &Prepared) -> Prepared {
     } else {
         q.body["stream"] = json!(true);
     }
-    // Compte des jetons : en option, et refusée par certains services « compatibles ».
+    // Token count: optional, and refused by some "compatible" services.
     if kind == Kind::Openai && ["nvidia.com", "openai.com", "openrouter.ai", "groq.com"].iter().any(|s| q.url.contains(s)) {
         q.body["stream_options"] = json!({ "include_usage": true });
     }
     q
 }
 
-/// Ajoute un texte à la fin d'un champ (créé au besoin).
+/// Appends a text to a field (created if needed).
 fn append(v: &mut Value, key: &str, s: &str) {
     let old = v[key].as_str().unwrap_or_default();
     v[key] = json!(format!("{old}{s}"));
 }
 
-/// Recolle les morceaux d'une réponse.
+/// Glues the pieces of an answer back together.
 pub struct Assembly {
     kind: Kind,
     v: Value,
     done: bool,
-    /// Au moins un morceau lisible est arrivé.
+    /// At least one readable piece arrived.
     heard: bool,
 }
 
@@ -58,7 +58,7 @@ impl Assembly {
         Self { kind, v, done: false, heard: false }
     }
 
-    /// Une ligne reçue. Err : le service annonce une panne au milieu de sa réponse (son texte d'origine).
+    /// A received line. Err: the service announces a failure in the middle of its answer (its original text).
     pub fn line(&mut self, line: &str, show: &dyn Fn(&'static str, &str)) -> std::result::Result<(), String> {
         let line = line.trim();
         let data = if self.kind == Kind::Ollama { line } else { line.strip_prefix("data:").map_or("", str::trim) };
@@ -66,7 +66,7 @@ impl Assembly {
             self.done = true;
             return Ok(());
         }
-        let Ok(c) = serde_json::from_str::<Value>(data) else { return Ok(()) }; // ligne vide, commentaire, nom d'événement
+        let Ok(c) = serde_json::from_str::<Value>(data) else { return Ok(()) }; // empty line, comment, event name
         self.heard = true;
         if !c["error"].is_null() {
             return Err(data.to_string());
@@ -143,7 +143,7 @@ impl Assembly {
         for x in d["reasoning_details"].as_array().into_iter().flatten() {
             push(&mut to["reasoning_details"], x.clone());
         }
-        // Certains services donnent la réflexion sous les deux noms : montrée une seule fois.
+        // Some services give the thinking under both names: shown only once.
         say("thought", if d["reasoning_content"].is_string() { &d["reasoning_content"] } else { &d["reasoning"] });
         say("text", &d["content"]);
         for t in d["tool_calls"].as_array().into_iter().flatten() {
@@ -152,7 +152,7 @@ impl Assembly {
                 to["tool_calls"] = json!([]);
             }
             let Some(list) = to["tool_calls"].as_array_mut() else { continue };
-            // Le morceau complète un outil déjà commencé (même numéro ; sans numéro : le dernier), ou en commence un autre.
+            // The piece completes a tool already started (same number; without a number: the last one), or starts another.
             let new_id = t["id"].as_str().filter(|s| !s.is_empty());
             let at = match t["index"].as_u64() {
                 Some(i) => list.iter().position(|x| x["index"] == i),
@@ -200,7 +200,7 @@ impl Assembly {
             Some("content_block_stop") => {
                 let Some(b) = self.v["content"].get_mut(i).and_then(Value::as_object_mut) else { return };
                 if let Some(s) = b.remove("partial") {
-                    // Illisible (réponse coupée) : gardé en texte, l'erreur est dite à l'IA comme pour les autres services.
+                    // Unreadable (answer cut): kept as text, the AI is told about the error as for the other services.
                     b.insert("input".into(), serde_json::from_str(s.as_str().unwrap_or_default()).unwrap_or(s));
                 }
             }
@@ -217,7 +217,7 @@ impl Assembly {
         }
     }
 
-    /// La réponse entière ; None : la connexion s'est arrêtée avant la fin.
+    /// The whole answer; None: the connection stopped before the end.
     pub fn finish(mut self) -> Option<Value> {
         for t in self.v.pointer_mut("/choices/0/message/tool_calls").and_then(Value::as_array_mut).into_iter().flatten() {
             if let Some(o) = t.as_object_mut() {
@@ -235,12 +235,12 @@ fn push(list: &mut Value, x: Value) {
     }
 }
 
-/// Lit la réponse au fil de l'eau. Err(texte) : panne annoncée par le service ; Ok(None) : connexion coupée avant la fin.
+/// Reads the streamed answer. Err(text): failure announced by the service; Ok(None): connection cut before the end.
 pub(super) async fn read(kind: Kind, resp: &mut reqwest::Response, wait: Duration, show: &Watcher) -> std::result::Result<Option<Value>, ReadError> {
     let mut a = Assembly::new(kind);
     let mut buf: Vec<u8> = vec![];
     loop {
-        // Pas de durée limite tant que l'IA écrit : seul un long silence arrête l'attente.
+        // No time limit as long as the AI is writing: only a long silence ends the wait.
         let part = match tokio::time::timeout(wait, resp.chunk()).await {
             Err(_) => return Err(ReadError::Silent),
             Ok(Err(_)) => return Ok(None),
@@ -251,13 +251,13 @@ pub(super) async fn read(kind: Kind, resp: &mut reqwest::Response, wait: Duratio
         if end {
             buf.push(b'\n');
         }
-        // Lignes entières seulement : une lettre accentuée peut être coupée entre deux morceaux.
+        // Whole lines only: an accented letter may be split between two pieces.
         while let Some(i) = buf.iter().position(|&b| b == b'\n') {
             let line: Vec<u8> = buf.drain(..=i).collect();
             a.line(&String::from_utf8_lossy(&line), &|k, s| show(k, s)).map_err(ReadError::Service)?;
         }
         if end {
-            // Réponse terminée sans un seul morceau lisible : ce n'est pas (ou plus) un service d'IA.
+            // Answer finished without a single readable piece: this is not (or no longer) an AI service.
             if !a.heard && !a.done {
                 return Err(ReadError::NotAi);
             }

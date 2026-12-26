@@ -1,16 +1,16 @@
-//! Jeton GitHub (trousseau du système, sinon ancien fichier privé), comptes enregistrés et accès réseau de Git.
-//! (Partie de la coque Tauri : voir lib.rs pour la liste des commandes.)
+//! GitHub token (system keyring, otherwise old private file), saved accounts and Git's network access.
+//! (Part of the Tauri shell: see lib.rs for the list of commands.)
 use super::*;
 
 pub(crate) fn keyring_entry(login: Option<&str>) -> Option<keyring::Entry> {
     let user = match login {
         Some(l) => format!("{KEYRING_USER}:{}", l.to_ascii_lowercase()),
-        None => KEYRING_USER.to_string(), // ancien emplacement, avant les comptes multiples
+        None => KEYRING_USER.to_string(), // old location, before multiple accounts
     };
     keyring::Entry::new(KEYRING_SERVICE, &user).ok()
 }
 
-/// Jeton de l'ancienne version (un seul compte) : repris puis rangé sous l'identifiant du compte à la première connexion.
+/// Token of the old version (a single account): taken over, then stored under the account's login at the first sign-in.
 pub(crate) fn legacy_token(store: &Store) -> Option<String> {
     keyring_entry(None).and_then(|e| e.get_password().ok()).filter(|t| !t.is_empty()).or_else(|| store.load_token_file())
 }
@@ -22,8 +22,8 @@ pub(crate) fn clear_legacy_token(store: &Store) {
     store.delete_token_file();
 }
 
-/// Lit le jeton dans le trousseau. Une erreur passagère (trousseau verrouillé, occupé au démarrage de la session)
-/// est retentée deux fois ; « aucune entrée » ne l'est pas.
+/// Reads the token from the keyring. A temporary error (keyring locked, busy when the session starts)
+/// is retried twice; "no entry" is not.
 pub(crate) fn keyring_token(login: &str) -> Option<String> {
     let e = keyring_entry(Some(login))?;
     for attempt in 0..3 {
@@ -43,13 +43,13 @@ pub(crate) fn account_token(store: &Store, login: &str) -> Option<String> {
     keyring_token(login).or_else(|| store.load_account_token_file(login))
 }
 
-/// Clé de renouvellement d'un compte : dans le trousseau, à part du jeton (une ancienne version de Typhiv, qui ne la
-/// connaît pas, continue ainsi de lire le jeton).
+/// Refresh token of an account: in the keyring, separate from the token (an older Typhiv, which does not
+/// know it, thus keeps reading the token).
 fn renewal_entry(login: &str) -> Option<keyring::Entry> {
     keyring::Entry::new(KEYRING_SERVICE, &format!("{KEYRING_USER}-renewal:{}", login.to_ascii_lowercase())).ok()
 }
 
-/// Les secrets de cet ordinateur, vus par le renouvellement automatique (typhive_core::session).
+/// This computer's secrets, as seen by the automatic renewal (typhive_core::session).
 pub(crate) struct SystemVault<'a>(pub(crate) &'a Store);
 
 impl Vault for SystemVault<'_> {
@@ -76,7 +76,7 @@ impl Vault for SystemVault<'_> {
             self.0.delete_renewal_file(login);
             Ok(())
         } else {
-            // Une clé périmée laissée dans le trousseau passerait avant le fichier : on l'efface.
+            // An outdated refresh token left in the keyring would take precedence over the file: it is erased.
             if let Some(e) = renewal_entry(login) {
                 let _ = e.delete_credential();
             }
@@ -92,8 +92,8 @@ fn clear_renewal(store: &Store, login: &str) {
     store.delete_renewal_file(login);
 }
 
-/// Jeton du compte actif (ou, tant que rien n'a été migré, de l'ancien emplacement), renouvelé s'il arrive à sa fin.
-/// Erreur seulement si le jeton est terminé et que GitHub est injoignable.
+/// Token of the active account (or, as long as nothing was migrated, of the old location), renewed if about to end.
+/// Error only if the token is finished and GitHub cannot be reached.
 pub(crate) async fn load_token(state: &AppState) -> Result<Option<String>> {
     match state.store.active_login() {
         Some(login) => fresh_token(state, &login, None).await,
@@ -101,12 +101,12 @@ pub(crate) async fn load_token(state: &AppState) -> Result<Option<String>> {
     }
 }
 
-/// La durée maximale de connexion choisie dans les Réglages est-elle dépassée pour ce compte ?
+/// Has the maximum sign-in duration chosen in Settings been exceeded for this account?
 pub(crate) fn connection_over(store: &Store, login: &str) -> bool {
     store.connection_over(login, chrono::Utc::now().timestamp())
 }
 
-/// Jeton d'un compte précis. `refused` : celui que GitHub vient de refuser.
+/// Token of a given account. `refused`: the one GitHub just refused.
 pub(crate) async fn fresh_token(state: &AppState, login: &str, refused: Option<&str>) -> Result<Option<String>> {
     if connection_over(&state.store, login) {
         return Err(Error::msg("La durée maximale de connexion choisie dans les Réglages est atteinte : reconnectez-vous à GitHub."));
@@ -115,8 +115,8 @@ pub(crate) async fn fresh_token(state: &AppState, login: &str, refused: Option<&
 }
 
 fn save_account_token(store: &Store, login: &str, token: &str) -> Result<()> {
-    // Le trousseau n'est retenu que si on peut relire le jeton tout de suite : sinon (trousseau absent, verrouillé, refus
-    // silencieux) le jeton va dans un fichier privé et la connexion survit au redémarrage de toute façon.
+    // The keyring is only used if the token can be read back at once: otherwise (keyring missing, locked, silent
+    // refusal) the token goes into a private file and the sign-in survives a restart in any case.
     let in_keyring = keyring_entry(Some(login))
         .map(|e| e.set_password(token).is_ok() && e.get_password().map(|t| t == token).unwrap_or(false))
         .unwrap_or(false);
@@ -137,7 +137,7 @@ pub(crate) fn clear_account_token(store: &Store, login: &str) {
     clear_renewal(store, login);
 }
 
-/// Enregistre le compte qui vient de se connecter (jeton + fiche) et le rend actif.
+/// Saves the account that just signed in (token + record) and makes it active.
 pub(crate) fn register_account(store: &Store, user: &GhUser, token: &str, renewal: Option<&Renewal>) -> Result<()> {
     SystemVault(store).save(&user.login, token, renewal)?;
     store.upsert_account(
@@ -153,7 +153,7 @@ pub(crate) async fn require_token(state: &AppState) -> Result<String> {
     load_token(state).await?.ok_or_else(|| Error::GitHub("Connectez-vous à GitHub d'abord (panneau Partage).".into()))
 }
 
-/// Client ID intégré à l'application : variable d'environnement à la compilation, sinon `github-client-id.txt`.
+/// Client ID built into the application: environment variable at compile time, otherwise `github-client-id.txt`.
 pub(crate) fn builtin_client_id() -> Option<String> {
     let from_file = include_str!("../github-client-id.txt")
         .lines()
@@ -181,8 +181,8 @@ pub(crate) fn client_id(store: &Store) -> Result<String> {
         })
 }
 
-/// Git avec l'accès GitHub. GitHub injoignable pour renouveler : on garde le jeton tel quel, Git dira lui-même ce qui ne va
-/// pas (et un dépôt qui n'est pas sur GitHub n'en a pas besoin).
+/// Git with GitHub access. GitHub unreachable for renewal: the token is kept as is, Git itself will say what is
+/// wrong (and a repository that is not on GitHub does not need it).
 pub(crate) async fn git_net(state: &AppState, root_path: &str) -> Git {
     let token = match load_token(state).await {
         Ok(t) => t,
@@ -205,7 +205,7 @@ pub(crate) async fn slug(state: &AppState, root_path: &str) -> Result<(GitHub, S
 mod tests {
     use super::*;
 
-    /// Aller-retour dans le vrai trousseau du système (ou, s'il n'y en a pas, dans les fichiers privés), avec un faux compte.
+    /// Round trip in the real system keyring (or, if there is none, in private files), with a fake account.
     #[test]
     fn key_survives_a_restart_and_disappears_on_sign_out() {
         let d = std::env::temp_dir().join(format!("typhive-test-{}", std::process::id()));
@@ -214,11 +214,11 @@ mod tests {
         let (access, renewal) = typhive_core::session::read_grant(&answer, "Ov23liEssai", 1_000).unwrap();
         let store = Store::new(d.clone());
         SystemVault(&store).save(&login, &access, renewal.as_ref()).unwrap();
-        // « Redémarrage » : tout est relu depuis l'ordinateur.
+        // "Restart": everything is read again from the computer.
         let store = Store::new(d.clone());
         let v = SystemVault(&store);
         let (read_access, read_renewal) = (v.access(&login), v.renewal(&login));
-        // Une connexion sans clé (jeton personnel) efface l'ancienne clé.
+        // A sign-in without a refresh token (personal token) erases the old one.
         v.save(&login, "ghp_personnel", None).unwrap();
         let after_personal = (v.access(&login), v.renewal(&login));
         v.save(&login, &access, renewal.as_ref()).unwrap();

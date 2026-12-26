@@ -1,17 +1,17 @@
-// Organigramme d'une organisation GitHub : équipes et sous-équipes rangées en arbre, avec ce que la personne connectée
-// peut ouvrir ou non. Petites règles sans effet de bord, testées seules (team-tree.test.ts).
+// Organisation chart of a GitHub organisation: teams and sub-teams arranged in a tree, with what the signed-in person
+// can open or not. Small rules without side effects, tested alone (team-tree.test.ts).
 import type { SubTeam, Team } from "../api";
 
-/** Peut-on entrer dans cette équipe ? (sinon GitHub n'en montre que le nom) */
+/** Can one enter this team? (otherwise GitHub only shows its name) */
 export const canEnter = (s: SubTeam) => s.access !== "none";
-/** L'équipe concerne-t-elle la personne (membre, directement ou par une sous-équipe) ? Ses rappels et messages sont annoncés. */
+/** Does the team concern the person (member, directly or through a sub-team)? Its reminders and messages are announced. */
 export const isInvolved = (s: SubTeam) => (s.access ?? "member") === "member" || s.access === "inherited";
 
 export interface TreeNode { team: SubTeam; children: TreeNode[]; depth: number }
 
 const byName = (a: SubTeam, b: SubTeam) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
 
-/** Arbre des équipes. Une équipe dont on ne voit pas la contenante est au premier niveau ; aucune ne disparaît. */
+/** Tree of teams. A team whose parent is not visible is at the top level; none disappears. */
 export function buildTeamTree(list: SubTeam[]): TreeNode[] {
   const known = new Set(list.map((s) => s.slug));
   const placed = new Set<string>();
@@ -22,7 +22,7 @@ export function buildTeamTree(list: SubTeam[]): TreeNode[] {
       return { team, depth, children: grow(team.slug, depth + 1) };
     });
   const tree = grow(null, 0);
-  // Données incohérentes (deux équipes qui se contiennent l'une l'autre) : elles sont montrées quand même, à plat.
+  // Inconsistent data (two teams containing each other): they are shown anyway, flat.
   for (const s of list) if (!placed.has(s.slug)) { placed.add(s.slug); tree.push({ team: s, depth: 0, children: [] }); }
   return tree;
 }
@@ -31,7 +31,7 @@ const simple = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLower
 
 export interface TreeFilter { text: string; mine: boolean }
 
-/** Garde les équipes cherchées, et celles qui les contiennent (pour garder le chemin visible). */
+/** Keeps the teams searched for, and those containing them (to keep the path visible). */
 export function filterTree(tree: TreeNode[], f: TreeFilter): TreeNode[] {
   const q = simple(f.text.trim());
   if (!q && !f.mine) return tree;
@@ -42,7 +42,7 @@ export function filterTree(tree: TreeNode[], f: TreeFilter): TreeNode[] {
   });
 }
 
-/** Chemin d'une équipe, de la plus grande à elle-même (« Rédaction », « Chapitre 2 », « Figures »). */
+/** Path of a team, from the largest to itself ("Rédaction", "Chapitre 2", "Figures"). */
 export function pathTo(list: SubTeam[], slug: string): SubTeam[] {
   const out: SubTeam[] = [];
   let cur = list.find((s) => s.slug === slug);
@@ -54,7 +54,7 @@ export function pathTo(list: SubTeam[], slug: string): SubTeam[] {
   return out;
 }
 
-/** Équipes contenues directement dans celle-ci (`null` : premier niveau de l'organisation). */
+/** Teams contained directly in this one (`null`: top level of the organisation). */
 export const childrenOf = (tree: TreeNode[], slug: string | null): SubTeam[] => {
   if (slug === null) return tree.map((n) => n.team);
   for (const n of tree) {
@@ -66,13 +66,13 @@ export const childrenOf = (tree: TreeNode[], slug: string | null): SubTeam[] => 
 };
 
 /**
- * Où peut-on placer une sous-équipe ? Partout, sauf en elle-même, dans ce qu'elle contient, et dans une sous-équipe
- * secrète (règle de GitHub). `slug` = `null` : une nouvelle.
+ * Where can a sub-team be placed? Anywhere, except in itself, in what it contains, and in a secret
+ * sub-team (GitHub rule). `slug` = `null`: a new one.
  */
 export const possibleParents = (tree: TreeNode[], slug: string | null): TreeNode[] =>
   tree.flatMap((n) => (n.team.slug === slug ? [] : [...(n.team.secret ? [] : [n]), ...possibleParents(n.children, slug)]));
 
-/** Initiales d'une équipe pour sa pastille : « Comité de lecture » → « CL », « Rédaction » → « Ré ». */
+/** Initials of a team for its badge: "Comité de lecture" → "CL", "Rédaction" → "Ré". */
 export function teamInitials(name: string): string {
   const words = name.split(/[\s_\-–—/.]+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
   const big = words.filter((w) => w.length > 2 || /^[\p{Lu}\p{N}]/u.test(w));
@@ -82,16 +82,16 @@ export function teamInitials(name: string): string {
   return ([...use[0]!][0]! + [...use[1]!][0]!).toUpperCase();
 }
 
-/** Nombre de couleurs de pastille (voir --team-0… dans index.css). */
+/** Number of badge colours (see --team-0… in index.css). */
 export const TEAM_COLORS = 8;
-/** Couleur d'une équipe : toujours la même pour un même identifiant. */
+/** Colour of a team: always the same for a given identifier. */
 export function teamColor(slug: string): number {
   let h = 0;
   for (const c of slug) h = (h * 31 + c.codePointAt(0)!) >>> 0;
   return h % TEAM_COLORS;
 }
 
-/** Organisation et équipe à montrer : le dernier choix s'il existe encore, sinon la première organisation entière. */
+/** Organisation and team to show: the last choice if it still exists, otherwise the first whole organisation. */
 export function resolveSelection(teams: Team[], want: { org: string | null; sub: string | null }): { team: Team; sub: SubTeam | null } | null {
   const team = teams.find((t) => t.login.toLowerCase() === want.org?.toLowerCase()) ?? teams[0];
   if (!team) return null;

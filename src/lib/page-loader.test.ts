@@ -14,13 +14,13 @@ describe("préparation des pages en présentation", () => {
   it("tourner les pages vite ne jette pas une page déjà en préparation", async () => {
     const s = setup();
     s.l.want(["p1", "p2", "p3"]);
-    expect(s.asked).toEqual(["p1", "p2"]); // deux à la fois, la page affichée d'abord
-    s.l.want(["p2", "p3", "p1"]);          // on tourne avant la fin
+    expect(s.asked).toEqual(["p1", "p2"]); // two at a time, the displayed page first
+    s.l.want(["p2", "p3", "p1"]);          // we turn before the end
     await s.done("p2");
     expect(s.l.get("p2")).toBe("P2");
     expect(s.asked).toEqual(["p1", "p2", "p3"]);
     await s.done("p1");
-    s.l.want(["p1", "p2", "p3"]);          // retour en arrière : rien à refaire
+    s.l.want(["p1", "p2", "p3"]);          // going back: nothing to redo
     expect(s.asked.filter((x) => x === "p1" || x === "p2")).toEqual(["p1", "p2"]);
     expect(s.l.get("p1")).toBe("P1");
     expect(s.ready()).toBe(2);
@@ -32,7 +32,7 @@ describe("préparation des pages en présentation", () => {
     await s.done("p1");
     s.l.want(["p9"]);
     expect(s.freed).toEqual(["P1"]);
-    await s.done("p2"); // en retard
+    await s.done("p2"); // late
     expect(s.freed).toEqual(["P1", "P2"]);
     await s.done("p9");
     s.l.close();

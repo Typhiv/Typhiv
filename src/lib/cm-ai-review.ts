@@ -1,20 +1,24 @@
-// Relecture des modifications de l'IA dans l'éditeur : le passage remplacé est barré en rouge, le nouveau texte
-// apparaît en vert juste en dessous, avec « ✓ Accepter » et « ✗ Refuser ». Les positions suivent les frappes.
+// Review of the AI's changes in the editor: the replaced passage is struck through in red, the new text
+// appears in green right below, with "✓ Accept" and "✗ Reject". Positions follow the typing.
 import { Facet, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { t } from "../i18n";
 
-export interface Proposal { key: string; from: number; to: number; insert: string; /** Correction d'un collègue : qui la propose, et pourquoi. */ by?: string }
+export interface Proposal { key: string; from: number; to: number; insert: string; /** A colleague's correction: who suggests it, and why. */ by?: string }
 
-/** Remplace toutes les propositions affichées. */
+/** Replaces all the displayed suggestions. */
 export const setProposals = StateEffect.define<Proposal[]>();
-/** Retire une proposition (acceptée ou refusée). */
+/** Removes a suggestion (accepted or rejected). */
 export const dropProposal = StateEffect.define<string>();
 
-/** Que faire quand l'utilisateur clique sur ✓ ou ✗ (fourni par l'éditeur). */
+/** What to do when the user clicks ✓ or ✗ (provided by the editor). */
 export const proposalHandler = Facet.define<(key: string, accepted: boolean) => void, ((key: string, accepted: boolean) => void) | null>({
   combine: (v) => v[0] ?? null,
 });
+
+/** Rendering requested: hover (`pinned` false, `null` when the mouse leaves) or click on "See the rendering". */
+export type PeekHandler = (key: string | null, box: HTMLElement, pinned: boolean) => void;
+export const peekHandler = Facet.define<PeekHandler, PeekHandler | null>({ combine: (v) => v[0] ?? null });
 
 export const proposalField = StateField.define<Proposal[]>({
   create: () => [],
@@ -72,6 +76,19 @@ class AddWidget extends WidgetType {
     };
     btn(t("✓ Accepter"), "cm-ai-yes", true);
     btn(t("✗ Refuser"), "cm-ai-no", false);
+    const peek = view.state.facet(peekHandler);
+    if (peek) {
+      const see = document.createElement("button");
+      see.type = "button";
+      see.className = "cm-ai-no cm-ai-see";
+      see.textContent = t("👁 Voir le rendu");
+      see.title = t("La page telle qu'elle serait si vous acceptez. Laisser la souris sur le passage vert suffit aussi.");
+      see.onmousedown = (e) => e.preventDefault();
+      see.onclick = () => peek(this.p.key, box, true);
+      bar.appendChild(see);
+      box.onmouseenter = () => peek(this.p.key, box, false);
+      box.onmouseleave = () => peek(null, box, false);
+    }
     box.appendChild(bar);
     return box;
   }
@@ -89,7 +106,7 @@ function build(list: Proposal[]): DecorationSet {
   return Decoration.set(ranges, true);
 }
 
-/** Applique (ou abandonne) une proposition : le changement passe par l'historique, Ctrl+Z l'annule. */
+/** Applies (or drops) a suggestion: the change goes through the history, Ctrl+Z undoes it. */
 export function resolveProposal(view: EditorView, key: string, accepted: boolean): boolean {
   const p = view.state.field(proposalField, false)?.find((x) => x.key === key);
   if (!p) return false;
@@ -101,6 +118,6 @@ export function resolveProposal(view: EditorView, key: string, accepted: boolean
 
 export const proposalsOf = (state: EditorState) => state.field(proposalField, false) ?? [];
 
-export function aiReviewExtension(onDecide: (key: string, accepted: boolean) => void): Extension {
-  return [proposalField, proposalHandler.of(onDecide)];
+export function aiReviewExtension(onDecide: (key: string, accepted: boolean) => void, onPeek?: PeekHandler): Extension {
+  return [proposalField, proposalHandler.of(onDecide), ...(onPeek ? [peekHandler.of(onPeek)] : [])];
 }

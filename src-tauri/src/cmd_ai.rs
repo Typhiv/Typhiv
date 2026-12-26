@@ -1,4 +1,4 @@
-//! Assistant IA (facultatif, désactivé par défaut) : clés au trousseau, jamais renvoyées à l'interface.
+//! AI assistant (optional, off by default): keys in the keyring, never sent back to the interface.
 use super::*;
 
 pub(crate) fn ai_keyring(provider: &str) -> Option<keyring::Entry> {
@@ -12,7 +12,7 @@ pub(crate) fn ai_key(store: &Store, provider: &str) -> Option<String> {
         .or_else(|| typhive_core::ai::load_key_file(store.dir(), provider))
 }
 
-/// Enregistre (ou, si vide, efface) la clé d'un service d'IA.
+/// Saves (or, if empty, erases) the key of an AI service.
 #[tauri::command]
 pub async fn ai_key_set(state: S<'_>, provider: String, key: String) -> Result<()> {
     if !typhive_core::ai::valid_provider(&provider) {
@@ -36,7 +36,7 @@ pub async fn ai_key_set(state: S<'_>, provider: String, key: String) -> Result<(
     }
 }
 
-/// Une clé est-elle enregistrée pour ce service ? (la clé elle-même ne quitte jamais cette partie de l'application)
+/// Is a key saved for this service? (the key itself never leaves this part of the application)
 #[tauri::command]
 pub async fn ai_key_status(state: S<'_>, provider: String) -> Result<bool> {
     Ok(typhive_core::ai::valid_provider(&provider) && ai_key(&state.store, &provider).is_some())
@@ -63,24 +63,24 @@ pub(crate) struct AiRequest {
     mentioned: Vec<String>,
     #[serde(default)]
     only_listed: bool,
-    /// Tout le projet est permis, même si un seul fichier est joint (demande courte).
+    /// The whole project is allowed, even if a single file is attached (short request).
     #[serde(default)]
     whole: bool,
     #[serde(default)]
     debug: bool,
-    /// Numéro de la question, pour pouvoir l'arrêter (bouton « Arrêter »).
+    /// Number of the question, to be able to stop it ("Stop" button).
     #[serde(default)]
     request_id: Option<String>,
     #[serde(default)]
     unsaved: std::collections::HashMap<String, String>,
     messages: Vec<typhive_core::ai::ChatMsg>,
-    /// Demande courte sur un texte (corriger, reformuler, traduire) : une seule réponse, réflexion réduite.
+    /// Short request about a text (correct, rephrase, translate): a single answer, reduced thinking.
     #[serde(default)]
     quick: bool,
-    /// Relecture de tout le document : le texte est dans la question, avec des consignes faites pour elle.
+    /// Review of the whole document: the text is in the question, with instructions made for it.
     #[serde(default)]
     review: bool,
-    /// L'IA consulte le projet elle-même : les fichiers qu'elle a le droit de lire.
+    /// The AI consults the project itself: the files it is allowed to read.
     #[serde(default)]
     readable: Option<Vec<String>>,
 }
@@ -100,15 +100,16 @@ pub(crate) async fn ai_system(req: &AiRequest) -> Result<String> {
     blocking(move || Ok(typhive_core::ai::build_system(root_path.as_deref().map(std::path::Path::new), &lang, scope, &w, &unsaved))).await
 }
 
-/// Envoie une conversation au service choisi, avec le contexte du projet demandé.
+/// Sends a conversation to the chosen service, with the requested project context.
 #[tauri::command]
 pub async fn ai_chat(app: tauri::AppHandle, state: S<'_>, req: AiRequest) -> Result<String> {
     let key = if typhive_core::ai::valid_provider(&req.provider) { ai_key(&state.store, &req.provider) } else { None };
-    // Préparation comprise : « Arrêter » marche dès le départ, même pendant la lecture d'un gros projet.
+    // Preparation included: "Stop" works from the start, even while reading a large project.
     let call = async {
         let system = ai_system(&req).await?;
         if req.quick {
-            // Un seul nouvel essai, aussitôt : ensuite, l'interface passe à l'autre modèle du service s'il y en a un.
+            // A single new attempt, at once: afterwards, the interface moves to the service's other model if there is
+            // one.
             let pauses = [std::time::Duration::from_secs(1)];
             return typhive_core::ai::chat_quick(req.kind, req.base.as_deref(), &req.model, key.as_deref(), &system, &req.messages, &pauses).await;
         }
@@ -121,13 +122,13 @@ pub async fn ai_chat(app: tauri::AppHandle, state: S<'_>, req: AiRequest) -> Res
     out
 }
 
-/// Pièces jointes d'une discussion qui existent encore (les autres ont été déplacées ou supprimées).
+/// Attachments of a discussion that still exist (the others were moved or deleted).
 #[tauri::command]
 pub async fn ai_files_left(files: Vec<String>) -> Result<Vec<String>> {
     blocking(move || Ok(files.into_iter().filter(|f| std::path::Path::new(f).is_file()).collect())).await
 }
 
-/// Consignes de départ du mode « l'IA consulte le projet elle-même » (une fois par question).
+/// Starting instructions of the "the AI consults the project itself" mode (once per question).
 #[tauri::command]
 pub async fn ai_agent_system(req: AiRequest) -> Result<String> {
     ai_system(&req).await
@@ -144,16 +145,16 @@ pub(crate) struct AiStepRequest {
     messages: Vec<typhive_core::ai::AgentMsg>,
     tools: Vec<typhive_core::ai::ToolSpec>,
     request_id: String,
-    /// La réponse rapide n'a pas suffi : pleine réflexion.
+    /// The quick answer was not enough: full thinking.
     #[serde(default)]
     deep: bool,
 }
 
-/// Une étape : le modèle répond, ou demande des outils (exécutés par l'interface, sans jamais rien écrire).
+/// One step: the model answers, or requests tools (run by the interface, never writing anything).
 #[tauri::command]
 pub async fn ai_agent_step(app: tauri::AppHandle, state: S<'_>, req: AiStepRequest) -> Result<typhive_core::ai::AgentStep> {
     let key = if typhive_core::ai::valid_provider(&req.provider) { ai_key(&state.store, &req.provider) } else { None };
-    // Un seul nouvel essai : ensuite l'interface passe à l'autre modèle, puis fait les pauses (src/lib/ai-relay.ts).
+    // A single new attempt: afterwards the interface moves to the other model, then pauses (src/lib/ai-relay.ts).
     let pauses = [std::time::Duration::from_secs(1)];
     let call = typhive_core::ai::step_with(req.kind, req.base.as_deref(), &req.model, key.as_deref(), &req.system, &req.messages, &req.tools, &pauses, req.deep);
     let stop = AI_RUNNING.start(&req.request_id);
@@ -162,31 +163,31 @@ pub async fn ai_agent_step(app: tauri::AppHandle, state: S<'_>, req: AiStepReque
     out
 }
 
-/// Documentation de Typst (hors ligne) d'une fonction, ou recherche par mots anglais.
+/// Typst documentation (offline) of a function, or search by English words.
 #[tauri::command]
 pub async fn typst_docs(query: String) -> Result<Option<String>> {
     blocking(move || Ok(typhive_core::typst_docs::lookup(&query))).await
 }
 
-/// Internet pour l'IA : cherche dans la documentation officielle et le « Typst Examples Book ».
+/// Internet for the AI: searches the official documentation and the "Typst Examples Book".
 #[tauri::command]
 pub async fn ai_web_search(query: String) -> Result<String> {
     typhive_core::ai_web::search(&query).await
 }
 
-/// Lit une page internet ; site inconnu : renvoie l'adresse à faire accepter (`allowed`).
+/// Reads a web page; unknown site: returns the address to be accepted (`allowed`).
 #[tauri::command]
 pub async fn ai_web_read(url: String, part: usize, allowed: bool) -> Result<typhive_core::ai_web::WebPage> {
     typhive_core::ai_web::read(&url, part, allowed).await
 }
 
-/// Un chapitre du guide « comment coder en Typst » (hors ligne), pour l'IA.
+/// A chapter of the "how to code in Typst" guide (offline), for the AI.
 #[tauri::command]
 pub async fn typst_guide(topic: String) -> Result<String> {
     Ok(typhive_core::typst_guide::chapter(&topic))
 }
 
-/// Morceau de réponse montré pendant que l'IA écrit (même forme dans src/lib/ai-live.ts).
+/// Piece of answer shown while the AI writes (same shape in src/lib/ai-live.ts).
 #[derive(Clone, serde::Serialize)]
 struct AiLive {
     id: String,
@@ -194,7 +195,7 @@ struct AiLive {
     text: String,
 }
 
-/// Envoie à l'interface ce que l'IA écrit, par petits paquets (un message par lettre ralentirait l'affichage).
+/// Sends the interface what the AI writes, in small batches (one message per letter would slow the display down).
 fn live(app: tauri::AppHandle, id: &str) -> typhive_core::ai::Watcher {
     use tauri::Emitter;
     let id = id.to_string();
@@ -223,13 +224,13 @@ fn live(app: tauri::AppHandle, id: &str) -> typhive_core::ai::Watcher {
 
 static AI_RUNNING: std::sync::LazyLock<typhive_core::ai::Running> = std::sync::LazyLock::new(Default::default);
 
-/// Bouton « Arrêter » : coupe la réponse en cours (la connexion au service est fermée).
+/// "Stop" button: cuts the answer in progress (the connection to the service is closed).
 #[tauri::command]
 pub async fn ai_stop(request_id: String) -> Result<bool> {
     Ok(AI_RUNNING.stop(&request_id))
 }
 
-/// Image collée dans la question (capture d'écran) : rangée dans un dossier temporaire, hors du projet, pour être jointe.
+/// Image pasted into the question (screenshot): stored in a temporary folder, outside the project, to be attached.
 #[tauri::command]
 pub async fn ai_save_pasted(data: String, ext: String, name: Option<String>) -> Result<String> {
     use base64::Engine as _;
@@ -246,7 +247,7 @@ pub async fn ai_save_pasted(data: String, ext: String, name: Option<String>) -> 
         let dir = std::env::temp_dir().join("typhive-ia");
         std::fs::create_dir_all(&dir)?;
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-        // Fichier choisi ou déposé : son nom est gardé, l'IA en parle dans sa réponse.
+        // File chosen or dropped: its name is kept, the AI mentions it in its answer.
         let stem: String = name.as_deref().and_then(|n| std::path::Path::new(n).file_stem()).map(|s| s.to_string_lossy().chars().filter(|c| c.is_alphanumeric() || " -_.".contains(*c)).take(80).collect()).unwrap_or_default();
         let path = if stem.trim().is_empty() { dir.join(format!("capture-{stamp}.{ext}")) } else {
             let own = dir.join(stamp.to_string());
@@ -259,13 +260,13 @@ pub async fn ai_save_pasted(data: String, ext: String, name: Option<String>) -> 
     .await
 }
 
-/// Fonctions définies dans le projet (`#let nom(…)`) : bulle d'aide au survol et liste donnée à l'IA.
+/// Functions defined in the project (`#let name(…)`): hover tooltip and list given to the AI.
 #[tauri::command]
 pub async fn project_functions(root_path: String, unsaved: std::collections::HashMap<String, String>) -> Result<Vec<typhive_core::ai::FnDef>> {
     blocking(move || Ok(typhive_core::ai::project_functions(std::path::Path::new(&root_path), &unsaved))).await
 }
 
-/// La demande complète, en texte, à coller dans une IA sur le web.
+/// The full request, as text, to paste into a web AI.
 #[tauri::command]
 pub async fn ai_prompt(req: AiRequest) -> Result<String> {
     let system = ai_system(&req).await?;

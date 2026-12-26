@@ -11,7 +11,7 @@ describe("prettyHeading", () => {
     expect(prettyHeading("Titre #h(1em) fin")).toBe("Titre fin");
   });
   it("comprend les noms de fonction avec chiffres ou tirets", () => {
-    // Avant : « #i » était enlevé seul et il restait « 18n("appendix-title", …) ».
+    // Before: "#i" was removed alone and "18n("appendix-title", …)" was left.
     expect(prettyHeading(`#i18n("appendix-title", lang: option.lang)`)).toBe("Appendix title");
     expect(prettyHeading(`Annexe #h2-sep() B`)).toBe("Annexe B");
     expect(prettyHeading(`#my-title[Résultats]`)).toBe("Résultats");

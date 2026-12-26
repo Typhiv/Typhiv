@@ -1,9 +1,9 @@
-// Notes écrites dans l'écran du présentateur : gardées en mémoire, écrites au bon endroit, proposées en quittant.
+// Notes written in the presenter screen: kept in memory, written at the right place, offered when leaving.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const disk: Record<string, string> = {};
 const spots: { note: unknown; spots: { file: string; at: number; before: string; after: string }[] } = { note: null, spots: [] };
-/** Verdict du moteur pour chaque essai, d'après le texte essayé. */
+/** The engine's verdict for each trial, according to the text tried. */
 let judge: (files: Record<string, string>) => string = () => "ok";
 const tried: Record<string, string>[] = [];
 vi.mock("@tauri-apps/api/core", () => ({
@@ -48,7 +48,7 @@ describe("écrire une note", () => {
     expect(await saveNote(R, draft("Parler du *budget*"))).toEqual({ ok: true });
     expect(disk["main.typ"]).toBe('#import "diapo.typ": *\n= Été\nBonjour\n#notes[Parler du *budget*]\n\n= Suite\n');
     expect(text()).toBe(disk["main.typ"]);
-    expect(tried[0]!["main.typ"]).toBe(disk["main.typ"]); // ce qui est écrit est exactement ce qui a été essayé
+    expect(tried[0]!["main.typ"]).toBe(disk["main.typ"]); // what is written is exactly what was tried
     expect("diapo.typ" in disk).toBe(true);
   });
   it("une page changerait d'aspect : l'endroit suivant est essayé", async () => {

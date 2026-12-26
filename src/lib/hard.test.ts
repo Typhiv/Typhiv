@@ -1,4 +1,4 @@
-// Tests « durs » de l'interface : entrées piégées et cas limites.
+// "Hard" tests of the interface: tricky inputs and edge cases.
 import { describe, expect, it } from "vitest";
 import { renderMarkdown } from "./markdown";
 import { countChanges, sideBySide } from "./linediff";
@@ -26,7 +26,7 @@ describe("Markdown : jamais de code exécutable", () => {
   for (const src of evil) {
     it(JSON.stringify(src).slice(0, 50), () => {
       const html = renderMarkdown(src);
-      // Chaque balise produite : nom autorisé, attributs entre guillemets, jamais d'attribut « on… » ni de lien dangereux.
+      // Each tag produced: allowed name, quoted attributes, never an "on…" attribute nor a dangerous link.
       for (const [, tag, attrs] of html.matchAll(/<(\w+)([^>]*)>/g)) {
         expect(["script", "iframe", "object", "embed", "svg"]).not.toContain(tag!.toLowerCase());
         const rest = attrs!.replace(/\s*\/$/, "").replace(/\s+([\w-]+)(="[^"]*")?/g, (_, name: string, val?: string) => {

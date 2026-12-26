@@ -1,13 +1,13 @@
-# Fiche du Microsoft Store : textes à copier dans Partner Center
+# Microsoft Store listing: texts to copy into Partner Center
 
-- **Prix** : gratuit. **Catégorie** : Productivité.
-- **Privacy policy URL** : `https://github.com/Typhiv/Typhiv/blob/main/docs/confidentialite.md`
-- **Site / support** : `https://github.com/Typhiv/Typhiv` et `https://github.com/Typhiv/Typhiv/issues`
-- **IA générative en direct** (« live generative AI ») : à déclarer **oui**.
-- **Captures** : `docs/captures/` (vérifier qu'aucun nom ou e-mail personnel n'est visible).
-- **Mots-clés** : typst, editor, pdf, latex alternative, markup, report, thesis
+- **Price**: free. **Category**: Productivity.
+- **Privacy policy URL**: `https://github.com/Typhiv/Typhiv/blob/main/docs/confidentialite.md`
+- **Website / support**: `https://github.com/Typhiv/Typhiv` and `https://github.com/Typhiv/Typhiv/issues`
+- **Live generative AI**: to be declared **yes**.
+- **Screenshots**: `docs/captures/` (check that no personal name or e-mail is visible).
+- **Keywords**: typst, editor, pdf, latex alternative, markup, report, thesis
 
-## runFullTrust : pourquoi cette autorisation ?
+## runFullTrust: why this permission?
 
 > Typhiv is a desktop (Win32/Tauri) application. It needs full trust to open and save the user's documents in folders they choose, to run the bundled Git for version history, and to store sign-ins in Windows Credential Manager.
 
@@ -34,7 +34,7 @@ Write reports, theses, CVs and slides in Typst, with the PDF updating as you typ
 
 Optional AI assistant (live generative AI): off by default. It sends your question and the files you allow to the AI service you choose, with your own key, or to a model on your own computer. You accept or reject every change. AI answers can be wrong; you can report one with the "Report this answer" button.
 
-Typhiv is free and open source (MIT). It is a beta, independent from and not endorsed by the Typst team.
+Typhiv is free and open source (MIT). It is independent from and not endorsed by the Typst team.
 
 ## Français
 
@@ -53,7 +53,7 @@ Typhiv is free and open source (MIT). It is a beta, independent from and not end
 
 Assistant IA facultatif (IA générative en direct) : désactivé au départ. Il envoie votre question et les fichiers que vous autorisez au service d'IA que vous choisissez, avec votre propre clé, ou à un modèle sur votre ordinateur. Vous acceptez ou refusez chaque modification. L'IA peut se tromper ; le bouton « Signaler cette réponse » permet de signaler une réponse.
 
-Typhiv est gratuit et libre (MIT). C'est une bêta, indépendante de l'équipe de Typst et non approuvée par elle.
+Typhiv est gratuit et libre (MIT). Il est indépendant de l'équipe de Typst et n'est pas approuvé par elle.
 
 ## Deutsch
 
@@ -72,4 +72,4 @@ Schreiben Sie Berichte, Abschlussarbeiten, Lebensläufe und Präsentationen in T
 
 Optionaler KI-Assistent (generative KI in Echtzeit): anfangs aus. Er sendet Ihre Frage und die erlaubten Dateien an den von Ihnen gewählten KI-Dienst, mit Ihrem eigenen Schlüssel, oder an ein Modell auf Ihrem Computer. Sie nehmen jede Änderung an oder lehnen sie ab. KI-Antworten können falsch sein; mit „Antwort melden“ können Sie eine Antwort melden.
 
-Typhiv ist kostenlos und quelloffen (MIT). Es ist eine Beta-Version, unabhängig vom Typst-Team und nicht von ihm unterstützt.
+Typhiv ist kostenlos und quelloffen (MIT). Es ist unabhängig vom Typst-Team und wird nicht von ihm unterstützt.

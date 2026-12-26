@@ -1,6 +1,6 @@
-// Dossiers et fichiers épinglés (en tête de la page d’accueil) : épingler, désépingler, réordonner, ouvrir ; les fichiers
-// épinglés suivent les renommages et suppressions faits dans Typhiv.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».)
+// Pinned folders and files (at the top of the home page): pin, unpin, reorder, open; pinned
+// files follow the renamings and deletions made in Typhiv.
+// (Part of src/actions.ts: components always import from "../actions".)
 import { open as openDialog } from "../lib/dialog";
 import { t } from "../i18n";
 import { MAX_PINNED, MAX_PINNED_FILES, PINNED_FILES_PREF, PINNED_PREF, isPinned, movePinned, forgetPinnedFiles, pinnedFiles, pinnedFolders, renamePinnedFiles, samePath, toggleFilePinned, togglePinned, type PinnedFile } from "../lib/pinned";
@@ -11,7 +11,7 @@ import { openProjectAt } from "./projects";
 
 const current = () => pinnedFolders(useStore.getState().settings.prefs);
 
-/** Épingle ou désépingle un dossier. Renvoie vrai si la liste a changé. */
+/** Pins or unpins a folder. Returns true if the list changed. */
 export async function togglePinFolder(path: string): Promise<boolean> {
   const next = togglePinned(current(), path);
   if (!next) {
@@ -22,12 +22,12 @@ export async function togglePinFolder(path: string): Promise<boolean> {
   return true;
 }
 
-/** Retire un dossier de la liste (le dossier lui-même n'est pas touché). */
+/** Removes a folder from the list (the folder itself is not touched). */
 export async function unpinFolder(path: string) {
   if (isPinned(current(), path)) await togglePinFolder(path);
 }
 
-/** Enlève un projet de l'accueil : des épinglés et des récents (le dossier n'est pas touché). */
+/** Removes a project from the home page: from the pinned and recent ones (the folder is not touched). */
 export async function forgetProject(path: string) {
   const { prefs, recent_projects } = useStore.getState().settings;
   await saveSettingsPatch({
@@ -36,14 +36,14 @@ export async function forgetProject(path: string) {
   });
 }
 
-/** Monte (-1) ou descend (+1) un dossier dans la liste. */
+/** Moves a folder up (-1) or down (+1) in the list. */
 export async function movePinnedFolder(path: string, delta: -1 | 1) {
   const list = current();
   const next = movePinned(list, path, delta);
   if (next !== list) await setPref(PINNED_PREF, next);
 }
 
-/** Choisit un dossier sur l'ordinateur et l'épingle, sans l'ouvrir. */
+/** Chooses a folder on the computer and pins it, without opening it. */
 export async function pinPickedFolder() {
   const dir = await openDialog({ directory: true, multiple: false, title: t("Dossier à épingler") });
   if (typeof dir !== "string") return;
@@ -54,11 +54,11 @@ export async function pinPickedFolder() {
   if (await togglePinFolder(dir)) toast("success", "Dossier épinglé : il est en tête de l'accueil.");
 }
 
-// ───────────── fichiers épinglés ─────────────
+// ───────────── pinned files ─────────────
 
 const currentFiles = () => pinnedFiles(useStore.getState().settings.prefs);
 
-/** Épingle ou désépingle un fichier d'un projet. Renvoie vrai si la liste a changé. */
+/** Pins or unpins a project's file. Returns true if the list changed. */
 export async function togglePinFile(root: string, path: string): Promise<boolean> {
   const next = toggleFilePinned(currentFiles(), root, path);
   if (!next) {
@@ -69,11 +69,11 @@ export async function togglePinFile(root: string, path: string): Promise<boolean
   return true;
 }
 
-/** Ouvre un fichier épinglé : son projet d'abord (s'il n'est pas déjà ouvert), puis le fichier. */
+/** Opens a pinned file: its project first (if not already open), then the file. */
 export async function openPinnedFile(f: PinnedFile, pane?: number) {
   await openProjectAt(f.root, getProject(f.root) ? undefined : pane);
   const p = getProject(f.root);
-  if (!p) return; // projet introuvable : le message d'erreur est déjà affiché
+  if (!p) return; // project not found: the error message is already displayed
   if (!p.tree.some((e) => e.path === f.path && !e.is_dir)) {
     toast("error", t("« {f} » n'existe plus dans ce projet (renommé ou supprimé en dehors de Typhiv ?).", { f: f.path }), {
       label: "Désépingler", run: () => void togglePinFile(f.root, f.path),
@@ -83,14 +83,14 @@ export async function openPinnedFile(f: PinnedFile, pane?: number) {
   await openFile(f.root, f.path);
 }
 
-/** Un fichier ou dossier a été renommé ou déplacé dans Typhiv : les fichiers épinglés suivent. */
+/** A file or folder was renamed or moved in Typhiv: pinned files follow. */
 export async function followPinnedRename(root: string, from: string, to: string) {
   const list = currentFiles();
   const next = renamePinnedFiles(list, root, from, to);
   if (next !== list) await setPref(PINNED_FILES_PREF, next);
 }
 
-/** Un fichier ou dossier a été supprimé dans Typhiv : ses fichiers épinglés disparaissent de la liste. */
+/** A file or folder was deleted in Typhiv: its pinned files disappear from the list. */
 export async function forgetPinnedEntry(root: string, path: string) {
   const list = currentFiles();
   const next = forgetPinnedFiles(list, root, path);

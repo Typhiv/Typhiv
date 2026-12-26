@@ -1,9 +1,9 @@
-//! Diapositives : notes du présentateur, étapes (apparition pas à pas) et calque d'annotations.
+//! Slides: speaker notes, steps (gradual reveal) and annotation layer.
 //!
-//! - `diapo.typ` (ajouté au projet par Typhiv) : `#notes[…]`, `#pas-a-pas[…]`, `#apparait(k)[…]`, repérés par les étiquettes
-//!   `<typhiv-notes>` et `<typhiv-etape>`. Les notes de touying / polylux (`<pdfpc>`, format de pdfpc) sont lues aussi,
-//!   d'après leur documentation : jamais essayé avec ces paquets.
-//! - `annotations.typ` + `annotations.json` : le calque d'annotations posé pendant la présentation (voir `calque.typ`).
+//! - `diapo.typ` (added to the project by Typhiv): `#notes[…]`, `#pas-a-pas[…]`, `#apparait(k)[…]`, found through the labels
+//!   `<typhiv-notes>` and `<typhiv-etape>`. The notes of touying / polylux (`<pdfpc>`, pdfpc format) are read too,
+//!   from their documentation: never tried with these packages.
+//! - `annotations.typ` + `annotations.json`: the annotation layer added during the presentation (see `calque.typ`).
 use serde::Serialize;
 use std::path::Path;
 use std::ops::ControlFlow;
@@ -15,49 +15,54 @@ use typst_layout::PagedDocument;
 
 use crate::error::{Error, Result};
 
-/// Fichier `diapo.typ` ajouté au projet.
+/// `diapo.typ` file added to the project.
 pub const DIAPO_TYP: &str = include_str!("diapo.typ");
-/// Encadrés des annotations Typst (`#important-box[…]`…), communs au calque et à l'aperçu d'une annotation.
+/// Boxes of Typst annotations (`#important-box[…]`…), shared by the layer and the preview of an annotation.
 pub const ENCADRES_TYP: &str = include_str!("encadres.typ");
-/// Fichier `annotations.typ` (le calque), qui lit `annotations.json`.
+/// `annotations.typ` file (the layer), which reads `annotations.json`.
 pub const ANNOTATIONS_TYP: &str = concat!(
     "// Annotations posées dans Typhiv pendant la présentation (fichier écrit par Typhiv).\n",
     include_str!("encadres.typ"),
     include_str!("calque.typ")
 );
 pub const DIAPO_FILE: &str = "diapo.typ";
-/// Vidéos (`#video("…")`), dans un fichier à part : un projet qui a déjà son `diapo.typ` le reçoit sans perdre ses retouches.
+/// Videos (`#video("…")`), in a separate file: a project that already has its `diapo.typ` gets it without losing its edits.
 pub const VIDEO_TYP: &str = include_str!("video.typ");
 pub const VIDEO_FILE: &str = "video.typ";
-/// Schémas tout faits (comme SmartArt), ajoutés au projet par la fenêtre « Schéma ».
+/// Ready-made diagrams (like SmartArt), added to the project by the "Diagram" window.
 pub const SCHEMAS_TYP: &str = include_str!("schemas.typ");
 pub const SCHEMAS_FILE: &str = "schemas.typ";
-/// Le calque et ses données sont rangés dans un dossier du projet (demandé par l'utilisateur, 24.12.2026).
+/// Since 26 Dec 2026 (requested by the user): one file per diagram in this folder, easy to edit.
+pub const SCHEMAS_DIR: &str = "schema";
+/// Charts (lines, bars, pie) drawn from a CSV file, added to the project by the "Chart" window.
+pub const CHARTS_TYP: &str = include_str!("graphiques.typ");
+pub const CHARTS_FILE: &str = "graphiques.typ";
+/// The layer and its data are kept in a folder of the project (requested by the user on 24 Dec 2026).
 pub const ANNOTATIONS_FILE: &str = "annotations/annotations.typ";
 pub const ANNOTATIONS_DATA: &str = "annotations/annotations.json";
-/// Avant la 0.6.1 : à la racine. Toujours lus, et rangés dans le dossier la prochaine fois qu'on garde des annotations.
+/// Before 0.6.1: at the root. Still read, and moved to the folder the next time annotations are kept.
 pub const OLD_ANNOTATIONS_FILE: &str = "annotations.typ";
 pub const OLD_ANNOTATIONS_DATA: &str = "annotations.json";
 
-/// Ce que l'écran du présentateur sait d'une page.
+/// What the presenter screen knows about a page.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 pub struct PageMark {
-    /// Notes du présentateur posées sur cette page (plusieurs : à la suite).
+    /// Speaker notes placed on this page (several: one after the other).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
-    /// Pages d'une même diapositive en plusieurs étapes : même numéro (`None` : la page est une diapositive à elle seule).
+    /// Pages of one slide in several steps: same number (`None`: the page is a slide on its own).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<u64>,
-    /// Endroit de la note dans le texte, pour la retoucher depuis l'écran du présentateur (`None` : pas de note,
-    /// plusieurs notes sur la page, ou note qui ne vient pas d'un `#notes[…]` du projet).
+    /// Place of the note in the text, to edit it from the presenter screen (`None`: no note,
+    /// several notes on the page, or note that does not come from a `#notes[…]` of the project).
     #[serde(skip_serializing_if = "Option::is_none", rename = "noteAt")]
     pub note_at: Option<NotePlace>,
-    /// Vidéos posées sur la page, dans l'ordre du document (voir `video.typ`).
+    /// Videos placed on the page, in document order (see `video.typ`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub videos: Vec<VideoMark>,
 }
 
-/// Une vidéo du document : ce que l'auteur a écrit, et sa place sur la page (en points), donnée par Typst.
+/// A video of the document: what the author wrote, and its place on the page (in points), given by Typst.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 pub struct VideoMark {
     pub source: String,
@@ -68,13 +73,13 @@ pub struct VideoMark {
     pub autoplay: bool,
     pub looped: bool,
     pub muted: bool,
-    /// Passage à montrer, en secondes.
+    /// Passage to show, in seconds.
     pub start: f64,
     pub end: Option<f64>,
 }
 
-/// Le `[…]` d'un `#notes[…]` : fichier, et texte entre les crochets. Positions en unités UTF-16 (celles des textes du
-/// JavaScript), pour que l'interface remplace exactement ce passage, après avoir vérifié qu'il n'a pas changé (`text`).
+/// The `[…]` of a `#notes[…]`: file, and text between the brackets. Positions in UTF-16 units (those of JavaScript
+/// strings), so that the interface replaces exactly this passage, after checking that it has not changed (`text`).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct NotePlace {
     pub file: String,
@@ -96,9 +101,16 @@ fn text_of(v: &Value) -> String {
     }
 }
 
-/// Texte d'une note, paragraphes et éléments de liste compris.
+/// Text of a note, paragraphs and list items included.
 fn plain(c: &Content) -> String {
-    let t = c.plain_text().to_string();
+    use typst::model::{EnumItem, ListItem, ParbreakElem, TermItem};
+    let mut t = String::new();
+    let _ = c.traverse(&mut |e: Content| -> ControlFlow<()> {
+        // Without this, two paragraphs were glued together: "end.Start".
+        if e.is::<ParbreakElem>() || e.is::<ListItem>() || e.is::<EnumItem>() || e.is::<TermItem>() { if !t.is_empty() && !t.ends_with('\n') { t.push('\n') } }
+        else if let Some(p) = e.with::<dyn typst::foundations::PlainText>() { let mut s = typst::ecow::EcoString::new(); p.plain_text(&mut s); t.push_str(&s) }
+        ControlFlow::Continue(())
+    });
     t.lines().map(str::trim_end).collect::<Vec<_>>().join("\n").trim().to_string()
 }
 
@@ -139,8 +151,8 @@ fn number(v: Option<Value>) -> Option<f64> {
     .filter(|n| n.is_finite() && *n >= 0.0)
 }
 
-/// Vidéos du document : (page, vidéo). Chaque `<typhiv-video>` (coin haut gauche) va avec le `<typhiv-video-fin>` de même
-/// rang (coin bas droit), les deux étant toujours posés ensemble par `video.typ`.
+/// Videos of the document: (page, video). Each `<typhiv-video>` (top left corner) goes with the `<typhiv-video-fin>` of
+/// the same rank (bottom right corner), as `video.typ` always places both together.
 fn videos_on_pages(doc: &PagedDocument) -> Vec<(usize, VideoMark)> {
     let intro = doc.introspector();
     let found = |name: &str| -> Vec<(usize, f64, f64, Value)> {
@@ -184,12 +196,12 @@ fn videos_on_pages(doc: &PagedDocument) -> Vec<(usize, VideoMark)> {
         .collect()
 }
 
-/// Notes et étapes de chaque page du document.
+/// Notes and steps of each page of the document.
 pub fn page_marks(doc: &PagedDocument) -> Vec<PageMark> {
     page_marks_in(doc, None)
 }
 
-/// Comme `page_marks`, avec l'endroit de chaque note dans le texte quand le monde (les fichiers du projet) est donné.
+/// Like `page_marks`, with the place of each note in the text when the world (the project files) is given.
 pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> Vec<PageMark> {
     let mut marks = vec![PageMark::default(); doc.pages().len()];
     let add_note = |marks: &mut Vec<PageMark>, page: usize, text: String| {
@@ -206,7 +218,7 @@ pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> V
     for (page, v) in metadata_on_pages(doc, "typhiv-notes") {
         if let (Some(w), Some(n)) = (world, seen.get_mut(page)) {
             *n += 1;
-            marks[page].note_at = if *n == 1 { note_place(&v, w) } else { None }; // deux notes sur une page : laquelle ? aucune
+            marks[page].note_at = if *n == 1 { note_place(&v, w) } else { None }; // two notes on a page: which one? none
         }
         add_note(&mut marks, page, text_of(&v));
     }
@@ -220,7 +232,7 @@ pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> V
             m.videos.push(v);
         }
     }
-    // pdfpc (touying, polylux) : (t: "Note", v: …) et (t: "LogicalSlide", v: n). Rangé à part pour ne pas mélanger les numéros.
+    // pdfpc (touying, polylux): (t: "Note", v: …) and (t: "LogicalSlide", v: n). Stored separately so as not to mix numbers.
     for (page, v) in metadata_on_pages(doc, "pdfpc") {
         let kind = field(&v, "t").map(|t| text_of(&t)).unwrap_or_default();
         if kind == "Note" {
@@ -238,7 +250,7 @@ pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> V
     marks
 }
 
-/// Écrit `diapo.typ` dans le projet s'il n'y est pas. Renvoie vrai s'il vient d'être écrit.
+/// Writes `diapo.typ` into the project if it is not there. Returns true if it was just written.
 pub fn ensure_diapo(root: &Path) -> Result<bool> {
     let p = root.join(DIAPO_FILE);
     if p.exists() {
@@ -248,13 +260,13 @@ pub fn ensure_diapo(root: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// Ligne des anciens `diapo.typ` (jusqu'à la 0.5.6) qui cache une étape, et celle d'aujourd'hui, qui le dit à `video.typ`.
+/// Line of old `diapo.typ` files (up to 0.5.6) that hides a step, and today's, which tells `video.typ` about it.
 const HIDE_OLD: &str = "else { hide(corps) }";
 const HIDE_NEW: &str = "else { hide({ state(\"typhiv-cache\", 0).update(n => n + 1); corps; state(\"typhiv-cache\", 0).update(n => n - 1) }) }";
 
-/// Écrit `video.typ` dans le projet s'il n'y est pas (jamais écrasé). Un `diapo.typ` d'avant les vidéos reçoit une seule
-/// ligne changée, sinon le lecteur d'une vidéo encore cachée par `apparait` se montrerait trop tôt ; le reste du fichier,
-/// qu'on a pu retoucher, n'est pas modifié. Vrai si un fichier a changé.
+/// Writes `video.typ` into the project if it is not there (never overwritten). A `diapo.typ` from before videos gets a
+/// single changed line, otherwise the player of a video still hidden by `apparait` would show too early; the rest of the
+/// file, which may have been edited, is not modified. True if a file changed.
 pub fn ensure_video(root: &Path) -> Result<bool> {
     let diapo = root.join(DIAPO_FILE);
     let mut changed = false;
@@ -272,17 +284,120 @@ pub fn ensure_video(root: &Path) -> Result<bool> {
     Ok(changed)
 }
 
-/// Écrit `schemas.typ` dans le projet s'il n'y est pas (jamais écrasé : on a pu le modifier). Vrai s'il vient d'être écrit.
-pub fn ensure_schemas(root: &Path) -> Result<bool> {
-    let p = root.join(SCHEMAS_FILE);
+/// File drawing a diagram. `added`: it has just been written.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SchemaFile {
+    pub file: String,
+    pub added: bool,
+}
+
+/// What all the diagrams share (`schema/commun.typ`).
+const SCHEMA_COMMON: [&str; 7] = ["_sch-palettes", "_sch-trait", "_sch-couleur", "_sch-ecrit", "_sch-haut", "_sch-boite", "_sch-ajuste"];
+
+/// Definitions of `schemas.typ`, each with its comments: (name, code).
+fn schema_blocks() -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut doc = String::new();
+    for line in SCHEMAS_TYP.lines() {
+        if line.starts_with("///") {
+            doc += line;
+            doc.push('\n');
+        } else if let Some(rest) = line.strip_prefix("#let ") {
+            let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '-' || *c == '_').collect();
+            out.push((name, std::mem::take(&mut doc) + line + "\n"));
+        } else if !line.starts_with("//") && !line.is_empty() {
+            if let Some(b) = out.last_mut() {
+                b.1 += line;
+                b.1.push('\n');
+            }
+        }
+    }
+    out
+}
+
+fn mentions(code: &str, name: &str) -> bool {
+    code.match_indices(name).any(|(i, _)| !code[i + name.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '-'))
+}
+
+/// Files of the `schema` folder for `schema-cycle`: its own, then `commun.typ`. Taken from `schemas.typ`: a single code to maintain.
+pub fn schema_files(function: &str) -> Option<[(String, String); 2]> {
+    let name = function.strip_prefix("schema-")?;
+    let blocks = schema_blocks();
+    let (_, public) = blocks.iter().find(|b| b.0 == function)?;
+    let own = format!("_sch-{name}");
+    let mut wanted = vec![own.clone()];
+    let mut i = 0;
+    while i < wanted.len() {
+        let code = &blocks.iter().find(|b| b.0 == wanted[i])?.1;
+        for (n, _) in &blocks {
+            if n.starts_with("_sch-") && !SCHEMA_COMMON.contains(&n.as_str()) && !wanted.contains(n) && mentions(code, n) {
+                wanted.push(n.clone());
+            }
+        }
+        i += 1;
+    }
+    let colors = SCHEMAS_TYP.lines().find_map(|l| l.strip_prefix("  couleurs: ("))?.trim_end().trim_end_matches("),");
+    let mut text = format!(
+        "// Le schéma « {name} ». Ce fichier est à vous : changez ce que vous voulez, Typhiv ne l'écrase jamais.\n\
+         // Tous les schémas de ce genre dans le document suivent. Pour repartir de l'original : supprimez ce fichier, puis insérez le schéma de nouveau.\n\
+         #import \"commun.typ\": *\n\n\
+         // LES COULEURS, dans l'ordre des éléments (après la dernière, on recommence au début). Un nom marche aussi : red, blue…\n\
+         // Elles ne servent pas si le schéma demande un autre jeu dans le document (couleurs: \"bleu\") : ceux-là sont dans commun.typ.\n\
+         #let mes-couleurs = (\n{}\n)\n\n\
+         // LE DESSIN. Les tailles habituelles sont entre les parenthèses de _sch-{name} (1em = la taille du texte).\n",
+        colors.split("), ").map(|c| format!("  {}),", c.trim_end_matches(')'))).collect::<Vec<_>>().join("\n"),
+    );
+    for (n, code) in blocks.iter().filter(|b| wanted.contains(&b.0)) {
+        text += &if *n == own { code.replacen("couleurs: \"couleurs\"", "couleurs: mes-couleurs", 1) } else { code.clone() };
+        text.push('\n');
+    }
+    text += "// La fonction à utiliser dans le document : réduit le schéma s'il est plus grand que la page.\n";
+    text += public.lines().last()?;
+    text.push('\n');
+    let mut common = String::from("// Ce que tous les schémas de ce dossier partagent : jeux de couleurs, boîtes, texte. Une retouche ici les change tous.\n// Ce fichier est à vous : Typhiv ne l'écrase jamais.\n\n");
+    for (_, code) in blocks.iter().filter(|b| SCHEMA_COMMON.contains(&b.0.as_str())) {
+        common += code;
+        common.push('\n');
+    }
+    Some([(format!("{SCHEMAS_DIR}/{name}.typ"), text), (format!("{SCHEMAS_DIR}/commun.typ"), common)])
+}
+
+/// Old `schemas.typ` of the project edited by the user: it is still used (its colours do not suddenly change).
+pub(crate) fn own_schemas(root: &Path) -> bool {
+    std::fs::read_to_string(root.join(SCHEMAS_FILE)).is_ok_and(|t| t.replace("\r\n", "\n").trim() != SCHEMAS_TYP.replace("\r\n", "\n").trim())
+}
+
+/// Writes into the `schema` folder what draws `function` (`schema-cycle`), never over a file already there.
+pub fn ensure_schema(root: &Path, function: &str) -> Result<SchemaFile> {
+    let files = schema_files(function).ok_or_else(|| Error::msg(format!("Schéma inconnu : {function}")))?;
+    if own_schemas(root) {
+        return Ok(SchemaFile { file: SCHEMAS_FILE.into(), added: false });
+    }
+    std::fs::create_dir_all(root.join(SCHEMAS_DIR))?;
+    let mut added = false;
+    for (path, text) in files.iter().rev() {
+        let p = root.join(path);
+        added = !p.exists();
+        if added {
+            crate::fsx::write_atomic(&p, text.as_bytes())?;
+        }
+    }
+    let [(file, _), _] = files;
+    Ok(SchemaFile { file, added })
+}
+
+/// Writes `graphiques.typ` into the project if it is not there (never overwritten: it may have been edited). True if just
+/// written.
+pub fn ensure_charts(root: &Path) -> Result<bool> {
+    let p = root.join(CHARTS_FILE);
     if p.exists() {
         return Ok(false);
     }
-    std::fs::write(&p, SCHEMAS_TYP)?;
+    std::fs::write(&p, CHARTS_TYP)?;
     Ok(true)
 }
 
-/// Annotations gardées (contenu de `annotations.json`), ou `None` s'il n'y en a pas.
+/// Annotations kept (content of `annotations.json`), or `None` if there are none.
 pub fn read_annotations(root: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(root.join(places(root).1)) {
         Ok(s) => Ok(Some(s)),
@@ -291,7 +406,7 @@ pub fn read_annotations(root: &Path) -> Result<Option<String>> {
     }
 }
 
-/// Où est le calque de ce projet : (code, données). À la racine seulement s'il y est encore et pas dans le dossier.
+/// Where this project's layer is: (code, data). At the root only if it is still there and not in the folder.
 fn places(root: &Path) -> (&'static str, &'static str) {
     let there = |f: &str| root.join(f).exists();
     if !there(ANNOTATIONS_FILE) && !there(ANNOTATIONS_DATA) && (there(OLD_ANNOTATIONS_FILE) || there(OLD_ANNOTATIONS_DATA)) {
@@ -301,8 +416,8 @@ fn places(root: &Path) -> (&'static str, &'static str) {
     }
 }
 
-/// Range dans le dossier `annotations` un calque encore à la racine, et met à jour les fichiers qui l'importent.
-/// Renvoie `false` s'il n'y avait rien à ranger. Calque changé à la main : laissé où il est.
+/// Moves a layer still at the root into the `annotations` folder, and updates the files that import it.
+/// Returns `false` if there was nothing to move. Layer changed by hand: left where it is.
 pub fn tidy_annotations(root: &Path) -> Result<bool> {
     if places(root).0 != OLD_ANNOTATIONS_FILE {
         return Ok(false);
@@ -317,23 +432,23 @@ pub fn tidy_annotations(root: &Path) -> Result<bool> {
         std::fs::rename(&data, root.join(ANNOTATIONS_DATA))?;
     }
     if code.exists() {
-        // `rename` réécrit les `#import` du projet ; en cas d'échec, les données reviennent à côté du code.
+        // `rename` rewrites the project's `#import`s; on failure, the data goes back next to the code.
         if let Err(e) = crate::project::rename(root, OLD_ANNOTATIONS_FILE, ANNOTATIONS_FILE) {
             if code.exists() && !data.exists() {
                 let _ = std::fs::rename(root.join(ANNOTATIONS_DATA), &data);
             }
             return Err(e);
         }
-        std::fs::write(root.join(ANNOTATIONS_FILE), ANNOTATIONS_TYP)?; // le code cherche ses données à côté de lui
+        std::fs::write(root.join(ANNOTATIONS_FILE), ANNOTATIONS_TYP)?; // the code looks for its data next to it
     }
     Ok(true)
 }
 
-/// Première ligne du calque écrit par Typhiv.
+/// First line of the layer written by Typhiv.
 const OURS: &str = "// Annotations posées dans Typhiv";
 
-/// Garde les annotations : `annotations.json` (les données) et `annotations.typ` (le calque, réécrit s'il manque
-/// ou s'il vient d'une ancienne version de Typhiv sans modification à la main).
+/// Keeps the annotations: `annotations.json` (the data) and `annotations.typ` (the layer, rewritten if missing
+/// or if it comes from an older Typhiv without manual changes).
 pub fn write_annotations(root: &Path, json: &str) -> Result<()> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|e| Error::msg(format!("Annotations illisibles : {e}")))?;
     if !v.get("pages").map(|p| p.is_object()).unwrap_or(false) {
@@ -348,24 +463,24 @@ pub fn write_annotations(root: &Path, json: &str) -> Result<()> {
     let old = std::fs::read_to_string(&typ).ok();
     let ours = old.as_deref().map(|s| s.starts_with(OURS)).unwrap_or(true);
     if ours && old.as_deref() != Some(ANNOTATIONS_TYP) {
-        std::fs::write(&typ, ANNOTATIONS_TYP)?;
+        crate::fsx::write_atomic(&typ, ANNOTATIONS_TYP.as_bytes())?;
     }
-    // Données abîmées (conflit Git, retouche à la main) : gardées à côté avant d'être remplacées.
+    // Damaged data (Git conflict, manual edit): kept alongside before being replaced.
     if let Ok(before) = std::fs::read_to_string(&data) {
         if serde_json::from_str::<serde_json::Value>(&before).is_err() {
             std::fs::write(data.with_file_name("annotations-abimees.json"), before)?;
         }
     }
-    std::fs::write(&data, pretty + "\n")?;
+    crate::fsx::write_atomic(&data, (pretty + "\n").as_bytes())?;
     Ok(())
 }
 
-/// Code d'une annotation Typst seule, sur une page à sa taille (aperçu pendant la présentation).
-/// Taille du texte d'un encadré Typst quand elle n'est pas donnée (même valeur dans calque.typ).
+/// Code of a single Typst annotation, on a page of its size (preview during the presentation).
+/// Text size of a Typst box when not given (same value in calque.typ).
 pub const STICKER_SIZE: f64 = 14.0;
 
-/// Marge autour de l'image d'un encadré : un indice (`$x_2$`), un exposant ou une grande intégrale dépassent un peu
-/// de la boîte du texte, et l'image les coupait (vu par l'utilisateur le 22.12.2026).
+/// Margin around a box's image: a subscript (`$x_2$`), an exponent or a large integral go slightly past the
+/// text box, and the image cut them off (seen by the user on 22 Dec 2026).
 pub fn sticker_pad(size_pt: Option<f64>) -> f64 {
     size_pt.filter(|s| s.is_finite() && *s >= 2.0 && *s <= 400.0).unwrap_or(STICKER_SIZE) * 0.6
 }
@@ -380,7 +495,7 @@ pub fn sticker_source(code: &str, width_pt: Option<f64>, size_pt: Option<f64>) -
     )
 }
 
-/// Chaîne Typst entre guillemets.
+/// Quoted Typst string.
 pub fn typst_string(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
@@ -398,7 +513,7 @@ pub fn typst_string(s: &str) -> String {
     out
 }
 
-/// Le `[…]` du projet d'où vient le contenu d'une note : le premier morceau placé du contenu, puis le bloc `[…]` qui l'entoure.
+/// The project's `[…]` a note's content comes from: the first placed piece of the content, then the surrounding `[…]` block.
 fn note_place(v: &Value, world: &dyn typst::World) -> Option<NotePlace> {
     let Value::Content(c) = v else { return None };
     let mut span = None;
@@ -414,7 +529,7 @@ fn note_place(v: &Value, world: &dyn typst::World) -> Option<NotePlace> {
     let span = span?;
     let id = span.id()?;
     if !matches!(id.root(), VirtualRoot::Project) {
-        return None; // note écrite dans un paquet : pas à nous de la retoucher
+        return None; // note written in a package: not ours to edit
     }
     let source = world.source(id).ok()?;
     let root = LinkedNode::new(source.root());
@@ -432,7 +547,7 @@ fn note_place(v: &Value, world: &dyn typst::World) -> Option<NotePlace> {
     Some(NotePlace { file: crate::world::file_label(id), from: utf16(a), to: utf16(b), text: text[a..b].to_string() })
 }
 
-/// Diapositives : pages qui se suivent avec le même `group` = une seule (mêmes règles que `slidesOf`, slides.ts).
+/// Slides: consecutive pages with the same `group` = a single one (same rules as `slidesOf`, slides.ts).
 pub fn slide_ranges(marks: &[PageMark]) -> Vec<std::ops::RangeInclusive<usize>> {
     let mut out: Vec<std::ops::RangeInclusive<usize>> = vec![];
     for (i, m) in marks.iter().enumerate() {
@@ -447,13 +562,13 @@ pub fn slide_ranges(marks: &[PageMark]) -> Vec<std::ops::RangeInclusive<usize>> 
     out
 }
 
-/// Le document a-t-il des notes ou des étapes (sinon pas de fichier pdfpc) ?
+/// Does the document have notes or steps (otherwise no pdfpc file)?
 pub fn has_slide_marks(marks: &[PageMark]) -> bool {
     marks.iter().any(|m| m.notes.is_some() || m.group.is_some())
 }
 
-/// Fichier `.pdfpc` (format 2) posé à côté du PDF : les notes et les étapes, lues par pdfpc et les lecteurs de
-/// présentation qui le comprennent. Écrit d'après la documentation de pdfpc, jamais essayé avec le vrai programme.
+/// `.pdfpc` file (format 2) placed next to the PDF: notes and steps, read by pdfpc and the presentation
+/// viewers that understand it. Written from pdfpc's documentation, never tried with the real program.
 pub fn pdfpc_json(marks: &[PageMark]) -> String {
     let mut pages = vec![];
     for (k, r) in slide_ranges(marks).into_iter().enumerate() {
@@ -468,9 +583,9 @@ pub fn pdfpc_json(marks: &[PageMark]) -> String {
     serde_json::to_string_pretty(&serde_json::json!({ "pdfpcFormat": 2, "disableMarkdown": true, "pages": pages })).unwrap_or_default()
 }
 
-/// Polycopié : la dernière étape de chaque diapositive (image `slide-<k>.svg`), deux par feuille A4, ou trois avec
-/// les notes à côté. `sizes` : largeur et hauteur de chaque page (le cadre épouse la diapositive, quelle que soit sa forme).
-/// Renvoie le document Typst et, pour chaque image, la page du document d'origine.
+/// Handout: the last step of each slide (image `slide-<k>.svg`), two per A4 sheet, or three with
+/// the notes beside them. `sizes`: width and height of each page (the frame fits the slide, whatever its shape).
+/// Returns the Typst document and, for each image, the page of the original document.
 pub fn handout_source(marks: &[PageMark], sizes: &[(f64, f64)], title: &str, with_notes: bool) -> (String, Vec<usize>) {
     let ranges = slide_ranges(marks);
     let mut src = format!(
@@ -487,7 +602,7 @@ pub fn handout_source(marks: &[PageMark], sizes: &[(f64, f64)], title: &str, wit
             src.push_str("#pagebreak()\n");
         }
         let label = format!("#text(size: 8pt, fill: gray)[{}]", k + 1);
-        // Largeur de l'image : la place disponible, ou moins si la diapositive est haute (4:3, portrait…).
+        // Image width: the available space, or less if the slide is tall (4:3, portrait…).
         let (w, h) = sizes.get(last).copied().filter(|(w, h)| *w > 0.0 && *h > 0.0).unwrap_or((16.0, 9.0));
         let (max_w, max_h): (f64, f64) = if with_notes { (10.0, 7.0) } else { (17.8, 11.4) };
         let width = max_w.min(max_h * w / h);

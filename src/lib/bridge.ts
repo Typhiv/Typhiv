@@ -1,62 +1,70 @@
-// Petits ponts entre composants : l'éditeur et l'aperçu s'enregistrent ici pour que les panneaux
-// (snippets, recherche, plan…) puissent les piloter sans passer par l'état React.
+// Small bridges between components: the editor and the preview register here so that the panels
+// (snippets, search, outline…) can drive them without going through React state.
 
 /**
- * Texte qui vient d'arriver d'un collègue, par fichier (« dossier\0fichier »). L'éditeur l'affiche sans le mettre dans
- * « annuler » : Ctrl+Z ne doit défaire que sa propre frappe, jamais le travail reçu.
+ * Text that just arrived from a colleague, by file ("folder\0file"). The editor displays it without putting it into
+ * "undo": Ctrl+Z must only undo one's own typing, never the work received.
  */
 export const received = new Map<string, string>();
 
 export interface EditorHandle {
   insert(text: string): void;
-  /** Insère un snippet au format VS Code ; Tab passe d'un champ à l'autre. */
+  /** Inserts a snippet in VS Code format; Tab moves from one field to the next. */
   insertSnippet(body: string): void;
   goTo(line: number, column: number): void;
   goToOffset(pos: number): void;
+  /** Position of the cursor in the text. */
+  offset(): number;
   focus(): void;
-  /** Le curseur est-il à l'intérieur d'une formule $…$ ? */
+  /** Is the cursor inside a $…$ formula? */
   inMath(): boolean;
-  /** Passage sélectionné (null : rien de sélectionné). */
+  /** Selected passage (null: nothing selected). */
   selection(): { text: string; line1: number; line2: number } | null;
-  /** Passage à corriger : la sélection, sinon le paragraphe du curseur (null : rien d'écrit là). */
+  /** Passage to correct: the selection, otherwise the cursor's paragraph (null: nothing written there). */
   passage(): import("./suggestions").Passage | null;
   cursor(): { line: number; column: number };
-  /** Surligne toutes les occurrences d'un texte (`null` pour effacer). */
+  /** Highlights all the occurrences of a text (`null` to clear). */
   highlight(query: string | null, caseSensitive?: boolean): void;
-  /** Souligne les fautes d'orthographe et de grammaire trouvées. */
+  /** Underlines the spelling and grammar mistakes found. */
   setFaults(faults: import("./spell").Fault[]): void;
-  /** Remplace le texte entre deux positions (utilisé par la correction orthographique). */
-  replaceRange(from: number, to: number, text: string): void;
-  /** Plusieurs remplacements d'un coup (un seul Ctrl+Z les annule tous). */
+  /** Replaces the text between two positions (used by spelling correction). */
+  replaceRange(from: number, to: number, text: string, expected?: string): void;
+  /** Several replacements at once (a single Ctrl+Z undoes them all). */
   edit(edits: { from: number; to: number; insert: string }[]): void;
-  /** Si le mot juste avant le curseur est le préfixe d'un snippet (`lookup` donne son texte), le remplace. */
+  /** If the word right before the cursor is a snippet's prefix (`lookup` gives its text), replaces it. */
   expandPrefix(lookup: (word: string) => string | null): boolean;
-  /** Entoure la sélection (ou un texte d'exemple, qui reste sélectionné) : `*gras*`, `#underline[…]`… */
+  /** Selection, and what is written before and after it on its lines. */
+  around(): { before: string; selected: string; after: string };
+  /** Inserts a template of the "/" menu, with its fields to fill in. */
+  insertTemplate(tpl: string): void;
+  /** Surrounds the selection (or a sample text, which stays selected): `*bold*`, `#underline[…]`… */
   wrap(before: string, after: string, placeholder: string): void;
-  /** Ctrl+B, Ctrl+I : met en gras ou en italique, ou l'enlève. Sans effet si le curseur n'est pas dans l'éditeur. */
+  /** Ctrl+B, Ctrl+I: makes bold or italic, or removes it. No effect if the cursor is not in the editor. */
   mark(mark: import("./marks").Mark): void;
-  /** F12 : ouvre l'endroit où est écrit ce qui est sous le curseur. */
+  /** F12: opens the place where what is under the cursor is written. */
   definition(): void;
-  /** Alt+F12 : montre ce code sous la ligne, sans quitter l'endroit. */
+  /** Alt+F12: shows that code under the line, without leaving the place. */
   peek(): void;
-  /** F2 : renommer partout ce qui est sous le curseur. */
+  /** F2: rename everywhere what is under the cursor. */
   rename(): void;
-  /** Met un préfixe au début des lignes sélectionnées (`= `, `- `…) ; un second clic l'enlève. */
+  /** Puts a prefix at the start of the selected lines (`= `, `- `…); a second click removes it. */
   linePrefix(prefix: string): void;
-  /** Texte entier et remplacement complet (mise en forme du code) en gardant la position du curseur. */
+  /** Whole text and full replacement (code formatting) keeping the cursor position. */
   getText(): string;
   replaceAll(text: string): void;
-  /** Modification de l'IA affichée dans ce fichier : l'accepter ou la refuser (false si elle n'y est pas). */
+  /** AI change displayed in this file: accept or reject it (false if it is not there). */
   aiDecide(key: string, accepted: boolean): boolean;
-  /** Fait défiler jusqu'à une modification de l'IA affichée (false si elle n'y est pas). */
+  /** Suggested changes displayed in this file, at their current place. */
+  proposals(): import("./ai-review").Placed[];
+  /** Scrolls to a displayed AI change (false if it is not there). */
   aiReveal(key: string): boolean;
 }
 export interface PreviewHandle {
-  /** Numéro (à partir de 1) de la page affichée. */
+  /** Number (starting from 1) of the displayed page. */
   page(): number;
   scrollTo(page: number, x: number, y: number): void;
   flash(page: number, x: number, y: number): void;
-  /** Défile jusqu'à ce point seulement s'il n'est pas déjà visible (l'aperçu suit le curseur). */
+  /** Scrolls to this point only if it is not already visible (the preview follows the cursor). */
   reveal(page: number, x: number, y: number): void;
 }
 
@@ -64,5 +72,5 @@ export const editors: Record<string, EditorHandle | undefined> = {};
 export const previews: Record<string, PreviewHandle | undefined> = {};
 
 import type { RefReport } from "../api";
-/** Dernière analyse des références par projet (alimente la complétion après `@`). */
+/** Last analysis of references by project (feeds completion after `@`). */
 export const refsCache: Record<string, RefReport | undefined> = {};

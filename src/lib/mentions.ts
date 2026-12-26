@@ -1,21 +1,21 @@
-// Commentaires qui vous visent : « // @momo : relis ce paragraphe ». Typhiv prévient la personne visée (dans sa cloche) ;
-// rien n'est envoyé à personne et personne ne sait qui a ouvert quoi. Règles sans effet de bord, testées seules.
+// Comments aimed at you: "// @momo : relis ce paragraphe". Typhiv notifies the person targeted (in their bell);
+// nothing is sent to anyone and nobody knows who opened what. Rules without side effects, tested alone.
 import type { CommentItem } from "../api";
 import type { Directory } from "./directory";
 import { pathKey } from "./pinned";
 
-/** Réglage : vos autres noms pour les mentions (en plus de vos identifiants GitHub), ex. ["momo"]. */
+/** Setting: your other names for mentions (in addition to your GitHub logins), e.g. ["momo"]. */
 export const MENTION_NAMES_PREF = "mentionNames";
 
-/** Un nom : lettres, chiffres, « - », « _ », « . » (comme dans le moteur : tools.rs, parse_review). */
+/** A name: letters, digits, "-", "_", "." (as in the engine: tools.rs, parse_review). */
 const NAME = "[\\p{L}\\p{N}][\\p{L}\\p{N}_.-]*";
-/** « @nom » au milieu d'un commentaire, mais pas dans une adresse (« marie@exemple.fr »),
- *  ni une référence Typst expliquée en commentaire (« @ann:reference3 », « @eq:... »). */
+/** "@name" in the middle of a comment, but not in an address ("marie@exemple.fr"),
+ *  nor a Typst reference explained in a comment ("@ann:reference3", "@eq:..."). */
 const MENTION_RE = new RegExp(`(^|[^\\p{L}\\p{N}_@.-])@(${NAME})(?![\\p{L}\\p{N}_.-]|:\\S)`, "gu");
 
 const clean = (n: string) => n.trim().replace(/^@+/, "").replace(/[._-]+$/, "").toLowerCase();
 
-/** Personnes visées par un commentaire : celle du début (« // @momo : … ») et celles citées dans le texte (« … voir avec @lea »). */
+/** People targeted by a comment: the one at the start ("// @momo : …") and those mentioned in the text ("… voir avec @lea"). */
 export function mentionsIn(c: Pick<CommentItem, "author" | "message">): string[] {
   const out = new Set<string>();
   if (c.author) out.add(clean(c.author));
@@ -24,38 +24,38 @@ export function mentionsIn(c: Pick<CommentItem, "author" | "message">): string[]
   return [...out];
 }
 
-/** Vos noms : ceux donnés dans le réglage, puis vos identifiants GitHub (tous les comptes connectés), sans doublon. */
+/** Your names: those given in the setting, then your GitHub logins (all signed-in accounts), without duplicates. */
 export function myNames(prefs: Record<string, unknown>, logins: string[]): string[] {
   const raw = prefs[MENTION_NAMES_PREF];
   const given = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
   return [...new Set([...given, ...logins].map(clean).filter(Boolean))];
 }
 
-/** Lit ce que l'utilisateur a tapé (« momo, @maurice ») : liste de noms valides. */
+/** Reads what the user typed ("momo, @maurice"): list of valid names. */
 export function parseNames(text: string): string[] {
   const valid = new RegExp(`^${NAME}$`, "u");
   return [...new Set(text.split(/[\s,;]+/).map((x) => x.trim().replace(/^@+/, "").replace(/[._-]+$/, "")).filter((x) => valid.test(x)))];
 }
 
-/** Le commentaire vous vise-t-il ? (par votre identifiant, votre vrai nom, votre surnom ou l'un de vos pseudos) */
+/** Is the comment aimed at you? (by your login, your real name, your nickname or one of your other names) */
 export const isForMe = (c: Pick<CommentItem, "author" | "message">, dir: Pick<Directory, "find">) => mentionsIn(c).some((n) => dir.find(n)?.me);
 
-/** Le nom inconnu au début d'un commentaire de relecture (« // @truc : … »). Un « @mot » inconnu au milieu du texte n'est
- *  pas proposé : c'est souvent une référence Typst (« citer avec @hei », « les citations @cle »), pas une personne. */
+/** The unknown name at the start of a review comment ("// @truc : …"). An unknown "@word" in the middle of the text is not
+ *  offered: it is often a Typst reference ("citer avec @hei", "les citations @cle"), not a person. */
 export const unknownIn = (c: Pick<CommentItem, "author" | "message">, dir: Pick<Directory, "find">) =>
   c.author && !dir.find(clean(c.author)) && clean(c.author) ? [clean(c.author)] : [];
 
-/** Petite empreinte d'un texte (pour reconnaître un commentaire déjà annoncé, même s'il a changé de ligne). */
+/** Small fingerprint of a text (to recognise a comment already announced, even if it changed line). */
 function hash(s: string): string {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
 
-/** Clé d'un commentaire : projet, fichier, texte. Déplacé dans le fichier : même clé ; modifié : nouvelle annonce. */
+/** Key of a comment: project, file, text. Moved within the file: same key; modified: new announcement. */
 export const mentionKey = (root: string, c: Pick<CommentItem, "file" | "raw">) => `${pathKey(root)}|${c.file}|${hash(c.raw.trim())}`;
 
-/** Commentaires qui vous visent et pas encore annoncés. */
+/** Comments aimed at you and not announced yet. */
 export function newMentions(root: string, items: CommentItem[], dir: Pick<Directory, "find">, seen: Set<string>): CommentItem[] {
   const keys = new Set<string>();
   return items.filter((c) => {
@@ -67,7 +67,7 @@ export function newMentions(root: string, items: CommentItem[], dir: Pick<Direct
   });
 }
 
-/** Garde seulement les clés les plus récentes (la liste « déjà annoncé » ne grossit pas sans fin). */
+/** Keeps only the most recent keys (the "already announced" list does not grow endlessly). */
 export const MAX_SEEN_MENTIONS = 2000;
 export function rememberSeen(seen: string[], add: string[]): string[] {
   const out = [...seen.filter((k) => !add.includes(k)), ...add];

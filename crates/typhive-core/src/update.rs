@@ -1,20 +1,20 @@
-//! Mise à jour de l'application : messages clairs et nouvelles tentatives quand le réseau flanche.
-//! (Le téléchargement lui-même est fait par le module de mise à jour de Tauri, dans src-tauri/src/cmd_app.rs.)
+//! Application update: clear messages and new attempts when the network falters.
+//! (The download itself is done by Tauri's update module, in src-tauri/src/cmd_app.rs.)
 
-/// Étape de la mise à jour qui a échoué.
+/// Step of the update that failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
-    /// Recherche d'une nouvelle version (fichier latest.json sur GitHub)
+    /// Looking for a new version (latest.json file on GitHub)
     Check,
-    /// Téléchargement et installation
+    /// Download and installation
     Install,
 }
 
-/// Délais avant chaque nouvel essai (en millisecondes) : 3 essais en tout.
+/// Delays before each new attempt (in milliseconds): 3 attempts in all.
 pub const RETRY_DELAYS_MS: [u64; 2] = [1500, 4000];
 
-/// L'erreur vient-elle du réseau (coupure, délai dépassé, serveur injoignable) ? Seules celles-là méritent un nouvel essai :
-/// une signature refusée ou un fichier invalide ne s'arrangeront pas en réessayant.
+/// Does the error come from the network (cut, timeout, unreachable server)? Only those deserve a new attempt:
+/// a refused signature or an invalid file will not improve by retrying.
 pub fn is_network_error(raw: &str) -> bool {
     let r = raw.to_lowercase();
     [
@@ -40,8 +40,8 @@ pub fn is_network_error(raw: &str) -> bool {
     .any(|w| r.contains(w))
 }
 
-/// Message pour l'utilisateur : une phrase claire, puis le détail technique après la ligne « -- »
-/// (l'interface ne montre le détail que si on le demande).
+/// Message for the user: a clear sentence, then the technical detail after the "--" line
+/// (the interface only shows the detail on request).
 pub fn friendly_error(stage: Stage, raw: &str) -> String {
     let r = raw.to_lowercase();
     let msg = if r.contains("signature") {

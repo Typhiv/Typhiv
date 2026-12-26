@@ -1,5 +1,5 @@
-// « Corrige mon bug » : Typhiv cherche d'abord seul (aussitôt, rien n'est envoyé), puis l'IA en UNE réponse, les étapes en dernier.
-// Et ce qui a figé Typhiv en décembre 2026 : fenêtre de fichiers qui ne s'ouvre pas, moteur qui ne répond plus.
+// "Fix my bug": Typhiv first searches alone (at once, nothing is sent), then the AI in ONE answer, the steps last.
+// And what froze Typhiv in December 2026: file window that does not open, engine that no longer answers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gitCommit, leaveProjectDetailed, openProjectAt, requestCompile, saveAll, setBuffer } from "../actions";
 import { LEAVE_WAIT_MS } from "../actions/projects";
@@ -21,7 +21,7 @@ const INTRO = `Le moteur (@fig:plaque_signaletique).
 `;
 let disk: FakeDisk;
 const missing = (text: string): Diag[] => {
-  // Faux Typst : un renvoi sans étiquette, ou un « #casse », est une erreur.
+  // Fake Typst: a reference without a label, or a "#casse", is an error.
   const out: Diag[] = [];
   text.split("\n").forEach((l, i) => {
     for (const m of l.matchAll(/@([\w:]+)/g)) if (!text.includes(`<${m[1]}>`)) out.push({ severity: "error", file: "intro.typ", line: i + 1, column: m.index! + 1, end_line: i + 1, end_column: m.index! + 1 + m[0].length, message: `label \`<${m[1]}>\` does not exist in the document`, hints: [] });
@@ -102,13 +102,13 @@ describe("corriger un bug", () => {
     vi.mocked(api.aiChat).mockResolvedValue("Quelle figure ?");
     askAi(ROOT, "corrige mon bug", { debug: true });
     await answered();
-    expect(api.aiChat).toHaveBeenCalled(); // pas de « \@ » proposé par Typhiv
+    expect(api.aiChat).toHaveBeenCalled(); // no "\@" suggested by Typhiv
   });
 
   it("une question, ou une autre demande, va toujours à l'IA", () => {
     for (const q of ["corrige mon bug", "corrige moi le bug svp  de mon code", "répare l'erreur", "fix the error", "behebe den Fehler"]) expect(isFixRequest(q, false), q).toBe(true);
     expect(isFixRequest("corrige", true)).toBe(true);
-    // Des fautes de langue ne sont pas des erreurs de compilation, même en mode 🐞.
+    // Language mistakes are not compilation errors, even in 🐞 mode.
     for (const q of ["corrige les erreurs d'orthographe", "corrige les erreurs de grammaire", "corrige les erreurs de français", "corrige les erreurs d’accord", "corrige mes erreurs de frappe", "fix the spelling errors", "fix the grammar and spelling errors", "korrigiere die Rechtschreibfehler", "behebe die Tippfehler"]) expect([isFixRequest(q, false), isFixRequest(q, true)], q).toEqual([false, false]);
     for (const q of ["corrige les erreurs de compilation", "corrige l'erreur de syntaxe", "fix the compile errors", "behebe die Fehler"]) expect(isFixRequest(q, false), q).toBe(true);
     for (const q of ["corrige l'orthographe", "pourquoi ce bug ?", "ajoute un tableau et corrige l'erreur", "c'est quoi une erreur ?"]) expect(isFixRequest(q, false), q).toBe(false);
@@ -143,7 +143,7 @@ describe("l'IA tourne à côté", () => {
     await gitCommit(ROOT, "Pendant l'IA", "", [], false);
     expect(vi.mocked(api.gitCommit)).toHaveBeenCalledWith(ROOT, "Pendant l'IA", "");
     expect(disk.files.get("intro.typ")).toBe("Encore un.");
-    expect(chat().msgs).toHaveLength(1); // l'IA n'a toujours pas répondu
+    expect(chat().msgs).toHaveLength(1); // the AI still has not answered
     reply("Aucune faute.");
     await answered();
     expect(last().content).toContain("Aucune faute");
@@ -172,7 +172,7 @@ describe("le moteur ne répond pas", () => {
     await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS - 100);
     expect(useStore.getState().modal).toBeNull();
     await vi.advanceTimersByTimeAsync(200);
-    expect((await answerModal(true)).title).toBe("Fichiers non enregistrés"); // déjà ouverte : pas d'attente
+    expect((await answerModal(true)).title).toBe("Fichiers non enregistrés"); // already open: no waiting
     await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 200);
     vi.useRealTimers();
     expect(await gone).toBe("answered");

@@ -3,25 +3,25 @@ import { Tag, tagHighlighter, tags as t } from "@lezer/highlight";
 import { codeLang, codeToken } from "./code-langs";
 
 /**
- * Où l'on se trouve, du plus grand au plus petit : `{` et `(` = du code ; `[` = du texte à l'intérieur du code ;
- * les autres = du code commencé par un « # » dans le texte, qui finit tout seul : `let` à la fin de la ligne,
- * `flow` (if, for, while) après son dernier bloc, `ctx` (context) après son expression, `call` après l'appel.
- * Liste vide : le texte du document.
+ * Where we are, from the largest to the smallest: `{` and `(` = code; `[` = text inside code;
+ * the others = code started by a "#" in the text, which ends on its own: `let` at the end of the line,
+ * `flow` (if, for, while) after its last block, `ctx` (context) after its expression, `call` after the call.
+ * Empty list: the text of the document.
  */
 type Place = "{" | "(" | "[" | "let" | "flow" | "ctx" | "call";
 interface State {
   block: boolean; math: boolean; raw: boolean;
-  /** Bloc de code ```langage : nombre d'accents graves qui le ferment, et son langage ("" si aucun ou inconnu). */
+  /** ```language code block: number of backticks that close it, and its language ("" if none or unknown). */
   fence: number; lang: string; codeComment: boolean; codeQuote: string;
   stack: Place[];
-  /** Chaîne "…" commencée dans du code et pas encore fermée (elle peut faire plusieurs lignes). */
+  /** "…" string started in code and not closed yet (it may span several lines). */
   str: boolean;
-  /** La ligne finit par « = », « + »… : l'instruction continue à la ligne suivante. */
+  /** The line ends with "=", "+"…: the statement continues on the next line. */
   cont: boolean;
 }
 
 const KEYWORDS = /^#(set|show|let|import|include|if|else|for|while|return|break|continue|context|in|not|and|or)(?![\w-])/;
-/** Les mêmes, à l'intérieur du code, où Typst refuse le « # ». */
+/** The same, inside code, where Typst refuses the "#". */
 const CODE_WORDS = new Set("set show let import include if else for while return break continue context in not and or as".split(" "));
 const VALUES = new Set(["none", "auto", "true", "false"]);
 const NAME = /^[\p{L}_][\p{L}\p{N}_-]*/u;
@@ -30,14 +30,14 @@ const CODE_NUMBER = /^(?:0x[\da-fA-F]+|0b[01]+|0o[0-7]+|(?:\d+(?:\.\d+)?|\.\d+)(
 const topOf = (st: State): Place | undefined => st.stack[st.stack.length - 1];
 const endsAlone = (p: Place | undefined) => p === "let" || p === "flow" || p === "ctx" || p === "call";
 
-/** Un bloc vient d'être refermé : ce qui suit un `#if … { }` ou un `#context …` sur la même ligne est du texte. */
+/** A block has just been closed: what follows an `#if … { }` or a `#context …` on the same line is text. */
 function afterClose(stream: StringStream, st: State, closed: string) {
   const top = topOf(st);
   if (top === "flow" && closed !== ")" && !stream.match(/^\s*(?:else\b|$)/, false)) st.stack.pop();
   else if (top === "ctx" && !stream.match(/^[.([]/, false)) st.stack.pop();
 }
 
-/** Commentaire, code entre accents graves, formule, étiquette : pareil dans le texte et dans le code. */
+/** Comment, code between backticks, formula, label: the same in text and in code. */
 function shared(stream: StringStream, st: State): string | undefined {
   if (stream.match("//")) { stream.skipToEnd(); return "comment"; }
   if (stream.match("/*")) { st.block = true; return "comment"; }
@@ -51,7 +51,7 @@ function shared(stream: StringStream, st: State): string | undefined {
   return undefined;
 }
 
-/** Un morceau de code. `undefined` : le code est fini, la suite appartient à ce qui l'entoure. */
+/** A piece of code. `undefined`: the code is finished, what follows belongs to what surrounds it. */
 function typstCode(stream: StringStream, st: State): string | null | undefined {
   if (stream.eatSpace()) return null;
   const c = stream.peek()!;
@@ -60,7 +60,7 @@ function typstCode(stream: StringStream, st: State): string | null | undefined {
     if (endsAlone(top)) return undefined;
     stream.next();
     st.cont = false;
-    // Parenthèse oubliée plus haut (on est en train d'écrire) : l'accolade ou le crochet qui ferme remet d'accord.
+    // Bracket forgotten higher up (one is writing): the closing brace or square bracket puts things right.
     const at = c === ")" ? (top === "(" ? st.stack.length - 1 : -1) : st.stack.lastIndexOf(c === "]" ? "[" : "{");
     if (at >= 0) { st.stack.length = at; afterClose(stream, st, c); }
     return null;
@@ -74,7 +74,7 @@ function typstCode(stream: StringStream, st: State): string | null | undefined {
   if (c === '"') { stream.next(); st.str = true; return codeString(stream, st); }
   if (stream.match(/^<[\w:.-]+>/) || stream.match(/^@[\w:.-]+/)) return "labelName";
   if (stream.match(CODE_NUMBER)) return "number";
-  if (stream.match(KEYWORDS)) return "keyword"; // refusé par Typst ici, mais on voit au moins ce qu'on a écrit
+  if (stream.match(KEYWORDS)) return "keyword"; // refused by Typst here, but at least one sees what one wrote
   const field = stream.string[stream.pos - 1] === "." && stream.string[stream.pos - 2] !== ".";
   const name = stream.match(NAME) as RegExpMatchArray | null;
   if (name) {
@@ -97,12 +97,12 @@ function codeString(stream: StringStream, st: State): string {
   return "string";
 }
 
-/** Un morceau de texte. `inner` : texte entre crochets dans du code, où `]` rend la main au code. */
+/** A piece of text. `inner`: text between brackets within code, where `]` gives control back to the code. */
 function textToken(stream: StringStream, st: State, inner: boolean): string | null {
   if (stream.sol() && stream.match(inner ? /^=+\s[^[\]#]*/ : /^=+\s.*/)) return "heading";
   if (stream.sol() && stream.match(/^\s*([-+]|\d+\.|\/)\s/)) return "meta";
-  if (stream.match(/^\\[^\s\w]/)) return null; // \#, \], \$ : le signe lui-même
-  if (stream.match(/^https?:\/\/[^\s\])]*/)) return null; // les « // » d'une adresse ne sont pas un commentaire
+  if (stream.match(/^\\[^\s\w]/)) return null; // \#, \], \$: the character itself
+  if (stream.match(/^https?:\/\/[^\s\])]*/)) return null; // the "//" of an address is not a comment
   if (inner && stream.peek() === "[") { stream.next(); st.stack.push("["); return null; }
   if (inner && stream.peek() === "]") { stream.next(); st.stack.pop(); afterClose(stream, st, "]"); return null; }
   const same = shared(stream, st);
@@ -139,15 +139,15 @@ function textToken(stream: StringStream, st: State, inner: boolean): string | nu
 
 
 /**
- * Étiquettes propres aux blocs de code ```langage : elles ont les couleurs du thème « Typst Light » de l'aperçu,
- * distinctes de celles du Typst lui-même (voir code-langs.ts et les classes tok-raw-* de index.css).
+ * Tags specific to ```language code blocks: they have the colours of the preview's "Typst Light" theme,
+ * distinct from those of Typst itself (see code-langs.ts and the tok-raw-* classes of index.css).
  */
 const RAW_TAGS = {
   rawKeyword: Tag.define(), rawConstant: Tag.define(), rawString: Tag.define(),
   rawEscape: Tag.define(), rawComment: Tag.define(), rawFunc: Tag.define(),
 };
 
-/** Coloration syntaxique de Typst (version légère : suffisante pour lire et repérer les structures), dans le texte et dans le code. */
+/** Typst syntax highlighting (light version: enough to read and spot structures), in text and in code. */
 export const typstLanguage = StreamLanguage.define<State>({
   name: "typst",
   startState: () => ({ block: false, math: false, raw: false, fence: 3, lang: "", codeComment: false, codeQuote: "", stack: [], str: false, cont: false }),
@@ -164,7 +164,7 @@ export const typstLanguage = StreamLanguage.define<State>({
       if (stream.match(fence)) { st.raw = false; st.codeComment = false; st.codeQuote = ""; return "monospace"; }
       const lang = st.lang ? codeLang(st.lang) : null;
       if (lang) return codeToken(stream, st, lang, fence);
-      // Langage inconnu : couleur unie jusqu'à la fin du bloc ou de la ligne.
+      // Unknown language: plain colour until the end of the block or line.
       while (!stream.eol() && !stream.match(fence, false)) stream.next();
       return "monospace";
     }
@@ -175,7 +175,8 @@ export const typstLanguage = StreamLanguage.define<State>({
     }
     if (st.str) return codeString(stream, st);
     if (stream.sol() && st.stack.length) {
-      // « #let », « #set »… en début de ligne n'existe pas dans du code : une accolade manque plus haut, on repart du texte.
+      // "#let", "#set"… at the start of a line does not exist in code: a brace is missing higher up, we start again from
+      // text.
       if (topOf(st) !== "[" && stream.match(/^#(?:let|set|show|import|include)(?![\w-])/, false)) st.stack = [];
       const top = topOf(st);
       const goesOn = top !== "call" && (st.cont || (top === "flow" && stream.match(/^\s*else\b/, false)) || (top === "let" && stream.match(/^\s*\.[A-Za-z_]/, false)));
@@ -203,8 +204,8 @@ export const typstLanguage = StreamLanguage.define<State>({
 });
 
 /**
- * Couleurs par classes CSS fixes (définies dans index.css) plutôt que par styles injectés à l'exécution :
- * elles s'affichent même si la politique de sécurité de la fenêtre bloque les balises <style> dynamiques.
+ * Colours through fixed CSS classes (defined in index.css) rather than styles injected at run time:
+ * they are displayed even if the window's security policy blocks dynamic <style> tags.
  */
 export const TOKEN_CLASSES: [unknown, string][] = [
   [t.heading, "tok-heading"], [t.comment, "tok-comment"], [t.keyword, "tok-keyword"],

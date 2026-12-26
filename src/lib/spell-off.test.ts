@@ -1,4 +1,4 @@
-// Orthographe désactivée : plus aucune correction (ni automatique, ni grammaire), même si ces options étaient cochées.
+// Spelling disabled: no more corrections at all (neither automatic nor grammar), even if these options were ticked.
 import { afterEach, describe, expect, it } from "vitest";
 import { grammarEnabled, spellAutocorrect, spellEnabled } from "../spell-actions";
 import { useStore } from "../store";

@@ -1,23 +1,23 @@
-// Modifications mal emballées par l'IA. Le Typst est plein de guillemets (`P_"fr"`) : de petits modèles oublient de les
-// protéger, la liste n'est alors plus du JSON. Vu avec NVIDIA (16.12.2026) : cinq bonnes corrections refusées comme « vides »,
-// puis trois minutes perdues à chercher l'erreur. On relit la liste grâce aux noms de ses champs.
+// Changes badly wrapped by the AI. Typst is full of quotes (`P_"fr"`): small models forget to escape
+// them, and the list is then no longer JSON. Seen with NVIDIA (16 Dec 2026): five good corrections refused as "empty",
+// then three minutes lost looking for the error. The list is read again thanks to the names of its fields.
 
 export type LooseChange = { file: string; old: string; new: string; why: string };
 const KEY = /"(file|old|new|why)"\s*:\s*"/g;
-/** Fin d'une valeur : un guillemet suivi d'un autre champ, ou de la fin de la modification. */
+/** End of a value: a quote followed by another field, or by the end of the change. */
 const END = /"\s*(?:,\s*"(?:file|old|new|why)"\s*:|,?\s*\}\s*(?:,\s*\{|,?\s*\]|$))/g;
 
 const unescape = (s: string) => s.replace(/\\(?:u([0-9a-fA-F]{4})|(["\\/nrt]))/g, (_, u: string | undefined, c: string) =>
   u ? String.fromCharCode(parseInt(u, 16)) : c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c);
 
-/** La liste des modifications, quelle que soit sa forme. [] : rien de sûr (jamais une partie seulement de la liste). */
+/** The list of changes, whatever its form. []: nothing certain (never only part of the list). */
 export function readChanges(v: unknown): Record<string, unknown>[] {
   const list = (x: unknown) => (Array.isArray(x) ? x : x && typeof x === "object" ? [x] : []).filter((c): c is Record<string, unknown> => !!c && typeof c === "object" && !Array.isArray(c));
   if (typeof v !== "string") return list(v);
   try {
     const j = JSON.parse(v) as unknown;
     if (typeof j !== "string") return list(j);
-  } catch { /* guillemets oubliés : lecture souple */ }
+  } catch { /* forgotten quotes: tolerant reading */ }
   const out: Partial<LooseChange>[] = [];
   let cur: Partial<LooseChange> = {};
   KEY.lastIndex = 0;
@@ -34,7 +34,7 @@ export function readChanges(v: unknown): Record<string, unknown>[] {
   return whole ? out : [];
 }
 
-/** Arguments de `propose_changes` écrits d'un bloc (« {"changes": […], "message": "…"} »), même abîmés. null : ce n'en est pas. */
+/** Arguments of `propose_changes` written in one block ("{"changes": […], "message": "…"}"), even damaged. null: it is not that. */
 export function readProposal(raw: string): { changes: Record<string, unknown>[]; message: string } | null {
   const at = raw.search(/"changes"\s*:\s*\[/);
   if (at < 0) return null;

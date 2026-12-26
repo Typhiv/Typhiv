@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
 /**
- * « Compilation… » affiché seulement si la compilation dure plus de `delay` ms.
- * En écrivant, chaque frappe relance une compilation de quelques dizaines de ms : sans ce délai,
- * le texte clignotait sans arrêt entre « Compilation… » et « ✓ 40 ms » (demandé par l'utilisateur, 21.12.2026).
+ * "Compiling…" displayed only if the compilation lasts more than `delay` ms.
+ * While writing, each keystroke starts a compilation of a few tens of ms: without this delay,
+ * the text kept flickering between "Compiling…" and "✓ 40 ms" (requested by the user, 21 Dec 2026).
  */
 export class CalmBusy {
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -32,7 +32,7 @@ export class CalmBusy {
   }
 }
 
-/** Vrai seulement quand `busy` dure depuis plus de `delay` ms. */
+/** True only when `busy` has lasted more than `delay` ms. */
 export function useCalmBusy(busy: boolean, delay = 600): boolean {
   const [shown, setShown] = useState(false);
   const [calm] = useState(() => new CalmBusy(setShown, delay));

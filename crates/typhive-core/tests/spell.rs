@@ -23,7 +23,7 @@ fn offsets_are_utf16() {
     let src = "😀 mot";
     let z = zones(src);
     let last = z.ranges.last().unwrap();
-    assert_eq!((last.from, last.to), (0, 6)); // un seul morceau de texte ; l'émoji vaut 2 unités UTF-16
+    assert_eq!((last.from, last.to), (0, 6)); // a single piece of text; the emoji counts as 2 UTF-16 units
 }
 
 #[test]

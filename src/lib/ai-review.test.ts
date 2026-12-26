@@ -47,9 +47,9 @@ describe("modifications en attente de relecture", () => {
     const plan = planProposals(doc, [rv("k0", "deux", "2"), rv("k1", "deux trois", "x")], shown);
     expect(plan.proposals).toEqual(shown);
     expect(plan.failed).toEqual([]);
-    // Une modification qui n'est plus à relire disparaît de l'affichage.
+    // A change that no longer needs review disappears from the display.
     expect(planProposals(doc, [], shown).proposals).toEqual([]);
-    // Présente deux fois : signalée.
+    // Present twice: reported.
     expect(planProposals("a a", [rv("k", "a", "b")], []).failed).toEqual([{ key: "k", state: "ambiguous" }]);
   });
 });

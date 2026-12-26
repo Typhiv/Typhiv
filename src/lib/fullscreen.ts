@@ -1,9 +1,9 @@
-// Plein écran de la présentation. Sous Linux, demander le plein écran à la page faisait fermer Typhiv
-// (« Aborted (core dumped) » avec WebKitGTK, signalé sur le forum Typst) : là, c'est la fenêtre qui passe en plein écran.
+// Full screen of the presentation. On Linux, requesting full screen for the page made Typhiv close
+// ("Aborted (core dumped)" with WebKitGTK, reported on the Typst forum): there, the window itself goes full screen.
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@tauri-apps/api/core";
 
-/** Linux (pas Android) : plein écran par la fenêtre plutôt que par la page. */
+/** Linux (not Android): full screen through the window rather than the page. */
 export const windowFullscreen = (ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent) => /Linux/i.test(ua) && !/Android/i.test(ua);
 
 export async function enterFullscreen(el: HTMLElement | null): Promise<void> {
@@ -12,8 +12,8 @@ export async function enterFullscreen(el: HTMLElement | null): Promise<void> {
     return;
   }
   await el?.requestFullscreen?.().catch(() => {});
-  // Échap sert dans la présentation (fermer la grille, poser le stylo) : sans ce verrou, le navigateur intégré s'en servait
-  // pour quitter le plein écran, et la présentation se fermait. Garder Échap appuyé quitte quand même le plein écran.
+  // Esc is used in the presentation (close the grid, put the pen down): without this lock, the built-in browser used it
+  // to leave full screen, and the presentation closed. Holding Esc still leaves full screen.
   await keyboard()?.lock?.(["Escape"]).catch(() => {});
 }
 

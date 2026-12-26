@@ -1,6 +1,6 @@
-//! Plusieurs comptes GitHub sur le même ordinateur.
-//! La liste des comptes (sans aucun secret) est dans `accounts.json` ; chaque jeton est rangé à part,
-//! par identifiant, dans le trousseau du système (géré par l'application) ou, à défaut, dans un fichier privé.
+//! Several GitHub accounts on the same computer.
+//! The list of accounts (without any secret) is in `accounts.json`; each token is stored separately,
+//! by login, in the system keyring (handled by the application) or, failing that, in a private file.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +16,7 @@ pub struct Account {
     pub avatar_url: String,
     #[serde(default)]
     pub id: u64,
-    /// Adresse de commit « noreply » de ce compte (identité Git quand on change de compte hors ligne).
+    /// "noreply" commit address of this account (Git identity when switching accounts offline).
     #[serde(default)]
     pub noreply_email: String,
 }
@@ -29,12 +29,12 @@ pub struct AccountBook {
     pub accounts: Vec<Account>,
 }
 
-/// Les identifiants GitHub sont faits de lettres, chiffres et tirets : on refuse tout le reste (noms de fichiers sûrs).
+/// GitHub logins are made of letters, digits and hyphens: anything else is refused (safe file names).
 pub fn valid_login(l: &str) -> bool {
     !l.is_empty() && l.len() <= 39 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// Durée maximale d'une connexion GitHub, en jours, sans réglage de l'utilisateur : 6 mois.
+/// Maximum duration of a GitHub sign-in, in days, without a user setting: 6 months.
 pub const DEFAULT_MAX_DAYS: i64 = 183;
 
 fn same(a: &str, b: &str) -> bool {
@@ -47,7 +47,7 @@ impl Store {
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
-        // Cohérence : le compte actif doit exister.
+        // Consistency: the active account must exist.
         if let Some(a) = &book.active {
             if !book.accounts.iter().any(|x| same(&x.login, a)) {
                 book.active = book.accounts.first().map(|x| x.login.clone());
@@ -65,7 +65,7 @@ impl Store {
         self.accounts().active
     }
 
-    /// Ajoute ou met à jour un compte (même identifiant = même compte).
+    /// Adds or updates an account (same login = same account).
     pub fn upsert_account(&self, account: Account, make_active: bool) -> Result<()> {
         let _g = crate::store::lock();
         if !valid_login(&account.login) {
@@ -96,7 +96,7 @@ impl Store {
         Ok(acc)
     }
 
-    /// Retire un compte de la liste ; le compte actif passe au suivant s'il y en a un. Le jeton est à effacer par l'appelant.
+    /// Removes an account from the list; the active account moves to the next one if any. The caller must erase the token.
     pub fn remove_account(&self, login: &str) -> Result<AccountBook> {
         let _g = crate::store::lock();
         let mut book = self.accounts();
@@ -108,14 +108,14 @@ impl Store {
         Ok(book)
     }
 
-    // ── durée maximale de connexion (Réglages) ──
-    // Les dates sont à part de accounts.json : une ancienne version de Typhiv, qui le réécrit, ne les efface pas.
+    // ── maximum sign-in duration (Settings) ──
+    // Dates are kept apart from accounts.json: an older Typhiv, which rewrites it, does not erase them.
 
     fn sign_ins(&self) -> std::collections::BTreeMap<String, i64> {
         std::fs::read_to_string(self.dir().join("github-sign-ins.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
     }
 
-    /// Note la date de connexion d'un compte (`None` : l'oublie, à la déconnexion).
+    /// Records the sign-in date of an account (`None`: forgets it, on sign-out).
     pub fn note_sign_in(&self, login: &str, at: Option<i64>) -> Result<()> {
         let _g = crate::store::lock();
         let mut all = self.sign_ins();
@@ -127,7 +127,7 @@ impl Store {
         Ok(())
     }
 
-    /// Durée choisie dans les Réglages, en jours ; `None` = sans limite. Réglage absent ou illisible : 6 mois.
+    /// Duration chosen in Settings, in days; `None` = no limit. Missing or unreadable setting: 6 months.
     pub fn max_connection_days(&self) -> Option<i64> {
         match self.settings().prefs.get("githubMaxDays").and_then(|v| v.as_i64()) {
             Some(0) => None,
@@ -136,8 +136,8 @@ impl Store {
         }
     }
 
-    /// La connexion de ce compte a-t-elle dépassé la durée maximale choisie ? Un compte connecté avant l'arrivée de ce
-    /// réglage (ou une date dans le futur : horloge changée) compte à partir de maintenant.
+    /// Has this account's sign-in exceeded the chosen maximum duration? An account signed in before this setting
+    /// existed (or with a date in the future: clock changed) counts from now.
     pub fn connection_over(&self, login: &str, now: i64) -> bool {
         match self.sign_ins().get(&login.to_ascii_lowercase()) {
             Some(at) if *at <= now => self.max_connection_days().is_some_and(|d| now - at >= d * 86_400),
@@ -148,7 +148,7 @@ impl Store {
         }
     }
 
-    // ── repli de stockage du jeton, par compte ──
+    // ── fallback token storage, per account ──
 
     fn token_path(&self, login: &str) -> Result<std::path::PathBuf> {
         if !valid_login(login) {
@@ -173,7 +173,7 @@ impl Store {
         }
     }
 
-    // ── repli de stockage de la clé de renouvellement (voir session.rs), à côté du jeton ──
+    // ── fallback storage of the refresh key (see session.rs), next to the token ──
 
     pub fn load_renewal_file(&self, login: &str) -> Option<String> {
         let p = self.token_path(login).ok()?.with_extension("renewal");

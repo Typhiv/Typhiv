@@ -1,4 +1,4 @@
-//! Le guide « comment coder en Typst » donné à l'IA : chaque exemple est compilé avec le Typst embarqué.
+//! The "how to code in Typst" guide given to the AI: each example is compiled with the bundled Typst.
 use std::collections::HashMap;
 
 use typhive_core::ai::{build_system, build_agent_system, Scope, Where};
@@ -15,7 +15,7 @@ impl Bench {
         std::fs::write(dir.path().join("refs.bib"), "@book{dupont2024, title={Un livre}, author={Dupont, Anne}, year={2024}, publisher={Presses}}").unwrap();
         Bench { dir, engine: Engine::new() }
     }
-    /// Messages d'erreur (puis d'avertissement) de ce document.
+    /// Error (then warning) messages of this document.
     fn run(&self, src: &str) -> (Vec<String>, Vec<String>) {
         let overlay = HashMap::from([("main.typ".to_string(), format!("{src}\n"))]);
         let out = self.engine.check(&CompileRequest { root: self.dir.path().to_string_lossy().into(), main: "main.typ".into(), overlay });
@@ -63,29 +63,29 @@ fn the_ai_gets_the_pitfalls_in_both_modes_and_chapters_on_demand() {
     }
     assert!(agent.contains("typst_guide"), "l'outil est annoncé");
     assert!(!quick.contains("typst_guide"), "sans outils, on n'en parle pas");
-    // Court : il part avec chaque question.
+    // Short: it goes with each question.
     assert!(pitfalls_text().chars().count() < 3000, "{}", pitfalls_text().chars().count());
     assert!(chapter(" Tableaux ").contains("table.header"));
     assert!(chapter("inconnu").contains("tableaux (Tableaux)"));
     for c in CHAPTERS { assert!(chapter(c.id).chars().count() < 4000, "{}", c.id); }
 }
 
-/// Vu chez l'utilisateur le 19.12.2026 : l'IA disait « impossible » de commencer une section sur une page impaire.
+/// Seen by the user on 19 Dec 2026: the AI said it was "impossible" to start a section on an odd page.
 #[test]
 fn a_section_starts_on_an_odd_page_with_a_blank_page_only_when_needed() {
     let b = Bench::new();
     let example = CHAPTERS.iter().find(|c| c.id == "page").unwrap().examples.iter().find(|e| e.contains("#let section")).unwrap();
     let doc = |before: &str| example.replace("Couverture\n", before);
-    // « assert » dans le document : la page de la section, puis le nombre total de pages (section + un chant).
+    // "assert" in the document: the section's page, then the total number of pages (section + one song).
     let check = |before: &str, page: usize| {
         let src = format!("{}\n#context assert.eq(here().page(), {})", doc(before), page + 1);
         let (errs, warns) = b.run(&src);
         assert!(errs.is_empty() && warns.is_empty(), "{before:?} : {errs:?} {warns:?}");
     };
-    check("Couverture\n", 3); // page 2 laissée blanche
-    check("Couverture\n#pagebreak()\nSommaire\n", 3); // rien à ajouter
+    check("Couverture\n", 3); // page 2 left blank
+    check("Couverture\n#pagebreak()\nSommaire\n", 3); // nothing to add
     check("Couverture\n#pagebreak()\nSommaire\n#pagebreak()\nAvis\n", 5);
-    // La page blanche est vraiment vide : le pied de page n'est dessiné que sur les pages 1, 3 et 4.
+    // The blank page is really empty: the footer is only drawn on pages 1, 3 and 4.
     let seen = doc("Couverture\n").replace("numbering: \"1\"", "footer: [#metadata(none)<pied>]");
     let (errs, _) = b.run(&format!("{seen}\n#context assert.eq(query(<pied>).map(m => m.location().page()), (1, 3, 4))"));
     assert!(errs.is_empty(), "{errs:?}");

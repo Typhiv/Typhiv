@@ -1,4 +1,4 @@
-// Deuxième fenêtre : ce qu'elle montre avant que la fenêtre principale ne lui ait annoncé les pages.
+// Second window: what it shows before the main window has announced the pages to it.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -37,13 +37,13 @@ describe("deuxième fenêtre (affichage)", { timeout: 30_000 }, () => {
       disconnect() { if (this.me) this.me.on = false; }
     });
     const got: unknown[] = [], ref = sizeWatcher((s) => got.push(s));
-    ref(null); // la fenêtre s'ouvre : la présentation n'est pas encore annoncée
+    ref(null); // the window opens: the presentation is not announced yet
     expect(seen).toHaveLength(0);
     const a = {} as Element, b = {} as Element;
     ref(a);
     seen[0]!.fire(800, 450);
     expect(got).toEqual([{ w: 800, h: 450 }]);
-    ref(null); ref(b); // présentation terminée, puis relancée
+    ref(null); ref(b); // presentation finished, then started again
     expect(seen.map((s) => [s.el === a || s.el === b, s.on])).toEqual([[true, false], [true, true]]);
     seen[1]!.fire(640, 360);
     expect(got.at(-1)).toEqual({ w: 640, h: 360 });

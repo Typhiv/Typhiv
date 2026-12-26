@@ -1,5 +1,5 @@
-// Travail en équipe, côté interface : annonces (invitations, nouvelles versions des collègues), dictionnaire et
-// snippets du projet partagés par Git, grammaire en ligne. Faux moteur en mémoire : src/lib/fake-api.ts.
+// Teamwork, on the interface side: announcements (invitations, colleagues' new versions), project dictionary and
+// snippets shared through Git, online grammar. In-memory fake engine: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Commit } from "../api";
 import { gitPull, openProjectAt, syncNow } from "../actions";
@@ -53,7 +53,7 @@ describe("annonces", () => {
     expect(n.map((x) => x.title)).toEqual(["@dupont vous invite sur « dupont/these »"]);
     expect(n[0]!.detail).toBe("Accès en écriture");
     expect(toasts().filter((t) => t.includes("vous invite")).length).toBe(1);
-    // Accepter échoue (réseau) : message, l'annonce reste
+    // Accepting fails (network): message, the announcement stays
     vi.mocked(api.githubAnswerInvitation).mockRejectedValueOnce(new Error("Pas de connexion internet") as never);
     await answerInvitation(n[0]!, true);
     expect(useStore.getState().notices.length).toBe(1);
@@ -74,7 +74,7 @@ describe("annonces", () => {
     expect(n.map((x) => [x.kind, x.org])).toEqual([["org-invitation", "labo-x"]]);
     expect(n[0]!.title).toContain("labo-x");
     expect(orgInvitationUrl("labo-x")).toBe("https://github.com/orgs/labo-x/invitation");
-    // GitHub injoignable : on ne croit pas que l'invitation a disparu.
+    // GitHub unreachable: we do not believe that the invitation disappeared.
     vi.mocked(api.githubOrgInvitations).mockRejectedValueOnce(new Error("réseau") as never);
     await pollNotifications();
     expect(useStore.getState().notices).toHaveLength(1);
@@ -87,7 +87,7 @@ describe("annonces", () => {
   it("nouvelles versions d'un collègue : une annonce par lot ; « Récupérer » les récupère et retire l'annonce", async () => {
     vi.mocked(api.gitIncoming).mockResolvedValue([commit("Dominique", "Chapitre 2"), commit("Dominique", "Figures")] as never);
     expect(await pollNotifications()).toBe(1);
-    expect(await pollNotifications()).toBe(0); // mêmes versions : pas d'annonce en double
+    expect(await pollNotifications()).toBe(0); // same versions: no duplicate announcement
     const n = useStore.getState().notices[0]!;
     expect(n.title).toContain("Dominique a ajouté 2 versions");
     expect(n.detail).toBe("• Chapitre 2\n• Figures");
@@ -204,13 +204,13 @@ describe("grammaire en ligne", () => {
     }));
     const found = await checkGrammar(ROOT, "main.typ", text);
     expect(sent[0]).not.toContain("#let");
-    expect(sent[0]!.length).toBe(text.length); // positions exactes
+    expect(sent[0]!.length).toBe(text.length); // exact positions
     expect(found.map((f) => f.word)).toEqual(["manger"]);
     expect(found[0]!.grammar?.replacements).toEqual(["mangé"]);
-    // Même texte : pas de nouvel envoi
+    // Same text: not sent again
     await checkGrammar(ROOT, "main.typ", text);
     expect(sent.length).toBe(1);
-    // Hors ligne : rien n'est envoyé, les remarques disparaissent
+    // Offline: nothing is sent, the remarks disappear
     useStore.setState({ online: false });
     expect(await checkGrammar(ROOT, "main.typ", text + " ")).toEqual([]);
     expect(sent.length).toBe(1);
@@ -239,7 +239,7 @@ describe("comptes GitHub", () => {
     await afterLogin();
     expect(useStore.getState().accounts.map((a) => a.login)).toEqual(["camille", "dominique"]);
     expect((useStore.getState().settings.prefs["projectAccounts"] as Record<string, string>)[ROOT]).toBe("camille");
-    // Plus tard, Dominique est le compte actif ; rouvrir le projet rebascule sur Camille, sans message
+    // Later, Dominique is the active account; reopening the project switches back to Camille, without a message
     useStore.setState({ user: dominique, panes: [], projects: {} });
     vi.mocked(api.githubSwitch).mockResolvedValue(user as never);
     await openProjectAt(ROOT, 0, { remember: false });

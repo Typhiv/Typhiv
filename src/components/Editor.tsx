@@ -21,11 +21,13 @@ import { insideMath } from "../lib/symbols";
 import { peopleCompletions, refCompletions, typstCompletions } from "../lib/completions";
 import { editors, received, refsCache } from "../lib/bridge";
 import { applyQuickFix, explainError, fixesFor, fixLabel } from "../actions/fixes";
-import { ensureDiapo, findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, renameAt, setBuffer, setPref } from "../actions";
+import { nextEditAi, peekProposal, slashOpeners, findByPrefix, followCursor, followJump, directoryOf, pasteImageFromClipboard, refuseIfReadOnly, renameAt, setBuffer, setPref } from "../actions";
 import { CODE_SIZE, codeSizeOf, scaleCodeSize, zoomKey } from "../lib/zoom";
 import { attachPinch } from "../lib/pinch";
 import { isReadOnly } from "../lib/readonly";
 import { slashCompletions } from "../lib/slash-menu";
+import { slashHint } from "../lib/slash-hint";
+import { nextEdit } from "../lib/cm-next-edit";
 import { looksLikeTable, parseTsv } from "../lib/table-builder";
 import { fnTip, labelAt, projectFns, wordAt, callParenAfter } from "../lib/fn-hover";
 import { toggleMark } from "../lib/marks";
@@ -66,7 +68,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
   const uiPref = useStore((s) => s.settings.prefs["uiLang"]);
   const uiLang = (uiPref === "en" || uiPref === "de" || uiPref === "fr" ? uiPref : currentLang()) as UiLang;
 
-  // Taille du code : deux doigts sur le pavé tactile ou Ctrl + molette ; Ctrl+0 remet la taille normale.
+  // Code size: two fingers on the touchpad or Ctrl + wheel; Ctrl+0 restores the normal size.
   const sizePref = useStore((s) => s.settings.prefs["codeSize"]);
   const [size, setSize] = useState(() => codeSizeOf(sizePref));
   useEffect(() => setSize(codeSizeOf(sizePref)), [sizePref]);
@@ -80,7 +82,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
   const sizeRef = useRef(size);
   sizeRef.current = size;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** Change la taille tout de suite et l'enregistre 0,6 s après le dernier changement. */
+  /** Changes the size at once and saves it 0.6 s after the last change. */
   function resize(fn: (s: number) => number) {
     const n = fn(sizeRef.current);
     if (n === sizeRef.current) return;
@@ -95,7 +97,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
     return [...(st.faults[k] ?? []), ...(st.grammarFaults[k] ?? [])];
   };
 
-  /** Affiche dans le fichier ouvert les modifications de l'IA en attente (et signale celles qui ne s'y trouvent pas). */
+  /** Displays the AI's pending changes in the open file (and reports those not found there). */
   const syncAi = () => {
     const v = view.current;
     if (!v) return;
@@ -108,8 +110,8 @@ export function Editor({ root, path }: { root: string; path: string }) {
   };
 
   const extensions = (): Extension[] => [
-    // Lecture seule : le curseur, la sélection et la recherche marchent, mais aucun changement n'entre dans le texte,
-    // quel que soit le chemin (clavier, collage, insertion par un bouton). Le texte relu sur le disque, lui, passe (silent).
+    // Read-only: the cursor, selection and search work, but no change enters the text,
+    // whatever the path (keyboard, paste, insertion by a button). The text read again from disk does get through (silent).
     ...(isReadOnly(root) ? [
       EditorState.readOnly.of(true),
       EditorState.changeFilter.of(() => silent.current),
@@ -118,12 +120,12 @@ export function Editor({ root, path }: { root: string; path: string }) {
     lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), indentOnInput(),
     bracketMatching(), closeBrackets(), highlightSelectionMatches(), highlightExtension, lineErrors,
     aiReviewExtension((key, accepted) => {
-      // Accepter une modification qui casse la compilation d'essai : on demande d'abord.
+      // Accepting a change that breaks the trial compilation: we ask first.
       void (accepted ? mayAccept(root, key) : Promise.resolve(true)).then((go) => {
         const v = view.current;
         if (go && v && resolveProposal(v, key, accepted)) decide(root, key, accepted ? "ok" : "no");
       });
-    }),
+    }, (key, box, pinned) => peekProposal(root, current.current, key, box, pinned)),
     spellExtension({
       onFault: (view, from, to, x, y) => {
         const word = view.state.doc.sliceString(from, to);
@@ -132,7 +134,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         if (f) useStore.setState({ spellMenu: { root, path: current.current, from, to, word, lang: f.lang, x, y, grammar: f.grammar } });
       },
     }),
-    // Ctrl + « + » / « - » agrandit / réduit le code, Ctrl + 0 remet la taille normale (claviers AZERTY compris).
+    // Ctrl + "+" / "-" enlarges / reduces the code, Ctrl + 0 restores the normal size (AZERTY keyboards included).
     EditorView.domEventHandlers({
       keydown: (e) => {
         const k = zoomKey(e);
@@ -144,7 +146,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
     }),
     lintGutter(), search({ top: true }), peekExtension,
     EditorView.lineWrapping, EditorState.tabSize.of(2), typstLanguage, typstHighlight,
-    // Clic droit sur un passage sélectionné : menu « Demander à l'IA » (si l'assistant est activé).
+    // Right-click on a selected passage: "Ask the AI" menu (if the assistant is enabled).
     EditorView.domEventHandlers({
       contextmenu(e, v) {
         const sel = v.state.selection.main;
@@ -159,24 +161,26 @@ export function Editor({ root, path }: { root: string; path: string }) {
         return true;
       },
     }),
-    // Bulles et liste de propositions posées au-dessus de toute la fenêtre : l'aperçu à côté ne les coupe plus.
-    tooltips({ parent: document.body }),
+    slashHint(() => {
+      const p = useStore.getState().settings.prefs;
+      return !isReadOnly(root) && /\.typ$/i.test(current.current) && p["slashMenu"] !== false && p["slashHint"] !== false;
+    }),
+    // Continuation of repeated edits (without AI), and the AI if the user enabled it for that. Not while they are reviewing suggestions.
+    nextEdit({
+      on: () => !isReadOnly(root) && /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["nextEdit"] !== false && !(view.current && proposalsOf(view.current.state).length),
+      ai: () => nextEditAi(root, current.current),
+    }),
+    // Tooltips and suggestion list placed above the whole window: the preview beside no longer cuts them.
+    tooltips({ parent: document.getElementById("root") ?? document.body }), // in #root, which has its own stacking: in <body>, tooltips went over the windows
     autocompletion({
       maxRenderedOptions: 40, tooltipClass: () => "typhive-ac",
       override: [typstCompletions(() => (useStore.getState().projects[root]?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path), () => projectFns(root, () => unsavedOf(root))), refCompletions(() => refsCache[root]), peopleCompletions(() => directoryOf(root).people),
-        // Menu « / » (titre, tableau, image, formule…) ; tableau et formule ouvrent leur fenêtre.
-        slashCompletions(() => !isReadOnly(root) && /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["slashMenu"] !== false, {
-          table: () => useStore.setState({ modal: { type: "table-builder", root } }),
-          video: () => useStore.setState({ modal: { type: "video-picker", root } }),
-          math: () => useStore.setState({ modal: { type: "math-builder", root } }),
-          schema: () => useStore.setState({ modal: { type: "schema-picker", root } }),
-          notes: () => void ensureDiapo(root, current.current),
-          steps: () => void ensureDiapo(root, current.current),
-        })],
+        // "/" menu (heading, table, image, formula…); table and formula open their window.
+        slashCompletions(() => !isReadOnly(root) && /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["slashMenu"] !== false, slashOpeners(root, () => current.current))],
     }),
     keymap.of([
       {
-        // « tbl » puis Tab : insère le snippet dont c'est le préfixe
+        // "tbl" then Tab: inserts the snippet with that prefix
         key: "Tab",
         run: (v) => {
           if (completionStatus(v.state) === "active") return acceptCompletion(v);
@@ -184,17 +188,17 @@ export function Editor({ root, path }: { root: string; path: string }) {
           return h ? h.expandPrefix((w) => findByPrefix(root, w)?.body ?? null) : false;
         },
       },
-      // Ctrl+I est l'italique (voir keymap.ts), pas la sélection du passage.
+      // Ctrl+I is italics (see keymap.ts), not selecting the passage.
       ...closeBracketsKeymap, ...defaultKeymap.filter((k) => k.key !== "Mod-i"), ...searchKeymap, ...historyKeymap, ...completionKeymap, ...lintKeymap, indentWithTab,
     ]),
-    // Bulle de tous les paramètres pendant qu'on écrit un appel (`#figure(`). Même réglage que l'aide au survol.
+    // Tooltip of all the parameters while writing a call (`#figure(`). Same setting as hover help.
     signatureHelp((text, pos) => api.signatureHelp(root, current.current, text, pos),
       () => /\.typ$/i.test(current.current) && useStore.getState().settings.prefs["hoverHelp"] !== false),
     hoverTooltip(async (view, pos) => {
       if (!/\.typ$/i.test(current.current) || useStore.getState().settings.prefs["hoverHelp"] === false) return null;
       const l = view.state.doc.lineAt(pos);
       const word = wordAt(l.text, pos - l.from);
-      // Nom d'une fonction appelée (figure, image, table…) : la même bulle que pendant l'écriture, avec tous ses paramètres.
+      // Name of a called function (figure, image, table…): the same tooltip as while writing, with all its parameters.
       const paren = callParenAfter(l.text, pos - l.from);
       if (paren !== null && !(word && (await projectFns(root, () => unsavedOf(root)).catch(() => [])).some((f) => f.name === word))) {
         const sig = await api.signatureHelp(root, current.current, view.state.doc.toString(), l.from + paren).catch(() => null);
@@ -204,7 +208,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         api.hoverInfo(root, current.current, l.number, pos - l.from + 1).catch(() => null),
         word ? projectFns(root, () => unsavedOf(root)) : Promise.resolve([]),
       ]);
-      // Fonction écrite dans le projet (#let) : on montre seulement notre bulle, claire (l'aide de Typst répète le commentaire).
+      // Function written in the project (#let): only our tooltip is shown, clear (Typst's help repeats the comment).
       const mine = word ? fns.find((f) => f.name === word) : undefined;
       if (!info && !mine) return null;
       return {
@@ -261,32 +265,32 @@ export function Editor({ root, path }: { root: string; path: string }) {
         const img = Array.from(cd?.files ?? []).find((f) => f.type.startsWith("image/"))
           ?? Array.from(cd?.items ?? []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).find((f): f is File => !!f);
         if (!img) {
-          // Tableau copié depuis Excel, LibreOffice, Google Sheets ou Word : ouvert dans la fenêtre « Tableau » pour le vérifier avant de l'insérer.
+          // Table copied from Excel, LibreOffice, Google Sheets or Word: opened in the "Table" window to check it before inserting it.
           const text = cd?.getData("text/plain") ?? "";
           if (/\.typ$/i.test(current.current) && !isReadOnly(root) && looksLikeTable(text, cd?.getData("text/html") ?? "")) {
             e.preventDefault();
             useStore.setState({ modal: { type: "table-builder", root, rows: parseTsv(text) } });
             return true;
           }
-          return false; // texte normal : on laisse faire
+          return false; // normal text: we let it through
         }
         e.preventDefault();
-        void pasteImageFromClipboard(root, img); // refusé (avec un message) en lecture seule
+        void pasteImageFromClipboard(root, img); // refused (with a message) in read-only mode
         return true;
       },
     }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged && !silent.current) setBuffer(root, current.current, u.state.doc.toString());
-      // L'aperçu suit le curseur (après la compilation si le texte vient de changer).
+      // The preview follows the cursor (after the compilation if the text just changed).
       if ((u.selectionSet || u.docChanged) && !silent.current && u.view.hasFocus) followCursor(root, current.current, u.docChanged);
     }),
   ];
 
-  // Création de l'éditeur et du pont utilisé par les snippets, plan, recherche…
+  // Creating the editor and the bridge used by snippets, outline, search…
   useEffect(() => {
     const v = new EditorView({ parent: host.current!, state: EditorState.create({ doc: text ?? "", extensions: extensions() }) });
     view.current = v;
-    // Filet de sécurité : si les styles de base de CodeMirror ne sont pas appliqués (affichage décalé), on le consigne et on rétablit la mise en page.
+    // Safety net: if CodeMirror's base styles are not applied (shifted display), it is logged and the layout is restored.
     requestAnimationFrame(() => {
       try {
         const cs = getComputedStyle(v.scrollDOM);
@@ -297,13 +301,22 @@ export function Editor({ root, path }: { root: string; path: string }) {
           v.scrollDOM.style.setProperty("align-items", "flex-start", "important");
           v.requestMeasure();
         }
-      } catch { /* ignoré */ }
+      } catch { /* ignored */ }
     });
-    /** Action qui change le texte : refusée, avec un message, dans un projet en lecture seule. */
+    /** Action that changes the text: refused, with a message, in a read-only project. */
     const edit = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (!refuseIfReadOnly(root)) f(...a); };
     editors[root] = {
       insert: edit((t: string) => {
         v.dispatch(v.state.replaceSelection(t));
+        v.focus();
+      }),
+      around() {
+        const s = v.state.selection.main, a = v.state.doc.lineAt(s.from), b = v.state.doc.lineAt(s.to);
+        return { before: v.state.sliceDoc(a.from, s.from), selected: v.state.sliceDoc(s.from, s.to), after: v.state.sliceDoc(s.to, b.to) };
+      },
+      insertTemplate: edit((tpl: string) => {
+        const { from, to } = v.state.selection.main;
+        snippet(tpl)(v, null, from, to);
         v.focus();
       }),
       insertSnippet: edit((body: string) => {
@@ -326,6 +339,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         v.dispatch({ selection: { anchor: p }, effects: EditorView.scrollIntoView(p, { y: "center" }) });
         v.focus();
       },
+      offset: () => v.state.selection.main.from,
       focus: () => v.focus(),
       inMath: () => insideMath(v.state.doc.sliceString(0, v.state.selection.main.head)),
       highlight(query, caseSensitive = false) {
@@ -335,7 +349,9 @@ export function Editor({ root, path }: { root: string; path: string }) {
       setFaults(faults) {
         v.dispatch({ effects: setFaults.of(faults) });
       },
-      replaceRange: edit((from: number, to: number, text: string) => {
+      replaceRange: edit((from: number, to: number, text: string, expected?: string) => {
+        // The text moved since the menu opened: replace nothing rather than the wrong passage.
+        if (expected !== undefined && v.state.doc.sliceString(from, to) !== expected) return;
         v.dispatch({ changes: { from, to, insert: text } });
       }),
       edit: edit((edits: { from: number; to: number; insert: string }[]) => {
@@ -354,7 +370,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         return passageAt(v.state.doc.toString(), s.from, s.to);
       },
       cursor() {
-        const pos = v.state.selection.main.from; // sélection : son début ; sinon le curseur
+        const pos = v.state.selection.main.from; // selection: its start; otherwise the cursor
 
         const l = v.state.doc.lineAt(pos);
         return { line: l.number, column: pos - l.from + 1 };
@@ -408,6 +424,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
         decide(root, key, accepted ? "ok" : "no");
         return true;
       },
+      proposals: () => proposalsOf(v.state),
       aiReveal(key) {
         const p = proposalsOf(v.state).find((x) => x.key === key);
         if (!p) return false;
@@ -442,7 +459,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root]);
 
-  // Changement d'onglet : on garde l'historique (annuler/rétablir) de chaque fichier
+  // Tab change: the history (undo/redo) of each file is kept
   useEffect(() => {
     const v = view.current;
     if (!v || current.current === path) return;
@@ -458,13 +475,13 @@ export function Editor({ root, path }: { root: string; path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
-  // Texte modifié hors de l'éditeur (pull, restauration, remplacement…)
+  // Text modified outside the editor (pull, restore, replace…)
   useEffect(() => {
     const v = view.current;
     if (!v || text === undefined || sameText(v.state.doc.toString(), text)) return;
     silent.current = true;
-    // Seuls les morceaux différents sont remplacés (le curseur reste où il était) ; les modifications de l'IA affichées sont replacées.
-    // Travail reçu d'un collègue : Ctrl+Z ne doit pas l'enlever.
+    // Only the differing pieces are replaced (the cursor stays where it was); the displayed AI changes are put back in place.
+    // Work received from a colleague: Ctrl+Z must not remove it.
     const mail = received.get(root + "\0" + path) === text;
     received.delete(root + "\0" + path);
     v.dispatch({ changes: changesBetween(v.state.doc.toString(), toLf(text)), effects: setProposals.of([]), annotations: mail ? Transaction.addToHistory.of(false) : [] });
@@ -473,7 +490,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, text]);
 
-  // Orthographe : vérification 0,7 s après la dernière frappe, et à chaque changement de dictionnaire ou de réglage
+  // Spelling: check 0.7 s after the last keystroke, and at each dictionary or setting change
   const spellRev = useStore((s) => s.spellRev);
   const grammarOn = useStore((s) => s.settings.prefs["grammarOn"] === true);
   useEffect(() => {
@@ -490,7 +507,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
     return () => clearTimeout(t);
   }, [text, path, root, spellRev]);
 
-  // Grammaire (en ligne, si activée) : 2,5 s après la dernière frappe
+  // Grammar (online, if enabled): 2.5 s after the last keystroke
   useEffect(() => {
     if (text === undefined) return;
     const t = setTimeout(() => {
@@ -504,7 +521,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
     return () => clearTimeout(t);
   }, [text, path, root, spellRev, grammarOn]);
 
-  // Erreurs et avertissements Typst soulignés dans le code
+  // Typst errors and warnings underlined in the code
   useEffect(() => {
     const v = view.current;
     if (!v || !diagnostics) return;
@@ -524,7 +541,7 @@ export function Editor({ root, path }: { root: string; path: string }) {
 import { suggest } from "../lib/spell";
 import type { Fault } from "../lib/spell";
 
-/** Correction automatique (désactivée par défaut) : remplace un mot terminé par une espace seulement quand la correction est évidente. */
+/** Autocorrection (off by default): replaces a word ended by a space only when the correction is obvious. */
 async function autocorrect(v: EditorView, faults: Fault[]) {
   const head = v.state.selection.main.head;
   const f = faults.find((q) => q.to + 1 === head && v.state.doc.sliceString(q.to, head) === " ");
@@ -537,14 +554,14 @@ async function autocorrect(v: EditorView, faults: Fault[]) {
 }
 
 /**
- * Cherche l'endroit où est écrit ce qui se trouve à `pos` : définition trouvée par Typst ; sinon (document qui ne compile pas)
- * fonction du projet de ce nom (#let), puis étiquette ou source citée. Renvoie `null` si rien n'est trouvé.
+ * Looks for the place where what is at `pos` is written: definition found by Typst; otherwise (document that does not compile)
+ * project function of that name (#let), then label or cited source. Returns `null` if nothing is found.
  */
 async function findOrigin(root: string, file: string, state: EditorState, pos: number): Promise<JumpTarget | null> {
   const l = state.doc.lineAt(pos);
   const col = pos - l.from;
   const at = (f: string, line: number, column = 1): JumpTarget => ({ kind: "file", file: f, line, column, url: null, page: 0, x: 0, y: 0 });
-  // Curseur juste après le nom (« @fig| ») : Typst regarde ce qui suit, on demande alors aussi la lettre d'avant.
+  // Cursor right after the name ("@fig|"): Typst looks at what follows, so we also ask for the letter before.
   for (const c of [col, col - 1]) {
     if (c < 0) continue;
     const t = await api.definitionAt(root, file, l.number, c + 1).catch(() => null);
@@ -563,7 +580,7 @@ async function findOrigin(root: string, file: string, state: EditorState, pos: n
   return fn ? at(fn.file, fn.line) : null;
 }
 
-/** Alt+F12 : montre sous la ligne le code de ce qui est à `pos` (fonction, étiquette, fichier), sans bouger le curseur. */
+/** Alt+F12: shows under the line the code of what is at `pos` (function, label, file), without moving the cursor. */
 async function showOrigin(root: string, file: string, v: EditorView, pos: number) {
   const to = await findOrigin(root, file, v.state, pos);
   if (!to?.file || !/\.(typ|bib|ya?ml|csv|json|txt|md)$/i.test(to.file)) {
@@ -576,7 +593,7 @@ async function showOrigin(root: string, file: string, v: EditorView, pos: number
   v.dispatch({ effects: [setPeek.of({ at: pos, file: to.file, line: to.line, ...definitionLines(text, to.line), open: () => void followJump(root, to) }), closeHoverTooltips] });
 }
 
-/** Textes modifiés mais pas encore enregistrés (pour lire les fonctions du projet à jour). */
+/** Texts modified but not saved yet (to read up-to-date project functions). */
 function unsavedOf(root: string): Record<string, string> {
   const p = useStore.getState().projects[root];
   return p ? Object.fromEntries(Object.entries(p.buffers).filter(([k, v]) => p.saved[k] !== v)) : {};

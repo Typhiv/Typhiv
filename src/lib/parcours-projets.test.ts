@@ -1,6 +1,6 @@
-// Parcours « projet » de bout en bout dans l'interface : fermer un dossier (avec frappe pas encore enregistrée,
-// avec des versions à envoyer, hors ligne, avec un disque qui refuse d'écrire), dupliquer, archives zip, modifier un
-// modèle personnel, sauvegardes locales, snippets du projet. Faux disque en mémoire : src/lib/fake-api.ts.
+// "Project" path end to end in the interface: close a folder (with typing not saved yet,
+// with versions to push, offline, with a disk refusing to write), duplicate, zip archives, edit a
+// personal template, local backups, project snippets. In-memory fake disk: src/lib/fake-api.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ open: [] as unknown[], save: [] as unknown[] }));
@@ -52,7 +52,7 @@ describe("fermer un dossier", () => {
     expect(useStore.getState().panes).toEqual([]);
     expect(getProject(ROOT)).toBeUndefined();
     await until(() => disk.files.get("main.typ") === "Début et la phrase tapée à l'instant", "frappe enregistrée", 2000);
-    await sleep(900); // l'enregistrement automatique prévu ne réécrit rien d'ancien
+    await sleep(900); // the planned automatic save does not rewrite anything old
     expect(disk.files.get("main.typ")).toBe("Début et la phrase tapée à l'instant");
   });
 
@@ -113,7 +113,7 @@ describe("fermer un dossier", () => {
 
     it("l'envoi échoue : on le dit et on demande ; « non » = on reste, rien n'est perdu", async () => {
       git.ahead = 2;
-      git.online = false; // GitHub injoignable au moment d'envoyer
+      git.online = false; // GitHub unreachable at the time of pushing
       const a = leaveProjectDetailed(ROOT, true);
       await answerModal("go");
       const m = await answerModal(false);
@@ -150,7 +150,7 @@ describe("fermer un dossier", () => {
       const h = goHome();
       await answerModal("stay");
       await h;
-      expect(useStore.getState().panel).toBe("snippets"); // on reste : rien ne se referme
+      expect(useStore.getState().panel).toBe("snippets"); // we stay: nothing closes
       expect(useStore.getState().panes).toEqual([ROOT]);
       expect(p().buffers["main.typ"]).toBe("ma frappe");
     });
@@ -162,7 +162,7 @@ describe("dupliquer, archives, modèles", () => {
     await open({ "main.typ": "M" });
     setBuffer(ROOT, "main.typ", "M modifié");
     vi.mocked(api.projectDuplicate).mockImplementation((async () => {
-      expect(disk.files.get("main.typ")).toBe("M modifié"); // la copie part du texte à jour
+      expect(disk.files.get("main.typ")).toBe("M modifié"); // the copy starts from the up-to-date text
       return "C:/projets/these (copie)";
     }) as never);
     dialogs.open.push("C:/projets");
@@ -180,7 +180,7 @@ describe("dupliquer, archives, modèles", () => {
     await answerModal("   ");
     await a;
     const b = duplicateProject(ROOT);
-    await answerModal("copie"); // puis la fenêtre « dossier » est fermée sans choix
+    await answerModal("copie"); // then the "folder" window is closed without a choice
     await b;
     disk.failWrite.add("main.typ");
     setBuffer(ROOT, "main.typ", "ne s'enregistre pas");
@@ -203,7 +203,7 @@ describe("dupliquer, archives, modèles", () => {
     await zipExport(ROOT, false);
     expect(called("zipExport").at(-1)).toEqual([ROOT, "C:/sauve/these.zip", false]);
     expect(toasts().some((t) => t.includes("Archive créée (3 fichiers"))).toBe(true);
-    // Annulé dans la fenêtre « Enregistrer sous » : rien
+    // Cancelled in the "Save as" window: nothing
     await zipExport(ROOT, true);
     expect(called("zipExport").length).toBe(1);
     // Import
@@ -222,9 +222,9 @@ describe("dupliquer, archives, modèles", () => {
     vi.mocked(api.templatePath).mockResolvedValue("C:/modeles/lettre" as never);
     await editTemplate("tpl-1", "Lettre");
     await until(() => !!getProject("C:/modeles/lettre")?.tree.length, "modèle ouvert");
-    expect(called("openProject").at(-1)).toEqual(["C:/modeles/lettre", false]); // pas dans les projets récents
+    expect(called("openProject").at(-1)).toEqual(["C:/modeles/lettre", false]); // not in the recent projects
     setBuffer("C:/modeles/lettre", "main.typ", "Modèle amélioré");
-    // Disque qui refuse : le modèle reste ouvert
+    // Disk refusing: the template stays open
     disk.failWrite.add("main.typ");
     await finishTemplateEdit("C:/modeles/lettre");
     expect(useStore.getState().panes).toEqual(["C:/modeles/lettre"]);
@@ -242,11 +242,11 @@ describe("sauvegardes locales", () => {
     await open({ "main.typ": "v3" });
     setBuffer(ROOT, "main.typ", "v3 + frappe");
     vi.mocked(api.backupRestore).mockImplementation((async () => {
-      expect(disk.files.get("main.typ")).toBe("v3 + frappe"); // l'état actuel est sauvegardé avec la frappe
+      expect(disk.files.get("main.typ")).toBe("v3 + frappe"); // the current state is backed up with the typing
       disk.files.set("main.typ", "v1 d'hier");
       return 1;
     }) as never);
-    // « Annuler » : rien
+    // "Cancel": nothing
     const a = backupRestore(ROOT, "b1", "4 décembre");
     await answerModal(false);
     expect(await a).toBe(false);
@@ -285,12 +285,12 @@ describe("snippets", () => {
     expect(disk.files.get(".vscode/typst.code-snippets")).toContain("Tableau");
     expect(findByPrefix(ROOT, "fig")?.body).toBe("#figure(image(\"$1\"))");
     expect(findByPrefix(ROOT, "note")?.body).toBe("#note[]");
-    // Même fichier une deuxième fois : rien en double
+    // Same file a second time: nothing duplicated
     dialogs.open.push("C:/a.code-snippets");
     await importSnippets("project", ROOT);
     expect(useStore.getState().projectSnippets[ROOT]?.length).toBe(2);
     expect(toasts().at(-1)).toContain("déjà présent");
-    // Fichier illisible : message clair, rien ne change
+    // Unreadable file: clear message, nothing changes
     vi.mocked(api.readExternalText).mockResolvedValue("{ pas du json" as never);
     dialogs.open.push("C:/b.code-snippets");
     await importSnippets("global", null);
@@ -321,7 +321,7 @@ describe("snippets", () => {
     expect(useStore.getState().snippets.map((x) => x.name)).toEqual(["Encadré"]);
     expect(useStore.getState().projectSnippets[ROOT] ?? []).toEqual([]);
     expect(toasts().some((t) => t.startsWith("error:"))).toBe(true);
-    // Dans l'autre sens : réglages de l'application impossibles à enregistrer → le snippet reste dans le projet
+    // The other way round: application settings impossible to save → the snippet stays in the project
     disk.failWrite.clear();
     await moveSnippetScope(ROOT, s);
     const inProject = useStore.getState().projectSnippets[ROOT]!;

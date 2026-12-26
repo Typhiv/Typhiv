@@ -1,5 +1,5 @@
-//! Commandes du document : compilation, aperçu, export, liens aperçu ⇄ code, outils (polices, images, commentaires),
-//! bibliographie, sauvegardes locales.
+//! Document commands: compilation, preview, export, preview ⇄ code links, tools (fonts, images, comments),
+//! bibliography, local backups.
 use super::*;
 
 #[tauri::command]
@@ -12,38 +12,38 @@ pub async fn rename_symbol(root_path: String, old: String, new: String) -> Resul
     blocking(move || project::rename_symbol(&root(&root_path), &old, &new)).await
 }
 
-/// Ajoute `diapo.typ` (notes du présentateur, apparition pas à pas) au projet s'il n'y est pas. Vrai : il vient d'être écrit.
+/// Adds `diapo.typ` (speaker notes, step-by-step reveal) to the project if it is not there. True: it was just written.
 #[tauri::command]
 pub async fn slides_helper(root_path: String) -> Result<bool> {
     blocking(move || typhive_core::slides::ensure_diapo(&root(&root_path))).await
 }
 
-/// Ajoute `schemas.typ` (schémas tout faits) au projet s'il n'y est pas. Vrai s'il vient d'être ajouté.
+/// Adds to the project the file drawing a diagram (`schema/cycle.typ`), if it is not there.
 #[tauri::command]
-pub async fn schemas_helper(root_path: String) -> Result<bool> {
-    blocking(move || typhive_core::slides::ensure_schemas(&root(&root_path))).await
+pub async fn schemas_helper(root_path: String, name: String) -> Result<typhive_core::slides::SchemaFile> {
+    blocking(move || typhive_core::slides::ensure_schema(&root(&root_path), &name)).await
 }
 
-/// Aperçu d'un schéma en SVG (rien n'est écrit dans le projet).
+/// Preview of a diagram as SVG (nothing is written in the project).
 #[tauri::command]
 pub async fn schema_preview(state: S<'_>, root_path: String, code: String) -> Result<Sticker> {
     let st = state.inner().clone();
     blocking(move || st.engine.schema_svg(&root_path, &code).map(|(svg, width, height)| Sticker { svg, width, height, pad: 0.0 })).await
 }
 
-/// Annotations gardées du projet (`annotations.json`), ou rien.
+/// Annotations kept in the project (`annotations.json`), or nothing.
 #[tauri::command]
 pub async fn annotations_read(root_path: String) -> Result<Option<String>> {
     blocking(move || typhive_core::slides::read_annotations(&root(&root_path))).await
 }
 
-/// Range dans le dossier `annotations` un calque encore à la racine du projet (avant la 0.6.1). `true` : déplacé.
+/// Moves a layer still at the project root (before 0.6.1) into the `annotations` folder. `true`: moved.
 #[tauri::command]
 pub async fn annotations_tidy(root_path: String) -> Result<bool> {
     blocking(move || typhive_core::slides::tidy_annotations(&root(&root_path))).await
 }
 
-/// Garde les annotations : `annotations.json` et le calque `annotations.typ`.
+/// Keeps the annotations: `annotations.json` and the layer `annotations.typ`.
 #[tauri::command]
 pub async fn annotations_write(root_path: String, json: String) -> Result<()> {
     blocking(move || typhive_core::slides::write_annotations(&root(&root_path), &json)).await
@@ -51,14 +51,14 @@ pub async fn annotations_write(root_path: String, json: String) -> Result<()> {
 
 #[derive(serde::Serialize)]
 pub struct Sticker {
-    svg: String,
-    width: f64,
-    height: f64,
-    /// Marge autour de l'encadré dans l'image (pour ne pas couper un indice ou un exposant).
-    pad: f64,
+    pub svg: String,
+    pub width: f64,
+    pub height: f64,
+    /// Margin around the box in the image (so as not to cut a subscript or an exponent).
+    pub pad: f64,
 }
 
-/// Une annotation Typst seule, en SVG (rien n'est écrit dans le projet).
+/// A single Typst annotation, as SVG (nothing is written in the project).
 #[tauri::command]
 pub async fn annotation_preview(state: S<'_>, root_path: String, code: String, width: Option<f64>, size: Option<f64>) -> Result<Sticker> {
     let st = state.inner().clone();
@@ -71,33 +71,40 @@ pub async fn compile(state: S<'_>, request: CompileRequest) -> Result<CompileOut
     blocking(move || Ok(st.engine.compile(&request))).await
 }
 
-/// « Réessayer » : le document avait fait relancer Typhiv (voir `guard`), l'utilisateur le redemande.
+/// "Try again": the document had made Typhiv restart (see `guard`), the user asks for it again.
 #[tauri::command]
 pub async fn compile_retry(root_path: String) -> Result<()> {
     typhive_core::guard::retry(&root_path);
     Ok(())
 }
 
-/// Compilation d'essai des modifications proposées par l'IA, avant de les accepter (l'aperçu n'est pas touché).
+/// Trial compilation of the changes suggested by the AI, before accepting them (the preview is untouched).
 #[tauri::command]
 pub async fn check_compile(state: S<'_>, request: CompileRequest) -> Result<CompileOutput> {
     let st = state.inner().clone();
     blocking(move || Ok(st.engine.check(&request))).await
 }
 
-/// Note ajoutée depuis l'écran du présentateur : endroits possibles dans le document (rien n'est écrit).
+/// Note added from the presenter screen: possible places in the document (nothing is written).
 #[tauri::command]
 pub async fn note_spots(request: CompileRequest, first: usize, last: usize) -> Result<typhive_core::note_spot::NoteSpots> {
     blocking(move || typhive_core::note_spot::note_spots(&request, first, last)).await
 }
 
-/// Essai en mémoire d'un de ces endroits : « ok », « error » ou « moved ».
+/// In-memory trial of one of these places: "ok", "error" or "moved".
 #[tauri::command]
 pub async fn note_fits(request: CompileRequest, changed: std::collections::HashMap<String, String>, first: usize, last: usize, wanted: bool) -> Result<&'static str> {
     blocking(move || typhive_core::note_spot::note_fits(&request, changed, first, last, wanted)).await
 }
 
-/// Image d'une page (PNG en base64) et nombre de pages, modifications proposées comprises.
+/// Rendering of a suggested change, before accepting it (hover in the editor).
+#[tauri::command]
+pub async fn proposal_view(state: S<'_>, request: CompileRequest, file: String, from: usize, to: usize, page: Option<usize>, width_px: u32) -> Result<typhive_core::engine::ProposalView> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.proposal_view(&request, &file, from, to, page, width_px)).await
+}
+
+/// Image of a page (PNG in base64) and number of pages, suggested changes included.
 #[tauri::command]
 pub async fn page_image(state: S<'_>, request: CompileRequest, page: usize) -> Result<(String, usize)> {
     let st = state.inner().clone();
@@ -114,14 +121,14 @@ pub async fn render_page(state: S<'_>, root_path: String, index: usize, hash: St
     .await
 }
 
-/// Garde l'aperçu de la dernière compilation de `main` (ouverture instantanée et couverture de l'accueil).
+/// Keeps the preview of the last compilation of `main` (instant opening and home page cover).
 #[tauri::command]
 pub async fn preview_save(state: S<'_>, root_path: String, main: String) -> Result<bool> {
     let st = state.inner().clone();
     blocking(move || typhive_core::preview_cache::save(st.store.dir(), &st.engine, &root_path, &main)).await
 }
 
-/// Dernier aperçu connu de `main`, montré pendant la première compilation.
+/// Last known preview of `main`, shown during the first compilation.
 #[tauri::command]
 pub async fn preview_cached(state: S<'_>, root_path: String, main: String) -> Result<Option<typhive_core::preview_cache::Cached>> {
     let st = state.inner().clone();
@@ -152,7 +159,7 @@ pub async fn backup_now(state: S<'_>, root_path: String) -> Result<Option<typhiv
     blocking(move || typhive_core::backup::create(&dir, &root(&root_path))).await
 }
 
-/// Historique d'un fichier : son texte dans chaque sauvegarde où il est différent.
+/// History of a file: its text in each backup where it differs.
 #[tauri::command]
 pub async fn backup_versions(state: S<'_>, root_path: String, path: String) -> Result<Vec<typhive_core::backup::FileVersion>> {
     let dir = state.store.dir().to_path_buf();
@@ -210,19 +217,19 @@ pub async fn scan_comments(root_path: String, overrides: Option<std::collections
     blocking(move || typhive_core::tools::scan_comments_with(&root(&root_path), &overrides.unwrap_or_default())).await
 }
 
-/// Avancement : état et responsable de chaque chapitre suivi.
+/// Project label (to write, draft, to review, done).
 #[tauri::command]
-pub async fn progress_list(root_path: String) -> Result<Vec<typhive_core::progress::Step>> {
-    blocking(move || Ok(typhive_core::progress::list(&root(&root_path)))).await
+pub async fn status_get(root_path: String) -> Result<Option<typhive_core::status::Status>> {
+    blocking(move || Ok(typhive_core::status::get(&root(&root_path)))).await
 }
 
-/// `state` vide : ne plus suivre ce chapitre. `by` : la personne qui fait ce choix.
+/// Empty `state`: remove the label. `by`: the person making this choice.
 #[tauri::command]
-pub async fn progress_set(root_path: String, path: String, state: String, who: String, by: String) -> Result<Vec<typhive_core::progress::Step>> {
-    blocking(move || typhive_core::progress::set(&root(&root_path), &path, &state, &who, &by, chrono::Utc::now())).await
+pub async fn status_set(root_path: String, state: String, by: String) -> Result<Option<typhive_core::status::Status>> {
+    blocking(move || typhive_core::status::set(&root(&root_path), &state, &by, chrono::Utc::now())).await
 }
 
-/// Relecture : corrections proposées, en attente d'une décision.
+/// Review: suggested corrections, awaiting a decision.
 #[tauri::command]
 pub async fn suggestions_list(root_path: String) -> Result<Vec<typhive_core::suggestions::Suggestion>> {
     blocking(move || Ok(typhive_core::suggestions::list(&root(&root_path)))).await
@@ -274,11 +281,11 @@ pub async fn hover_info(state: S<'_>, root_path: String, file: String, line: usi
     blocking(move || Ok(st.engine.hover(&root_path, &file, line, column))).await
 }
 
-/// Bulle des paramètres d'un appel de fonction, au caractère `pos` (compté en caractères JavaScript) du texte de l'éditeur.
+/// Parameter tooltip of a function call, at character `pos` (counted in JavaScript characters) of the editor's text.
 #[tauri::command]
 pub async fn signature_help(state: S<'_>, root_path: String, file: String, text: String, pos: usize) -> Result<Option<typhive_core::signature::Signature>> {
     let st = state.inner().clone();
-    // L'éditeur compte en unités UTF-16 ; Typst en octets.
+    // The editor counts in UTF-16 units; Typst in bytes.
     let byte = text.char_indices().scan(0usize, |u, (b, c)| { let here = *u; *u += c.len_utf16(); Some((here, b)) }).find(|(u, _)| *u >= pos).map(|(_, b)| b).unwrap_or(text.len());
     blocking(move || Ok(st.engine.signature(&root_path, &file, &text, byte))).await
 }
@@ -302,8 +309,8 @@ pub async fn spell_zones(text: String) -> Result<typhive_core::spell::SpellZones
 #[tauri::command]
 pub async fn preview_click(state: S<'_>, root_path: String, page: usize, x: f64, y: f64, direct: bool) -> Result<Option<JumpTarget>> {
     let st = state.inner().clone();
-    // `direct` (Alt + clic) : l'endroit qui dessine, même à l'intérieur d'une fonction (Typst ne le sait pas toujours, par exemple
-    // pour un titre donné entre guillemets : le texte écrit, alors, plutôt que rien).
+    // `direct` (Alt + click): the place that draws, even inside a function (Typst does not always know it, for example
+    // for a heading given in quotes: then the written text, rather than nothing).
     blocking(move || Ok(if direct { st.engine.jump_from_click(&root_path, page, x, y).or_else(|| st.engine.jump_to_written(&root_path, page, x, y)) } else { st.engine.jump_to_written(&root_path, page, x, y) })).await
 }
 

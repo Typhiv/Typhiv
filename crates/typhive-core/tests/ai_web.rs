@@ -1,4 +1,4 @@
-//! Internet pour l'IA : adresses permises, page → texte, recherche. Faux serveur ; les vrais sites : test « ignored ».
+//! Internet for the AI: allowed addresses, page → text, search. Fake server; the real sites: "ignored" test.
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
@@ -7,7 +7,7 @@ use typhive_core::ai_web::*;
 
 type Page = (&'static str, u16, &'static str, String);
 
-/// Faux site : (chemin, état, en-têtes, contenu). Renvoie son adresse et les demandes reçues.
+/// Fake site: (path, status, headers, content). Returns its address and the requests received.
 fn site(pages: Vec<Page>) -> (String, Arc<Mutex<Vec<String>>>) {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", l.local_addr().unwrap());
@@ -54,7 +54,7 @@ async fn the_typst_sites_are_free_and_every_other_one_asks_first() {
     ] {
         assert!(trusted(&check_url(ok).unwrap()), "{ok}");
     }
-    // Rien ne peut sortir par ces adresses.
+    // Nothing can leak through these addresses.
     assert_eq!(check_url("https://typst.app/docs/?q=texte+du+projet#x").unwrap().as_str(), "https://typst.app/docs/");
     for other in [
         "https://typst.app.pirate.org/docs/", "https://pirate.org/typst.app/docs/", "https://typst.app/project/abc", "https://typst.app/docs/../project/abc",
@@ -83,7 +83,7 @@ fn a_page_becomes_readable_text() {
     for no in ["Menu", "Fil", "Bulle", "caché", "Copy", "Pied", "if (a"] {
         assert!(!t.contains(no), "{no} : {t}");
     }
-    // Pages abîmées : jamais de plantage.
+    // Damaged pages: never a crash.
     for broken in ["", "<", "<main", "<main>é<", "</main><main>", "<p", "a<!-- x", "<script>é", "<nav>é", "<pre>é&", "&#xFFFFFFFF;&#;é", "<é>"] {
         html_to_text(broken);
     }
@@ -137,7 +137,7 @@ async fn search_happens_on_the_computer_and_survives_a_missing_site() {
     assert!(search_in(&off, "page").await.unwrap_err().to_string().contains("typst_docs"), "hors ligne : renvoie vers la documentation intégrée");
 }
 
-/// Les vrais sites : `cargo test -p typhive-core --test ai_web -- --ignored --nocapture`
+/// The real sites: `cargo test -p typhive-core --test ai_web -- --ignored --nocapture`
 #[tokio::test]
 #[ignore = "demande internet"]
 async fn the_real_typst_sites_answer() {

@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import { toast, useStore } from "../store";
 import { Btn, Field } from "./ui";
 
-/** Réglages → Assistant IA : désactivé par défaut ; la clé va dans le trousseau du système et n'est jamais réaffichée. */
+/** Settings → AI assistant: off by default; the key goes into the system keyring and is never displayed again. */
 export function AiSettings() {
   const prefs = useStore((s) => s.settings.prefs);
   const cfg = aiConfig(prefs);
@@ -32,7 +32,7 @@ export function AiSettings() {
   );
 }
 
-/** Modèle, adresse et clé d'un service (aussi utilisé depuis le panneau). `onKey` : la clé vient d'être enregistrée ou supprimée. */
+/** Model, address and key of a service (also used from the panel). `onKey`: the key was just saved or deleted. */
 export function PresetSettings({ preset: p, onKey }: { preset: AiPreset; onKey?: () => void }) {
   const prefs = useStore((s) => s.settings.prefs);
   const models0 = (prefs["aiModels"] && typeof prefs["aiModels"] === "object" ? prefs["aiModels"] : {}) as Record<string, string>;
@@ -117,6 +117,10 @@ export function PresetSettings({ preset: p, onKey }: { preset: AiPreset; onKey?:
           <span>{t("Questions simples : utiliser le modèle léger « {light} » (moins de quota et de jetons). Pour modifier, créer ou lire un PDF : le modèle normal.", { light: p.light })}</span>
         </label>
       )}
+      <label className="flex items-start gap-2 text-[12px]" data-next-ai>
+        <input type="checkbox" className="mt-0.5" disabled={prefs["nextEdit"] === false} checked={prefs["nextEditAi"] === true} onChange={(e) => void setPref("nextEditAi", e.target.checked)} />
+        <span>L'IA propose aussi la suite de vos modifications dans le code. Après une retouche, elle reçoit d'elle-même le passage autour (environ 60 lignes) : cela utilise votre quota, ou coûte un peu avec un service payant.</span>
+      </label>
       {models && (
         <div className="space-y-1">
           {hasFree && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} /> Seulement les modèles gratuits (« :free »)</label>}

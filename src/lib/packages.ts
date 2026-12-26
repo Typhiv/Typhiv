@@ -5,7 +5,7 @@ export type PackageSummary =
   | { kind: "already"; total: number }
   | { kind: "done"; total: number; fresh: number; failed: PackageFetch[] };
 
-/** Résume le résultat d'un téléchargement de paquets pour un message clair. */
+/** Sums up the result of a package download for a clear message. */
 export function summarizePackages(rep: PackageFetch[]): PackageSummary {
   if (rep.length === 0) return { kind: "none" };
   const failed = rep.filter((r) => !r.ok);

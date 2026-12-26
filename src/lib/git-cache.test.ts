@@ -1,4 +1,4 @@
-// Panneau Git : caches reconnus, .gitignore complété sans rien abîmer.
+// Git panel: caches recognised, .gitignore completed without damaging anything.
 import { describe, expect, it } from "vitest";
 import { cacheDir, cacheGroups, withIgnored } from "./git-cache";
 
@@ -47,11 +47,11 @@ describe("panneau Git, mode Avancé, avec 490 fichiers de cache", { timeout: 30_
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain("Inclure main.typ");
     expect(html).toContain("Enregistrer la version (491)");
-    // Peu de fichiers : la liste est ouverte, rien n'est signalé.
+    // Few files: the list is open, nothing is reported.
     const few = draw(files.slice(490));
     expect(few).toContain("Inclure main.typ");
     expect(few).not.toContain('data-testid="git-caches"');
-    // Choix gardé, et mode Simple : la liste y est aussi, repliée au départ, sans cases à cocher.
+    // Choice kept, and Simple mode: the list is there too, folded at first, without checkboxes.
     const { useStore } = await import("../store");
     const init = useStore.getInitialState(), before = init.settings;
     const withPrefs = (prefs: Record<string, unknown>, list: typeof files) => { init.settings = { ...before, prefs }; const h = draw(list); init.settings = before; return h; };

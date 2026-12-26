@@ -1,4 +1,4 @@
-// LaTeX repéré dans les réponses de l'IA (lib/latex-check.ts) et passages retrouvés malgré une recopie imparfaite (lib/ai-edits.ts).
+// LaTeX spotted in the AI's answers (lib/latex-check.ts) and passages found despite an imperfect copy (lib/ai-edits.ts).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -13,15 +13,15 @@ describe("LaTeX dans le code proposé par l'IA", () => {
     expect(latexIn(String.raw`$ f(x) = \frac{1}{2} \text{si } x \geq 0 $`)).toEqual([String.raw`\frac`, String.raw`\text`, String.raw`\geq`]);
     expect(latexIn(String.raw`\begin{pmatrix} 1 & 2 \end{pmatrix}`)).toEqual([String.raw`\begin`, String.raw`\end`]);
     expect(latexIn(String.raw`$$ \alpha + \beta $$`)).toEqual([String.raw`\alpha`, String.raw`\beta`, "$$"]);
-    expect(latexIn(String.raw`\monpaquet{x}`)).toEqual([String.raw`\monpaquet`]); // commande inconnue suivie de { : LaTeX
+    expect(latexIn(String.raw`\monpaquet{x}`)).toEqual([String.raw`\monpaquet`]); // unknown command followed by {: LaTeX
   });
 
   it("ne confond pas le Typst valide avec du LaTeX", () => {
     const typst = [
       `$ f(x) = cases(1 & "si" x > 0, 0 & "sinon") $`,
-      `$ a &= b \\ c &= d $`, // « \ » seul : retour à la ligne en Typst
+      `$ a &= b \\ c &= d $`, // "\" alone: line break in Typst
       `Prix : 5 \\$ et 6 \\$\\$, un \\* et un \\# échappés.`,
-      `#let smiley = "\\u{1F600}"`, // caractère Unicode
+      `#let smiley = "\\u{1F600}"`, // Unicode character
       `$ sum_(i=1)^n i = (n(n+1))/2 $ et $ sqrt(x), alpha, RR $`,
       `#raw("a\\tb")`,
     ];
@@ -31,11 +31,11 @@ describe("LaTeX dans le code proposé par l'IA", () => {
   it("dans une réponse : seulement le nouveau texte des fichiers Typst et les blocs Typst", () => {
     const edits = [
       { file: "main.typ", replace: String.raw`$ \frac{a}{b} $` },
-      { file: "refs.bib", replace: String.raw`title = {\'Etude de \emph{cas}}` }, // LaTeX normal dans une bibliographie
+      { file: "refs.bib", replace: String.raw`title = {\'Etude de \emph{cas}}` }, // normal LaTeX in a bibliography
     ];
     const parts = [
-      { type: "text" as const, text: String.raw`En LaTeX on écrirait \sqrt{x}.` }, // explication en texte : pas du code
-      { type: "code" as const, lang: "latex", code: String.raw`\sum_{i=1}^n` }, // l'original montré pour comparer
+      { type: "text" as const, text: String.raw`En LaTeX on écrirait \sqrt{x}.` }, // explanation in text: not code
+      { type: "code" as const, lang: "latex", code: String.raw`\sum_{i=1}^n` }, // the original shown for comparison
       { type: "code" as const, lang: "typst", code: String.raw`$ \alpha $` },
       { type: "code" as const, lang: "", code: String.raw`$ \cdot $` },
     ];
@@ -47,7 +47,7 @@ describe("LaTeX dans le code proposé par l'IA", () => {
     const q = latexQuestion([String.raw`\frac`, String.raw`\text`]);
     expect(q).toContain(String.raw`(\frac, \text)`);
     expect(q).toContain(`entre guillemets ("si")`);
-    expect(q).toContain("Maths en Typst"); // nom de la partie des consignes (crates/typhive-core/src/ai.rs)
+    expect(q).toContain("Maths en Typst"); // name of the instructions part (crates/typhive-core/src/ai.rs)
     for (const k of [
       "Ta réponse contient du LaTeX ({list}), que Typst ne comprend pas.",
       "Refais exactement les mêmes modifications en Typst pur, en suivant l'aide-mémoire « Maths en Typst » : un mot dans une équation entre guillemets (\"si\"), fractions avec / , sqrt(x), lettres grecques sans barre oblique (alpha), mat(…), cases(…).",
@@ -58,7 +58,7 @@ describe("LaTeX dans le code proposé par l'IA", () => {
 });
 
 describe("passage recopié imparfaitement par l'IA", () => {
-  // Document français typique : espaces insécables autour de « » et avant « : », apostrophe typographique.
+  // Typical French document: non-breaking spaces around « » and before ":", typographic apostrophe.
   const doc = "= Introduction\n\nL’étude porte sur «\u00a0la mesure\u00a0»\u00a0: voir plus loin.\n\n\nDeuxième paragraphe.\n= Suite\n";
 
   it("espaces insécables, guillemets et apostrophes droits, lignes vides oubliées : retrouvé quand même", () => {

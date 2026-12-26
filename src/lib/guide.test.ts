@@ -1,4 +1,4 @@
-// Guide complet : lisible dans l'application et téléchargeable, dans la langue de l'interface.
+// Complete guide: readable in the application and downloadable, in the interface language.
 import { existsSync, readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createElement } from "react";

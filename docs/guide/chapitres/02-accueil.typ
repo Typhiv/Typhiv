@@ -11,9 +11,10 @@ Elle rassemble vos projets, les modèles et les outils pour en créer de nouveau
 == Les boutons du haut
 
 #tableau(
-  ([Rechercher un projet], [Tapez quelques lettres : la liste se réduit aux projets dont le nom correspond (Échap efface la recherche).]),
+  ([Rechercher un projet], [Tapez quelques lettres : la liste se réduit aux projets dont le nom correspond, et ceux de *vos équipes* s'affichent dessous (Échap efface la recherche).]),
   ([#bouton[Nouveau projet]], [Crée un projet à partir d'un modèle (voir plus bas).]),
   ([#bouton[Ouvrir un dossier…]], [Ouvre un dossier qui contient déjà des fichiers `.typ` (raccourci #touche[Ctrl] + #touche[O]).]),
+  ([#bouton[Importer un document…]], [Transforme un fichier Word, PowerPoint, Excel, PDF ou LaTeX en projet Typst (chapitre « Exporter »).]),
   ([#bouton[Cloner depuis GitHub…]], [Récupère sur votre ordinateur un projet qui est sur GitHub (le vôtre ou celui d'un collègue). Raccourci #touche[Ctrl] + #touche[Maj] + #touche[O].]),
   ([#bouton[Gérer Git et GitHub…]], [Nettoyer, débrancher ou supprimer l'historique d'un projet, voir ses dépôts GitHub.]),
   ([#bouton[⋯]], [Actions plus rares : épingler un dossier sans l'ouvrir, vider la liste des projets récents (vos dossiers ne sont pas touchés).]),
@@ -54,7 +55,7 @@ ou cliquez sur 📌 à côté d'un fichier dans un projet. #bouton[Épingler un 
 #ecran("images/nouveau-projet.jpg", [La fenêtre « Nouveau projet » : le modèle à gauche, l'aperçu de la couverture, le nom, la couleur et l'emplacement à droite.], largeur: 88%)
 
 #etapes(
-  [Choisissez un *modèle* : Projet vide, Rapport, Lettre, Travail de semestre, Rapport de laboratoire, CV, Compte rendu, Présentation…
+  [Choisissez un *modèle* : Projet vide, Rapport, Lettre, Travail de semestre, Rapport de laboratoire, CV, Compte rendu, Présentation, Présentation de démonstration…
    Les modèles marqués *Inclus* marchent sans internet ; leur texte d'exemple est écrit dans la langue de l'application.],
   [Donnez un *nom* au projet. L'aperçu de la couverture se met à jour.],
   [Choisissez une *couleur*, et l'*emplacement* (le dossier où le projet sera créé ; bouton #bouton[…] pour en choisir un autre).],
@@ -64,7 +65,7 @@ ou cliquez sur 📌 à côté d'un fichier dans un projet. #bouton[Épingler un 
 == Les modèles
 
 #tableau(titres: ([Rubrique], [Ce qu'elle contient]),
-  ([Modèles inclus], [Rapport, travail de semestre, rapport de laboratoire, CV, compte rendu, présentation, lettre : livrés avec Typhiv, sans internet.]),
+  ([Modèles inclus], [Rapport, travail de semestre, rapport de laboratoire, CV, compte rendu, présentation, lettre : livrés avec Typhiv, sans internet. *Présentation de démonstration* montre chaque fonction dans neuf diapositives, avec une vraie vidéo : remplacez le texte par le vôtre.]),
   ([Modèles officiels], [Les modèles de *Typst Universe* (le catalogue officiel de Typst), avec l'aperçu de leur première page. Il faut internet pour les télécharger la première fois.]),
   ([Mes modèles], [Vos propres projets enregistrés comme modèles (dans un projet : #bouton[Outils] → *Enregistrer comme modèle…*). Vous pouvez les renommer, les modifier, les dupliquer.]),
   ([Modèles d'équipe], [Dans une équipe GitHub, les modèles communs sont proposés en premier (voir le chapitre sur les équipes).]),

@@ -1,35 +1,38 @@
-// Annuaire des personnes que l'on peut citer avec « @ » dans un commentaire : le carnet d'adresses (surnom ou
-// identifiant), les membres de vos équipes, et les vrais noms Git des auteurs du projet. Un « @mot » qui ne correspond
-// à personne n'est qu'un mot : il n'apparaît pas comme une personne. Règles sans effet de bord, testées seules.
+// Directory of the people who can be mentioned with "@" in a comment: the address book (nickname or
+// login), the members of your teams, and the real Git names of the project's authors. An "@word" matching
+// nobody is just a word: it does not appear as a person. Rules without side effects, tested alone.
 import { loginFromEmail, type Contact } from "./people";
 
 export interface KnownPerson {
-  /** Nom affiché : surnom du contact, sinon vrai nom, sinon identifiant GitHub. */
+  /** Displayed name: the contact's nickname, otherwise the real name, otherwise the GitHub login. */
   label: string;
   login: string | null;
-  /** C'est vous. */
+  /** This is you. */
   me: boolean;
-  /** Ce que l'on écrit après « @ » pour la citer (sans espace) : son prénom s'il est le seul, sinon le nom entier. */
+  /**
+   * What is written after "@" to mention them (without a space): their first name if they are the only one with
+   * it, otherwise the full name.
+   */
   handle: string;
 }
 
 export interface Directory {
   people: KnownPerson[];
-  /** La personne citée par « @nom », ou `null` si ce nom n'est celui de personne. */
+  /** The person mentioned by "@name", or `null` if this name is nobody's. */
   find: (name: string) => KnownPerson | null;
 }
 
-/** Forme comparable d'un nom : sans accents, majuscules, espaces ni ponctuation (« Léa Martin » = « lea-martin » = « @LeaMartin »). */
+/** Comparable form of a name: without accents, capitals, spaces or punctuation ("Léa Martin" = "lea-martin" = "@LeaMartin"). */
 export const nameKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const firstWord = (s: string) => s.trim().split(/\s+/)[0] ?? "";
 
 export interface DirectorySources {
   contacts: Contact[];
-  /** Vos comptes GitHub, et vos autres noms (« Mes pseudos »). */
+  /** Your GitHub accounts, and your other names ("My nicknames"). */
   me: { accounts: { login: string; name?: string | null }[]; nicknames: string[] };
-  /** Identifiants GitHub des membres de vos équipes et des personnes ayant accès. */
+  /** GitHub logins of the members of your teams and of the people with access. */
   logins: string[];
-  /** Auteurs des versions du projet, tels que Git les nomme. */
+  /** Authors of the project's versions, as Git names them. */
   authors: { name: string; email?: string | null }[];
 }
 
@@ -45,7 +48,7 @@ export function buildDirectory(src: DirectorySources): Directory {
   };
   const addName = (p: Draft, n: string | null | undefined) => { const v = n?.trim(); if (v && nameKey(v) && !p.names.some((x) => nameKey(x) === nameKey(v))) p.names.push(v); };
 
-  // Vous d'abord : si deux personnes portent le même nom, un message qui vous vise n'est jamais manqué.
+  // You first: if two people have the same name, a message aimed at you is never missed.
   let self: Draft | null = null;
   for (const a of src.me.accounts) { const p = byLogin(a.login); p.me = true; addName(p, a.name); self ??= p; }
   if (src.me.nicknames.length) {
@@ -64,7 +67,7 @@ export function buildDirectory(src: DirectorySources): Directory {
     else list.push({ login, nick: null, names: [name], me: false });
   }
 
-  // Noms entiers d'abord (le premier arrivé l'emporte), puis prénoms, seulement quand une seule personne le porte.
+  // Full names first (first come, first served), then first names, only when a single person has it.
   const index = new Map<string, number>();
   const all = (p: Draft) => [p.login, p.nick, ...p.names].filter((x): x is string => !!x);
   list.forEach((p, i) => { for (const n of all(p)) { const k = nameKey(n); if (k && !index.has(k)) index.set(k, i); } });

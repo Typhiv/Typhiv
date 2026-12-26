@@ -1,27 +1,27 @@
-// Tâches périodiques (sauvegardes, synchronisation automatique) : « est-ce le moment ? ».
+// Periodic tasks (backups, automatic synchronisation): "is it time?".
 //
-// On ne regarde PAS si l'horloge tombe pile sur un multiple de N minutes : le moteur web retarde les minuteries d'une
-// fenêtre en arrière-plan ou au réveil de l'ordinateur, et une vérification à 9 min 59 s puis à 11 min 00 s sautait la
-// minute 10 (donc la sauvegarde). On compare plutôt au dernier passage réussi : une tâche en retard part au tick suivant.
+// We do NOT look at whether the clock falls exactly on a multiple of N minutes: the web engine delays the timers of a
+// background window or when the computer wakes up, and a check at 9 min 59 s then at 11 min 00 s skipped
+// minute 10 (hence the backup). We rather compare with the last successful run: a late task starts at the next tick.
 
-/** La tâche dont le dernier passage date de `last` (ms) doit-elle repartir à `now`, avec un intervalle de `everyMs` ? */
+/** Must the task whose last run dates from `last` (ms) start again at `now`, with an interval of `everyMs`? */
 export function isDue(last: number, now: number, everyMs: number): boolean {
   if (!(everyMs > 0)) return false;
-  // Horloge de l'ordinateur reculée (changement d'heure manuel, synchronisation) : on repart de maintenant.
+  // Computer clock moved back (manual time change, synchronisation): we start again from now.
   if (now < last) return true;
   return now - last >= everyMs;
 }
 
 /**
- * Mémoire des derniers passages, par projet. `start` sert de point de départ : la première exécution a lieu un intervalle
- * complet après l'ouverture de l'application (comme avant), pas tout de suite.
+ * Memory of the last runs, by project. `start` is the starting point: the first run happens a full
+ * interval after the application opens (as before), not at once.
  */
 export function makeSchedule(start: number) {
   const last = new Map<string, number>();
   return {
-    /** Vrai si la tâche de `key` doit partir maintenant. */
+    /** True if the task of `key` must start now. */
     due: (key: string, now: number, everyMs: number) => isDue(last.get(key) ?? start, now, everyMs),
-    /** À appeler quand la tâche de `key` a été faite. */
+    /** To be called when the task of `key` has been done. */
     done: (key: string, now: number) => void last.set(key, now),
   };
 }

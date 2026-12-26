@@ -1,6 +1,6 @@
-// Renommer un projet partout d'un coup (dossier de l'ordinateur et dépôt GitHub), ou déplacer son dossier.
-// (Partie de src/actions.ts : les composants importent toujours depuis « ../actions ».) Le travail sur le disque et sur
-// GitHub est fait par le moteur (project_relocate), qui revient en arrière si l'une des deux parties échoue.
+// Rename a project everywhere at once (computer folder and GitHub repository), or move its folder.
+// (Part of src/actions.ts: components always import from "../actions".) The work on disk and on
+// GitHub is done by the engine (project_relocate), which rolls back if either part fails.
 import { open as openDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg, type TeamRepo } from "../api";
@@ -20,7 +20,7 @@ import { loadTeams } from "./team";
 const nameOf = (root: string) => basename(root.replace(/\\/g, "/").replace(/\/+$/, ""));
 const parentOf = (root: string) => dirname(root.replace(/\\/g, "/").replace(/\/+$/, ""));
 
-/** Ferme le projet (tout est enregistré), applique le changement, puis le rouvre au même endroit de l'écran. */
+/** Closes the project (everything is saved), applies the change, then reopens it at the same place on screen. */
 async function relocate(root: string, change: { parent?: string; name?: string; repoName?: string }) {
   const open = useStore.getState().panes.findIndex((p) => samePath(p, root));
   const shown = open >= 0 ? useStore.getState().panes[open]! : root;
@@ -31,7 +31,7 @@ async function relocate(root: string, change: { parent?: string; name?: string; 
       toast("error", "Certains fichiers n'ont pas pu être enregistrés : rien n'a été renommé ni déplacé.");
       return null;
     }
-    // Attendre que l'état des onglets soit retenu (enregistré avec un petit délai), pour les retrouver après.
+    // Wait for the state of the tabs to be remembered (saved after a short delay), to find them afterwards.
     await new Promise((r) => setTimeout(r, 450));
     closePane(useStore.getState().panes.indexOf(shown));
   }
@@ -53,8 +53,8 @@ async function relocate(root: string, change: { parent?: string; name?: string; 
 }
 
 /**
- * « Renommer le projet… » : le dossier sur l'ordinateur et, si on le veut, le dépôt GitHub. Un projet qui est sur GitHub
- * n'est renommé que par un de ses administrateurs (vérifié ici avant toute question, et de nouveau par le moteur).
+ * "Rename the project…": the folder on the computer and, if wanted, the GitHub repository. A project that is on GitHub
+ * is only renamed by one of its administrators (checked here before any question, and again by the engine).
  */
 export async function renameProject(root: string) {
   const old = nameOf(root);
@@ -79,7 +79,7 @@ export async function renameProject(root: string) {
   toast("success", done.repo ? t("Projet renommé sur l'ordinateur et sur GitHub (« {repo} »).", { repo: done.repo }) : "Projet renommé sur cet ordinateur.");
 }
 
-/** « Déplacer le dossier… » : ailleurs sur l'ordinateur. Rien ne change sur GitHub (il ne connaît pas les dossiers). */
+/** "Move the folder…": elsewhere on the computer. Nothing changes on GitHub (it does not know about folders). */
 export async function moveProject(root: string) {
   const here = parentOf(root);
   const parent = await openDialog({ directory: true, multiple: false, defaultPath: here, title: t("Dans quel dossier déplacer « {name} » ?", { name: nameOf(root) }) });
@@ -89,7 +89,7 @@ export async function moveProject(root: string) {
   if (done) toast("success", t("Projet déplacé : {path}", { path: done.path }), { label: "Afficher", run: () => void revealItemInDir(done.path) });
 }
 
-/** Renommer depuis la page « Équipes » : la copie de l'ordinateur suit s'il y en a une. */
+/** Renaming from the "Teams" page: the computer's copy follows if there is one. */
 export async function renameTeamProject(repo: TeamRepo) {
   if (repo.local_path) return renameProject(repo.local_path);
   if (!requireOnline()) return;
@@ -104,9 +104,9 @@ export async function renameTeamProject(repo: TeamRepo) {
 }
 
 /**
- * « Supprimer le dossier… » (accueil) : après avoir recopié le nom du dossier, le projet est fermé s'il est ouvert, puis
- * tout son dossier part à la corbeille de l'ordinateur (récupérable), et il quitte l'accueil. Rien ne change sur GitHub.
- * Si la corbeille refuse, rien n'est supprimé (jamais d'effacement définitif ici).
+ * "Delete the folder…" (home page): after copying the folder name, the project is closed if open, then
+ * its whole folder goes to the system trash (recoverable), and it leaves the home page. Nothing changes on GitHub.
+ * If the trash refuses, nothing is deleted (never a permanent deletion here).
  */
 export async function deleteProject(root: string): Promise<boolean> {
   const name = folderName(root);
@@ -127,7 +127,7 @@ export async function deleteProject(root: string): Promise<boolean> {
       return false;
     }
     closePane(useStore.getState().panes.indexOf(open));
-    await new Promise((r) => setTimeout(r, 300)); // le moteur lâche les fichiers du projet (Windows refuse sinon)
+    await new Promise((r) => setTimeout(r, 300)); // the engine lets go of the project files (Windows refuses otherwise)
   }
   try {
     await api.trashProject(root);

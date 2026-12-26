@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
 import { openExternal, openFile, refreshTree, removeEntries, reportAiAnswer, setPref, startAiReview, writeRange } from "../actions";
 import { currentLang } from "../i18n";
-import { findInstructions, starterQuestion, type Starter, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
+import { isVague, likelyFiles, findInstructions, starterQuestion, type Starter, INSTRUCTIONS_FILE, isInstructionsFile, addMsg, aiConfig, deleteChat, dropLastError, loadChats, setUndo, contextTokens, isReadable, pickedFiles, scopeOf, withPicked, type Scope, mentionedFiles, pickModel, isHello, isQuickText, isFixRequest, wantsEdit, otherModel, siblingModel, needsTools, seconds, loadDraft, newChat, sendsOnKey, renameChat, saveChats, saveDraft, setEditState, setStorageAlert, splitCode, toSend, earlierFiles, asksPast, withProjectProvider, type AiChats, type AiMsg } from "../lib/ai";
 import { addReviews, decide, dropReviews, hasReview, mayAccept, parseKey, reviewKey, setAcceptGuard, setDecider, type Review } from "../lib/ai-review";
 import { onlyCompiling, trialChecks, type EditCheck } from "../lib/ai-check";
 import { asksLeave, isRealAnswer, imagesRefused, runAgent, toolsRefused, withoutImages } from "../lib/ai-agent";
@@ -27,13 +27,13 @@ import { ServiceBadge, ServiceList } from "../components/AiServices";
 
 
 const INSTRUCTIONS_TEMPLATE = "# Consignes pour l'assistant IA\n\nÉcrivez ici, en tirets, ce que l'IA doit toujours respecter dans ce projet.\n\n<!-- Les lignes entre ces deux marques sont des exemples : l'IA ne les lit pas. Recopiez au-dessus ou en dessous celles qui vous servent.\n- Le document est en français, ton formel.\n- Citer les sources avec @clé (fichier bibliography.bib).\n- Ne pas modifier metadata.typ.\n- Pour tout nouveau texte, imiter le style de main/01-intro.typ (titres, figures, tableaux, ton).\n-->\n\n\n<!-- L'IA suit déjà le style du projet (langue, titres, fonctions, réglages) : ce fichier sert à préciser ce qu'elle ne peut pas deviner. Il peut être rangé dans n'importe quel dossier. -->\n";
-/** Sites où coller la demande (versions web gratuites). */
+/** Sites where the request can be pasted (free web versions). */
 const SITES: [string, string][] = [
   ["ChatGPT", "https://chatgpt.com"], ["Gemini", "https://gemini.google.com"], ["Claude", "https://claude.ai"], ["Copilot", "https://copilot.microsoft.com"],
   ["Le Chat", "https://chat.mistral.ai"], ["Grok", "https://grok.com"], ["DeepSeek", "https://chat.deepseek.com"],
 ];
 
-// Questions en cours (par discussion) : la réponse est rangée même si le panneau a été fermé entre-temps.
+// Questions in progress (by discussion): the answer is stored even if the panel was closed in the meantime.
 const pending = new Set<string>();
 const EVENT = "typhive-ai-chats";
 const changed = () => window.dispatchEvent(new Event(EVENT));
@@ -41,8 +41,8 @@ const changed = () => window.dispatchEvent(new Event(EVENT));
 setStorageAlert(() => toast("error", "Plus de place pour enregistrer les discussions avec l'IA : celle-ci reste visible, mais sera perdue à la fermeture de Typhiv. Supprimez d'anciennes discussions pour la garder."));
 
 /**
- * Enregistre les discussions après en avoir créé ou supprimé. Une discussion qui disparaît emporte avec elle sa réponse en cours et ses
- * modifications en attente dans l'éditeur.
+ * Saves the discussions after creating or deleting some. A discussion that disappears takes with it its answer in progress and its
+ * changes pending in the editor.
  */
 export function storeChats(root: string, data: AiChats) {
   const gone = loadChats(root).chats.map((c) => c.id).filter((id) => !data.chats.some((c) => c.id === id));
@@ -51,7 +51,7 @@ export function storeChats(root: string, data: AiChats) {
   if (gone.length) dropReviews(root, gone);
 }
 
-// Décision prise dans l'éditeur ou le panneau (Accepter, Refuser, introuvable) : rangée dans le message de l'IA.
+// Decision made in the editor or the panel (Accept, Reject, not found): stored in the AI's message.
 setDecider((root, key, state) => {
   const k = parseKey(key);
   if (!k) return;
@@ -62,7 +62,7 @@ setDecider((root, key, state) => {
   changed();
 });
 
-// Accepter une modification qui casse la compilation d'essai : on demande d'abord (panneau comme éditeur).
+// Accepting a change that breaks the trial compilation: we ask first (panel and editor alike).
 setAcceptGuard(async (root, key) => {
   const k = parseKey(key);
   const err = k ? loadChats(root).chats.find((c) => c.id === k.chatId)?.msgs[k.msg]?.checks?.[k.edit] : undefined;
@@ -76,14 +76,14 @@ setAcceptGuard(async (root, key) => {
   return go;
 });
 
-/** Texte actuel d'un fichier : celui de l'éditeur ou non enregistré, sinon celui du disque (null : il n'existe pas). */
+/** Current text of a file: the editor's or the unsaved one, otherwise the disk's (null: it does not exist). */
 async function currentText(root: string, file: string): Promise<string | null> {
   const p = getProject(root);
   if (!p?.tree.some((x) => x.path === file && !x.is_dir)) return null;
   return p.buffers[file] ?? await api.readText(root, file);
 }
 
-/** Juste avant d'appliquer une modification : note de quoi l'annuler plus tard. */
+/** Right before applying a change: records what is needed to undo it later. */
 async function noteUndo(root: string, k: { chatId: string; msg: number; edit: number }) {
   const m = loadChats(root).chats.find((c) => c.id === k.chatId)?.msgs[k.msg];
   const e = m ? editsOf(root, m.content).edits[k.edit] : undefined;
@@ -93,8 +93,8 @@ async function noteUndo(root: string, k: { chatId: string; msg: number; edit: nu
 }
 
 /**
- * Annule des modifications acceptées, la dernière d'abord. Un fichier créé par l'IA (et pas retouché depuis) va à la corbeille.
- * Une modification dont l'endroit a trop changé est laissée telle quelle, et c'est dit. Renvoie le nombre d'annulations.
+ * Undoes accepted changes, the last one first. A file created by the AI (and not edited since) goes to the trash.
+ * A change whose place changed too much is left as is, and this is said. Returns the number of changes undone.
  */
 export async function undoAccepted(root: string, chatId: string, index: number, ids: number[]): Promise<number> {
   const m = loadChats(root).chats.find((c) => c.id === chatId)?.msgs[index];
@@ -102,7 +102,7 @@ export async function undoAccepted(root: string, chatId: string, index: number, 
   const edits = editsOf(root, m.content).edits;
   let left = [...ids].reverse().filter((i) => edits[i]);
   let done = 0;
-  // Plusieurs passages : annuler l'une peut rendre reconnaissable l'endroit d'une autre, juste à côté.
+  // Several passes: undoing one may make the place of another, right next to it, recognisable.
   for (let again = true; again && left.length;) {
     again = false;
     const failed: number[] = [];
@@ -125,14 +125,14 @@ export async function undoAccepted(root: string, chatId: string, index: number, 
   return done;
 }
 
-/** Modifications d'un message ; un chemin de fichier mal deviné par l'IA est remplacé par le fichier du projet qui lui correspond. */
+/** Changes of a message; a file path badly guessed by the AI is replaced with the matching project file. */
 function editsOf(root: string, content: string): { text: string; edits: AiEdit[] } {
   const parsed = parseEdits(content);
   const files = (getProject(root)?.tree ?? []).filter((x) => !x.is_dir).map((x) => x.path);
   return { text: parsed.text, edits: parsed.edits.map((e) => ({ ...e, file: e.search.trim() ? matchPath(e.file, files) : samePath(e.file, files) })) };
 }
 
-/** Met en relecture dans l'éditeur les modifications encore en attente d'un message de l'IA. Renvoie le 1er fichier concerné. */
+/** Puts the still pending changes of an AI message under review in the editor. Returns the 1st file concerned. */
 function reviewMessage(root: string, chatId: string, index: number, m: AiMsg): string | null {
   if (m.role !== "assistant" || m.error) return null;
   const edits = editsOf(root, m.content).edits;
@@ -140,14 +140,14 @@ function reviewMessage(root: string, chatId: string, index: number, m: AiMsg): s
   const list: Review[] = [];
   edits.forEach((e, i) => {
     if ((m.edits?.[i] ?? "todo") !== "todo") return;
-    if (!tree.some((x) => x.path === e.file && !x.is_dir)) return; // création de fichier : seulement dans le panneau
+    if (!tree.some((x) => x.path === e.file && !x.is_dir)) return; // file creation: only in the panel
     list.push({ key: reviewKey(chatId, index, i), file: e.file, search: e.search, replace: e.replace, count: edits.length });
   });
   addReviews(root, list);
   return list[0]?.file ?? null;
 }
 
-/** Ouvre le fichier d'une modification et fait défiler jusqu'à elle. */
+/** Opens the file of a change and scrolls to it. */
 async function reveal(root: string, file: string, key: string) {
   await openFile(root, file);
   for (let i = 0; i < 10; i++) {
@@ -157,8 +157,8 @@ async function reveal(root: string, file: string, key: string) {
 }
 
 /**
- * Clic sur une modification dans le panneau : ouvre son fichier à l'endroit voulu. En attente de relecture : on la montre
- * dans le code (rouge / vert) ; déjà décidée : le curseur va au passage (nouveau si acceptée, ancien sinon).
+ * Click on a change in the panel: opens its file at the right place. Pending review: it is shown
+ * in the code (red / green); already decided: the cursor goes to the passage (new if accepted, old otherwise).
  */
 async function showEdit(root: string, e: AiEdit, key: string, state: EditState) {
   if (!getProject(root)?.tree.some((x) => x.path === e.file && !x.is_dir)) {
@@ -180,7 +180,7 @@ async function showEdit(root: string, e: AiEdit, key: string, state: EditState) 
   }
 }
 
-/** Erreurs de compilation actuelles, en texte, pour l'IA. */
+/** Current compilation errors, as text, for the AI. */
 function problemsText(p: Project | undefined): string | null {
   const ds = p?.compile.diagnostics ?? [];
   const errs = [...ds.filter((d) => d.severity === "error").slice(0, 15), ...ds.filter((d) => d.severity === "warning").slice(0, 5)];
@@ -188,7 +188,7 @@ function problemsText(p: Project | undefined): string | null {
   return errs.map((d) => `${d.severity === "error" ? "erreur" : "avertissement"} ${d.file ?? p?.main ?? "?"}:${d.line}:${d.column} : ${d.message}${d.hints.length ? " (" + d.hints.join(" ; ") + ")" : ""}`).join("\n");
 }
 
-/** Fichiers texte du projet. */
+/** Text files of the project. */
 const projectFiles = (root: string) => (getProject(root)?.tree ?? []).filter((x) => !x.is_dir).map((x) => x.path);
 
 function buildReq(root: string, scope: Scope, messages: { role: string; content: string; files?: string[] }[], model?: string, debug = false): AiRequest {
@@ -197,15 +197,15 @@ function buildReq(root: string, scope: Scope, messages: { role: string; content:
   const p = getProject(root);
   const unsaved = p ? Object.fromEntries(Object.entries(p.buffers).filter(([k, v]) => p.saved[k] !== v)) : {};
   let line: number | null = null;
-  try { line = p?.active ? editors[root]?.cursor().line ?? null : null; } catch { /* éditeur pas prêt */ }
+  try { line = p?.active ? editors[root]?.cursor().line ?? null : null; } catch { /* editor not ready */ }
   const kind = cfg.preset.kind === "web" ? "openai" : cfg.preset.kind;
   const all = projectFiles(root);
   const cited = mentionedFiles([...messages].reverse().find((m) => m.role === "user")?.content ?? "", all);
-  // Onglets ouverts ou fichiers cochés : seulement ceux-là (et ceux cités dans la question), même pas le fichier ouvert s'il n'est pas coché.
+  // Open tabs or ticked files: only those (and those mentioned in the question), not even the open file if it is not ticked.
   const chosen = scope === "tabs" ? (p?.tabs ?? []).filter((f) => isReadable(f) && all.includes(f)) : scope === "picked" ? pickedFiles(prefs, root, all) : null;
   return {
     provider: cfg.preset.id, kind, base: cfg.base || null, model: model ?? cfg.model, lang: currentLang(),
-    // Fichiers cités dans la dernière question (« modifie dans conclusion.typ ») : joints même si l'IA ne lit que le fichier ouvert.
+    // Files mentioned in the last question ("modifie dans conclusion.typ"): attached even if the AI only reads the open file.
     mentioned: scope === "none" ? [] : [...new Set([...cited, ...(chosen ?? [])])],
     onlyListed: chosen !== null,
     scope: chosen !== null ? "file" : scope as "none" | "file" | "project", rootPath: scope === "none" ? null : root, main: p?.main ?? null, active: p?.active ?? null, line, unsaved, messages,
@@ -218,8 +218,8 @@ function buildReq(root: string, scope: Scope, messages: { role: string; content:
 const DRAFT_EVENT = "typhive-ai-draft";
 
 /**
- * Question posée depuis ailleurs que le panneau (une erreur, un passage sélectionné) : ouvre l'assistant et l'envoie
- * (en mode copier-coller, ou avec `send: false`, la question est seulement préparée dans la zone de texte).
+ * Question asked from elsewhere than the panel (an error, a selected passage): opens the assistant and sends it
+ * (in copy-paste mode, or with `send: false`, the question is only prepared in the text area).
  */
 export function askAi(root: string, question: string, opts: { debug?: boolean; send?: boolean } = {}): boolean {
   const s = useStore.getState();
@@ -240,11 +240,11 @@ export function askAi(root: string, question: string, opts: { debug?: boolean; s
   return true;
 }
 
-/** Numéro de la question en cours de chaque discussion (pour « Arrêter », et pour ignorer une réponse arrêtée). */
+/** Number of the question in progress of each discussion (for "Stop", and to ignore a stopped answer). */
 const running = new Map<string, string>();
 let questionNo = 0;
 
-/** Coupe la réponse en cours d'une discussion (false : il n'y en avait pas). */
+/** Cuts the answer in progress of a discussion (false: there was none). */
 function cancel(chatId: string): boolean {
   const id = running.get(chatId);
   if (!id) return false;
@@ -255,34 +255,34 @@ function cancel(chatId: string): boolean {
   return true;
 }
 
-/** « Arrêter » : coupe la réponse en cours ; on peut aussitôt poser une autre question. */
+/** "Stop": cuts the answer in progress; another question can be asked at once. */
 export function stopAi(root: string, chatId: string) {
   if (!cancel(chatId)) return;
   saveChats(root, addMsg(loadChats(root), chatId, { role: "assistant", content: "Réponse arrêtée.", error: true, stopped: true }));
   changed();
 }
 
-/** Réponse en cours (par discussion) : depuis quand, étapes faites (« Lit « intro.typ » »…), et l'IA réfléchit-elle en ce moment ? */
-interface Live { flow: LiveFlow; /** Les deux modèles du service qui peuvent répondre à cette question. */ pair?: [string, string | null]; /** Appel en cours (lib/ai-relay.ts). */ race?: Pick<Race<unknown>, "heard" | "now">; /** Autre modèle, s'il n'est pas encore lancé ; et celui qui essaie en même temps. */ other?: string | null; both?: string | null; /** Numéros des appels en cours, pour « Arrêter ». */ calls: Map<string, true>; count: number; /** Accès demandé par l'IA, en attente du clic de l'utilisateur. */ access?: { what: string; answer: (yes: boolean) => void }; since: number; steps: string[]; stepMs: number[]; thinkMs: number; thinkingSince: number | null }
+/** Answer in progress (by discussion): since when, steps done ("Reads "intro.typ""…), and is the AI thinking right now? */
+interface Live { flow: LiveFlow; /** The service's two models that can answer this question. */ pair?: [string, string | null]; /** Call in progress (lib/ai-relay.ts). */ race?: Pick<Race<unknown>, "heard" | "now">; /** Other model, if not started yet; and the one trying at the same time. */ other?: string | null; both?: string | null; /** Numbers of the calls in progress, for "Stop". */ calls: Map<string, true>; count: number; /** Access requested by the AI, waiting for the user's click. */ access?: { what: string; answer: (yes: boolean) => void }; since: number; steps: string[]; stepMs: number[]; thinkMs: number; thinkingSince: number | null }
 const live = new Map<string, Live>();
-/** Morceau de réponse reçu du moteur : ajouté à la discussion qui l'attend (une réponse arrêtée est ignorée). */
+/** Piece of answer received from the engine: added to the discussion waiting for it (a stopped answer is ignored). */
 export function heard(e: AiLiveEvent) {
   for (const [chatId, id] of running) if (id === e.id.split("~")[0]) {
     const l = live.get(chatId);
     if (!l) continue;
-    // Deux modèles en même temps : le premier qui écrit est gardé, l'autre n'est plus affiché.
+    // Two models at once: the first to write is kept, the other is no longer displayed.
     if (e.kind === "start" ? !l.both : l.race?.heard(e.id) !== false) addLive(l.flow, e);
   }
 }
-/** Bouton « Essayer l'autre modèle » : il part tout de suite, et le premier des deux qui répond est gardé. */
+/** "Try the other model" button: it starts at once, and the first of the two to answer is kept. */
 function swapModel(l: Live) {
   l.race?.now();
   changed();
 }
 /**
- * Appelle l'IA. Si le modèle tarde (service gratuit), échoue parce qu'il est surchargé, ou si l'utilisateur le demande, l'autre
- * modèle du même service essaie aussi ; le premier qui répond est gardé. `use` : le modèle qui sert à partir de là.
- * `early` : false quand une longue réflexion est normale.
+ * Calls the AI. If the model is slow (free service), fails because it is overloaded, or if the user asks for it, the same
+ * service's other model tries too; the first to answer is kept. `use`: the model used from then on.
+ * `early`: false when long thinking is normal.
  */
 async function withOther<T>(l: Live, root: string, requestId: string, alive: () => boolean, model: string, use: (m: string) => void, call: (model: string, id: string) => Promise<T>, early = true): Promise<T> {
   const { preset } = aiConfig(useStore.getState().settings.prefs, root);
@@ -309,7 +309,7 @@ async function withOther<T>(l: Live, root: string, requestId: string, alive: () 
         }
         return got.value;
       } catch (e) {
-        // Tout le monde est surchargé : souvent quelques secondes seulement.
+        // Everybody is overloaded: often only for a few seconds.
         const pause = RELAY.pauses[n];
         if (pause === undefined || !/HTTP 5\d\d /.test(errMsg(e)) || !alive()) throw e;
         did(l, t("Service surchargé : nouvel essai"));
@@ -320,7 +320,7 @@ async function withOther<T>(l: Live, root: string, requestId: string, alive: () 
     }
   });
 }
-/** L'IA demande un accès : elle attend le clic de l'utilisateur (« Arrêter » vaut un refus). */
+/** The AI requests an access: it waits for the user's click ("Stop" counts as a refusal). */
 function askAccess(l: Live, what: string): Promise<boolean> {
   return new Promise((ok) => {
     l.access = { what, answer: (yes) => { l.access = undefined; ok(yes); changed(); } };
@@ -328,13 +328,13 @@ function askAccess(l: Live, what: string): Promise<boolean> {
     changed();
   });
 }
-/** Étape faite, notée dans la réponse et dans l'affichage en direct. */
+/** Step done, noted in the answer and in the live display. */
 function did(l: Live, label: string) {
   l.steps.push(label);
   l.stepMs.push(Date.now() - l.since);
   addStep(l.flow, label);
 }
-/** Compte le temps passé à attendre l'IA (le reste est du travail de Typhiv : lire, compiler). */
+/** Counts the time spent waiting for the AI (the rest is Typhiv's work: reading, compiling). */
 async function thinking<T>(l: Live, call: () => Promise<T>): Promise<T> {
   const at = Date.now();
   l.thinkingSince = at;
@@ -346,18 +346,25 @@ async function thinking<T>(l: Live, call: () => Promise<T>): Promise<T> {
     changed();
   }
 }
-/** Modèles qui ne savent pas utiliser les outils, ou pas voir les images (retenu jusqu'à la fermeture de Typhiv). */
+/** Models that cannot use tools, or cannot see images (remembered until Typhiv closes). */
 const noTools = new Set<string>();
 const noImages = new Set<string>();
-/** Pour les tests. */
+/** For the tests. */
 export const forgetModelLimits = () => { noTools.clear(); noImages.clear(); };
 
 /**
- * Réponse où l'IA consulte le projet elle-même (lib/ai-agent.ts). null : ce modèle refuse les outils, on pose la question
- * de la façon simple.
+ * Answer where the AI consults the project itself (lib/ai-agent.ts). null: this model refuses tools, the question is
+ * asked the simple way.
  */
+/** Is the user answering a question from the AI? Then their initial request ("Airy" alone does not say what to do), otherwise null. */
+function answers(root: string, chatId: string): string | null {
+  const msgs = loadChats(root).chats.find((c) => c.id === chatId)?.msgs ?? [];
+  const i = msgs.length - 1;
+  return i >= 2 && msgs[i]!.role === "user" && msgs[i - 1]!.choices?.length ? msgs.slice(0, i - 1).filter((m) => m.role === "user").at(-1)?.content ?? "" : null;
+}
+
 async function agentReply(root: string, chatId: string, requestId: string, scope: Scope, base: AiRequest, l: Live, used: (model: string) => void): Promise<{ msg: AiMsg; redo: number } | null> {
-  base = { ...base }; // le modèle peut changer en route (`withOther`)
+  base = { ...base }; // the model may change along the way (`withOther`)
   const p = getProject(root);
   const modelId = `${base.provider}/${base.model}`;
   if (!p || noTools.has(modelId)) return null;
@@ -366,8 +373,8 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
   const active = p.active && isReadable(p.active) ? [p.active] : [];
   const readable = scope === "project" ? files.filter(isReadable)
     : [...new Set([...(base.onlyListed ? [] : active), ...(base.mentioned ?? [])])].filter((f) => files.includes(f) && isReadable(f));
-  // Donnés tout de suite : le fichier ouvert, ceux cités, et les fichiers choisis s'ils sont peu nombreux. Les autres sont
-  // lus par l'IA si elle en a besoin : c'est ce qui évite d'envoyer tout le projet à chaque question.
+  // Given at once: the open file, those mentioned, the chosen files if they are few, and those of the project most
+  // likely to be useful (`likelyFiles`). The AI reads the others if it needs them.
   const main = compileTarget(p) ?? p.main;
   const disk = new Map<string, Promise<string | null>>();
   const read = async (f: string) => {
@@ -377,8 +384,19 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     return disk.get(f)!;
   };
   const small = async () => readable.length <= 12 && (await Promise.all(readable.map(read))).reduce((n, x) => n + (x?.length ?? 0), 0) <= JOIN_CHARS;
-  const joined = scope !== "project" && (readable.length <= 3 || await small()) ? readable : [...new Set([...cited, ...active])].filter((f) => readable.includes(f));
-  const { tools, proposal, left } = makeTools({
+  const sure = [...new Set([...cited, ...active])].filter((f) => readable.includes(f));
+  const likely = async () => {
+    const texts = await Promise.all(readable.filter((f) => /\.(?:typ|bib)$/i.test(f) || sure.includes(f)).map(async (path) => ({ path, text: (await read(path)) ?? "" })));
+    // A short request ("same for the other one") is understood with the previous one.
+    const asked = base.messages.filter((m) => m.role === "user").slice(-2).map((m) => m.content).join("\n");
+    return [...new Set([...sure, ...likelyFiles(asked, texts, [...sure, ...(main ? [main] : [])], LIKELY_CHARS)])];
+  };
+  const joined = scope !== "project" ? (readable.length <= 3 || await small() ? readable : sure)
+    : base.kind === "ollama" ? sure : await likely(); // the memory of an AI on the computer is small
+  // One question at a time: if they have just answered it, the AI does the work.
+  const answering = answers(root, chatId);
+  const { tools, proposal, left, question } = makeTools({
+    mayAsk: !answering,
     root, main, files, readable, unsaved: base.unsaved, readOnly: isReadOnly(root), read, t,
     ask: (what) => (running.get(chatId) === requestId ? askAccess(l, what) : Promise.resolve(false)),
     pastAllowed: base.messages.some((m) => m.role === "user" && asksPast(m.content.split("```")[0]!)),
@@ -387,8 +405,10 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     ...(useStore.getState().settings.prefs["aiWeb"] !== false && useStore.getState().online ? { web: { search: api.aiWebSearch, read: api.aiWebRead } } : {}),
     refs: () => loadRefs(root), outline: () => (p.main ? api.outlineDocument(root, p.main, base.unsaved) : Promise.resolve([])),
   });
-  const wanted = !isReadOnly(root) && wantsEdit(base.messages.at(-1)?.content ?? "");
-  // `redo` : corrections encore permises (celles faites par l'IA pendant ses étapes comptent).
+  const lastText = base.messages.at(-1)?.content ?? "";
+  const wanted = !isReadOnly(root) && (wantsEdit(lastText) || (!!answering && wantsEdit(answering)));
+  const vague = !answering && !base.messages.at(-1)?.files?.length && isVague(lastText);
+  // `redo`: corrections still allowed (those done by the AI during its steps count).
   const finish = (text: string, tokens = 0): { msg: AiMsg; redo: number } => {
     const done = proposal();
     const content = withProposal(done ? parseEdits(text).text : text, done, t("Voici ce que je propose :"));
@@ -398,7 +418,7 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
     const system = await api.aiAgentSystem({ ...base, scope: "project", mentioned: joined, onlyListed: false, readable, messages: [] });
     const r = await runAgent({
       tools,
-      messages: base.messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content, ...(m.files ? { files: m.files } : {}) })),
+      messages: base.messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: vague && m === base.messages.at(-1) ? `${m.content}\n[Demande peu précise : commence par ask_user, sans rien lire ni chercher avant.]` : m.content, ...(m.files ? { files: m.files } : {}) })),
       cancelled: () => running.get(chatId) !== requestId,
       proposed: () => !!proposal(),
       wanted,
@@ -414,16 +434,18 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
         }
       },
     });
+    const q = question();
+    if (q && !proposal()) return { redo: 0, msg: { role: "assistant", content: q.text, choices: q.choices, ...(r.tokens ? { tokens: r.tokens } : {}) } };
     if (r.end === "stalled" && !proposal()) return { redo: 0, msg: { role: "assistant", content: t("L'IA n'a pas réussi à terminer sa réponse. Réessayez en demandant une chose à la fois, ou choisissez un autre modèle."), error: true } };
     const reply = finish(r.text, r.tokens);
     if (r.cut) reply.msg.cut = true;
-    // Pas de proposition par l'outil : l'IA a peut-être écrit des blocs à l'ancienne dans son texte.
+    // No suggestion through the tool: the AI may have written old-style blocks in its text.
     if (proposal()) return reply;
     const msg: AiMsg = { ...reply.msg, ...(await corrected(root, r.cut ? r.text + CUT_MARK : r.text)) };
     return { redo: SLOW_REDO, msg: wanted && (!isRealAnswer(r.text) || asksLeave(r.text)) && !parseEdits(msg.content).edits.length ? { ...msg, nothing: true } : msg };
   } catch (e) {
     const message = errMsg(e);
-    // Des modifications étaient prêtes : elles ne sont pas perdues parce que la dernière étape a échoué.
+    // Changes were ready: they are not lost because the last step failed.
     if (proposal()) return finish(t("La fin de la réponse n'est pas arrivée ({err}), mais voici les modifications déjà prêtes.", { err: message.split("\n")[0]! }));
     const { refused, known } = toolsRefused(message);
     if (!refused) throw e;
@@ -432,16 +454,18 @@ async function agentReply(root: string, chatId: string, requestId: string, scope
   }
 }
 
-/** Fichiers choisis donnés d'un coup à l'IA jusqu'à cette taille (lettres) : chaque fichier lu à part lui coûte une attente de plus. */
+/** Chosen files given to the AI at once up to this size (letters): each file read separately costs it one more wait. */
 const JOIN_CHARS = 40_000;
-/** Proposition qui ne compile pas : combien de fois l'IA la refait avant qu'on y renonce (demande courte ; les autres). */
+/** Same thing when the AI can read the whole project: these are guessed files, so a little less is given. */
+const LIKELY_CHARS = 30_000;
+/** Suggestion that does not compile: how many times the AI redoes it before we give up (short request; the others). */
 const QUICK_REDO = 1, SLOW_REDO = 3;
-/** Messages envoyés à une IA de l'ordinateur (Ollama) : sa mémoire est petite. Les autres reçoivent toute la discussion (`SENT_MSGS`). */
+/** Messages sent to an AI on the computer (Ollama): its memory is small. The others receive the whole discussion (`SENT_MSGS`). */
 const LOCAL_MSGS = 20;
-/** Les derniers messages, en commençant par une question (les services le demandent). */
+/** The last messages, starting with a question (the services require it). */
 const lastOf = <T extends { role: string }>(msgs: T[], n: number) => { const l = msgs.slice(-n); while (l.length > 1 && l[0]!.role === "assistant") l.shift(); return l; };
 
-/** Pose une question (ou, si `question` est null, renvoie la dernière) ; la réponse est ajoutée à la discussion. */
+/** Asks a question (or, if `question` is null, sends the last one again); the answer is added to the discussion. */
 async function ask(root: string, chatId: string, question: string | null, scope: Scope, files: string[] = [], debug = useStore.getState().settings.prefs["aiDebug"] === true) {
   let data = loadChats(root);
   if (question !== null) data = addMsg(data, chatId, { role: "user", content: question, ...(files.length ? { files } : {}) });
@@ -454,9 +478,9 @@ async function ask(root: string, chatId: string, question: string | null, scope:
   live.set(chatId, l);
   changed();
   let reply: AiMsg;
-  // « corrige mon bug » : Typhiv essaie d'abord lui-même, aussitôt et sans rien envoyer.
+  // "corrige mon bug": Typhiv first tries by itself, at once and without sending anything.
   if (question !== null && !files.length && isFixRequest(question, debug) && scope !== "none") {
-    // Tout le projet, même si l'IA ne lit que le fichier ouvert : cette recherche reste sur l'ordinateur.
+    // The whole project, even if the AI only reads the open file: this search stays on the computer.
     const blocks = await localRepair(root).catch(() => null);
     if (running.get(chatId) !== requestId) return;
     if (blocks) {
@@ -475,16 +499,18 @@ async function ask(root: string, chatId: string, question: string | null, scope:
     if (aiConfig(useStore.getState().settings.prefs, root).preset.kind === "ollama") msgs = lastOf(msgs, LOCAL_MSGS);
     const lastQ = msgs.at(-1);
     const prefs = useStore.getState().settings.prefs;
-    // Question simple : modèle léger du service (moins de quota et de jetons) ; modifier, créer, lire un PDF : modèle normal.
-    const model = pickModel(aiConfig(prefs, root), lastQ?.content ?? "", { auto: prefs["aiAutoModel"] !== false, files: (lastQ?.files?.length ?? 0) + earlierFiles(data.chats.find((c) => c.id === chatId)?.msgs ?? [], lastQ?.files).length, debug });
+    // Simple question: the service's light model (less quota and tokens); modify, create, read a PDF: normal model.
+    // Answer to a question from the AI ("Airy"): the initial request is what counts.
+    const start = answers(root, chatId);
+    const model = pickModel(aiConfig(prefs, root), [start, lastQ?.content].filter(Boolean).join("\n"), { auto: prefs["aiAutoModel"] !== false, files: (lastQ?.files?.length ?? 0) + earlierFiles(data.chats.find((c) => c.id === chatId)?.msgs ?? [], lastQ?.files).length, debug });
     let used = model;
     let said: Awaited<ReturnType<typeof corrected>> | null = null;
     let redo = SLOW_REDO;
-    // Corriger, reformuler, traduire un texte : une seule réponse avec le fichier ouvert, au lieu de plusieurs étapes.
-    // Un simple « bonjour » ou « essai » : une réponse, sans rien lire du projet.
-    const hello = !lastQ?.files?.length && isHello(lastQ?.content ?? "");
+    // Correct, rephrase, translate a text: a single answer with the open file, instead of several steps.
+    // A mere "hello" or "test": one answer, without reading anything of the project.
+    const hello = start === null && !lastQ?.files?.length && isHello(lastQ?.content ?? "");
     const several = scope === "project" && projectFiles(root).filter((f) => /\.typ$/i.test(f)).length > 1;
-    if (hello || isQuickText(lastQ?.content ?? "", { files: lastQ?.files?.length ?? 0, debug, several })) {
+    if (hello || (start === null && isQuickText(lastQ?.content ?? "", { files: lastQ?.files?.length ?? 0, debug, several }))) {
       const light = pickModel(aiConfig(prefs, root), "", { auto: false, files: 0, quick: true });
       const quick = (m: { role: string; content: string }[]) => withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (x) => { used = x; },
         (model, id) => api.aiChat({ ...buildReq(root, hello ? "none" : scope === "project" ? "file" : scope, m, model), whole: scope === "project", quick: true, requestId: id }));
@@ -496,9 +522,9 @@ async function ask(root: string, chatId: string, question: string | null, scope:
       else {
         said = await corrected(root, text);
         redo = QUICK_REDO;
-        // Textes peut-être à l'envers : seule l'IA sait ce qu'elle voulait dire.
+        // Texts perhaps backwards: only the AI knows what it meant.
         const lost = [...unplaced(root, said.content), ...(said.unsure ?? [])].sort((a, b) => a.index - b.index);
-        // Passage introuvable : l'IA le refait une fois avant qu'on affiche quoi que ce soit.
+        // Passage not found: the AI redoes it once before anything is displayed.
         if (lost.length) {
           did(l, t("Un passage était mal recopié : l'IA le refait"));
           const again = await quick([...sent.slice(-1), { role: "assistant", content: said.content }, { role: "user", content: fixQuestion(lost) }]).catch(() => "");
@@ -508,7 +534,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
         }
       }
     }
-    // Débogage : une seule réponse avec l'erreur et le code autour suffit presque toujours. Les étapes, seulement sinon.
+    // Debugging: a single answer with the error and the code around is almost always enough. The steps, only otherwise.
     if (!said && debug && !lastQ?.files?.length && scope !== "none" && problemsText(getProject(root))?.includes("erreur ")) {
       const req = buildReq(root, scope === "project" ? "file" : scope, lastOf(msgs, 1), model, true);
       const broken = scope === "project" ? [...new Set((getProject(root)?.compile.diagnostics ?? []).filter((d) => d.severity === "error" && d.file && isReadable(d.file)).map((d) => d.file!))].slice(0, 3) : [];
@@ -517,7 +543,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
       const first = needsTools(text) ? null : await corrected(root, text);
       if (first && !first.unsure && parseEdits(first.content).edits.length && !unplaced(root, first.content).length) {
         const checks = await trialOf(root, first.content, []);
-        // Gardée seulement si le document compile vraiment avec elle.
+        // Kept only if the document really compiles with it.
         if (checks?.length && checks.every((c) => c === null)) said = { ...first, checks };
       }
       if (running.get(chatId) !== requestId) return;
@@ -536,7 +562,7 @@ async function ask(root: string, chatId: string, question: string | null, scope:
       if (r) { said = r.msg; redo = r.redo; }
       said ??= await corrected(root, await withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (m) => { used = m; }, (m, id) => api.aiChat({ ...req, model: m, requestId: id }), !debug));
     }
-    // Elle a répondu comme si le projet était en LaTeX : ses conseils sont faux. Refaite une fois avant d'être montrée.
+    // It answered as if the project were in LaTeX: its advice is wrong. Redone once before being shown.
     if (!said.error && !aboutLatex(lastQ?.content ?? "")) {
       const now = said;
       const bits = (m: AiMsg) => { const { text, edits } = editsOf(root, m.content); return latexAdvice(edits, splitCode(text), known); };
@@ -551,23 +577,23 @@ async function ask(root: string, chatId: string, question: string | null, scope:
         const text = await withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (x) => { used = x; }, (model, id) => api.aiChat({ ...req, model, messages: again, whole: scope === "project", scope: scope === "project" ? "file" : req.scope, mentioned: [...new Set([...(req.mentioned ?? []), ...(scope === "project" ? had.map((e) => e.file).filter((f) => isReadable(f)) : [])])], requestId: id })).catch(() => "");
         if (running.get(chatId) !== requestId) return;
         const next = text && !needsTools(text) ? await corrected(root, text) : null;
-        // Gardée seulement si elle est vraiment meilleure, sans perdre les modifications proposées.
+        // Kept only if it is really better, without losing the suggested changes.
         if (next && bits(next).length < bad.length && (!had.length || editsOf(root, next.content).edits.length)) said = { ...next, ...(now.tokens ? { tokens: now.tokens } : {}) };
       }
     }
-    // Toujours pas clair : le texte proposé est déjà dans le fichier, il n'y a donc rien à changer.
+    // Still unclear: the suggested text is already in the file, so there is nothing to change.
     if (said.unsure) {
       const { unsure, ...rest } = said;
       said = { ...without(rest, unsure.map((x) => x.index)), useless: (rest.useless ?? 0) + unsure.length };
     }
-    // Une proposition doit compiler : sinon l'IA la refait, et ce qui ne compile toujours pas n'est pas montré.
+    // A suggestion must compile: otherwise the AI redoes it, and what still does not compile is not shown.
     if (!said.error) {
       said = await compiling(root, said, redo, async (before, problems) => {
         if (running.get(chatId) !== requestId) return null;
         did(l, t("Une modification ne compilait pas : l'IA la corrige"));
         const again = [...msgs.slice(-1), { role: "assistant", content: before.content }, { role: "user", content: redoRequest(problems) }];
         const req = buildReq(root, scope, msgs, used, true);
-        // Les fichiers que l'IA veut changer sont joints, s'ils sont permis.
+        // The files the AI wants to change are attached, if allowed.
         const targets = scope === "project" ? editsOf(root, before.content).edits.map((e) => e.file).filter((f) => isReadable(f)) : [];
         const text = await withOther(l, root, requestId, () => running.get(chatId) === requestId, used, (x) => { used = x; }, (model, id) => api.aiChat({ ...req, model, messages: again, whole: scope === "project", scope: scope === "project" ? "file" : req.scope, mentioned: [...new Set([...(req.mentioned ?? []), ...targets])], requestId: id }));
         return running.get(chatId) === requestId ? corrected(root, text) : null;
@@ -583,16 +609,16 @@ async function ask(root: string, chatId: string, question: string | null, scope:
   } finally {
     if (live.get(chatId) === l) live.delete(chatId);
   }
-  if (running.get(chatId) !== requestId) return; // arrêtée entre-temps : sa réponse n'intéresse plus
+  if (running.get(chatId) !== requestId) return; // stopped in the meantime: its answer no longer matters
   running.delete(chatId);
   pending.delete(chatId);
   addReply(root, chatId, reply);
 }
 
-/** Texte actuel d'un fichier ouvert dont l'IA parle (null : pas ouvert, on ne peut rien dire). */
+/** Current text of an open file the AI mentions (null: not open, nothing can be said). */
 const openText = (root: string, f: string) => getProject(root)?.buffers[f] ?? null;
 
-/** Modifications d'une réponse dont le passage est introuvable (ou présent plusieurs fois) dans un fichier ouvert. */
+/** Changes of an answer whose passage is not found (or present several times) in an open file. */
 function unplaced(root: string, content: string): (FailedEdit & { index: number })[] {
   return editsOf(root, content).edits.flatMap((e, index) => {
     const text = openText(root, e.file);
@@ -601,7 +627,7 @@ function unplaced(root: string, content: string): (FailedEdit & { index: number 
   });
 }
 
-/** Retire des modifications d'une réponse, en gardant les remarques des autres à leur place. */
+/** Removes changes from an answer, keeping the notes of the others in their place. */
 function without<M extends AiMsg>(m: M, gone: number[]): M {
   if (!gone.length) return m;
   return {
@@ -610,7 +636,7 @@ function without<M extends AiMsg>(m: M, gone: number[]): M {
   };
 }
 
-/** Réponse dont les modifications `lost` sont remplacées par celles que l'IA vient de refaire. */
+/** Answer whose `lost` changes are replaced with those the AI has just redone. */
 function merged({ unsure: _seen, ...first }: AiMsg & { unsure?: unknown }, lost: number[], next: AiMsg): AiMsg {
   const kept = without(first as AiMsg, lost);
   const n = parseEdits(kept.content).edits.length;
@@ -623,16 +649,16 @@ function merged({ unsure: _seen, ...first }: AiMsg & { unsure?: unknown }, lost:
   };
 }
 
-/** Réponse de l'IA dont les modifications mal placées sont rattrapées quand c'est sûr (voir `correctEdits`). */
+/** AI answer whose misplaced changes are recovered when it is certain (see `correctEdits`). */
 async function corrected(root: string, reply: string): Promise<AiMsg & { unsure?: (FailedEdit & { index: number })[] }> {
   const { text: whole, cut } = takeCut(reply);
-  // Coupée dans sa première modification : il ne reste rien de valable à montrer.
+  // Cut in its first change: nothing valid is left to show.
   const content = cut && !whole ? t("La réponse a été coupée avant la fin de sa première modification : il n'en reste rien d'utilisable.") : whole;
   const files = (getProject(root)?.tree ?? []).filter((x) => !x.is_dir).map((x) => x.path);
   const read = async (f: string) => getProject(root)?.buffers[f] ?? (await api.readText(root, f).catch(() => null));
   const { content: fixedContent, fixes } = await correctEdits(content, files, read).catch(() => ({ content, fixes: [] as EditFix[] }));
   const msg: AiMsg = { role: "assistant", content: fixes.length ? fixedContent : content, ...(fixes.length ? { fixes } : {}), ...(cut ? { cut } : {}) };
-  // Le texte proposé est déjà dans le fichier (faute inventée par l'IA) : rien à accepter, on le dit au lieu d'une erreur rouge.
+  // The suggested text is already in the file (mistake made up by the AI): nothing to accept, we say so instead of a red error.
   const gone: number[] = [];
   const unsure: (FailedEdit & { index: number })[] = [];
   for (const [i, e] of parseEdits(msg.content).edits.entries()) {
@@ -645,12 +671,12 @@ async function corrected(root: string, reply: string): Promise<AiMsg & { unsure?
   return { ...(gone.length ? { ...without(msg, gone), useless: gone.length } : msg), ...(unsure.length ? { unsure } : {}) };
 }
 
-/** Ce qu'on dit à l'IA quand sa proposition ne compile pas. */
+/** What is said to the AI when its suggestion does not compile. */
 const redoRequest = (problems: string[]) => `Typhiv a essayé tes modifications : avec elles, le document ne compile plus.
 ${problems.slice(0, 6).map((p) => `- ${p}`).join("\n")}
 Trouve la cause et refais ta réponse en entier, avec TOUTES les modifications (celles qui marchaient et celles qui sont corrigées), dans le même format de blocs : la partie du haut est toujours le texte ACTUEL du fichier. Réponds directement à la question de départ, sans parler de cet essai.`;
 
-/** Ne garde que des modifications qui compilent, après `tries` corrections au plus par l'IA (voir `onlyCompiling`). */
+/** Keeps only changes that compile, after at most `tries` corrections by the AI (see `onlyCompiling`). */
 async function compiling(root: string, said: AiMsg, tries: number, redo: (before: AiMsg, problems: string[]) => Promise<AiMsg | null>): Promise<AiMsg> {
   const r = await onlyCompiling<AiMsg>(said, {
     tries,
@@ -667,7 +693,7 @@ async function compiling(root: string, said: AiMsg, tries: number, redo: (before
   return r.content.trim() || r.useless ? r : { ...r, content: t("L'IA n'a pas trouvé de modification qui compile.") };
 }
 
-/** Range la réponse ; ses modifications s'affichent aussitôt dans le code (1er fichier ouvert à l'endroit voulu). */
+/** Stores the answer; its changes are displayed at once in the code (1st file opened at the right place). */
 function addReply(root: string, chatId: string, reply: AiMsg) {
   const data = addMsg(loadChats(root), chatId, reply);
   saveChats(root, data);
@@ -681,13 +707,13 @@ function addReply(root: string, chatId: string, reply: AiMsg) {
 }
 
 /**
- * Compilation d'essai : Typhiv applique en mémoire les modifications proposées et compile tout le projet (tableaux cités,
- * images, fichiers importés compris). null : rien à essayer, ou essai impossible.
+ * Trial compilation: Typhiv applies the suggested changes in memory and compiles the whole project (referenced tables,
+ * images, imported files included). null: nothing to try, or trial impossible.
  */
 async function trialOf(root: string, content: string, states: EditState[]): Promise<(EditCheck | undefined)[] | null> {
   const p = getProject(root);
   const edits = editsOf(root, content).edits;
-  // Pas de fichier principal choisi : le fichier modifié est essayé tout seul.
+  // No main file chosen: the modified file is tried on its own.
   const main = p ? compileTarget(p) ?? p.main ?? edits.find((e) => /\.typ$/i.test(e.file))?.file : null;
   if (!p || !main || !edits.length) return null;
   const unsaved = Object.fromEntries(Object.entries(p.buffers).filter(([k, v]) => p.saved[k] !== v));
@@ -701,8 +727,8 @@ async function trialOf(root: string, content: string, states: EditState[]): Prom
 }
 
 /**
- * Vérifie tout de suite, dans chaque fichier visé (ouvert ou non), que le passage cité par l'IA existe bien une seule fois.
- * Sinon la modification est marquée « introuvable » sans attendre qu'on l'accepte : on peut demander à l'IA de la refaire.
+ * Checks at once, in each targeted file (open or not), that the passage quoted by the AI exists exactly once.
+ * Otherwise the change is marked "not found" without waiting for it to be accepted: the AI can be asked to redo it.
  */
 async function precheck(root: string, chatId: string, index: number, m: AiMsg) {
   if (m.role !== "assistant" || m.error) return;
@@ -719,7 +745,7 @@ async function precheck(root: string, chatId: string, index: number, m: AiMsg) {
   }
 }
 
-/** Applique une modification acceptée. Elle passe par l'éditeur : Ctrl+Z l'annule. */
+/** Applies an accepted change. It goes through the editor: Ctrl+Z undoes it. */
 async function applyAiEdit(root: string, e: AiEdit): Promise<EditState> {
   const p = getProject(root);
   if (!p) return "todo";
@@ -744,9 +770,9 @@ async function applyAiEdit(root: string, e: AiEdit): Promise<EditState> {
   return "ok";
 }
 
-/** Ce que fait l'IA en ce moment, avec le temps qui passe : on voit qu'elle travaille, et sur quoi. */
+/** What the AI is doing right now, with the time passing: one sees that it is working, and on what. */
 const SILENT_MS = 30_000;
-/** Ce que l'IA pense et écrit, au fil de l'eau. Suit la fin du texte, sauf si on remonte pour relire. */
+/** What the AI thinks and writes, as it comes. Follows the end of the text, unless one scrolls up to read again. */
 function LiveBox({ flow }: { flow: LiveFlow }) {
   const box = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -793,7 +819,7 @@ function LiveStatus({ l, children }: { l: Live | undefined; children?: React.Rea
         <span className="whitespace-nowrap tabular-nums text-fg" data-elapsed data-no-i18n>{seconds(Date.now() - l.since)}</span>
       </span>
       {l.thinkingSince !== null && last && <span className="block truncate text-[11px]" data-no-i18n>✓ {last}{l.steps.length > 1 ? ` (${l.steps.length})` : ""}</span>}
-      {l.both && <span className="block text-[11px]" data-both>{t("Réponse lente : {model} essaie en même temps, le premier prêt est gardé.", { model: l.both })}</span>}
+      {l.both && <span className="block text-[11px]" data-both title={l.both}>Réponse lente : un autre modèle essaie aussi.</span>}
       {quiet && !l.both && (
         <span className="block text-[11px] text-warn" data-silent>Le service n'a encore rien renvoyé : il est peut-être surchargé. Vous pouvez arrêter et choisir un autre modèle avec ⚙.</span>
       )}
@@ -806,7 +832,7 @@ function LiveStatus({ l, children }: { l: Live | undefined; children?: React.Rea
   );
 }
 
-/** Panneau « Assistant IA » : plusieurs discussions par projet ; l'IA propose, l'utilisateur accepte ou refuse. */
+/** "AI assistant" panel: several discussions per project; the AI suggests, the user accepts or rejects. */
 export function AiPanel({ project }: { project: Project }) {
   const on = useStore((s) => s.settings.prefs["aiEnabled"] === true);
   if (!on) return <p className="px-3 text-[12px] text-dim">L'assistant IA est désactivé : activez-le dans Réglages → Assistant IA.</p>;
@@ -821,7 +847,7 @@ function AiChatView({ project }: { project: Project }) {
   const web = cfg.preset.kind === "web";
   const [data, setData] = useState<AiChats>(() => loadChats(root));
   const [, setTick] = useState(0);
-  // Brouillon gardé en mémoire (lib/ai.ts) : passer aux Snippets ou à un autre panneau puis revenir ne l'efface plus.
+  // Draft kept in memory (lib/ai.ts): going to Snippets or another panel and back no longer erases it.
   const [text, setTextState] = useState(() => loadDraft(root));
   const setText = (v: string) => { setTextState(v); saveDraft(root, v); };
   useEffect(() => {
@@ -882,14 +908,14 @@ function AiChatView({ project }: { project: Project }) {
   const cited = useMemo(() => (scope === "none" || awaitingPaste ? [] : mentionedFiles(text, projectFiles(root))), [text, scope, root, awaitingPaste]);
   const picked = useMemo(() => pickedFiles(prefs, root, project.tree.filter((x) => !x.is_dir).map((x) => x.path)), [prefs, root, project.tree]);
   const explores = !web && prefs["aiAgent"] !== false;
-  // Ce que les fichiers lus ajoutent à chaque question : visible AVANT d'envoyer.
+  // What the files read add to each question: visible BEFORE sending.
   const tokens = useMemo(() => contextTokens(explores && scope === "project" ? "file" : scope, project.tree, { active: project.active, tabs: project.tabs, picked, cited }), [explores, scope, project.tree, project.active, project.tabs, picked, cited]);
-  // Pièces jointes choisies : leur chemin suffit, elles sont lues au moment d'envoyer.
+  // Chosen attachments: their path is enough, they are read when sending.
   const attach = async () => {
     const picked = await openDialog({ multiple: true, directory: false, title: t("Joindre un PDF ou une image pour l'IA"), filters: [{ name: "PDF, images", extensions: ["pdf", "png", "jpg", "jpeg", "webp", "gif"] }] });
     if (picked) setFiles((f) => [...new Set([...f, ...picked])].slice(0, 5));
   };
-  // « 👁 » : la page affichée dans l'aperçu, jointe comme une capture d'écran.
+  // "👁": the page displayed in the preview, attached like a screenshot.
   const main = compileTarget(project);
   const showPage = async () => {
     if (!main) return;
@@ -900,7 +926,7 @@ function AiChatView({ project }: { project: Project }) {
       setFiles((f) => [...f, p].slice(0, 5));
     } catch (e) { toast("error", errMsg(e)); }
   };
-  // Capture d'écran collée dans la question : rangée hors du projet, puis jointe.
+  // Screenshot pasted into the question: stored outside the project, then attached.
   const onPaste = (e: React.ClipboardEvent) => {
     const img = [...e.clipboardData.items].find((i) => i.kind === "file" && i.type.startsWith("image/"))?.getAsFile();
     if (!img) return;
@@ -916,7 +942,7 @@ function AiChatView({ project }: { project: Project }) {
   const send = async () => {
     const q = text.trim();
     if (!q) return;
-    // Pendant une réponse : on l'arrête et la nouvelle question part à la place.
+    // During an answer: it is stopped and the new question leaves instead.
     if (busy && chat) { if (!canSend) return; stopAi(root, chat.id); }
     if (awaitingPaste) {
       const id = chat!.id;
@@ -944,16 +970,16 @@ function AiChatView({ project }: { project: Project }) {
     if (name !== null && name.trim()) update(renameChat(loadChats(root), chat.id, name));
   };
 
-  // Mode débogage, envoyé tout de suite (en copier-coller : seulement préparé).
+  // Debugging mode, sent at once (in copy-paste mode: only prepared).
   const fixErrors = () => {
     if (busy || !canSend) return;
-    // Les fichiers en erreur sont cités : l'IA a alors le droit de les lire, même réglée sur le fichier ouvert.
+    // The files with errors are mentioned: the AI is then allowed to read them, even when set to the open file.
     const p = getProject(root), bad = (p?.compile.diagnostics ?? []).filter((d) => d.severity === "error");
     const places = [...new Set(bad.map((d) => d.file ?? p?.main).filter((f) => !!f && isReadable(f)))].slice(0, 5).join(", ");
     askAi(root, places ? t("Explique simplement chaque erreur de compilation et corrige-la ({files}).", { files: places }) : t("Explique simplement chaque erreur de compilation et corrige-la."), { debug: true });
   };
 
-  // Cartes de démarrage : le passage sélectionné dans l'éditeur, sinon le fichier ouvert.
+  // Starting cards: the passage selected in the editor, otherwise the open file.
   const start = (kind: Starter) => {
     const file = project.active;
     const sel = editors[root]?.selection() ?? null;
@@ -969,7 +995,7 @@ function AiChatView({ project }: { project: Project }) {
   };
 
   const openInstructions = async () => {
-    // Déjà écrites (même déplacées dans un autre dossier) : on les ouvre ; sinon on les crée dans « settings ».
+    // Already written (even moved to another folder): they are opened; otherwise they are created in "settings".
     const found = findInstructions((getProject(root)?.tree ?? []).filter((e) => !e.is_dir).map((e) => e.path));
     if (!found) {
       try { await api.createFile(root, INSTRUCTIONS_FILE, INSTRUCTIONS_TEMPLATE); await refreshTree(root); } catch (e) { toast("error", errMsg(e)); return; }
@@ -979,7 +1005,7 @@ function AiChatView({ project }: { project: Project }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col px-3 pb-3">
-      {/* Discussions : ouvrir, créer, supprimer */}
+      {/* Discussions: open, create, delete */}
       <div className="mb-2 flex items-center gap-1">
         <button className="flex min-w-0 flex-1 items-center gap-1 rounded bg-raise px-2 py-1 text-left text-[12px] hover:bg-line" aria-expanded={list} onClick={() => setList(!list)} title="Voir toutes les discussions de ce projet">
           <span className="min-w-0 flex-1 truncate" data-no-i18n>{chat?.title || t("Nouvelle discussion")}</span><span className="shrink-0" data-chat-arrow>▾</span>
@@ -1039,7 +1065,7 @@ function AiChatView({ project }: { project: Project }) {
         <div ref={bottom} />
       </div>
 
-      {/* Question (ou, en mode copier-coller, la réponse à coller) */}
+      {/* Question (or, in copy-paste mode, the answer to paste) */}
       <div className="mt-2 space-y-1">
         {web && (sites || awaitingPaste) && (
           <div className="flex flex-wrap gap-1 text-[11px]">
@@ -1110,13 +1136,11 @@ function AiChatView({ project }: { project: Project }) {
             <option value="none">L'IA ne lit aucun fichier</option>
           </select>
         </div>
-        {debugMode && <p className="text-[11px] text-acc" data-debug-on>🐞 Mode débogage : l'IA se concentre sur les erreurs de compilation.</p>}
-        {!awaitingPaste && (
+        {!awaitingPaste && (scope === "picked" || tokens > MANY_TOKENS) && (
           <div className="flex flex-wrap items-center gap-x-2 text-[11px]" data-tokens>
             {scope === "picked" && <button className={picked.length ? "text-acc hover:underline" : "text-warn hover:underline"} onClick={() => setPicking(!picking)}>
               {picked.length === 0 ? "Aucun fichier coché : choisir…" : picked.length === 1 ? "1 fichier coché : changer…" : t("{n} fichiers cochés : changer…", { n: String(picked.length) })}</button>}
-            <span className={tokens > 20000 ? "text-warn" : "text-dim"} title="Estimation de ce que les fichiers lus ajoutent à chaque question (les consignes et la discussion s'y ajoutent)">
-              {t(explores && scope === "project" ? "Au départ : environ {n} jetons (l'IA lit les autres fichiers si besoin)" : "Fichiers lus : environ {n} jetons par question", { n: tokens >= 1000 ? `${Math.round(tokens / 1000)} 000` : String(tokens) })}</span>
+            {tokens > MANY_TOKENS && <span className="text-warn" data-many title={t(explores && scope === "project" ? "Au départ : environ {n} jetons (l'IA lit les autres fichiers si besoin)" : "Fichiers lus : environ {n} jetons par question", { n: `${Math.round(tokens / 1000)} 000` })}>Beaucoup de texte à lire : réponse plus lente.</span>}
           </div>
         )}
         {!canSend && <p className="text-[11px] text-dim">Hors ligne : ce service a besoin d'internet.</p>}
@@ -1125,9 +1149,11 @@ function AiChatView({ project }: { project: Project }) {
   );
 }
 
+/** Beyond this, the attached files slow down the answer: we warn before sending. */
+const MANY_TOKENS = 20_000;
 const TOOL = "rounded-md px-1.5 py-1 text-[12px] hover:bg-line";
 
-/** Cases à cocher : les fichiers texte du projet que l'IA peut lire (gardé pour chaque projet). */
+/** Checkboxes: the project's text files the AI can read (kept for each project). */
 export function FilePicker({ root, project, picked, onClose }: { root: string; project: Pick<Project, "tree" | "tabs">; picked: string[]; onClose: () => void }) {
   const files = project.tree.filter((x) => !x.is_dir && isReadable(x.path) && !isInstructionsFile(x.path));
   const set = (list: string[]) => void setPref("aiPicked", withPicked(useStore.getState().settings.prefs, root, list));
@@ -1153,7 +1179,7 @@ export function FilePicker({ root, project, picked, onClose }: { root: string; p
   );
 }
 
-/** Bulle d'un message. `onAsk` : renvoie une demande à l'IA (ou la prépare dans la zone de texte en mode copier-coller). */
+/** Bubble of a message. `onAsk`: sends a request back to the AI (or prepares it in the text area in copy-paste mode). */
 function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; root: string; chatId: string; index: number; onRetry?: () => void; onFix?: (failed: FailedEdit[]) => void; onAsk?: (q: string) => void }) {
   const parsed = useMemo(() => (m.role === "assistant" && !m.error ? editsOf(root, m.content) : null), [m, root]);
   const latex = useMemo(() => (parsed ? latexInReply(parsed.edits, splitCode(parsed.text)) : []), [parsed]);
@@ -1192,26 +1218,25 @@ function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; r
         ? <div key={i} className="md ai-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.text) }}
             onClick={(e) => { const a = (e.target as HTMLElement).closest("a[data-ext]"); if (a) { e.preventDefault(); void openExternal(a.getAttribute("href")!); } }} />
         : <CodeBlock key={i} code={p.code} root={root} />)}
-      {m.steps && m.steps.length > 0 && (
-        <details className="text-[11px] text-dim" data-steps>
-          <summary className="cursor-pointer">{m.steps.length === 1 ? "Ce que l'IA a consulté (1 étape)" : t("Ce que l'IA a consulté ({n} étapes)", { n: String(m.steps.length) })}</summary>
-          <ol className="list-decimal pl-5">{m.steps.map((s, i) => <li key={i} data-no-i18n>{s}{m.stepMs?.[i] !== undefined && <span className="opacity-70"> · {seconds(m.stepMs[i]!)}</span>}</li>)}</ol>
-        </details>
+      {!!m.choices?.length && onAsk && (
+        <div className="flex flex-col items-start gap-1" data-choices>
+          {m.choices.map((c) => <button key={c} data-no-i18n className="rounded border border-line bg-raise px-2 py-1 text-left hover:border-acc" onClick={() => onAsk(c)}>{c}</button>)}
+          <p className="text-[11px] text-dim">Ou écrivez votre réponse en bas.</p>
+        </div>
       )}
-      {m.model && <p className="text-[10px] text-dim" data-model title="Modèle qui a répondu"><span data-no-i18n>{m.model}</span>{m.ms !== undefined && <span data-time title={t("{think} à attendre l'IA, {own} de travail de Typhiv (lire, compiler)", { think: seconds(m.thinkMs ?? 0), own: seconds(m.ms - (m.thinkMs ?? 0)) })}> · {t("réponse en {time}", { time: seconds(m.ms) })}</span>}{m.tokens ? <> · {t("{n} jetons", { n: m.tokens.toLocaleString() })}</> : null}</p>}
-      {m.nothing && <p className="text-[11px] text-warn" data-nothing>L'IA n'a proposé aucune modification : rien n'a changé dans vos fichiers, même si sa réponse dit le contraire.</p>}
+      {m.nothing && <p className="text-[11px] text-warn" data-nothing>Aucune modification proposée : vos fichiers n'ont pas changé.</p>}
       {parsed!.edits.length > 0 && <EditsCard edits={parsed!.edits} states={m.edits} fixes={m.fixes} checks={m.checks} root={root} chatId={chatId} index={index} onFix={onFix} onAsk={onAsk} />}
       {m.cut && (
         <div className="rounded border border-warn/60 px-2 py-1 text-[11px]" data-cut>
-          <p className="text-warn">⚠ Réponse coupée : elle était trop longue pour ce modèle, il manque la fin. Les modifications montrées sont entières, mais il peut en manquer.</p>
+          <p className="text-warn">⚠ Réponse incomplète : il peut manquer des modifications.</p>
           {onAsk && <button className="mt-0.5 text-acc hover:underline" onClick={() => onAsk(t("Ta réponse a été coupée. Donne seulement la suite, sans refaire les modifications déjà proposées."))}>Demander la suite</button>}
         </div>
       )}
-      {!!m.useless && <p className="rounded border border-line px-2 py-1 text-[11px] text-dim" data-useless>{m.useless === 1 ? "1 correction inutile écartée : votre fichier contient déjà le texte proposé." : t("{n} corrections inutiles écartées : votre fichier contient déjà les textes proposés.", { n: String(m.useless) })}</p>}
+      {/* Everything it suggested is already in the file: without this line, the answer would seem empty. */}
+      {!!m.useless && !parsed!.edits.length && !m.dropped?.length && <p className="text-[11px] text-dim" data-useless>Rien à changer : votre fichier contient déjà ce texte.</p>}
       {m.dropped && m.dropped.length > 0 && (
         <div className="rounded border border-warn/60 px-2 py-1 text-[11px]" data-dropped>
-          <p className="text-warn">{m.dropped.length === 1 ? "1 modification écartée : avec elle, le document ne compile plus." : t("{n} modifications écartées : avec elles, le document ne compile plus.", { n: String(m.dropped.length) })}</p>
-          <ul className="list-disc pl-4 text-dim">{m.dropped.slice(0, 4).map((d, i) => <li key={i} data-no-i18n>{d.err}</li>)}</ul>
+          <p className="text-warn">{m.dropped.length === 1 ? "1 modification écartée, car elle cassait le document." : t("{n} modifications écartées, car elles cassaient le document.", { n: String(m.dropped.length) })}</p>
           {onAsk && <button className="mt-0.5 text-acc hover:underline" onClick={() => onAsk(brokenQuestion(m.dropped![0]!.file, m.dropped![0]!.err))}>Demander à l'IA de réessayer</button>}
         </div>
       )}
@@ -1221,26 +1246,60 @@ function Bubble({ m, root, chatId, index, onRetry, onFix, onAsk }: { m: AiMsg; r
           {onAsk && <button className="mt-0.5 text-acc hover:underline" onClick={() => onAsk(latexQuestion(latex, t))}>↻ Demander à l'IA de le réécrire en Typst</button>}
         </div>
       )}
+      <ReplyDetails m={m} edits={parsed!.edits} />
       <button className="text-[10px] text-dim hover:text-fg hover:underline" data-report title="Réponse choquante ou dangereuse : prépare un mail pour l'auteur de Typhiv. Vous le relisez avant, rien ne part tout seul."
         onClick={() => void reportAiAnswer(m.content, m.model)}>⚑ Signaler cette réponse</button>
     </div>
   );
 }
 
-/** Demande de corriger une modification qui casse la compilation. */
+/** "Details", closed at first: what explains the answer without being useful for deciding (model, duration, steps, errors, recoveries). */
+function ReplyDetails({ m, edits }: { m: AiMsg; edits: AiEdit[] }) {
+  const todo = (i: number) => !!edits[i] && (m.edits?.[i] ?? "todo") === "todo";
+  const fixes = (m.fixes ?? []).filter((f) => todo(f.edit) && (f.kind === "moved" || f.kind === "swapped"));
+  const checks = edits.map((e, i) => ({ file: e.file, c: m.checks?.[i], i })).filter((x) => todo(x.i) && (x.c === false || typeof x.c === "string"));
+  if (!m.model && !m.steps?.length && !fixes.length && !checks.length && !m.dropped?.length) return null;
+  return (
+    <details className="text-[11px] text-dim" data-details>
+      <summary className="cursor-pointer">Détails</summary>
+      <div className="space-y-1 pl-3 pt-1 break-words [overflow-wrap:anywhere]">
+        {m.model && <p data-model title="Modèle qui a répondu"><span data-no-i18n>{m.model}</span>{m.ms !== undefined && <span data-time title={t("{think} à attendre l'IA, {own} de travail de Typhiv (lire, compiler)", { think: seconds(m.thinkMs ?? 0), own: seconds(m.ms - (m.thinkMs ?? 0)) })}> · {t("réponse en {time}", { time: seconds(m.ms) })}</span>}{m.tokens ? <> · {t("{n} jetons", { n: m.tokens.toLocaleString() })}</> : null}</p>}
+        {checks.map(({ file, c, i }) => (
+          <p key={i} data-reason>{!(typeof c === "string" && c.startsWith(file)) && <><span className="font-mono" data-no-i18n>{file}</span>{" — "}</>}{c === false
+            ? <span>Pas vérifiable : une erreur était déjà là avant cette modification (corrigez-la d'abord, mode 🐞), ou le document n'utilise pas ce fichier.</span>
+            : <span data-no-i18n>{c as string}</span>}</p>
+        ))}
+        {m.dropped?.slice(0, 4).map((d, i) => <p key={i} data-dropped-why><span>Modification écartée :</span>{" "}<span data-no-i18n>{d.err}</span></p>)}
+        {fixes.map((f, i) => (
+          <p key={i} data-fix={f.kind}><span className="font-mono" data-no-i18n>{edits[f.edit]!.file}</span>{" — "}{f.kind === "moved"
+            ? t("↪ Placée dans ce fichier : le passage cité n'est pas dans « {from} », mais il est ici.", { from: f.from ?? "" })
+            : <span>L'IA avait mis les deux textes à l'envers : Typhiv les a remis dans le bon sens (en rouge votre texte, en vert le nouveau).</span>}</p>
+        ))}
+        {m.steps && m.steps.length > 0 && (
+          <div data-steps>
+            <p>{m.steps.length === 1 ? "Ce que l'IA a consulté (1 étape)" : t("Ce que l'IA a consulté ({n} étapes)", { n: String(m.steps.length) })}</p>
+            <ol className="list-decimal pl-5">{m.steps.map((s, i) => <li key={i} data-no-i18n>{s}{m.stepMs?.[i] !== undefined && <span className="opacity-70"> · {seconds(m.stepMs[i]!)}</span>}</li>)}</ol>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** Request to correct a change that breaks the compilation. */
 const brokenQuestion = (file: string, err: string) => t("Ta modification de « {file} » empêche le document de compiler : {err}. Refais-la pour qu'il compile : n'utilise que des étiquettes, images, fichiers et fonctions qui existent dans le projet.", { file, err });
 
-/** Demande de refaire un bloc rempli à l'envers. */
+/** Request to redo a block filled in backwards. */
 const reversedQuestion = (file: string) => t("Ta modification de « {file} » est à l'envers : le nouveau texte est au-dessus de ======= et rien en dessous. Refais-la : au-dessus, le passage ACTUEL à remplacer, recopié exactement depuis le fichier ; en dessous, le nouveau texte.", { file });
 
-/** Question « pourquoi ? » pour une modification que l'IA n'a pas justifiée. */
+/** "why?" question for a change the AI did not justify. */
 function whyQuestion(e: AiEdit): string {
   const first = (e.replace || e.search).split("\n").map((l) => l.trim()).find((l) => l) ?? "";
   const quote = first.length > 80 ? first.slice(0, 79) + "…" : first;
   return t("Explique en une ou deux phrases simples pourquoi tu proposes la modification de « {file} » (« {quote} »), sans refaire de bloc.", { file: e.file, quote });
 }
 
-/** Pour les tests : l'attente en cours, et une bulle de réponse seule. */
+/** For the tests: the wait in progress, and an answer bubble alone. */
 export const LiveStatusForTest = LiveStatus;
 export const accessForTest = (chatId: string) => live.get(chatId)?.access;
 export const swapForTest = (chatId: string) => swapModel(live.get(chatId)!);
@@ -1250,11 +1309,11 @@ const STATE_LABEL: Record<Exclude<EditState, "todo">, string> = {
   ok: "✓ Acceptée",
   no: "Refusée",
   undone: "↶ Annulée",
-  missing: "Pas appliquée : le passage que l'IA veut remplacer n'existe pas tel quel dans ce fichier (elle l'a mal recopié, ou le fichier a changé). Votre fichier n'a pas été touché : demandez-lui de la refaire, ou insérez le nouveau texte vous-même.",
+  missing: "Passage introuvable : rien n'a été changé.",
   ambiguous: "Le passage cité par l'IA se trouve plusieurs fois dans ce fichier : rien n'a été modifié.",
 };
 
-/** Modifications proposées : Accepter / Refuser une par une, ou tout d'un coup. */
+/** Suggested changes: Accept / Reject one by one, or all at once. */
 function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, onAsk }: { edits: AiEdit[]; states?: EditState[]; fixes?: EditFix[]; checks?: (EditCheck | undefined)[]; root: string; chatId: string; index: number; onFix?: (failed: FailedEdit[]) => void; onAsk?: (q: string) => void }) {
   const [working, setWorking] = useState(false);
   const st = (i: number): EditState => states?.[i] ?? "todo";
@@ -1264,8 +1323,8 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
   const accept = async (ids: number[]) => {
     setWorking(true);
     for (const i of ids) {
-      // Affichée dans l'éditeur : appliquée sur place (Ctrl+Z l'annule) ; sinon appliquée dans le fichier.
-      if (!(await mayAccept(root, key(i)))) continue; // casse la compilation d'essai et la personne a dit non
+      // Displayed in the editor: applied in place (Ctrl+Z undoes it); otherwise applied in the file.
+      if (!(await mayAccept(root, key(i)))) continue; // breaks the trial compilation and the person said no
       if (getProject(root)?.active === edits[i]!.file && editors[root]?.aiDecide(key(i), true)) continue;
       const state = await applyAiEdit(root, edits[i]!);
       if (state !== "todo") decide(root, key(i), state);
@@ -1273,7 +1332,7 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
     setWorking(false);
   };
   const accepted = edits.map((_, i) => i).filter((i) => st(i) === "ok");
-  // Encore à décider : tout ce qui est proposé ; ensuite, seulement ce qui a été accepté.
+  // Still to decide: everything suggested; afterwards, only what was accepted.
   const stat = editStat(todo.length || !accepted.length ? edits : accepted.map((i) => edits[i]!));
   const undo = async (ids: number[]) => { setWorking(true); await undoAccepted(root, chatId, index, ids).catch((e) => toast("error", errMsg(e))); setWorking(false); };
   const failed: FailedEdit[] = edits.flatMap((e, i) => { const s = st(i); return s === "missing" || s === "ambiguous" ? [{ file: e.file, search: e.search, state: s }] : []; });
@@ -1305,29 +1364,23 @@ function EditsCard({ edits, states, fixes, checks, root, chatId, index, onFix, o
               {st(i) === "ok" && <button className="rounded bg-raise px-1.5 py-0.5 hover:bg-line disabled:opacity-50" data-undo disabled={working} title="Remettre l'ancien texte" onClick={() => void undo([i])}>↶ Annuler</button>}
             </>}
           </div>
-          {e.why
-            ? <p className="px-2 pt-0.5 text-[11.5px]" data-why><span className="font-semibold">Pourquoi :</span>{" "}<span data-no-i18n>{e.why}</span></p>
-            : <p className="px-2 pt-0.5 text-[11px] text-dim" data-why-missing>L'IA n'a pas expliqué cette modification.
-                {onAsk && <> <button className="text-acc hover:underline" onClick={() => onAsk(whyQuestion(e))}>Lui demander pourquoi</button></>}</p>}
-          {st(i) === "todo" && checks?.[i] === null && <p className="px-2 text-[11px] text-ok" data-check="ok">{todo.length > 1 ? "✓ Essai réussi : le document compile avec toutes ces modifications." : "✓ Essai réussi : le document compile avec cette modification."}</p>}
-          {st(i) === "todo" && checks?.[i] === false && <p className="px-2 text-[11px] text-warn" data-check="unsure">Pas vérifiable : une erreur était déjà là avant cette modification (corrigez-la d'abord, mode 🐞), ou le document n'utilise pas ce fichier.</p>}
-          {st(i) === "todo" && typeof checks?.[i] === "string" && (
-            <div className="px-2 text-[11px] text-bad" data-check="fail">
-              <p>{t("✗ Essai raté : avec cette modification, le document ne compile plus ({err}).", { err: checks[i]! })}</p>
+          {e.why && <p className="px-2 pt-0.5 text-[11.5px]" data-why><span className="font-semibold">Pourquoi :</span>{" "}<span data-no-i18n>{e.why}</span></p>}
+          <div className="flex flex-wrap items-center gap-x-3 px-2 text-[11px]">
+            {st(i) === "todo" && checks?.[i] === null && <span className="text-ok" data-check="ok">✓ Le document compile</span>}
+            {st(i) === "todo" && checks?.[i] === false && <span className="text-warn" data-check="unsure" title="Pas vérifiable : une erreur était déjà là avant cette modification (corrigez-la d'abord, mode 🐞), ou le document n'utilise pas ce fichier.">Non vérifié</span>}
+            {st(i) === "todo" && typeof checks?.[i] === "string" && <>
+              <span className="text-bad" data-check="fail" title={checks[i] as string}>✗ Casse le document</span>
               {onAsk && <button className="text-acc hover:underline" onClick={() => onAsk(brokenQuestion(e.file, checks[i] as string))}>Demander à l'IA de corriger</button>}
-            </div>
-          )}
+            </>}
+            {!e.why && onAsk && <button className="ml-auto text-acc hover:underline" data-why-missing title="Demander à l'IA d'expliquer cette modification" onClick={() => onAsk(whyQuestion(e))}>Pourquoi ?</button>}
+          </div>
           {(st(i) === "missing" || st(i) === "ambiguous") && <p className="px-2 text-[11px] text-bad">{STATE_LABEL[st(i) as "missing" | "ambiguous"]}</p>}
-          {st(i) === "todo" && fixes?.filter((f) => f.edit === i).map((f) => (
+          {st(i) === "todo" && fixes?.filter((f) => f.edit === i && (f.kind === "reversed" || f.kind === "approx")).map((f) => (
             <p key={f.kind} className="px-2 text-[11px] text-warn" data-fix={f.kind}>
-              {f.kind === "moved"
-                ? t("↪ Placée dans ce fichier : le passage cité n'est pas dans « {from} », mais il est ici.", { from: f.from ?? "" })
-                : f.kind === "swapped"
-                  ? "L'IA avait mis les deux textes à l'envers : Typhiv les a remis dans le bon sens (en rouge votre texte, en vert le nouveau)."
-                : f.kind === "reversed"
+              {f.kind === "reversed"
                 ? <>{t("⚠ L'IA a rempli son bloc à l'envers : son texte sera AJOUTÉ à la fin du fichier, sans rien enlever. Si elle voulait remplacer un passage, demandez-lui de refaire.")}
                     {onAsk && <> <button className="text-acc hover:underline" onClick={() => onAsk(reversedQuestion(e.file))}>Lui demander de refaire</button></>}</>
-                : t("≈ L'IA avait mal recopié le passage : Typhiv a retrouvé le plus ressemblant. La partie rouge montre le vrai texte qui sera remplacé : vérifiez avant d'accepter.")}
+                : "⚠ Passage retrouvé à peu près : vérifiez le texte en rouge."}
             </p>
           ))}
           <pre className={cx("max-h-48 cursor-pointer overflow-auto whitespace-pre-wrap break-words px-2 py-1 text-[11px] leading-snug hover:bg-raise/60", (st(i) === "missing" || st(i) === "ambiguous") && "opacity-50")} title="Ouvrir le fichier à l'endroit de cette modification"

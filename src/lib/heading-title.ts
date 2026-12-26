@@ -9,7 +9,7 @@ function mapAll(s: string, table: Record<string, string>): string | null {
   return out.every(Boolean) ? out.join("") : null;
 }
 
-/** Formule $…$ → texte lisible : lettres grecques, exposants et indices simples. */
+/** $…$ formula → readable text: Greek letters, simple exponents and subscripts. */
 function prettyMath(m: string): string {
   let t = m.replace(/\b([A-Za-z]+)\b/g, (w) => SYM[w] ?? w);
   t = t.replace(/\^\(?([0-9+\-n]+)\)?/g, (all, e: string) => mapAll(e, SUP) ?? all);
@@ -18,17 +18,17 @@ function prettyMath(m: string): string {
   return t.trim();
 }
 
-/** Titre entièrement produit par du code (ex. `= #i18n("appendix-title")`) : on montre son premier texte entre guillemets. */
+/** Heading entirely produced by code (e.g. `= #i18n("appendix-title")`): its first quoted text is shown. */
 function fromCode(raw: string): string | null {
   const s = /"([^"]+)"/.exec(raw)?.[1]?.trim();
   if (!s) return null;
-  // « appendix-title » ou « appendix_title » → « Appendix title »
+  // "appendix-title" or "appendix_title" → "Appendix title"
   const words = /^[\w.-]+$/.test(s) ? s.replace(/[-_.]+/g, " ").trim() : s;
   return words ? words[0]!.toUpperCase() + words.slice(1) : null;
 }
 
-/** Titre de plan lisible : enlève le balisage Typst (formules, *gras*, #fonctions, <étiquette>) sans jamais échouer.
- *  Un nom de fonction peut contenir chiffres, tirets et points (#i18n, #mon-titre, #utils.titre). */
+/** Readable outline heading: removes Typst markup (formulas, *bold*, #functions, <label>) without ever failing.
+ *  A function name may contain digits, hyphens and dots (#i18n, #mon-titre, #utils.titre). */
 export function prettyHeading(raw: string): string {
   try {
     let t = raw.replace(/\s*<[\w:.-]+>\s*$/, "");

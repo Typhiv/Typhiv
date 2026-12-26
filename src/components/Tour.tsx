@@ -16,7 +16,7 @@ const STEPS: Step[] = [
   { target: "settings", title: "Réglages et aide", text: "Langue, raccourcis, orthographe, sauvegardes… La touche F1 ouvre l'aide à tout moment, et vous pouvez relancer cette visite depuis l'aide." },
 ];
 
-/** Place la bulle dans la fenêtre, même si la cible touche un bord ; `h` = hauteur réelle de la bulle. */
+/** Places the bubble in the window, even if the target touches an edge; `h` = real height of the bubble. */
 export function placeCard(rect: { left: number; top: number; right: number; bottom: number } | null, W: number, h: number, vw: number, vh: number) {
   const M = 12;
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
@@ -26,7 +26,7 @@ export function placeCard(rect: { left: number; top: number; right: number; bott
   return { left: Math.round(clamp(left, M, vw - W - M)), top: Math.round(clamp(rect.top, M, vh - h - M)) };
 }
 
-/** Cadre de mise en évidence : toujours entièrement dans la fenêtre (une cible qui touche le bord ne perd plus son cadre). */
+/** Highlight frame: always entirely in the window (a target touching the edge no longer loses its frame). */
 export function frameOf(rect: { left: number; top: number; right: number; bottom: number }, vw: number, vh: number) {
   const pad = 3, edge = 2;
   const left = Math.max(edge, rect.left - pad), top = Math.max(edge, rect.top - pad);
@@ -36,8 +36,8 @@ export function frameOf(rect: { left: number; top: number; right: number; bottom
 
 const selector = (t?: string) => (t === "editor" ? ".cm-editor" : t ? `[data-tour="${t}"]` : null);
 
-/** Étape suivante (dir = 1) ou précédente (dir = -1) qui existe à l'écran ; null s'il n'y en a plus.
- *  Une étape absente (pas de projet ouvert, mode local…) est sautée dans le sens où l'on va : « Précédent » recule vraiment. */
+/** Next (dir = 1) or previous (dir = -1) step that exists on screen; null if there is none left.
+ *  A missing step (no open project, local mode…) is skipped in the direction of travel: "Previous" really goes back. */
 export function stepAfter(from: number, dir: 1 | -1, has: (i: number) => boolean, n: number): number | null {
   for (let i = from + dir; i >= 0 && i < n; i += dir) if (has(i)) return i;
   return null;
@@ -53,7 +53,7 @@ export function Tour() {
   const [cardH, setCardH] = useState(220);
   useLayoutEffect(() => { if (card.current) setCardH(card.current.offsetHeight); });
 
-  // Une étape dont la cible n'existe pas (pas de projet ouvert, mode local…) est sautée, en avançant.
+  // A step whose target does not exist (no open project, local mode…) is skipped, moving forward.
   useEffect(() => {
     if (idx === null || !step || shown(idx)) return;
     useStore.setState({ tour: stepAfter(idx, 1, shown, STEPS.length) ?? stepAfter(idx, -1, shown, STEPS.length) });
@@ -72,7 +72,7 @@ export function Tour() {
   const next = stepAfter(idx, 1, shown, STEPS.length);
   const prev = stepAfter(idx, -1, shown, STEPS.length);
   const last = next === null;
-  // Le compteur ne compte que les étapes visibles maintenant (sans projet ouvert : « 2 / 3 », pas « 7 / 8 »).
+  // The counter only counts the steps visible now (without an open project: "2 / 3", not "7 / 8").
   const visible = STEPS.map((_, i) => i).filter(shown);
   const pos1 = visible.indexOf(idx) + 1;
   const W = 340;

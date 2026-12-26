@@ -24,7 +24,7 @@ impl Error {
     }
 }
 
-/// Les erreurs sont envoyées au frontend sous forme de texte lisible.
+/// Errors are sent to the frontend as readable text.
 impl Serialize for Error {
     fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
         s.serialize_str(&self.to_string())

@@ -1,9 +1,9 @@
-// Raccourcis clavier de l'application : valeurs par défaut adaptées au système, personnalisables dans les réglages.
+// Keyboard shortcuts of the application: default values adapted to the system, customisable in the settings.
 import { currentLang, type UiLang } from "../i18n";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
-/** « Mod » = Ctrl sous Windows/Linux, Cmd sous macOS. */
+/** "Mod" = Ctrl on Windows/Linux, Cmd on macOS. */
 const mod = (s: string) => s.replace(/^Mod/, isMac ? "Cmd" : "Ctrl").replace("+Mod", isMac ? "+Cmd" : "+Ctrl");
 
 export type ActionId =
@@ -46,7 +46,7 @@ export const ACTIONS: ActionDef[] = [
   { id: "formatCode", label: "Mettre le code en forme", group: "Éditeur", def: "Mod+Alt+L" },
 ];
 
-/** Raccourcis de l'éditeur gérés par CodeMirror ou le système : jamais réattribuables. */
+/** Editor shortcuts handled by CodeMirror or the system: can never be reassigned. */
 export const SYSTEM_COMBOS = new Set(["Ctrl+Z", "Cmd+Z", "Ctrl+Y", "Cmd+Shift+Z", "Ctrl+C", "Cmd+C", "Ctrl+V", "Cmd+V", "Ctrl+X", "Cmd+X", "Ctrl+A", "Cmd+A", "Ctrl+F", "Cmd+F", "Ctrl+H", "Ctrl+G", "Cmd+G", "Alt+F4", "Ctrl+Q", "Cmd+Q"]);
 
 export function defaultCombo(a: ActionDef): string {
@@ -60,24 +60,24 @@ export function readOverrides(prefs: Record<string, unknown>): Overrides {
   return o && typeof o === "object" ? (o as Overrides) : {};
 }
 
-/** Combinaison en vigueur d'une action (la personnalisation l'emporte). */
+/** Combination in force for an action (customisation wins). */
 export function comboOf(a: ActionDef, o: Overrides): string {
   return o[a.id] ?? defaultCombo(a);
 }
 
-/** Même forme que `combo()` : la virgule s'écrit « Comma » dans l'évènement clavier. */
+/** Same form as `combo()`: the comma is written "Comma" in the keyboard event. */
 const norm = (c: string) => c.replace(",", "Comma");
 
 export function findAction(c: string, o: Overrides): ActionDef | undefined {
-  // Un raccourci choisi par l'utilisateur passe avant celui qu'une nouvelle version donnerait à une autre action.
+  // A shortcut chosen by the user takes precedence over the one a new version would give to another action.
   const hit = (a: ActionDef) => norm(comboOf(a, o)) === norm(c);
   return ACTIONS.find((a) => o[a.id] !== undefined && hit(a)) ?? ACTIONS.find(hit);
 }
 
-/** Actions arrivées après coup : un snippet qui avait déjà ce raccourci le garde. */
+/** Actions that arrived later: a snippet that already had this shortcut keeps it. */
 export const LATE_ACTIONS: ReadonlySet<ActionId> = new Set(["bold", "italic", "definition", "peek", "rename"]);
 
-/** Pourquoi cette combinaison ne peut pas être attribuée (null = elle peut l'être). */
+/** Why this combination cannot be assigned (null = it can). */
 export function checkCombo(c: string, o: Overrides, selfId: string, others: { id: string; shortcut: string; name: string }[] = []): string | null {
   if (!isMac && /(^|\+)Cmd(\+|$)/.test(c)) return "La touche Windows est réservée au système : utilise Ctrl+Alt à la place.";
   if (!/Ctrl|Alt|Cmd/.test(c) && !/^F\d+$/.test(c)) return "Ajoute Ctrl, Alt ou Cmd à la combinaison.";
@@ -94,12 +94,12 @@ const KEYS: Record<UiLang, Record<string, string>> = {
   en: { Space: "Space" },
   de: { Ctrl: "Strg", Shift: "Umschalt", Enter: "Eingabe", Delete: "Entf", Backspace: "Rücktaste", Space: "Leertaste" },
 };
-/** Affichage lisible, avec le nom des touches dans la langue de l'interface : « Ctrl+Maj+K », « Strg+Umschalt+K ». */
+/** Readable display, with the key names in the interface language: "Ctrl+Maj+K", "Strg+Umschalt+K". */
 export function pretty(c: string, lang: UiLang = currentLang()): string {
   return c.split("+").map((k) => (k === "Comma" ? "," : KEYS[lang][k] ?? k)).join("+");
 }
 
-/** Raccourci en vigueur d'une action, prêt à afficher ("" : aucun). */
+/** Shortcut in force for an action, ready to display ("": none). */
 export function shortcutOf(id: ActionId, prefs: Record<string, unknown>): string {
   const a = ACTIONS.find((x) => x.id === id);
   return a ? pretty(comboOf(a, readOverrides(prefs))) : "";

@@ -1,9 +1,9 @@
 
-// ───── Calque : dessine les annotations de annotations.json par-dessus chaque page ─────
-// Dans le document : #import "annotations/annotations.typ": annotations
-//                    #set page(foreground: annotations)
-// Enlever ces deux lignes cache le calque ; le document lui-même n'a jamais été modifié.
-// Positions en points depuis le coin en haut à gauche de la page.
+// ───── Layer: draws the annotations of annotations.json over each page ─────
+// In the document: #import "annotations/annotations.typ": annotations
+//                  #set page(foreground: annotations)
+// Removing these two lines hides the layer; the document itself was never modified.
+// Positions in points from the top left corner of the page.
 
 #let _typhiv-calque = json("annotations.json")
 #let _pt(p) = (p.at(0) * 1pt, p.at(1) * 1pt)
@@ -17,7 +17,7 @@
     let suite = if p.len() == 1 { (curve.line(_pt((p.at(0).at(0) + 0.01, p.at(0).at(1)))),) } else { p.slice(1).map(q => curve.line(_pt(q))) }
     place(top + left, curve(stroke: _trait(a), curve.move(_pt(p.at(0))), ..suite))
   } else if t == "fleche" {
-    // Pointe en « flèche de navire » (mêmes calculs que arrowGeom dans src/lib/annotations.ts).
+    // "Ship arrow" head (same computations as arrowGeom in src/lib/annotations.ts).
     let (x1, y1) = (a.de.at(0), a.de.at(1))
     let (x2, y2) = (a.a.at(0), a.a.at(1))
     let e = a.at("epaisseur", default: 3)
@@ -39,7 +39,7 @@
     place(top + left, curve(stroke: _trait(a), curve.move(_pt(debut)), curve.line(_pt(fin))))
     for h in tetes { place(top + left, polygon(fill: _couleur(a, "#e11d48"), stroke: none, ..h.map(_pt))) }
   } else if t == "forme" {
-    // Formes toutes faites, dans le rectangle (x, y, l, h) : mêmes points que src/lib/annotations.ts.
+    // Ready-made shapes, in the rectangle (x, y, l, h): same points as src/lib/annotations.ts.
     let (x, y, l, h) = (a.x, a.y, a.l, a.h)
     let c = _couleur(a, "#e11d48")
     let at(q) = _pt((x + l * q.at(0), y + h * q.at(1)))
@@ -75,7 +75,7 @@
   } else if t == "typst" {
     let l = a.at("l", default: none)
     place(top + left, dx: a.x * 1pt, dy: a.y * 1pt, block(width: if l == none { auto } else { l * 1pt }, {
-      set text(size: a.at("taille", default: 14) * 1pt) // même taille que l'aperçu de Typhiv
+      set text(size: a.at("taille", default: 14) * 1pt) // same size as Typhiv's preview
       eval(a.code, mode: "markup", scope: typhiv-encadres)
     }))
   }

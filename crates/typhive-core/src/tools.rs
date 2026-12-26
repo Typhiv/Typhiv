@@ -1,4 +1,4 @@
-//! Outils de projet : archive zip, vérification des fichiers, réduction d'images.
+//! Project tools: zip archive, file check, image reduction.
 
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -21,19 +21,19 @@ pub(crate) fn is_skipped(rel: &Path, with_git: bool) -> bool {
     })
 }
 
-/// Crée une archive zip du projet (avec ou sans l'historique Git).
+/// Creates a zip archive of the project (with or without the Git history).
 pub fn zip_project(root: &Path, dest: &Path, with_git: bool) -> Result<usize> {
     zip_with_overrides(root, dest, with_git, &Default::default(), wrapper(root, with_git))
 }
 
-/// Pour les sauvegardes : toujours « à plat » (une restauration ne retire jamais de dossier racine).
+/// For backups: always "flat" (a restore never removes a root folder).
 pub(crate) fn zip_flat(root: &Path, dest: &Path) -> Result<usize> {
     zip_with_overrides(root, dest, false, &Default::default(), None)
 }
 
-/// À l'import, le dossier unique à la racine d'un zip est retiré (c'est ainsi que sont faits les zip téléchargés).
-/// Un projet dont tout le contenu est dans un seul dossier (« src/… ») perdrait donc ce dossier : son export est
-/// rangé dans un dossier au nom du projet, que l'import retirera. Les autres exports restent « à plat ».
+/// On import, the single folder at the root of a zip is removed (this is how downloaded zips are made).
+/// A project whose content is all in a single folder ("src/…") would therefore lose that folder: its export is
+/// placed in a folder named after the project, which the import will remove. Other exports stay "flat".
 fn wrapper(root: &Path, with_git: bool) -> Option<String> {
     let mut dirs = 0;
     for e in std::fs::read_dir(root).ok()?.flatten() {
@@ -103,7 +103,7 @@ fn zerr(e: zip::result::ZipError) -> Error {
     Error::msg(format!("Archive zip : {e}"))
 }
 
-/// Extrait une archive dans `dest` (dossier à créer, vide ou inexistant). Retire le dossier racine unique éventuel.
+/// Extracts an archive into `dest` (folder to create, empty or missing). Removes the single root folder, if any.
 pub fn unzip_project(zip_path: &Path, dest: &Path) -> Result<usize> {
     if dest.exists() && std::fs::read_dir(dest)?.next().is_some() {
         return Err(Error::msg("Le dossier de destination n'est pas vide."));
@@ -113,9 +113,9 @@ pub fn unzip_project(zip_path: &Path, dest: &Path) -> Result<usize> {
     Ok(n)
 }
 
-/// Un projet reçu dans un zip « avec historique » peut contenir un `.git/config` ou des crochets piégés (commande
-/// exécutée par Git à chaque `status`, filtre, programme d'identification…). On ne garde que ce qui est inoffensif :
-/// l'identité, les dépôts distants, les branches et quelques réglages de base ; les crochets actifs sont supprimés.
+/// A project received in a zip "with history" may contain a booby-trapped `.git/config` or hooks (command
+/// run by Git at each `status`, filter, credential program…). Only what is harmless is kept:
+/// the identity, remotes, branches and a few basic settings; active hooks are deleted.
 pub fn sanitize_git_dir(root: &Path) {
     let dot = root.join(".git");
     if !dot.is_dir() {
@@ -134,7 +134,7 @@ pub fn sanitize_git_dir(root: &Path) {
     let _ = std::fs::remove_file(dot.join("info").join("attributes"));
 }
 
-/// Ne garde que les sections et les clés sans danger d'un `.git/config`.
+/// Keeps only the harmless sections and keys of a `.git/config`.
 pub fn sanitize_git_config(text: &str) -> String {
     const SAFE_CORE: &[&str] = &["repositoryformatversion", "filemode", "bare", "logallrefupdates", "ignorecase", "precomposeunicode", "symlinks", "autocrlf", "eol"];
     const SAFE_REMOTE: &[&str] = &["url", "fetch", "pushurl", "tagopt"];
@@ -163,7 +163,7 @@ pub fn sanitize_git_config(text: &str) -> String {
             Some("core") => SAFE_CORE.contains(&key.as_str()),
             Some("remote") => {
                 if key == "url" || key == "pushurl" {
-                    // Seules les adresses web ou SSH habituelles : pas de `ext::commande` ni de chemin exotique.
+                    // Only the usual web or SSH addresses: no `ext::command` or exotic path.
                     let v = line.split_once('=').map(|x| x.1.trim()).unwrap_or("");
                     v.starts_with("https://") || v.starts_with("git@") || v.starts_with("ssh://")
                 } else {
@@ -183,7 +183,7 @@ pub fn sanitize_git_config(text: &str) -> String {
     out
 }
 
-/// Nom libre pour un fichier dont le nom n'existe qu'en changeant la casse : « notes (2).typ », « notes (3).typ »…
+/// Free name for a file whose name already exists with a different case: "notes (2).typ", "notes (3).typ"…
 fn case_twin(rel: &Path, seen: &mut HashSet<String>) -> std::path::PathBuf {
     let stem = rel.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let ext = rel.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
@@ -197,7 +197,7 @@ fn case_twin(rel: &Path, seen: &mut HashSet<String>) -> std::path::PathBuf {
     }
 }
 
-/// Ce que fabriquent macOS et Windows dans un zip sans faire partie du projet.
+/// What macOS and Windows put in a zip without it being part of the project.
 fn is_zip_junk(p: &Path) -> bool {
     p.components().any(|c| {
         let n = c.as_os_str().to_string_lossy();
@@ -205,12 +205,12 @@ fn is_zip_junk(p: &Path) -> bool {
     })
 }
 
-/// Extrait en écrasant les fichiers existants. `strip_root` : retire le dossier racine unique d'une archive
-/// téléchargée ou exportée ; une restauration de sauvegarde ne retire jamais rien (un projet peut très bien
-/// n'avoir qu'un dossier à sa racine).
+/// Extracts, overwriting existing files. `strip_root`: removes the single root folder of a downloaded or
+/// exported archive; a backup restore never removes anything (a project may very well
+/// have a single folder at its root).
 pub(crate) fn extract_zip(zip_path: &Path, dest: &Path, strip_root: bool) -> Result<usize> {
     let mut za = zip::ZipArchive::new(std::fs::File::open(zip_path)?).map_err(zerr)?;
-    // Dossier unique à la racine ?
+    // Single folder at the root?
     let mut tops = HashSet::new();
     let mut loose = false;
     for i in 0..za.len() {
@@ -242,7 +242,7 @@ pub(crate) fn extract_zip(zip_path: &Path, dest: &Path, strip_root: bool) -> Res
         if rel.as_os_str().is_empty() {
             continue;
         }
-        // « Notes.typ » et « notes.typ » sont le même fichier sous Windows et macOS : le second reçoit « (2) ».
+        // "Notes.typ" and "notes.typ" are the same file on Windows and macOS: the second one gets "(2)".
         if !f.is_dir() && !seen.insert(rel.to_string_lossy().replace('\\', "/").to_lowercase()) {
             rel = case_twin(&rel, &mut seen);
         }
@@ -264,14 +264,14 @@ pub(crate) fn extract_zip(zip_path: &Path, dest: &Path, strip_root: bool) -> Res
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FileIssue {
-    /// "broken" (cible introuvable), "mentioned" (nom cité quelque part : probablement utilisé) ou "unused" (jamais utilisé).
+    /// "broken" (target not found), "mentioned" (name quoted somewhere: probably used) or "unused" (never used).
     pub kind: &'static str,
     pub file: String,
     pub line: usize,
-    /// Pour "broken" : le chemin introuvable ; pour "unused" : taille en octets.
+    /// For "broken": the path not found; for "unused": size in bytes.
     pub target: String,
     pub bytes: u64,
-    /// Pour "mentioned" : où le nom du fichier apparaît (« fichier:ligne »), 5 endroits au plus.
+    /// For "mentioned": where the file name appears ("file:line"), 5 places at most.
     pub mentions: Vec<String>,
 }
 
@@ -283,7 +283,7 @@ fn str_value(text: &str) -> String {
 
 fn resolve_ref(file_rel: &str, target: &str) -> Option<String> {
     if target.starts_with('@') || target.contains("://") || target.is_empty() {
-        return None; // paquet ou adresse web
+        return None; // package or web address
     }
     let mut parts: Vec<&str> = if target.starts_with('/') {
         vec![]
@@ -304,14 +304,14 @@ fn resolve_ref(file_rel: &str, target: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// (ligne, chemin brut, vérifier_existence) pour chaque chaîne du fichier.
+/// (line, raw path, check_existence) for each string in the file.
 fn collect_strings(text: &str) -> Vec<(usize, String, bool)> {
     let root = parse(text);
     let mut out = vec![];
     fn walk(node: &LinkedNode, text: &str, out: &mut Vec<(usize, String, bool)>) {
         if node.kind() == SyntaxKind::Str {
             let line = text[..node.offset()].matches('\n').count() + 1;
-            // Est-ce le premier argument d'un appel de chargement, ou la source d'un import/include ?
+            // Is it the first argument of a loading call, or the source of an import/include?
             let mut check = false;
             if let Some(parent) = node.parent() {
                 match parent.kind() {
@@ -345,8 +345,8 @@ fn is_word_char(c: char) -> bool {
     c.is_alphanumeric()
 }
 
-/// Où le nom d'un fichier est écrit dans d'autres fichiers : d'abord le nom complet (« logo.svg »),
-/// à défaut le nom sans extension (« logo »), pour repérer un chemin construit comme `"images/" + nom + ".svg"`.
+/// Where a file's name is written in other files: first the full name ("logo.svg"),
+/// failing that the name without extension ("logo"), to spot a path built like `"images/" + name + ".svg"`.
 fn find_mentions(file: &str, haystacks: &[(String, String)]) -> Vec<String> {
     let base = file.rsplit('/').next().unwrap_or(file).to_lowercase();
     let stem = base.rsplit_once('.').map(|(s, _)| s.to_string()).unwrap_or_else(|| base.clone());
@@ -386,8 +386,8 @@ fn find_mentions(file: &str, haystacks: &[(String, String)]) -> Vec<String> {
     scan(&stem, true)
 }
 
-/// Cherche les fichiers manquants (références cassées), ceux dont le nom est cité ailleurs (probablement utilisés)
-/// et ceux dont le nom n'apparaît nulle part.
+/// Looks for missing files (broken references), those whose name is quoted elsewhere (probably used)
+/// and those whose name appears nowhere.
 pub fn check_files(root: &Path, main: Option<&str>) -> Result<Vec<FileIssue>> {
     let mut typs = vec![];
     let mut others = vec![];
@@ -424,7 +424,7 @@ pub fn check_files(root: &Path, main: Option<&str>) -> Result<Vec<FileIssue>> {
         }
     }
     let main = main.unwrap_or("main.typ");
-    // Textes où un nom de fichier peut être cité sans que Typst le charge directement (chemin construit, variable, réglage…).
+    // Texts where a file name may be quoted without Typst loading it directly (built path, variable, setting…).
     let mut haystacks: Vec<(String, String)> = vec![];
     for t in &typs {
         haystacks.push((t.clone(), std::fs::read_to_string(root.join(t)).unwrap_or_default()));
@@ -465,7 +465,7 @@ pub struct ReduceReport {
     pub folder: String,
 }
 
-/// Fabrique des copies allégées des grosses images dans `images-reduites/` (les originaux ne sont jamais touchés).
+/// Makes lighter copies of large images in `images-reduites/` (the originals are never touched).
 pub fn reduce_images(root: &Path, min_bytes: u64, max_px: u32, quality: u8) -> Result<ReduceReport> {
     let out_root = root.join("images-reduites");
     let (mut files, mut before, mut after) = (0, 0u64, 0u64);
@@ -500,9 +500,9 @@ pub fn reduce_images(root: &Path, min_bytes: u64, max_px: u32, quality: u8) -> R
         }
         let bytes = buf.into_inner();
         if (bytes.len() as u64) >= size {
-            continue; // pas de gain
+            continue; // no gain
         }
-        // Un PNG devenu JPEG change d'extension, pour rester honnête sur le contenu.
+        // A PNG turned into JPEG changes extension, to stay honest about the content.
         let dest = if ext == "png" && !img.color().has_alpha() { dest.with_extension("jpg") } else { dest };
         std::fs::write(&dest, &bytes)?;
         files += 1;
@@ -512,20 +512,20 @@ pub fn reduce_images(root: &Path, min_bytes: u64, max_px: u32, quality: u8) -> R
     Ok(ReduceReport { files, before, after, folder: out_root.to_string_lossy().into_owned() })
 }
 
-// ───────────────────────── commentaires de relecture ─────────────────────────
+// ───────────────────────── review comments ─────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CommentItem {
     pub file: String,
     pub line: usize,
-    /// Positions en octets dans le fichier au moment de l'analyse.
+    /// Byte positions in the file at the time of the analysis.
     pub start: usize,
     pub end: usize,
-    /// Texte complet du commentaire, tel qu'écrit (`// @Marie : à relire`).
+    /// Full text of the comment, as written (`// @Marie : à relire`).
     pub raw: String,
-    /// `Some("Marie")` pour un commentaire de relecture `// @Marie : …`.
+    /// `Some("Marie")` for a review comment `// @Marie : …`.
     pub author: Option<String>,
-    /// Message sans le marqueur.
+    /// Message without the marker.
     pub message: String,
     pub block: bool,
 }
@@ -539,7 +539,7 @@ fn parse_review(raw: &str) -> (Option<String>, String) {
     let body = body.trim();
     if let Some(rest) = body.strip_prefix('@') {
         let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.')).collect();
-        // « @ann:reference3 », « @eq:... » : une référence Typst expliquée dans un commentaire, pas une personne.
+        // "@ann:reference3", "@eq:...": a Typst reference explained in a comment, not a person.
         let reference = rest[name.len()..].strip_prefix(':').and_then(|r| r.chars().next()).is_some_and(|c| !c.is_whitespace());
         if !name.is_empty() && !reference {
             let msg = rest[name.len()..].trim_start().trim_start_matches(':').trim().to_string();
@@ -549,13 +549,13 @@ fn parse_review(raw: &str) -> (Option<String>, String) {
     (None, body.to_string())
 }
 
-/// Liste tous les commentaires (`//` et `/* */`) des fichiers .typ, en s'appuyant sur le vrai analyseur Typst :
-/// un `//` dans une chaîne ou un bloc de code brut n'est donc jamais pris pour un commentaire.
+/// Lists all comments (`//` and `/* */`) of the .typ files, relying on Typst's real parser:
+/// a `//` in a string or a raw code block is therefore never mistaken for a comment.
 pub fn scan_comments(root: &Path) -> Result<Vec<CommentItem>> {
     scan_comments_with(root, &Default::default())
 }
 
-/// Comme `scan_comments`, mais les textes de `overrides` (fichier → contenu, non encore enregistré) remplacent ceux du disque.
+/// Like `scan_comments`, but the texts in `overrides` (file → content, not saved yet) replace those on disk.
 pub fn scan_comments_with(root: &Path, overrides: &std::collections::HashMap<String, String>) -> Result<Vec<CommentItem>> {
     let mut out = vec![];
     for e in walkdir::WalkDir::new(root).into_iter().filter_map(|e| e.ok()) {
@@ -595,8 +595,8 @@ pub fn scan_comments_with(root: &Path, overrides: &std::collections::HashMap<Str
     Ok(out)
 }
 
-/// Texte d'un fichier une fois les commentaires retirés. Un commentaire seul sur sa ligne emporte la ligne entière.
-/// Refuse si le texte à retirer n'est plus celui qui a été analysé (le fichier a changé depuis).
+/// Text of a file once the comments are removed. A comment alone on its line takes the whole line with it.
+/// Refuses if the text to remove is no longer the one that was analysed (the file has changed since).
 pub fn strip_comments(text: &str, items: &[&CommentItem]) -> Result<String> {
     let mut list: Vec<&CommentItem> = items.to_vec();
     list.sort_by_key(|c| std::cmp::Reverse(c.start));
@@ -611,7 +611,7 @@ pub fn strip_comments(text: &str, items: &[&CommentItem]) -> Result<String> {
         if alone {
             s.replace_range(line_start..line_end, "");
         } else {
-            // commentaire en fin de ligne : on retire aussi l'espace qui le précédait
+            // comment at the end of a line: the space before it is removed too
             let mut a = c.start;
             while a > line_start && matches!(s.as_bytes()[a - 1], b' ' | b'\t') {
                 a -= 1;
@@ -630,9 +630,9 @@ fn group<'a>(items: &'a [CommentItem]) -> std::collections::BTreeMap<&'a str, Ve
     m
 }
 
-/// Retire les commentaires choisis, directement dans les fichiers du projet. Renvoie le nombre de commentaires retirés.
+/// Removes the chosen comments, directly in the project files. Returns the number of comments removed.
 pub fn clean_comments(root: &Path, items: &[CommentItem]) -> Result<usize> {
-    // On calcule tout avant d'écrire quoi que ce soit : en cas d'erreur, aucun fichier n'est modifié.
+    // Everything is computed before writing anything: on error, no file is modified.
     let mut results = vec![];
     for (file, list) in group(items) {
         let text = std::fs::read_to_string(crate::project::resolve(root, file)?)?;
@@ -644,7 +644,7 @@ pub fn clean_comments(root: &Path, items: &[CommentItem]) -> Result<usize> {
     Ok(items.len())
 }
 
-/// Crée une archive zip du projet où les commentaires choisis sont retirés ; le projet lui-même n'est pas modifié.
+/// Creates a zip archive of the project with the chosen comments removed; the project itself is not modified.
 pub fn export_clean_zip(root: &Path, dest: &Path, items: &[CommentItem]) -> Result<usize> {
     let mut cleaned = std::collections::HashMap::new();
     for (file, list) in group(items) {
@@ -654,7 +654,7 @@ pub fn export_clean_zip(root: &Path, dest: &Path, items: &[CommentItem]) -> Resu
     zip_with_overrides(root, dest, false, &cleaned, wrapper(root, false))
 }
 
-/// Met en forme un document Typst (indentation, espaces, retours à la ligne) avec typstyle.
+/// Formats a Typst document (indentation, spaces, line breaks) with typstyle.
 pub fn format_typst(text: &str) -> Result<String> {
     typstyle_core::Typstyle::default()
         .format_text(text)

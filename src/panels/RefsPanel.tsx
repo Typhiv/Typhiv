@@ -20,21 +20,22 @@ export function RefsPanel({ project }: { project: Project }) {
 
   const load = async () => { await saveAll(root); setRep((await loadRefs(root, true)) ?? null); };
   useEffect(() => { void load(); }, [root, project.compile.pages.length]);
-  // Zotero (Better BibTeX) ou un collègue peuvent modifier le .bib en dehors de Typhiv : on relit en revenant sur la fenêtre.
+  // Zotero (Better BibTeX) or a colleague may modify the .bib outside Typhiv: we read it again when coming back to the
+  // window.
   useEffect(() => {
     const onFocus = () => { void reloadAll(root).then(load); };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root]);
-  // Fichier de destination par défaut : celui que #bibliography(...) utilise vraiment
+  // Default destination file: the one #bibliography(...) really uses
   useEffect(() => { if (rep?.used_bibs[0]) setFile((f) => (f === "refs.bib" || !f ? rep.used_bibs[0]! : f)); }, [rep]);
 
   const bibs = useMemo(() => [...new Set((rep?.entries ?? []).map((e) => e.file).filter((f) => f.endsWith(".bib")))], [rep]);
   const list = (rep?.entries ?? []).filter((e) => (e.key + e.title + e.authors + e.year).toLowerCase().includes(q.toLowerCase()));
 
   const add = async () => {
-    await saveAll(root); // le fichier .bib ouvert dans l'éditeur ne doit pas écraser l'ajout ensuite
+    await saveAll(root); // the .bib file open in the editor must not overwrite the addition afterwards
     const key = await guard(() => api.bibAdd(root, file, entry));
     if (key) {
       toast("success", `« ${key} » ajoutée à ${file}. Cite-la avec @${key}`);
@@ -52,6 +53,7 @@ export function RefsPanel({ project }: { project: Project }) {
     <div className="space-y-2 px-3 pb-4">
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une référence…" className="w-full px-2 py-1.5 text-[12px]" />
       <div className="flex gap-1"><Btn onClick={() => setAdding(!adding)}>＋ Ajouter</Btn><Btn onClick={() => void load()} title="Relire">↻</Btn></div>
+      <Btn className="w-full" title="Quelle partie du texte parle de quelle figure, et les figures oubliées" onClick={() => useStore.setState({ modal: { type: "ref-map", root } })}>Carte des renvois…</Btn>
       <p className="text-[11px] text-dim">Dans le texte, tape <span className="font-mono">@</span> pour choisir une référence ou une étiquette.</p>
 
       {adding && (

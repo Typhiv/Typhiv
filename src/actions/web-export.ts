@@ -1,4 +1,4 @@
-// Export « Présentation web » : un dossier qui s'ouvre par double-clic dans un navigateur (crates/typhive-core/src/web_export.rs).
+// "Web presentation" export: a folder that opens with a double-click in a browser (crates/typhive-core/src/web_export.rs).
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { currentLang, t } from "../i18n";
