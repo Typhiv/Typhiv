@@ -536,3 +536,30 @@ fn powerpoint_formes_et_tableaux_modifiables() {
     assert!(r.ok, "{:?}\n{t}", r.error);
     for w in ["= Le titre", "arrow-line(", "table.cell(colspan: 2", "ellipse(", "#link(\"https://example.org\")[lien]", "Dans la forme"] { assert!(t.contains(w), "{w} manque dans\n{t}") }
 }
+
+/// Seen while filming on 26 Dec 2026: a bar chart drawn by hand came out in Word with one bar per line.
+#[test]
+fn word_garde_un_dessin_fait_a_la_main_en_une_image() {
+    let bars = "#figure(box(height: 3cm, align(bottom, stack(dir: ltr, spacing: 4mm, ..(8, 15, 22).map(v => stack(dir: ttb, spacing: 1mm, align(center)[#v], rect(width: 9mm, height: v * 1mm, fill: teal)))))), caption: [Trois barres.])\n";
+    let pictures = |main: &str| {
+        let d = project(main);
+        let to = d.path().join("s.docx");
+        export_docx(&req(d.path()), &to, "fr", None).unwrap();
+        let z = unpack(&to);
+        sound(&z);
+        let words: String = part(&z, "word/document.xml").split("<w:t").skip(1).filter_map(|t| t.split_once('>')?.1.split_once('<').map(|x| x.0.to_string())).collect();
+        let shots: Vec<_> = z.iter().filter(|(k, _)| k.starts_with("word/media/") && k.ends_with(".png")).map(|(_, v)| image::load_from_memory(v).unwrap().to_rgb8()).collect();
+        (shots, words)
+    };
+    let (shots, words) = pictures(bars);
+    assert_eq!(shots.len(), 1, "une seule image");
+    // The bars stand on the bottom: the lowest coloured line crosses all three, the highest only the tallest one.
+    let teal = |y: u32| { let mut runs = 0; let mut on = false; for x in 0..shots[0].width() { let p = shots[0].get_pixel(x, y).0; let t = p[0] < 100 && p[1] > 150 && p[2] > 150; if t && !on { runs += 1 } on = t; } runs };
+    let lines: Vec<_> = (0..shots[0].height()).map(teal).filter(|r| *r > 0).collect();
+    assert_eq!((lines.first(), lines.last()), (Some(&1), Some(&3)), "barres à l'envers");
+    assert!(words.contains("Trois barres."), "la légende reste du texte : {words}");
+    // Text side by side stays real text.
+    let (shots, words) = pictures("#stack(dir: ltr, spacing: 1cm, [Gauche], [Droite])\n");
+    assert!(shots.is_empty());
+    assert!(words.contains("Gauche") && words.contains("Droite"), "{words}");
+}

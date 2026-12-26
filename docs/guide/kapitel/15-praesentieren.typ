@@ -8,12 +8,41 @@ haben Sie alles, was Sie brauchen: Notizen, schrittweises Einblenden, Referenten
 
 == Die Folien vorbereiten
 
-Alles steht links im Bereich *Format*. Der Abschnitt *Präsentation* enthält #bouton[Folie], #bouton[Notiz für den Vortragenden],
-#bouton[Schrittweise einblenden] und #bouton[▶ Präsentieren]; der Abschnitt *Einfügen* enthält #bouton[Diagramm], #bouton[Video], #bouton[Visuelle Formel] und #bouton[Tabelle].
+Alles steht links im Bereich *Format*. Der Abschnitt *Präsentation* enthält #bouton[Folie], #bouton[Notiz für den Vortragenden]
+und #bouton[Schrittweise einblenden]; der Abschnitt *Einfügen* enthält #bouton[Diagramm], #bouton[Video], #bouton[Visuelle Formel] und #bouton[Tabelle].
 Was Sie einfügen, landet an der Stelle des Cursors.
 
 Am einfachsten beginnen Sie mit der Vorlage *Demo-Präsentation* (neues Projekt). Jede Folie zeigt dort eine Funktion; behalten Sie,
 was Sie brauchen.
+
+== Ein Design wählen
+
+Bereich *Format*, Abschnitt *Präsentation*, Schaltfläche #bouton[Design]: Wählen Sie ein Design, die Vorschau zeigt *Ihre* Präsentation mit seinen Farben, seiner Schriftart und seinen Überschriften.
+Ändern Sie, was Sie möchten (eine Farbe, die Schriftart, die Fußzeile), dann #bouton[Dieses Design verwenden].
+
+#ecran("images-de/theme.jpg", [Das Design wird an Ihren eigenen Folien ausprobiert, bevor es übernommen wird.])
+
+Die Einstellungen stehen in der kleinen Datei `theme.typ` des Projekts, eine pro Zeile: Die ganze Präsentation folgt. #bouton[Design entfernen] im selben Fenster bringt das alte Aussehen zurück.
+Eine von Hand in eine Folie geschriebene Farbe ändert sich nicht.
+
+== Folien sortieren, kopieren und ausblenden
+
+#bouton[Folien sortieren] an derselben Stelle zeigt alle Folien als Miniaturen. *Ziehen Sie eine mit der Maus*, um sie zu verschieben;
+#bouton[Kopieren] fügt eine Kopie hinzu, #bouton[Ausblenden] nimmt sie aus der Präsentation, ohne sie zu löschen: Sie bleibt grau in Ihrem Text. Vor #bouton[Speichern] ändert sich nichts.
+
+#ecran("images-de/trier.jpg", [Folien sortieren. Das kleine Zeichen dazwischen: Ein Übergang ist gewählt.])
+
+Eine Folie mit einer Einstellung für die folgenden (⚙) bleibt an ihrem Platz. Ihre behaltenen Anmerkungen folgen der Seitennummer, nicht der Folie.
+
+*Zu volle Folie*: Wenn ein Text auf eine zweite Seite überläuft oder für die hinteren Reihen zu klein ist, erscheint unten im Fenster *⚠ Folie prüfen*.
+Klicken Sie darauf, dann auf #bouton[In zwei teilen]. Der Hinweis lässt sich in den Einstellungen abschalten.
+
+*Übergänge*: Wählen Sie im Abschnitt *Präsentation* einen Effekt #bouton[Zwischen den Folien] und einen für #bouton[Erscheinende Punkte]: *Überblenden*, *Hereingleiten*, *Aufdecken* oder *leichter Zoom*.
+Bei einem Punkt, der erscheint, bewegt sich nur dieser Punkt. Ein kleines Zeichen zwischen den Folien in der Vorschau erinnert daran, dass ein Übergang gewählt ist. Das PDF hat keine; die Web-Präsentation schon (Punkte werden dort übergeblendet oder aufgedeckt).
+
+*Eine einzelne Folie einstellen*: Klicken Sie unter #bouton[Folien sortieren] auf das Zeichen zwischen zwei Folien, um ihren Übergang zu wählen, oder auf eine Folie, um ihre Einstellungen zu öffnen.
+Jeder Punkt steht dort mit dem Moment, in dem er erscheint (*von Anfang an*, *Klick 1*, *Klick 2*…): Ändern Sie ihn oder wählen Sie #bouton[Einzeln]. Die Pfeile unter dem kleinen Bild zeigen die Folie Klick für Klick.
+Der Übergang steht über der Folie in einer Zeile, die Sie von Hand ändern können: `// Übergang: überblenden, Punkte: wischen`.
 
 == Die Präsentation starten
 
@@ -53,7 +82,8 @@ Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblen
 - `#notes[…]`: *nur für Sie* sichtbar, in der Referentenansicht. Nichts davon im PDF.
 - `#pas-a-pas[…]` („Schritt für Schritt“) umschließt *die ganze Folie*, samt Titel: Jeder Schritt ist eine Seite, und nur was darin steht, wird wiederholt.
   Die Schaltfläche #bouton[Schrittweise einblenden] macht das für Sie und fügt bei jedem Klick einen Punkt hinzu.
-- `#apparait(2)[…]` („erscheint“): Dieses Stück erscheint erst beim *2. Schritt*. Das exportierte PDF zeigt die vollständige Folie.
+- `#apparait(2)[…]` („erscheint“): Dieses Stück erscheint erst beim *2. Schritt*. Die Vorschau zeigt die Folie *nur einmal, vollständig*;
+  die Präsentation und das PDF behalten eine Seite pro Schritt. Ein Titel außerhalb von `#pas-a-pas` behält in der Vorschau seine eigene Seite.
 
 #ecran("images-de/presentation-etape.jpg", [Eine Folie beim ersten Schritt.], largeur: 70%)
 

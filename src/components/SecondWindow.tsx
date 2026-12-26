@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { detectLang, startI18n, type UiLang } from "../i18n";
 import type { WindowKind } from "../lib/second-window";
+import { previewPages } from "../lib/slides";
 import { Audience } from "./Audience";
 import { Page } from "./PageImage";
 import { usePages, useSize } from "./Presenter";
@@ -43,7 +44,7 @@ export function PreviewOnly({ root }: { root: string }) {
       <div ref={box} className="flex-1 overflow-auto bg-[#2a2f3a] py-4">
         {pages === null ? <p className="p-6 text-center text-dim">En attente de la fenêtre principale…</p>
           : pages.length === 0 ? <p className="p-6 text-center text-dim">Rien à afficher : le document n'est pas encore compilé.</p>
-          : size.w > 0 && <div className="space-y-4">{pages.map((pg, i) => <Page key={pg.index} root={root} pg={pg} width={width} eager={i < 2} label={`Page ${i + 1}`} />)}</div>}
+          : size.w > 0 && <div className="space-y-4">{previewPages(pages).map((pg, i) => <Page key={pg.index} root={root} pg={pg} width={width} eager={i < 2} label={`Page ${i + 1}`} />)}</div>}
       </div>
     </div>
   );

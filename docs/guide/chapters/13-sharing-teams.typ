@@ -38,6 +38,9 @@ The Share panel then shows *who has access* to the project, and lets you invite 
   ([Rename everywhere], [Changes both the folder and the project on GitHub; your colleagues' copies follow. Only for the project's administrator.]),
 )
 
+*Typing while Typhiv fetches a colleague's work?* Your words and theirs are merged. If your colleague *deleted* the file you were
+writing in, your text is kept next to it, in a file whose name ends with `-ma-version`.
+
 == Read-only projects
 
 If GitHub only lets you *read* a project, Typhiv opens it without the editing tools: you can browse the files,

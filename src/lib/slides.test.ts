@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bracketsOk, noteAtPage, noteLines, notesAt, notesImport, plainNote, position, positionLabel, positionText, presentKey, slideAt, slideJump, slidesOf, timeState } from "./slides";
+import { bracketsOk, noteAtPage, noteLines, notesAt, notesImport, plainNote, position, positionLabel, positionText, presentKey, previewPages, shownPage, slideAt, slideJump, slidesOf, timeState } from "./slides";
 
 // 6 pages: title, a slide in 3 steps (group 1), one in 2 steps (group 2), end.
 const pages = [{}, { group: 1 }, { group: 1, notes: "Note étape 2" }, { group: 1 }, { group: 2 }, { group: 2 }].map((p, i) => ({ ...p, i }));
@@ -95,5 +95,18 @@ describe("écran du présentateur : position en clair, notes à retoucher, duré
     expect(timeState(20 * 60_000, 20)).toBe("over");
     expect(timeState(4.6 * 60_000, 5)).toBe("soon"); // 10 % of 5 min = 30 s
     expect(timeState(4.4 * 60_000, 5)).toBe("ok");
+  });
+});
+
+describe("aperçu : une seule page par diapositive", () => {
+  const doc = [{ i: 0 }, { i: 1, folded: true }, { i: 2, folded: true }, { i: 3 }, { i: 4 }];
+  it("les étapes repliées ne sont pas montrées ; sans étapes, la liste ne change pas", () => {
+    expect(previewPages(doc).map((p) => p.i)).toEqual([0, 3, 4]);
+    const plain = [{}, {}];
+    expect(previewPages(plain)).toBe(plain);
+  });
+  it("un endroit d'une étape se montre sur la diapositive complète", () => {
+    expect([1, 2, 3, 4, 5].map((n) => shownPage(doc, n))).toEqual([1, 4, 4, 4, 5]);
+    expect(shownPage([], 1)).toBe(1);
   });
 });

@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { table } from "./fake-table";
-import { CHART_SWATCHES, CHART_TYPES, docLang, chartCsv, chartFigure, chartsImport, freeName, guessChart, isNumeric, slug, typstNumber, type ChartOptions } from "./charts";
+import { chartBeside, findCharts } from "./chart-edit";
+import { CHART_SWATCHES, CHART_TYPES, docLang, chartCall, chartCsv, chartFigure, chartsImport, freeName, guessChart, isNumeric, marginCode, slug, typstNumber, type ChartOptions } from "./charts";
 
 
 const cities = table(["Ville", "Pays", "2024", "2025"], ["Paris", "F", 12.5, 14], ["Lyon", "F", 8, ""], ["Genève", "CH", 6, 7]);
@@ -35,6 +36,14 @@ function cases() {
     for (const [name, tb, o] of [["villes", cities, options({ type: id, caption: "Prix de 5 $ [été] #1", titleX: "Ville", titleY: "°C *", colors: "chaud", values: true })], ["signes", nasty, options({ type: id }, nasty)]] as const)
       out.push({ name: `${name} / ${id}`, csv: chartCsv(tb, o), typst: chartFigure(tb, o, "/donnees/x.csv", "fig:x") });
   }
+  // Error bars, trend line, height.
+  const lab = table(["Temps", "A", "B", "Écart-type A", "sd B"], [0, 1, 9, 0.2, 0.5], [1, 3.1, 7, 0.3, ""], [2, 4.9, 5.2, 0.2, 0.4]);
+  for (const [name, o] of [["écarts du tableau", options({ type: "barres", values: true }, lab)], ["écart d'une colonne", options({ type: "courbes", errCols: { 2: 4 }, trend: true }, lab)],
+    ["mesures répétées", options({ type: "points", errors: "measures", height: 9 }, lab)], ["marge", options({ type: "barres-couchees", errors: "fixed", margin: "5 %" }, lab)]] as const)
+    out.push({ name, csv: chartCsv(lab, o), typst: chartFigure(lab, o, "/donnees/x.csv", "fig:x") });
+  const two = options({ type: "barres", title: "Avant [1]" }, lab), start = chartFigure(lab, two, "/donnees/x.csv", "fig:x");
+  const e = chartBeside(start, findCharts(start)[0]!, chartCall({ ...two, type: "secteurs", title: "Après" }, "/donnees/x.csv"), "Le même en secteurs.");
+  out.push({ name: "côte à côte", csv: chartCsv(lab, two), typst: start.slice(0, e.from) + e.insert + start.slice(e.to) });
   return { $comment: "Écrit par src/lib/charts.test.ts (WRITE_CASES=1) : code de la fenêtre « Graphique », compilé par tests/graphiques.rs.", cases: out };
 }
 it("le code produit est celui que compile tests/graphiques.rs", () => {
@@ -42,6 +51,17 @@ it("le code produit est celui que compile tests/graphiques.rs", () => {
   if (process.env["WRITE_CASES"]) writeFileSync(f, now);
   expect(readFileSync(f, "utf8").replace(/\r\n/g, "\n")).toBe(now);
   expect(chartFigure(cities, options({ type: "secteurs", ys: [2, 3] }), "/donnees/x.csv", "fig:x")).not.toContain("y:");
+});
+
+it("écart-type : colonnes reconnues à leur nom, chacune avec la sienne", () => {
+  const g = (...c: string[]) => { const o = guessChart(table(c, ["a", 1, 2, 3, 4].slice(0, c.length), ["b", 5, 6, 7, 8].slice(0, c.length))); return [o.ys, o.errCols, o.errors]; };
+  expect(g("N", "T", "Écart-type")).toEqual([[1], { 1: 2 }, "columns"]);
+  expect(g("N", "A", "B", "SD B", "SD A")).toEqual([[1, 2], { 1: 4, 2: 3 }, "columns"]);
+  expect(g("N", "A", "±", "B", "Std")).toEqual([[1, 3], { 1: 2, 3: 4 }, "columns"]);
+  // Counting errors is a value like another.
+  expect(g("Site", "Visites", "Erreurs")).toEqual([[1, 2], {}, "none"]);
+  expect(chartCsv(table(["N", "A", "x", "sd"], ["a", 1, "z", 0.1]), { x: 0, ys: [1], errors: "columns", errCols: { 1: 3 } })).toBe("N,A,sd\na,1,0.1\n");
+  expect(["0,5", "5 %", "± 2", "", "a", "0", "-1"].map(marginCode)).toEqual(["0.5", "5%", "2", null, null, null, null]);
 });
 
 it("pastilles et langue : comme sur la page", () => {

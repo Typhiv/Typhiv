@@ -52,11 +52,11 @@ export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 /** `key` absent: the first video of the slide. */
 export interface VideoOpMsg { root: string; key?: string; op: PlayerOp }
 import type { NotePlace, VideoMark } from "../api";
-export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[] }
+export interface PageInfo { index: number; hash: string; width: number; height: number; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[]; folded?: boolean; enter?: string; reveal?: string }
 export interface PagesMsg { root: string; pages: PageInfo[] }
 /** `screen`: what the audience sees (black or white: the page is hidden). */
 export type Screen = "page" | "black" | "white";
-export interface PresentMsg { root: string; i: number; n: number; on: boolean; screen?: Screen; /** videos checked: they can be shown */ videos?: boolean }
+export interface PresentMsg { root: string; i: number; n: number; on: boolean; screen?: Screen; /** videos checked: they can be shown */ videos?: boolean; /** effects between slides and between steps */ transitions?: import("./transitions").Transitions }
 export interface LaserMsg { root: string; at: { page: number; x: number; y: number } | null }
 export type LayerOp =
   | { kind: "add" | "replace"; page: number; ann: unknown }
@@ -77,7 +77,7 @@ export function windowParams(search: string): { kind: WindowKind; root: string }
 
 /** What must be announced about a page (without its image: the other window asks the engine for it). */
 export const pageInfos = (pages: PageInfo[]): PageInfo[] =>
-  pages.map(({ index, hash, width, height, notes, group, noteAt, videos }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}), ...(noteAt ? { noteAt } : {}), ...(videos?.length ? { videos } : {}) }));
+  pages.map(({ index, hash, width, height, notes, group, noteAt, videos, folded, enter, reveal }) => ({ index, hash, width, height, ...(notes ? { notes } : {}), ...(group != null ? { group } : {}), ...(noteAt ? { noteAt } : {}), ...(videos?.length ? { videos } : {}), ...(folded ? { folded } : {}), ...(enter ? { enter } : {}), ...(reveal ? { reveal } : {}) }));
 
 /** Stopwatch "4:05", "1:02:09" (hours only beyond an hour). */
 export function clock(ms: number): string {

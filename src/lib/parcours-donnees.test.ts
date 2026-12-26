@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { insertChart, insertField, openProjectAt, refreshMerge, sameData, showRow, startMerge, stopMerge, updateChartData, useMerge, writeAccess } from "../actions";
+import { chartsHere, chartSource, openChart, refreshChart, saveChart, insertChart, insertField, openProjectAt, refreshMerge, sameData, showRow, startMerge, stopMerge, updateChartData, useMerge, writeAccess } from "../actions";
 import { api, type AccessIssue, type RefMap } from "../api";
 import { MergePanel } from "../components/MergePanel";
 import { getProject, useStore } from "../store";
@@ -63,6 +63,35 @@ it("graphique : données rangées, code posé, puis mis à jour sans toucher au 
   expect(disk.files.get("donnees/notes-ete-2.csv")).toBe(csv);
   expect(h.getText()).toContain("<fig:notes-ete-2>");
   expect(h.getText().match(/#import/g)).toHaveLength(1);
+});
+
+it("graphique déjà posé : rouvert, modifié, puis rafraîchi depuis le même Excel", async () => {
+  const h = editor("= Classe\n"), o = { ...guessChart(people), x: 0, ys: [2] }, csv = chartCsv(people, o);
+  vi.spyOn(api, "chartsHelper").mockResolvedValue(true);
+  vi.spyOn(api, "tablePaste").mockResolvedValue(table(["Prénom", "Note"], ["Léa", 12], ["Tom", 9]));
+  expect(await insertChart(ROOT, people, csv, o, "Notes.xlsx", null, { file: "C:/ecole/Notes.xlsx", sheet: "F" }, 'graphique(csv("/donnees/notes.csv"), type: "barres", largeur: 70%)')).toBe(true);
+  expect(h.getText()).toContain('graphique(csv("/donnees/notes.csv"), type: "barres", largeur: 70%)');
+  const { charts } = chartsHere(ROOT);
+  expect(charts).toHaveLength(1);
+  const c = await openChart(ROOT, charts[0]!);
+  expect([c.path, c.before.type]).toEqual(["donnees/notes.csv", "barres"]);
+  expect(await saveChart(ROOT, c, { ...c.before, type: "points" }, 'graphique(csv("/donnees/notes.csv"), type: "points", largeur: 70%)')).toBe(true);
+  expect(h.getText()).toMatch(/type: "points", largeur: 70%\),\n {2}alt: "Graphique \(points\)/);
+  // The text moved meanwhile: nothing is written at the wrong place.
+  const now = h.getText();
+  expect(await saveChart(ROOT, c, c.before, "x")).toBe(false);
+  expect(h.getText()).toBe(now);
+  // The Excel file is remembered for this chart only.
+  expect(chartSource(ROOT, "donnees/autre.csv")).toBeNull();
+  const src = chartSource(ROOT, "donnees/notes.csv")!;
+  expect(src).toEqual({ file: "C:/ecole/Notes.xlsx", sheet: "F" });
+  const read = vi.spyOn(api, "tableRead").mockResolvedValue(table(["Note", "Prénom"], [15, "Léa"]));
+  expect(await refreshChart(ROOT, c, src)).toBe(true);
+  expect(disk.files.get("donnees/notes.csv")).toBe("Prénom,Note\nLéa,15\n");
+  read.mockResolvedValue(table(["Prénom", "Âge"], ["Léa", 3]));
+  expect(await refreshChart(ROOT, c, src)).toBe(false);
+  expect(disk.files.get("donnees/notes.csv")).toBe("Prénom,Note\nLéa,15\n");
+  expect(toasts()).toContain("Note");
 });
 
 it("graphique : sans fichier .typ ouvert, rien n'est écrit", async () => {

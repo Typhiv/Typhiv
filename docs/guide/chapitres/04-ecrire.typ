@@ -94,7 +94,15 @@ Menu « / » → *Graphique*, ou le même bouton dans le panneau #bouton[Format]
 )
 
 Les données sont copiées dans le dossier `donnees/` du projet ; votre fichier Excel n'est pas modifié.
-*Le tableau a changé ?* Rouvrez la fenêtre avec le même fichier : Typhiv propose de *mettre à jour les graphiques existants*.
+
+*Barres d'erreur* : une colonne nommée « Écart-type » (ou « SD », « Incertitude »…) est reconnue toute seule. Typhiv peut aussi calculer
+la *moyenne et l'écart-type* de mesures répétées, une colonne par mesure, ou mettre la *même marge* partout (0,5 ou 5 %).
+Avec des nombres sur l'axe du bas, la *droite de tendance* s'ajoute avec son équation.
+
+*Changer un graphique déjà posé* : mettez le curseur dedans, puis cliquez sur #bouton[Graphique]. Vous retrouvez ses réglages.
+#bouton[↻ Relire Excel] met les nouveaux chiffres. *Code du graphique* montre le code, que vous pouvez modifier : l'aperçu suit.
+#bouton[＋ Graphique à côté] en met deux ou trois dans la même figure, avec les mêmes données ou d'autres.
+Le fichier `graphiques.typ` du projet dessine tous les graphiques ; ses couleurs sont tout en haut.
 
 #savoir[Des nombres trop serrés ne sont pas écrits sur le dessin, et au-delà de 10 parts un graphique en secteurs regroupe les plus petites dans « Autres ».]
 

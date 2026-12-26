@@ -174,14 +174,16 @@ pub enum PdfNorm {
 pub struct Snapshot {
     pub words: usize,
     pub pages: Vec<SnapshotPage>,
-    /// Small image (PNG) of the first page.
+    /// Small image (PNG) of the first page (complete, if it is a slide in several steps).
     pub cover: Option<Vec<u8>>,
 }
 
 pub struct SnapshotPage {
     pub width: f64,
     pub height: f64,
-    /// Kind ("svg" or "png") and content; only for the first pages.
+    /// Step not shown by the preview (`PageMark::folded`).
+    pub folded: bool,
+    /// Kind ("svg" or "png") and content; only for the first pages shown.
     pub image: Option<(&'static str, Vec<u8>)>,
 }
 
@@ -403,7 +405,7 @@ impl Engine {
                 ignored.extend(warnings.iter().map(|d| convert(&world, d)));
                 let diagnostics = ignored;
                 let pages = page_infos(&doc, &world);
-                let words = count_words(&doc);
+                let words = count_words(&doc, &pages.iter().map(|p| p.mark.folded).collect::<Vec<_>>());
                 self.sessions
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -622,15 +624,18 @@ impl Engine {
                 let ppp = (px / page.frame.width().to_pt().max(1.0)).min(most / page.frame.height().to_pt().max(1.0)).clamp(0.05, 4.0);
                 typst_render::render(page, &typst_render::RenderOptions { pixel_per_pt: ppp.into(), render_bleed: false }).encode_png().ok()
             };
+            let folded: Vec<bool> = crate::slides::page_marks(&s.doc).iter().map(|m| m.folded).collect();
+            let mut shown = 0;
             let pages = s
                 .doc
                 .pages()
                 .iter()
-                .enumerate()
-                .map(|(i, page)| SnapshotPage {
+                .zip(&folded)
+                .map(|(page, &folded)| SnapshotPage {
                     width: page.frame.width().to_pt(),
                     height: page.frame.height().to_pt(),
-                    image: (i < n)
+                    folded,
+                    image: (!folded && { shown += 1; shown <= n })
                         .then(|| {
                             if image_weight(&page.frame) <= HEAVY_IMAGE_BYTES {
                                 let svg = typst_svg::svg(page, &SvgOptions::default());
@@ -643,7 +648,8 @@ impl Engine {
                         .flatten(),
                 })
                 .collect();
-            Snapshot { words: count_words(&s.doc), pages, cover: png(&s.doc.pages()[0], COVER_PX, 900.0) }
+            let front = folded.iter().position(|f| !f).unwrap_or(0);
+            Snapshot { words: count_words(&s.doc, &folded), pages, cover: png(&s.doc.pages()[front], COVER_PX, 900.0) }
         }))
         .ok()
     }
@@ -774,7 +780,7 @@ impl Engine {
     pub fn chart_svg(&self, root: &str, code: &str, csv: &str) -> Result<(String, f64, f64)> {
         const MAIN: &str = ".typhive/graphique-apercu.typ";
         let mut overlay = HashMap::new();
-        if !Path::new(root).join(crate::slides::CHARTS_FILE).exists() {
+        if !Path::new(root).join(crate::slides::CHARTS_FILE).exists() || crate::slides::outdated_charts(Path::new(root)) {
             overlay.insert(crate::slides::CHARTS_FILE.to_string(), crate::slides::CHARTS_TYP.to_string());
         }
         overlay.insert(CHART_DATA.trim_start_matches('/').to_string(), csv.to_string());
@@ -788,6 +794,12 @@ impl Engine {
             Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt(), p.frame.height().to_pt()))
         }))
         .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+    }
+
+    /// Slides of the document last compiled, for the slide sorter.
+    pub fn deck(&self, root: &str) -> Result<crate::deck::DeckView> {
+        let s = self.session(root).ok_or_else(|| Error::msg("Le document ne compile pas."))?;
+        crate::deck::view(&s.doc, &s.world)
     }
 
     /// Text search in the rendered document (the glyphs of the SVG preview are not text).
@@ -1188,8 +1200,8 @@ fn collect_hits(
     }
 }
 
-/// Counts the words of the text really displayed (Typst code is not counted).
-fn count_words(doc: &PagedDocument) -> usize {
+/// Counts the words of the text really displayed (Typst code is not counted). A slide in several steps counts once (`folded`).
+fn count_words(doc: &PagedDocument, folded: &[bool]) -> usize {
     fn walk(f: &Frame, out: &mut String) {
         for (_, item) in f.items() {
             match item {
@@ -1203,7 +1215,7 @@ fn count_words(doc: &PagedDocument) -> usize {
         }
     }
     let mut all = String::new();
-    for p in doc.pages() {
+    for (p, _) in doc.pages().iter().zip(folded).filter(|(_, f)| !**f) {
         walk(&p.frame, &mut all);
     }
     all.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphanumeric())).count()

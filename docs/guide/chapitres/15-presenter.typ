@@ -8,12 +8,41 @@ vous avez tout ce qu'il faut : notes, apparition pas à pas, écran du présenta
 
 == Préparer les diapositives
 
-Tout est dans le panneau *Format*, à gauche. La section *Présentation* contient #bouton[Diapositive], #bouton[Note du présentateur],
-#bouton[Apparition pas à pas] et #bouton[▶ Présenter] ; la section *Insérer* contient #bouton[Schéma], #bouton[Vidéo], #bouton[Formule visuelle] et #bouton[Tableau].
+Tout est dans le panneau *Format*, à gauche. La section *Présentation* contient #bouton[Diapositive], #bouton[Note du présentateur]
+et #bouton[Apparition pas à pas] ; la section *Insérer* contient #bouton[Schéma], #bouton[Vidéo], #bouton[Formule visuelle] et #bouton[Tableau].
 Ce que vous insérez arrive à l'endroit du curseur.
 
 Le plus simple pour commencer : le modèle *Présentation de démonstration* (nouveau projet). Chaque diapositive y montre une fonction ; gardez celles
 qui vous servent.
+
+== Donner un thème
+
+Panneau *Format*, section *Présentation*, bouton #bouton[Thème] : choisissez un thème, l'aperçu montre *votre* présentation avec ses couleurs, sa police et ses titres.
+Changez ce que vous voulez (une couleur, la police, le bas de page), puis #bouton[Utiliser ce thème].
+
+#ecran("images/theme.jpg", [Le thème est essayé sur vos diapositives avant d'être posé.])
+
+Les réglages sont dans le petit fichier `theme.typ` du projet, un par ligne : toute la présentation suit. #bouton[Retirer le thème], dans la même fenêtre, rend l'aspect d'avant.
+Une couleur écrite à la main dans une diapositive ne change pas.
+
+== Trier, copier et cacher des diapositives
+
+#bouton[Trier les diapos], au même endroit, montre toutes les diapositives en miniature. *Tirez-en une avec la souris* pour la déplacer ;
+#bouton[Copier] en ajoute une copie, #bouton[Cacher] la retire de la présentation sans la supprimer : elle reste en gris dans votre texte. Rien ne change avant #bouton[Enregistrer].
+
+#ecran("images/trier.jpg", [Trier les diapositives. Le petit signe entre elles : une transition est choisie.])
+
+Une diapositive qui contient un réglage pour les suivantes (⚙) reste à sa place. Vos annotations gardées suivent le numéro de la page, pas la diapositive.
+
+*Diapositive trop pleine* : quand un texte déborde sur une deuxième page, ou est trop petit pour le fond de la salle, *⚠ diapositive à revoir* s'affiche en bas de la fenêtre.
+Cliquez dessus, puis #bouton[Couper en deux]. L'alerte se désactive dans les réglages.
+
+*Transitions* : dans la section *Présentation*, choisissez un effet #bouton[Entre les diapositives] et un autre pour les #bouton[Points qui apparaissent] : *fondu*, *glissement*, *balayage* ou *zoom léger*.
+Pour un point qui apparaît, seul ce point bouge. Un petit signe entre les diapositives, dans l'aperçu, rappelle qu'une transition est choisie. Le PDF n'en a pas ; la présentation web, si (les points y apparaissent en fondu ou en balayage).
+
+*Régler une seule diapositive* : dans #bouton[Trier les diapos], cliquez sur le signe entre deux diapositives pour choisir leur transition, ou sur une diapositive pour ouvrir ses réglages.
+Chaque point y est écrit avec le moment où il apparaît (*dès le début*, *clic 1*, *clic 2*…) : changez-le, ou choisissez #bouton[Un par un]. Les flèches sous la petite image montrent la diapositive clic par clic.
+La transition est écrite au-dessus de la diapositive, dans une ligne que vous pouvez changer à la main : `// transition : fondu, points : balayage`.
 
 == Lancer la présentation
 
@@ -53,7 +82,8 @@ Le menu « / » propose *Note du présentateur* et *Apparition pas à pas*. Il a
 - `#notes[…]` : visible *seulement par vous*, sur l'écran du présentateur. Rien dans le PDF.
 - `#pas-a-pas[…]` entoure *toute la diapositive*, titre compris : chaque étape est une page, et seul ce qui est dedans est répété.
   Le bouton #bouton[Apparition pas à pas] le fait pour vous, et ajoute un point à la suite à chaque clic.
-- `#apparait(2)[…]` : ce morceau n'apparaît qu'à la *2#super[e] étape*. Le PDF exporté montre la diapositive complète.
+- `#apparait(2)[…]` : ce morceau n'apparaît qu'à la *2#super[e] étape*. L'aperçu montre la diapositive *une seule fois, complète* ;
+  la présentation et le PDF gardent une page par étape. Un titre laissé hors de `#pas-a-pas` garde sa page dans l'aperçu.
 
 #ecran("images/presentation-etape.jpg", [La même diapositive, à la première étape.], largeur: 70%)
 

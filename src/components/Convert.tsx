@@ -8,7 +8,7 @@ import { currentLang, t } from "../i18n";
 import { nameFrom, noteLines, WORD_MODEL_PREF, wordModel, type ImportReport, type OfficeExport, type OfficeKind } from "../lib/convert";
 import { open } from "../lib/dialog";
 import { looksLikeSlides } from "../lib/export-memory";
-import { basename } from "../lib/tree";
+import { chosenName } from "../lib/tree";
 import { megabytes } from "../lib/videos";
 import { getProject, useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
@@ -69,7 +69,7 @@ export function ImportDocModal({ file }: { file: string }) {
   return (
     <Dialog title="Importer un document" onClose={() => !busy && closeModal()}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (name.trim() && parent && !busy) void go(); }}>
-        <p className="truncate text-[12px] text-dim" title={file} data-no-i18n>{basename(file)}</p>
+        <p className="truncate text-[12px] text-dim" title={file} data-no-i18n>{chosenName(file)}</p>
         <div className="flex gap-2" role="radiogroup" aria-label="Mise en page">
           <Choice on={!clean} title="Comme l'original" text="Mêmes polices, couleurs, marges et titres, autant que possible." onClick={() => setClean(false)} />
           <Choice on={clean} title="Mise en page propre" text="Le contenu, avec une mise en page simple et soignée, facile à changer." onClick={() => setClean(true)} />
@@ -143,7 +143,7 @@ export function ExportOfficeModal({ root }: { root: string }) {
             <Choice on={!model.on} title="Simple et propre" text="La mise en page de Typhiv, avec les couleurs de votre document." onClick={() => keep(model.file, false)} />
             <Choice on={model.on} title="Comme mon modèle Word" text="Polices, couleurs, titres, marges, logo et en-têtes d'un fichier Word de votre école ou de votre entreprise." onClick={() => model.file ? keep(model.file, true) : void pickModel()} />
           </div>
-          {model.on && <div className="flex items-center gap-2" data-testid="word-model"><span className="min-w-0 flex-1 truncate text-[12px]" title={model.file} data-no-i18n>{basename(model.file.replace(/\\/g, "/"))}</span><Btn onClick={() => void pickModel()}>Changer…</Btn></div>}
+          {model.on && <div className="flex items-center gap-2" data-testid="word-model"><span className="min-w-0 flex-1 truncate text-[12px]" title={model.file} data-no-i18n>{chosenName(model.file)}</span><Btn onClick={() => void pickModel()}>Changer…</Btn></div>}
           {model.on && <p className="text-[12px] text-dim">Le texte de votre modèle n'est pas repris, et ce fichier n'est jamais modifié.</p>}
           <p className="text-[12px] text-dim">Titres, listes, tableaux, notes, liens et formules restent modifiables dans Word. Les schémas deviennent des images.</p>
         </>}

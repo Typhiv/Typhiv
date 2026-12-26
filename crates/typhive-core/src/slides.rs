@@ -11,6 +11,7 @@ use typst::foundations::{Content, Label, Selector, Value};
 use typst::syntax::{LinkedNode, SyntaxKind, VirtualRoot};
 use typst::introspection::{Introspector, MetadataElem};
 use typst::utils::PicoStr;
+use typst::layout::{Frame, FrameItem};
 use typst_layout::PagedDocument;
 
 use crate::error::{Error, Result};
@@ -37,6 +38,8 @@ pub const SCHEMAS_DIR: &str = "schema";
 /// Charts (lines, bars, pie) drawn from a CSV file, added to the project by the "Chart" window.
 pub const CHARTS_TYP: &str = include_str!("graphiques.typ");
 pub const CHARTS_FILE: &str = "graphiques.typ";
+/// Fingerprints of the earlier versions of `graphiques.typ` (see `outdated_charts`): the one before error bars.
+const CHARTS_OLD: [u64; 1] = [0x5d04f7ef7b0781ab];
 /// The layer and its data are kept in a folder of the project (requested by the user on 24 Dec 2026).
 pub const ANNOTATIONS_FILE: &str = "annotations/annotations.typ";
 pub const ANNOTATIONS_DATA: &str = "annotations/annotations.json";
@@ -60,6 +63,17 @@ pub struct PageMark {
     /// Videos placed on the page, in document order (see `video.typ`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub videos: Vec<VideoMark>,
+    /// Step whose whole content is still there at the last step of its slide: the preview does not show it (see `fold_steps`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub folded: bool,
+    /// The slide does not fit: `overflow` (this page only holds the end of the previous one) or `small` (see `deck`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub full: Option<&'static str>,
+    /// Effects written above this slide (see `deck_look`): when it arrives, and when its points appear.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enter: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<&'static str>,
 }
 
 /// A video of the document: what the author wrote, and its place on the page (in points), given by Typst.
@@ -247,7 +261,51 @@ pub fn page_marks_in(doc: &PagedDocument, world: Option<&dyn typst::World>) -> V
             }
         }
     }
+    fold_steps(doc, &mut marks);
+    if let Some(w) = world {
+        crate::deck::mark_full(doc, w, &mut marks);
+    }
     marks
+}
+
+/// Drawn text of a page (without digits: page and step numbers differ from one step to the next), images and shapes.
+fn drawn(frame: &Frame, texts: &mut Vec<String>, others: &mut usize) {
+    for (_, item) in frame.items() {
+        match item {
+            FrameItem::Group(g) => drawn(&g.frame, texts, others),
+            FrameItem::Text(t) => texts.push(t.text.chars().filter(|c| !c.is_numeric() && !c.is_whitespace()).collect()),
+            FrameItem::Image(..) | FrameItem::Shape(..) => *others += 1,
+            _ => {}
+        }
+    }
+}
+
+/// The preview shows a slide in several steps once, complete (requested by the user on 26 Dec 2026): the earlier steps are marked
+/// `folded`, but only if the last one shows all they show. A title left outside `#pas-a-pas`, an annotation kept on a step or
+/// an `#only(1)` of touying therefore stay visible: the preview never hides something found nowhere else.
+fn fold_steps(doc: &PagedDocument, marks: &mut [PageMark]) {
+    let mut first = 0;
+    while first < marks.len() {
+        let group = marks[first].group;
+        let mut last = first;
+        while group.is_some() && last + 1 < marks.len() && marks[last + 1].group == group {
+            last += 1;
+        }
+        if last > first {
+            let look = |i: usize| {
+                let (mut texts, mut others) = (vec![], 0);
+                drawn(&doc.pages()[i].frame, &mut texts, &mut others);
+                (texts, others)
+            };
+            let (all, shapes) = look(last);
+            let all = all.concat();
+            for (i, mark) in marks.iter_mut().enumerate().take(last).skip(first) {
+                let (texts, others) = look(i);
+                mark.folded = others <= shapes && texts.iter().all(|t| all.contains(t.as_str()));
+            }
+        }
+        first = last + 1;
+    }
 }
 
 /// Writes `diapo.typ` into the project if it is not there. Returns true if it was just written.
@@ -386,11 +444,29 @@ pub fn ensure_schema(root: &Path, function: &str) -> Result<SchemaFile> {
     Ok(SchemaFile { file, added })
 }
 
-/// Writes `graphiques.typ` into the project if it is not there (never overwritten: it may have been edited). True if just
-/// written.
+/// `diapo.typ` files written by earlier versions, untouched since (up to 0.5.6, the same with videos, 0.6.3 before slides made by a function).
+const DIAPO_OLD: [u64; 3] = [0xf6da03c0462bfd1b, 0x37645f8111a2df97, 0xb400f5d983c44d7d];
+
+/// This `diapo.typ` is exactly as an earlier Typhiv wrote it: it can be replaced, nobody edited it.
+pub fn outdated_diapo(text: &str) -> bool {
+    DIAPO_OLD.contains(&fingerprint(text))
+}
+
+/// FNV-1a, line endings aside (Git changes them on Windows).
+fn fingerprint(text: &str) -> u64 {
+    text.bytes().filter(|b| *b != b'\r').fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
+
+/// The project has an earlier `graphiques.typ`, exactly as Typhiv wrote it: it can be replaced, nobody edited it.
+pub fn outdated_charts(root: &Path) -> bool {
+    std::fs::read_to_string(root.join(CHARTS_FILE)).is_ok_and(|text| CHARTS_OLD.contains(&fingerprint(&text)))
+}
+
+/// Writes `graphiques.typ` into the project if it is not there, or if it is an earlier version nobody edited (an edited file
+/// is never overwritten). True if just written.
 pub fn ensure_charts(root: &Path) -> Result<bool> {
     let p = root.join(CHARTS_FILE);
-    if p.exists() {
+    if p.exists() && !outdated_charts(root) {
         return Ok(false);
     }
     std::fs::write(&p, CHARTS_TYP)?;

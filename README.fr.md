@@ -12,7 +12,7 @@ Tout reste sur votre ordinateur ; GitHub sert, si vous le voulez, à garder l'hi
 
 ![Typhiv : les fichiers et le code à gauche, le PDF à droite](docs/captures/editeur.png)
 
-📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (8 min, 150 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.1/typhiv-demo-8min.mp4)
+📖 **[Le guide complet (PDF)](docs/guide/guide-typhiv.pdf)** · [English guide (PDF)](docs/guide/typhiv-guide-en.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Vidéo de présentation (10 min, 195 Mo)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.2/typhiv-demo-10min.mp4)
 
 > **Typhiv n'est plus en bêta.** Il est utilisé au quotidien sous Windows et déjà bien testé : plus de 2 000 vérifications automatiques,
 > et de vrais essais dans l'application. Il a aussi été essayé sous Linux (Ubuntu) et sur Mac (puce Apple) par des utilisateurs du forum Typst (voir plus bas).

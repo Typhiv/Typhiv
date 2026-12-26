@@ -38,6 +38,9 @@ Le panneau Partage montre ensuite *qui a accès* au projet, et permet d'inviter 
   ([Renommer partout], [Change à la fois le dossier et le projet sur GitHub ; les copies des collègues suivent. Réservé à l'administrateur du projet.]),
 )
 
+*Vous tapez pendant que Typhiv récupère le travail d'un collègue ?* Vos mots et les siens sont réunis. Si votre collègue a *supprimé* le fichier où vous
+écriviez, votre texte est gardé à côté, dans un fichier dont le nom finit par `-ma-version`.
+
 == Projets en lecture seule
 
 Si GitHub ne vous laisse que *lire* un projet, Typhiv l'ouvre sans les outils de modification : vous pouvez parcourir les fichiers,

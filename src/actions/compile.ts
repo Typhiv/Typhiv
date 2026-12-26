@@ -94,7 +94,7 @@ async function runCompile(root: string) {
   const pages: PageData[] = out.pages.map((pg) => {
     const reused = old.get(pg.hash);
     // Notes cannot be seen on the page: they may change without the fingerprint changing.
-    const mark = { notes: pg.notes, group: pg.group, noteAt: pg.noteAt, videos: pg.videos };
+    const mark = { notes: pg.notes, group: pg.group, noteAt: pg.noteAt, videos: pg.videos, folded: pg.folded, full: pg.full, enter: pg.enter, reveal: pg.reveal };
     return reused ? { ...reused, index: pg.index, ...mark } : { index: pg.index, width: pg.width, height: pg.height, hash: pg.hash, url: null, ...mark };
   });
   const keep = new Set(pages.map((pg) => pg.url).filter(Boolean));
@@ -143,7 +143,7 @@ export async function showKeptPreview(root: string) {
   const cur = getProject(root);
   if (!c || !cur || cur.compile.done || cur.compile.pages.length || cur.main !== main) return;
   const pages: PageData[] = c.pages.map((pg, index) => ({
-    index, width: pg.width, height: pg.height, hash: CACHED + index, kind: pg.kind ?? undefined,
+    index, width: pg.width, height: pg.height, hash: CACHED + index, kind: pg.kind ?? undefined, folded: pg.folded,
     url: !pg.data ? null : pg.kind === "svg" ? URL.createObjectURL(new Blob([pg.data], { type: "image/svg+xml" })) : pg.data,
   }));
   updateProject(root, { compile: { ...cur.compile, pages } });

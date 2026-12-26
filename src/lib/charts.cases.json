@@ -60,6 +60,31 @@
    "name": "signes / secteurs",
    "csv": "\"Nom, \"\"x\"\"\",#V $1\n\"a \"\"b\"\", c\",3\n[x] *y* z,4\n@e,0.3\n",
    "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"secteurs\", valeurs: true),\n  alt: \"Graphique (secteurs) : #V $1 (de 0,30000000000000004 à 4), selon Nom, \\\"x\\\".\",\n) <fig:x>"
+  },
+  {
+   "name": "écarts du tableau",
+   "csv": "Temps,A,B,Écart-type A,sd B\n0,1,9,0.2,0.5\n1,3.1,7,0.3,\n2,4.9,5.2,0.2,0.4\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"barres\", y: (2, 3), titre-x: [Temps], valeurs: true, erreurs: (4, 5)),\n  alt: \"Graphique (barres) : A (de 1 à 4,9), B (de 5,2 à 9), selon Temps. Avec des barres d'erreur.\",\n) <fig:x>"
+  },
+  {
+   "name": "écart d'une colonne",
+   "csv": "Temps,A,B,sd B\n0,1,9,0.5\n1,3.1,7,\n2,4.9,5.2,0.4\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"courbes\", y: (2, 3), titre-x: [Temps], valeurs: true, erreurs: (none, 4), tendance: true),\n  alt: \"Graphique (courbes) : A (de 1 à 4,9), B (de 5,2 à 9), selon Temps. Avec des barres d'erreur.\",\n) <fig:x>"
+  },
+  {
+   "name": "mesures répétées",
+   "csv": "Temps,A,B\n0,1,9\n1,3.1,7\n2,4.9,5.2\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"points\", y: (2, 3), titre-x: [Temps], valeurs: true, moyenne: true, hauteur: 9em),\n  alt: \"Graphique (points) : A (de 1 à 4,9), B (de 5,2 à 9), selon Temps. Moyenne des mesures, avec l'écart-type.\",\n) <fig:x>"
+  },
+  {
+   "name": "marge",
+   "csv": "Temps,A,B\n0,1,9\n1,3.1,7\n2,4.9,5.2\n",
+   "typst": "#figure(\n  graphique(csv(\"/donnees/x.csv\"), type: \"barres-couchees\", y: (2, 3), titre-y: [Temps], valeurs: true, erreurs: 5%),\n  alt: \"Graphique (barres couchées) : A (de 1 à 4,9), B (de 5,2 à 9), selon Temps. Avec des barres d'erreur.\",\n) <fig:x>"
+  },
+  {
+   "name": "côte à côte",
+   "csv": "Temps,A,B,Écart-type A,sd B\n0,1,9,0.2,0.5\n1,3.1,7,0.3,\n2,4.9,5.2,0.2,0.4\n",
+   "typst": "#figure(\n  grid(columns: (1fr, 1fr), gutter: 1em,\n    graphique(csv(\"/donnees/x.csv\"), type: \"barres\", y: (2, 3), titre: [Avant \\[1\\]], titre-x: [Temps], valeurs: true, erreurs: (4, 5)),\n    graphique(csv(\"/donnees/x.csv\"), type: \"secteurs\", titre: [Après], valeurs: true),\n  ),\n  alt: \"Graphique (barres) : A (de 1 à 4,9), B (de 5,2 à 9), selon Temps. Avec des barres d'erreur. Le même en secteurs.\",\n) <fig:x>"
   }
  ]
 }

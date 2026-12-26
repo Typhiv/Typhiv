@@ -60,8 +60,21 @@ export interface AiStepRequest {
   deep?: boolean;
 }
 
-/** `notes`: speaker notes of the page; `group`: same number for the steps of one slide (see slides.rs). */
-export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[] }
+/** `notes`: speaker notes of the page; `group`: same number for the steps of one slide (see slides.rs);
+ * `folded`: step the preview does not show, everything on it is on the last step. */
+export interface PageOut { index: number; width: number; height: number; hash: string; notes?: string; group?: number; noteAt?: NotePlace; videos?: VideoMark[]; folded?: boolean; /** The slide does not fit (see deck.rs): `overflow` = this page only holds the end of the previous one. */ full?: "overflow" | "small"; /** Effects of this slide only (deck_look.rs), names of transitions.ts. */ enter?: string; reveal?: string }
+/** Slides of the last compiled document, and the text they were read from (see deck.rs). */
+export interface DeckSlide {
+  title: string; hidden: boolean; settings: boolean; page: number | null; pages: number;
+  /** Effects of this slide only (null: those of the whole presentation). */ enter: string | null; reveal: string | null;
+  /** What can appear one after the other; `why`: reason why it cannot be set. */ points: { title: string; /** nothing written in it: what it is */ kind?: string | null; step: number }[]; why: string | null;
+}
+/** Settings prepared for one slide: only what changes. Empty effect: that of the whole presentation. */
+export interface DeckChange { piece: number; enter?: string; reveal?: string; steps?: number[] }
+export interface DeckView { file: string; text: string; slides: DeckSlide[]; /** Functions that make a slide, given back as is to the engine. */ makers: Record<string, string> }
+export interface DeckSlot { piece: number; hidden: boolean }
+export interface Rewrite { file: string; before: string; after: string }
+export interface ThemeChoice { accent: string; background: string; ink: string; font: string | null; size: number | null; title_size: number; titles: "simple" | "trait" | "bandeau" | "centre"; footer: "document" | "titre-numero" | "numero" | "aucun" }
 /** Video of the document: what is written in `#video("…")`, and its place on the page in points (see slides.rs). */
 export interface VideoMark { source: string; x: number; y: number; width: number; height: number; autoplay: boolean; looped: boolean; muted: boolean; start: number; end: number | null }
 /** Where a video stands (see video.rs). `path`: real path, or the place where it is expected. */
@@ -99,7 +112,7 @@ export interface ProjectStatus { state: ProjectState; by: string; at: string }
 export interface CommonFile { name: string; size: number }
 /** Copy of a shared file in a project. `outdated`: the original changed; `clash`: the copy too; `edited`: only the copy. */
 export interface LinkedCommon { org: string; sub: string | null; name: string; path: string; state: "same" | "outdated" | "clash" | "edited" | "gone" | "unknown" }
-export interface CachedPreview { main: string; words: number; pages: { width: number; height: number; kind: "svg" | "png" | null; data: string | null }[] }
+export interface CachedPreview { main: string; words: number; pages: { width: number; height: number; kind: "svg" | "png" | null; data: string | null; folded?: boolean }[] }
 export interface DataCell { text: string; number: number | null }
 export interface DataTable { sheets: string[]; sheet: string; columns: string[]; rows: DataCell[][]; cut: boolean }
 export interface AccessFix { file: string; at: number; before: string; after: string }
@@ -352,6 +365,10 @@ export const api = {
   mergeRun: ({ request, file, sheet, rows, parent, folder, pattern, lang }: { request: CompileRequest; file: string; sheet: string | null; rows: number[]; parent: string; folder: string; pattern: string; lang: string }) =>
     c<MergeReport>("merge_run", { request, file, sheet, rows, parent, folder, pattern, lang }),
   mergeStop: () => c<void>("merge_stop"),
+  deckRead: (rootPath: string) => c<DeckView>("deck_read", { rootPath }),
+  deckArrange: (rootPath: string, deck: DeckView, changes: DeckChange[], order: DeckSlot[], lang: string) => c<Rewrite[]>("deck_arrange", { rootPath, file: deck.file, text: deck.text, changes, order, makers: deck.makers, lang }),
+  deckCut: (request: CompileRequest, page: number, lang: string) => c<Rewrite>("deck_cut", { request, page, lang }),
+  themePlan: (request: CompileRequest, choice: ThemeChoice | null, lang: string) => c<Rewrite[]>("theme_plan", { request, choice, lang }),
   schemaPreview: (rootPath: string, code: string) => c<{ svg: string; width: number; height: number }>("schema_preview", { rootPath, code }),
   annotationsRead: (rootPath: string) => c<string | null>("annotations_read", { rootPath }),
   annotationsTidy: (rootPath: string) => c<boolean>("annotations_tidy", { rootPath }),

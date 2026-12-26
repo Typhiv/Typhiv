@@ -9,7 +9,7 @@
 <title>__TITLE__</title>
 <style>
 html, body { margin: 0; height: 100%; background: #000; color: #eee; font: 15px/1.4 system-ui, sans-serif; overflow: hidden; }
-#stage { position: absolute; background: #fff; }
+#stage { position: absolute; background: #fff; overflow: hidden; }
 #page { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
 body.idle { cursor: none; }
 .v { position: absolute; overflow: hidden; }
@@ -123,8 +123,30 @@ body.big #bar, body.big #help { display: none; }
     }
     boxes = now;
   }
+  // Transition (same effects as transitions.ts): turning pages fast never waits, an effect still running is dropped.
+  var ghost = null, run = null;
+  function still() {
+    if (run) { run.onfinish = null; run.cancel(); run = null; }
+    if (ghost) { ghost.remove(); ghost = null; }
+  }
+  function turn(from, to) {
+    var busy = !!ghost, step = P[to].group !== null && P[from].group === P[to].group, back = to < from, later = P[Math.max(from, to)], e = step ? later.reveal || T.stepEffect : later.enter || T.slideEffect;
+    still();
+    if (busy || !e || e === "none" || !img.animate || !img.getAttribute("src") || !img.complete || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A browser refuses to compare two images of a folder: the whole page moves, so a step only fades or is unveiled.
+    if (step && e !== "wipe") e = "fade";
+    var g = ghost = img.cloneNode(), el = back ? g : img;
+    g.removeAttribute("id"); g.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+    if (back) img.after(g); else img.before(g);
+    var start = e === "slide" ? { transform: "translateX(100%)" } : e === "wipe" ? { clipPath: "inset(0 100% 0 0)" } : e === "zoom" ? { transform: "scale(0.9)", opacity: 0 } : { opacity: 0 };
+    var end = e === "slide" ? { transform: "translateX(0)" } : e === "wipe" ? { clipPath: "inset(0 0 0 0)" } : e === "zoom" ? { transform: "scale(1)", opacity: 1 } : { opacity: 1 };
+    run = el.animate(back ? [end, start] : [start, end], { duration: e === "fade" ? 280 : 400, easing: "ease-in-out", fill: "both" });
+    run.onfinish = still;
+  }
   function show(k) {
+    var from = i;
     i = Math.max(0, Math.min(P.length - 1, k));
+    if (from !== i && P[from]) turn(from, i);
     load(i); load(i + 1); load(i - 1); load(i + 2);
     img.src = P[i].file;
     videos(); layout();

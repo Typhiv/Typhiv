@@ -91,7 +91,15 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
   html.elem("table", attrs: (class: "grid", style: cols.map(size).join(";") + "#" + _gap(it.column-gutter) + "#" + _gap(it.row-gutter)), for y in range(last) {{ html.elem("tr", for r in rows.at(str(y), default: ()).sorted(key: r => r.at(0)) {{ r.at(1) }}) }})
 }}
 #show grid: _web(_grid)
-#show stack: _web(it => for c in it.children {{ if type(c) == content {{ block(c) }} }})
+// Shapes put side by side by hand (bars of a chart…): a single picture, otherwise each bar would go alone on its line.
+#let _shape(x) = {{
+  if type(x) == array {{ x.any(_shape) }}
+  else if type(x) != content {{ false }}
+  else if x.func() in (rect, square, circle, ellipse) {{ not _full(x) }}
+  else if x.func() in (polygon, curve, line) {{ true }}
+  else {{ x.fields().values().any(_shape) }}
+}}
+#show stack: _web(it => if it.dir in (ltr, rtl) and _shape(it.children) {{ _pic(it) }} else {{ for c in it.children {{ if type(c) == content {{ block(c) }} }} }})
 #show columns: _body
 #show pad: _body
 #show align: _web(_side)
@@ -104,7 +112,9 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
 #show v: _web(it => parbreak())
 #show h: _web(it => if type(it.amount) == fraction or it.amount.to-absolute() > 1pt {{ if type(it.amount) != fraction and it.amount.to-absolute() > 0.9em.to-absolute() {{ [\u{{2003}}] }} else {{ [ ] }} }})
 // Diagrams (cetz, fletcher, schemas.typ, videos): a single image, not pieces.
-#let _fixed = _web(it => if it.width != auto and it.height != auto and type(it.height) != fraction {{ html.frame(it) }}
+// Also a box of a given height with shapes in it: only the box knows that the bars of a chart stand on its bottom.
+#let _drawn(it) = it.width != auto or it.func() == box and _full(it) and _shape(it.body)
+#let _fixed = _web(it => if it.height != auto and type(it.height) != fraction and _drawn(it) {{ html.frame(it) }}
   else if not _full(it) or _hex(it.fill) + _lines(it.stroke) == "|||" {{ it }}
   else if it.func() == box and it.width == auto {{ html.elem("span", attrs: (class: "back", style: _hex(it.fill) + "|" + _lines(it.stroke)), it.body) }}
   else {{ _boxed(it, it.stroke) }})

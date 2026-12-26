@@ -133,7 +133,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-accent px-3 py-2 text-[13px]">
           <span className="min-w-0 flex-1"><b>Le guide complet</b> <span className="text-dim">Tout ce que fait Typhiv, avec des images et des exemples, dans un PDF à lire ici ou à télécharger.</span></span>
           <Btn kind="primary" onClick={() => useStore.setState({ modal: { type: "guide" } })}>📖 Ouvrir le guide</Btn>
-          <Btn title="Votre navigateur télécharge la vidéo depuis GitHub (150 Mo) : il faut internet" onClick={() => void openExternal(VIDEO_URL)}>🎬 Voir la vidéo (8 min)</Btn>
+          <Btn title="Votre navigateur télécharge la vidéo depuis GitHub (195 Mo) : il faut internet" onClick={() => void openExternal(VIDEO_URL)}>🎬 Voir la vidéo (10 min)</Btn>
         </div>
         <div className="flex min-h-0 flex-1 gap-4">
           <nav className="w-52 shrink-0 space-y-0.5 overflow-auto">

@@ -6,7 +6,7 @@
 == Wo sind Ihre Daten?
 
 - Ihre Projekte sind *gewöhnliche Ordner*, dort, wo Sie sie angelegt haben. Typhiv versteckt sie nicht woanders.
-- Die Einstellungen, die Liste der letzten Projekte und Ihre Snippets liegen auf dem Computer, im Ordner von Typhiv.
+- Die Einstellungen, die Liste der letzten Projekte und Ihre Snippets liegen auf dem Computer, im Ordner von Typhiv, mit einer *Sicherungskopie*, falls eine Datei beschädigt wird.
 - Die Schlüssel (GitHub, KI) liegen im *gesicherten Schlüsselbund* des Systems.
 - Der versteckte Ordner `.typhive/` eines Projekts enthält die vorgeschlagenen Korrekturen und die Einstellungen des Projekts.
 
@@ -29,7 +29,7 @@
 Vorschau und Export, ohne Internet, Zotero) und die Liste Ihrer Tastenkürzel. Dort finden Sie auch:
 
 - #bouton[📖 Handbuch öffnen]: *dieses Handbuch*, in Typhiv ohne Internet zu lesen, auf Deutsch, Englisch oder Französisch. #bouton[⬇ PDF herunterladen…] speichert es, wo Sie möchten;
-- #bouton[🎬 Video ansehen (8 Min.)]: Ihr Browser lädt das Einführungsvideo von GitHub herunter (150 MB, Internet erforderlich);
+- #bouton[🎬 Video ansehen (10 Min.)]: Ihr Browser lädt das Einführungsvideo von GitHub herunter (195 MB, Internet erforderlich);
 - #bouton[Geführte Tour erneut ansehen];
 - #bouton[Fehlerprotokoll anzeigen]: die Datei, die Sie einer Meldung beilegen;
 - eine Schaltfläche, um *dem Entwickler zu schreiben*, mit einer E-Mail, die die nützlichen Angaben schon enthält;

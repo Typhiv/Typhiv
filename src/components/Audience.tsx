@@ -8,6 +8,7 @@ import { emptyLayer, onPage, type Layer } from "../lib/annotations";
 import { around, fit, PageLoader } from "../lib/page-loader";
 import { prepare, release, type Ready } from "../lib/page-prepare";
 import { playerOp } from "../lib/players";
+import { moveOf, NO_MOVE, showPage } from "../lib/transitions";
 import { swipeDir } from "../lib/presenter-layout";
 import { EV, type LaserMsg, type PresentMsg, type Screen } from "../lib/second-window";
 import { presentKey, slidesOf } from "../lib/slides";
@@ -90,10 +91,10 @@ export function Audience({ root }: { root: string }) {
   const pg = all[i];
   const ready = pg && loader.current?.get(pg.hash);
   // The previous page stays displayed until the new one is ready: never an empty screen in front of the audience.
-  const kept = useRef<Ready | null>(null);
+  const kept = useRef<Ready | null>(null), shownAt = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (ready && kept.current !== ready) { holder.current?.replaceChildren(ready.canvas); kept.current = ready; }
-  }, [ready]);
+    if (ready && kept.current !== ready) { if (holder.current) showPage(holder.current, ready.canvas, st?.transitions ? moveOf(st.transitions, all, shownAt.current, i) : NO_MOVE); kept.current = ready; shownAt.current = i; }
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const video = useVideoStatus(root, allSources(all), !!st?.videos);
   useTellVideos(root, true);

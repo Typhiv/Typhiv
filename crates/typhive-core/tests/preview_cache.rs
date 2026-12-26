@@ -122,3 +122,22 @@ fn double_click_finds_the_project_of_a_file() {
     assert_eq!(std::fs::read_to_string(b.join("main.typ")).unwrap(), "= Salut");
     assert!(loose.is_file());
 }
+
+/// First slide in steps: the kept preview and the cover show the complete slide.
+#[test]
+fn kept_preview_of_a_slide_in_steps_is_complete() {
+    let (d, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let body = |first: &str| format!("#import \"diapo.typ\": *\n#set page(width: 200pt, height: 150pt)\n{first}");
+    std::fs::write(d.path().join("diapo.typ"), typhive_core::slides::DIAPO_TYP).unwrap();
+    let root = d.path().to_string_lossy().to_string();
+    let cover = |text: String| {
+        std::fs::write(d.path().join("main.typ"), text).unwrap();
+        let e = Engine::new();
+        assert!(compile(&e, d.path(), "main.typ") && cache::save(data.path(), &e, &root, "main.typ").unwrap());
+        cache::cards(data.path(), &[d.path().to_path_buf()])[0].cover.clone().unwrap()
+    };
+    let whole = cover(body("- un\n- deux"));
+    assert_eq!(cover(body("#pas-a-pas[- un\n#apparait(2)[- deux]]")), whole);
+    let c = cache::load(data.path(), d.path(), "main.typ").unwrap();
+    assert_eq!(c.pages.iter().map(|p| (p.folded, p.data.is_some())).collect::<Vec<_>>(), [(true, false), (false, true)]);
+}

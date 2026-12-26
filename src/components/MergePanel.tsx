@@ -8,7 +8,7 @@ import { changeSheet, insertField, refreshMerge, requestOf, setPattern, showRow,
 import { currentLang, t } from "../i18n";
 import { open as openDialog } from "../lib/dialog";
 import { emptyCells, field, rowName } from "../lib/merge-fields";
-import { basename } from "../lib/tree";
+import { chosenName } from "../lib/tree";
 import { useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
 import { Btn, cx } from "./ui";
@@ -38,7 +38,7 @@ export function MergePanel({ root }: { root: string }) {
         <button className="rounded px-1.5 text-dim hover:bg-raise hover:text-fg" title="Fermer le publipostage (le texte garde ses champs)" aria-label="Fermer le publipostage" onClick={() => stopMerge(root)}>×</button>
       </div>
       <div className="flex items-center gap-2">
-        <button className="min-w-0 flex-1 truncate text-left text-acc hover:underline" title={`${m.file}\n${t("Cliquer pour choisir un autre tableau")}`} onClick={() => void startMerge(root, true)} data-no-i18n>{basename(m.file)}</button>
+        <button className="min-w-0 flex-1 truncate text-left text-acc hover:underline" title={`${m.file}\n${t("Cliquer pour choisir un autre tableau")}`} onClick={() => void startMerge(root, true)} data-no-i18n>{chosenName(m.file)}</button>
         <span className="shrink-0 text-dim">{n === 1 ? t("1 ligne") : t("{n} lignes", { n })}</span>
       </div>
       {m.table && m.table.sheets.length > 1 && (
@@ -89,7 +89,7 @@ export function MergeRun({ root }: { root: string }) {
     if (!parent || !request) return;
     setError(null); setStep([0, rows.length]);
     const off = await listen<[number, number]>("merge-step", (e) => setStep(e.payload)).catch(() => () => {});
-    try { setDone(await api.mergeRun({ request, file: m.file, sheet: m.sheet, rows, parent, folder: t("PDF {name}", { name: basename(m.file).replace(/\.[^.]*$/, "") }), pattern: m.pattern, lang: currentLang() })); }
+    try { setDone(await api.mergeRun({ request, file: m.file, sheet: m.sheet, rows, parent, folder: t("PDF {name}", { name: chosenName(m.file).replace(/\.[^.]*$/, "") }), pattern: m.pattern, lang: currentLang() })); }
     catch (e) { setError(errMsg(e)); }
     finally { off(); setStep(null); }
   };

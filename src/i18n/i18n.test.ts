@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import ts from "typescript";
 import { translate } from "./index";
 import { DE } from "./de";
 import { EN } from "./en";
@@ -121,4 +123,30 @@ describe("boutons, titres et questions", () => {
     expect(seen).toBeGreaterThan(300);
     expect([...missing]).toEqual([]);
   });
+});
+
+// Seen while filming the English version (26 Dec 2026): two buttons of « Exporter vers Office » had stayed in French.
+describe("rien d'oublié à l'écran", () => {
+  const files = ["src/components", "src/panels"].flatMap((d) => readdirSync(d).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => `${d}/${f}`));
+  /** Texts written between tags, or given by a condition between tags; what carries data-no-i18n is left alone. */
+  const shown = (file: string) => {
+    const out: string[] = [], src = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const kept = (n: ts.Node): boolean => {
+      for (let p: ts.Node | undefined = n; p; p = p.parent) if (ts.isJsxElement(p) && /data-no-i18n/.test(p.openingElement.getText())) return true;
+      return false;
+    };
+    const visit = (n: ts.Node) => {
+      const said = ts.isJsxText(n) ? n.text : ts.isStringLiteral(n) && ts.isConditionalExpression(n.parent) && n !== n.parent.condition && ts.isJsxExpression(n.parent.parent) && !ts.isJsxAttribute(n.parent.parent.parent) ? n.text : "";
+      if (/\p{L}{3}/u.test(said) && !kept(n)) out.push(said.replace(/\s+/g, " ").trim());
+      ts.forEachChild(n, visit);
+    };
+    visit(src);
+    return out;
+  };
+  // Names, codes and examples, the same in the three languages.
+  const same = /^(GitHub|Git|Typst|Typhiv|PowerPoint|Word|Excel|PDF|LaTeX|Universe|Zotero|YouTube|Vimeo|Ollama|@|#)|^[\w./@:#<>()[\]"+-]+$|^\d+ min$|^\) · Typst$/;
+  it("chaque texte des fenêtres et des panneaux a sa traduction", () => {
+    const lost = files.flatMap((f) => shown(f).filter((s) => !same.test(s) && [EN, DE].some((d) => !(s in d) && translate(s, d === EN ? "en" : "de") === s)).map((s) => `${f} : ${s}`));
+    expect(lost).toEqual([]);
+  }, 30_000);
 });

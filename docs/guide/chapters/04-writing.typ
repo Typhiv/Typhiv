@@ -94,7 +94,15 @@ Everything happens on your computer, without AI. The AI can also suggest less ob
 )
 
 The data is copied into the project's `donnees/` folder; your Excel file is not changed.
-*Has the table changed?* Open the window again with the same file: Typhiv offers to *update the existing charts*.
+
+*Error bars*: a column named "Standard deviation" (or "SD", "Uncertainty"…) is recognised by itself. Typhiv can also compute
+the *mean and standard deviation* of repeated measurements, one column per measurement, or use the *same margin* everywhere (0.5 or 5 %).
+With numbers on the bottom axis, the *trend line* is added with its equation.
+
+*Changing a chart already placed*: put the cursor in it, then click #bouton[Chart]. You find its settings again.
+#bouton[↻ Read Excel again] puts in the new numbers. *Code of the chart* shows the code, which you can edit: the preview follows.
+#bouton[＋ Chart beside] puts two or three in the same figure, with the same data or others.
+The project's `graphiques.typ` file draws all the charts; its colours are at the very top.
 
 #savoir[Numbers that would be too crowded are not written on the drawing, and beyond 10 slices a pie chart groups the smallest ones together.]
 

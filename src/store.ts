@@ -47,6 +47,13 @@ export interface PageData {
   group?: number;
   noteAt?: import("./api").NotePlace;
   videos?: import("./api").VideoMark[];
+  /** Step the preview does not show (the last step has everything). */
+  folded?: boolean;
+  /** The slide does not fit (see deck.rs). */
+  full?: "overflow" | "small";
+  /** Effects of this slide only (see deck_look.rs). */
+  enter?: string;
+  reveal?: string;
 }
 
 export type ChoiceDraft = { kind: "ours" | "theirs" | "both" } | { kind: "custom"; text: string };
@@ -116,6 +123,8 @@ export type Modal =
   | { type: "table-builder"; root: string; rows?: string[][] }
   | { type: "schema-picker"; root: string }
   | { type: "text-box"; root: string }
+  | { type: "slide-sorter"; root: string }
+  | { type: "theme-picker"; root: string }
   | { type: "chart-picker"; root: string }
   | { type: "access"; root: string }
   | { type: "ref-map"; root: string }

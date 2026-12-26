@@ -1,6 +1,6 @@
 import { wheelTurns } from "../lib/click-pref";
 import { enterFullscreen, leaveFullscreen, windowFullscreen } from "../lib/fullscreen";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { around, fit, PageLoader } from "../lib/page-loader";
 import { clampPan, zoomAt, type Pan } from "../lib/zoom";
 import { prepare, release, type Ready } from "../lib/page-prepare";
@@ -13,6 +13,7 @@ import { EV, pageInfos, sizeWatcher, type VideoOpMsg, type VideosMsg, type Laser
 import { count, onPage, type Pt } from "../lib/annotations";
 import { positionLabel, presentKey, slidesOf } from "../lib/slides";
 import { swipeDir } from "../lib/presenter-layout";
+import { moveOf, NO_MOVE, showPage, transitionsOf } from "../lib/transitions";
 import { t } from "../i18n";
 import { AnnotationLayer, writing, AnnotationToolbar, DEFAULT_PEN, type Pen, type Tool } from "./AnnotationLayer";
 import { SlideGrid } from "./PageImage";
@@ -46,6 +47,8 @@ export function Presentation() {
   const slidesOpen = usePresenter((s) => s.open);
   const bareRef = useRef(bare);
   bareRef.current = bare;
+  const prefs = useStore((s) => s.settings.prefs);
+  const transitions = useMemo(() => transitionsOf(prefs), [prefs]);
   const [i, setI] = useState(0);
   const [, setTick] = useState(0);
   const loader = useRef<PageLoader<Ready> | null>(null);
@@ -101,8 +104,8 @@ export function Presentation() {
   const op = (o: LayerOp) => { if (root) applyLayerOp(root, o); };
   // Presenter screen (other window): it sees the page shown and can change it.
   useEffect(() => {
-      if (root) announcePresent({ root, i, n, on, screen, videos: checked === "done" });
-  }, [root, i, n, on, screen, checked]);
+      if (root) announcePresent({ root, i, n, on, screen, videos: checked === "done", transitions });
+  }, [root, i, n, on, screen, checked, transitions]);
   // Annotations: the kept layer is loaded to be edited during the presentation.
   useEffect(() => {
     if (!on || !root) return;
@@ -183,8 +186,10 @@ export function Presentation() {
 
   const pg = pages?.[i];
   const ready = pg && loader.current?.get(pg.hash);
+  const shownAt = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (ready) holder.current?.replaceChildren(ready.canvas); else holder.current?.replaceChildren();
+    if (holder.current) showPage(holder.current, ready ? ready.canvas : null, pages && zoom <= 1 ? moveOf(transitions, pages, shownAt.current, i) : NO_MOVE);
+    shownAt.current = ready ? i : null;
   }, [ready]);
   // Zoom: the drawing follows the gesture without waiting, the sharp image replaces it as soon as the gesture
   // stops.

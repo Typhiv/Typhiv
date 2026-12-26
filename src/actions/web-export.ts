@@ -3,6 +3,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { currentLang, t } from "../i18n";
 import { open } from "../lib/dialog";
+import { transitionsOf } from "../lib/transitions";
 import { basename } from "../lib/tree";
 import { megabytes } from "../lib/videos";
 import { webPlanText } from "../lib/web-plan";
@@ -13,6 +14,8 @@ import { saveAll } from "./files";
 import { refreshTree } from "./projects";
 
 const texts = () => ({
+  // Not sentences: the two effects chosen (transitions.ts).
+  slideEffect: transitionsOf(useStore.getState().settings.prefs).slide, stepEffect: transitionsOf(useStore.getState().settings.prefs).step,
   play: t("Lancer la vidéo (K)"), open: t("Ouvrir dans le navigateur"), enlarge: t("Agrandir la vidéo à tout l'écran"),
   prev: t("Précédente"), next: t("Suivante"), full: t("Plein écran (F)"),
   help: t("Flèches ou espace : avancer · F : plein écran · B : écran noir · K : lancer ou arrêter la vidéo · M : son"),

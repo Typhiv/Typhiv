@@ -343,5 +343,14 @@ describe("snippets", () => {
     const parsed = JSON.parse(String(text)) as Record<string, { prefix: string; body: string[] }>;
     expect(parsed["Figure"]?.prefix).toBe("fig");
     expect(parsed["Figure"]?.body.join("\n")).toBe("#figure(\n  $1\n)");
+    // What Windows really answers: the file name was refused, and « exporté » was displayed all the same (26 Dec 2026).
+    dialogs.save.push("C:\\export\\mes.code-snippets");
+    await exportSnippets("global", null);
+    expect(called("writeExternalText").at(-1)!.slice(0, 2)).toEqual(["C:\\export", "mes.code-snippets"]);
+    const said = useStore.getState().toasts.filter((x) => x.kind === "success").length;
+    vi.mocked(api.writeExternalText).mockRejectedValueOnce(new Error("disque plein"));
+    dialogs.save.push("C:\\export\\mes.code-snippets");
+    await exportSnippets("global", null);
+    expect(useStore.getState().toasts.filter((x) => x.kind === "success")).toHaveLength(said);
   });
 });

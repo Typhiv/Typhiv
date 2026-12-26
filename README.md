@@ -10,7 +10,7 @@ Everything stays on your computer; GitHub is there, if you want it, to keep the 
 
 ![Typhiv: files and code on the left, the PDF on the right](docs/guide/images-en/projet.jpg)
 
-📖 **[The complete guide (PDF)](docs/guide/typhiv-guide-en.pdf)** · [Guide en français (PDF)](docs/guide/guide-typhiv.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Demo video (8 min, 150 MB)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.1/typhiv-demo-8min.mp4)
+📖 **[The complete guide (PDF)](docs/guide/typhiv-guide-en.pdf)** · [Guide en français (PDF)](docs/guide/guide-typhiv.pdf) · [Handbuch auf Deutsch (PDF)](docs/guide/typhiv-handbuch-de.pdf) · 🎬 [Demo video (10 min, 195 MB)](https://github.com/Typhiv/Typhiv/releases/download/v0.6.2/typhiv-demo-10min.mp4)
 
 > **Out of beta.** Typhiv is used daily on Windows and thoroughly tested: more than 2,000 automatic checks,
 > plus real trials in the app. It has also been tried on Linux (Ubuntu) and on Mac (Apple silicon) by users of the Typst forum (see below).

@@ -4,7 +4,7 @@ import { open as openDialog, save as saveDialog } from "../lib/dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errMsg, type Snippet } from "../api";
 import { editors } from "../lib/bridge";
-import { basename, dirname } from "../lib/tree";
+import { chosenName } from "../lib/tree";
 import { t } from "../i18n";
 import { parseCodeSnippets, stringifyCodeSnippets } from "../lib/snippet-syntax";
 import { focusedRoot, toast, useStore } from "../store";
@@ -99,8 +99,9 @@ export async function exportSnippets(scope: "global" | "project", root: string |
   const dest = await saveDialog({ title: t("Exporter les snippets (format VS Code)"), defaultPath: "typst.code-snippets", filters: [{ name: "Snippets VS Code", extensions: ["code-snippets", "json"] }] });
   if (!dest) return;
   const text = stringifyCodeSnippets(list.map((s) => ({ name: s.name, prefix: s.prefix, body: s.body, description: s.description ?? "" })));
-  const dir = dirname(dest), name = basename(dest);
-  await guard(() => api.writeExternalText(dir, name, text));
+  // Windows answers "C:\\…": cut at the last separator, whichever it is (the engine refuses a name containing one).
+  const name = chosenName(dest), dir = dest.slice(0, -name.length - 1);
+  if (await guard(async () => { await api.writeExternalText(dir, name, text); return true; }) !== true) return;
   toast("success", `${list.length} snippet(s) exporté(s)`, { label: "Afficher", run: () => void revealItemInDir(dest) });
 }
 

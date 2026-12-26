@@ -296,6 +296,32 @@ pub async fn definition_at(state: S<'_>, root_path: String, file: String, line: 
     blocking(move || Ok(st.engine.definition(&root_path, &file, line, column))).await
 }
 
+/// Slides of the document last compiled (slide sorter).
+#[tauri::command]
+pub async fn deck_read(state: S<'_>, root_path: String) -> Result<typhive_core::deck::DeckView> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.deck(&root_path)).await
+}
+
+/// What was prepared in the slide sorter: the texts to write (nothing is written). `changes`: effects and order of appearance
+/// of some slides; `order`: slides moved, hidden or repeated.
+#[tauri::command]
+pub async fn deck_arrange(root_path: String, file: String, text: String, changes: Vec<typhive_core::deck_look::Change>, order: Vec<typhive_core::deck::Slot>, makers: typhive_core::deck::Makers, lang: String) -> Result<Vec<typhive_core::deck::Rewrite>> {
+    blocking(move || typhive_core::deck_look::prepare(&root(&root_path), &file, &text, &changes, &order, &makers, &lang)).await
+}
+
+/// "Split in two", tried in memory: the text to write (nothing is written).
+#[tauri::command]
+pub async fn deck_cut(request: CompileRequest, page: usize, lang: String) -> Result<typhive_core::deck::Rewrite> {
+    blocking(move || typhive_core::deck::cut(&request, page, &lang)).await
+}
+
+/// Theme of the presentation: the texts to write (nothing is written). Without a choice, the theme is taken away.
+#[tauri::command]
+pub async fn theme_plan(request: CompileRequest, choice: Option<typhive_core::theme::Choice>, lang: String) -> Result<Vec<typhive_core::deck::Rewrite>> {
+    blocking(move || typhive_core::theme::plan(&request, choice.as_ref(), &lang)).await
+}
+
 #[tauri::command]
 pub async fn format_typst(text: String) -> Result<String> {
     blocking(move || typhive_core::tools::format_typst(&text)).await

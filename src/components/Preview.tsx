@@ -1,7 +1,11 @@
 import { currentLang, t } from "../i18n";
 import { isGreedy, translateDiag } from "../lib/typst-errors";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { previewPages, shownPage, STEPS_HINT } from "../lib/slides";
+import { looksLikeSlides } from "../lib/export-memory";
+import { enterOf, transitionsOf } from "../lib/transitions";
+import { TransitionSign } from "./TransitionSign";
 import { isLayerFile } from "../lib/annotations";
 import { directClick } from "../lib/click-pref";
 import { compileAgain, ensurePage, followJump, openFile, setLayerHidden, setNear, useLayerHidden } from "../actions";
@@ -35,8 +39,8 @@ function useVisible(root: string, hash: string, needs: boolean, px: number, scro
   return ref;
 }
 
-function PageView({ root, pg, w, h, ok, px, scroller, children, onClick }: {
-  root: string; pg: Project["compile"]["pages"][number]; w: number; h: number; ok: boolean; px: number;
+function PageView({ root, pg, n, w, h, ok, px, scroller, children, onClick }: {
+  root: string; n: number; pg: Project["compile"]["pages"][number]; w: number; h: number; ok: boolean; px: number;
   scroller: React.RefObject<HTMLDivElement | null>; children: React.ReactNode;
   onClick: (e: React.MouseEvent<HTMLImageElement>) => void;
 }) {
@@ -56,9 +60,9 @@ function PageView({ root, pg, w, h, ok, px, scroller, children, onClick }: {
   return (
     <div ref={ref} data-page={pg.index} className="preview-page relative shrink-0" style={{ width: w, height: h, opacity: ok ? 1 : 0.6 }}>
       {shown ? (
-        <img src={shown} alt={`Page ${pg.index + 1}`} width={w} height={h} draggable={false} className="cursor-pointer select-none" onClick={onClick} />
+        <img src={shown} alt={`Page ${n}`} width={w} height={h} draggable={false} className="cursor-pointer select-none" onClick={onClick} />
       ) : (
-        <div className="grid h-full w-full place-items-center bg-white text-[11px] text-neutral-400">Page {pg.index + 1}</div>
+        <div className="grid h-full w-full place-items-center bg-white text-[11px] text-neutral-400">Page {n}</div>
       )}
       {children}
     </div>
@@ -119,7 +123,11 @@ export function Preview({ root, project }: { root: string; project: Project }) {
   }, [zoom]);
   const [flash, setFlash] = useState<{ page: number; x: number; y: number; key: number } | null>(null);
   const hits = useStore((s) => s.previewHits);
-  const { pages, diagnostics, ok, done, busy } = project.compile;
+  const { pages: every, diagnostics, ok, done, busy } = project.compile;
+  const pages = previewPages(every);
+  const prefs = useStore((s) => s.settings.prefs), wanted = transitionsOf(prefs), slides = looksLikeSlides(every);
+  const everyRef = useRef(every);
+  everyRef.current = every;
   const calm = useCalmBusy(busy);
   // "Layer" button: only if the project has a kept annotation layer.
   const hasLayer = project.tree.some((e) => isLayerFile(e.path));
@@ -150,11 +158,11 @@ export function Preview({ root, project }: { root: string; project: Project }) {
         return Number(el?.dataset["page"] ?? 0) + 1;
       },
       scrollTo(page, _x, y) {
-        const el = box.current?.querySelector<HTMLElement>(`[data-page="${page - 1}"]`);
+        const el = box.current?.querySelector<HTMLElement>(`[data-page="${shownPage(everyRef.current, page) - 1}"]`);
         if (el && box.current) box.current.scrollTo({ top: el.offsetTop + y * scale - box.current.clientHeight / 3, behavior: "smooth" });
       },
       reveal(page, _x, y) {
-        const el = box.current?.querySelector<HTMLElement>(`[data-page="${page - 1}"]`);
+        const el = box.current?.querySelector<HTMLElement>(`[data-page="${shownPage(everyRef.current, page) - 1}"]`);
         const b = box.current;
         if (!el || !b) return;
         const top = el.offsetTop + y * scale;
@@ -162,7 +170,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
         b.scrollTo({ top: top - b.clientHeight / 3, behavior: "smooth" });
       },
       flash(page, x, y) {
-        setFlash({ page, x, y, key: Date.now() });
+        setFlash({ page: shownPage(everyRef.current, page), x, y, key: Date.now() });
         setTimeout(() => setFlash(null), 1700);
       },
     };
@@ -192,7 +200,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--preview-bg)]">
       {loupe.view && <Loupe view={loupe.view} />}
       <div className="flex items-center justify-between border-b border-line bg-pane px-3 py-1.5 text-[12px]">
-        <span className="min-w-0 truncate text-dim">Aperçu · {t(pages.length > 1 ? "{n} pages" : "{n} page", { n: pages.length })} · clic : code · appui long : loupe</span>
+        <span className="min-w-0 truncate text-dim" title={pages.length < every.length ? STEPS_HINT : undefined}>Aperçu · {t(pages.length > 1 ? "{n} pages" : "{n} page", { n: pages.length })} · clic : code · appui long : loupe</span>
         <span className="flex shrink-0 items-center gap-2">
           {hasLayer && (
             <button className={cx("whitespace-nowrap rounded px-1.5 py-0.5 text-[11px]", layerHidden ? "text-dim hover:text-fg" : "bg-acc/15 text-acc")} data-testid="layer-toggle" aria-pressed={!layerHidden}
@@ -234,10 +242,14 @@ export function Preview({ root, project }: { root: string; project: Project }) {
           </div>
         )}
         <div className="flex w-max min-w-full flex-col items-center gap-4">
-          {pages.map((pg) => {
+          {pages.map((pg, k) => {
             const w = pg.width * scale, h = pg.height * scale;
+            const effect = slides ? enterOf(wanted, pg) : "none";
+            // The sign sits in the space between two pages, which stays the same (hence the negative margins).
             return (
-              <PageView key={pg.index} root={root} pg={pg} w={w} h={h} ok={ok} px={Math.min(1800, Math.ceil((w * (window.devicePixelRatio || 1)) / 100) * 100)} scroller={box} onClick={(e) => void onClick(e, pg.index, pg.width, pg.height)}>
+              <Fragment key={pg.index}>
+              {effect !== "none" && k > 0 && <TransitionSign effect={effect} className="-my-4" />}
+              <PageView root={root} pg={pg} n={k + 1} w={w} h={h} ok={ok} px={Math.min(1800, Math.ceil((w * (window.devicePixelRatio || 1)) / 100) * 100)} scroller={box} onClick={(e) => void onClick(e, pg.index, pg.width, pg.height)}>
                 {hits.root === root && hits.hits.map((hit, i) => hit.page === pg.index + 1 && (
                   <div key={i} className={cx("pointer-events-none absolute rounded-sm", i === hits.index ? "bg-warn/60 outline outline-2 outline-warn" : "bg-warn/35")}
                     style={{ left: hit.x * scale, top: hit.y * scale, width: hit.w * scale, height: hit.h * scale }} />
@@ -246,6 +258,7 @@ export function Preview({ root, project }: { root: string; project: Project }) {
                   <div key={flash.key} className="locate-box pointer-events-none absolute rounded border-2 border-acc bg-acc/25" style={{ left: flash.x * scale - 6, top: flash.y * scale - 12, width: 120 * scale, height: 18 * scale }} />
                 )}
               </PageView>
+              </Fragment>
             );
           })}
         </div>

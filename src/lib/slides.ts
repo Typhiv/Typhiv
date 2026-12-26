@@ -18,6 +18,19 @@ export function slidesOf(pages: { group?: number | null }[]): Slide[] {
   return out;
 }
 
+/** Shown on hover over the number of pages, when steps are folded. */
+export const STEPS_HINT = "Une diapositive en plusieurs étapes est montrée une fois, complète. La présentation et le PDF gardent une page par étape.";
+
+/** Pages of the preview: a slide in several steps appears once, complete (`folded`, decided by the engine). */
+export const previewPages = <P extends { folded?: boolean }>(pages: P[]): P[] => (pages.some((p) => p.folded) ? pages.filter((p) => !p.folded) : pages);
+
+/** Page of the preview (starting from 1) where page `n` of the document can be seen: the complete slide, for one of its steps. */
+export function shownPage(pages: { folded?: boolean }[], n: number): number {
+  let k = n - 1;
+  while (pages[k]?.folded && k + 1 < pages.length) k++;
+  return k + 1;
+}
+
 /** Slide containing page `i` (index in `slides`). */
 export function slideAt(slides: Slide[], i: number): number {
   const k = slides.findIndex((s) => i >= s.first && i <= s.last);

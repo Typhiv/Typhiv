@@ -104,7 +104,7 @@ export function Pane({ index, root }: { index: number; root: string }) {
         <span className="font-mono text-[11px] text-dim" title="Fichier compilé">→ {target ?? "aucun fichier"}</span>
         <div className="ml-auto flex items-center gap-2">
           <Seg value={view} onChange={(v) => setView(root, v)} options={[["both", "Les deux"], ["code", "Code"], ["preview", "Aperçu"]]} />
-          <Btn title="Afficher le document en plein écran, page par page (F5)" onClick={() => useStore.setState({ presenting: true })}>▶ Présenter</Btn>
+          <Btn title="Plein écran (F5). Ensuite, la touche P ouvre l'écran du présentateur, avec vos notes et le temps." onClick={() => useStore.setState({ presenting: true })}>▶ Présenter</Btn>
           <Btn aria-pressed={follow} kind={follow ? "primary" : "plain"}
             title={follow ? "Activé : l'aperçu suit ce que vous écrivez. Cliquer pour le laisser fixe." : "Cliquer : l'aperçu va à l'endroit du curseur (ou de la sélection) puis suit ce que vous écrivez. Ctrl+J : y aller une seule fois."}
             onClick={() => void toggleFollow(root)}>⇢ Aperçu</Btn>

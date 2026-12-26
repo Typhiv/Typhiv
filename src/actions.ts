@@ -64,5 +64,6 @@ export * from "./actions/ai-remarks";
 export * from "./actions/snippets";
 export * from "./actions/editing";
 export * from "./actions/windows";
+export * from "./actions/deck";
 export * from "./actions/fixes";
 export { dirname } from "./lib/tree";

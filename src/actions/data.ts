@@ -3,7 +3,8 @@ import { create } from "zustand";
 import { api, errMsg, type AccessIssue, type CompileRequest, type DataTable } from "../api";
 import { currentLang, t } from "../i18n";
 import { editors } from "../lib/bridge";
-import { chartFigure, chartsImport, freeName, slug, type ChartOptions } from "../lib/charts";
+import { chartBeside, chartEdit, dataPath, findCharts, readChart, refreshedCsv, withPath, type PlacedChart } from "../lib/chart-edit";
+import { chartAlt, chartFigure, chartsImport, freeName, slug, type ChartOptions } from "../lib/charts";
 import { open as openDialog } from "../lib/dialog";
 import { defaultPattern, field, mergeView } from "../lib/merge-fields";
 import { schemaInsert } from "../lib/schemas";
@@ -37,7 +38,7 @@ export async function sameData(root: string, name: string, csv: string): Promise
 }
 
 /** Writes the data into `donnees/` and places the chart at the cursor. `update`: file to update instead of creating one. */
-export async function insertChart(root: string, table: DataTable, csv: string, o: ChartOptions, name: string, update: string | null): Promise<boolean> {
+export async function insertChart(root: string, table: DataTable, csv: string, o: ChartOptions, name: string, update: string | null, from: ChartSource | null = null, code: string | null = null): Promise<boolean> {
   const h = editors[root], p = getProject(root), file = p?.active;
   if (!h || !p || !file || !/\.typ$/i.test(file)) { toast("info", "Ouvrez d'abord un fichier .typ pour y poser le graphique."); return false; }
   try {
@@ -46,10 +47,11 @@ export async function insertChart(root: string, table: DataTable, csv: string, o
     const path = update ?? `donnees/${freeName(base, (n) => has(`donnees/${n}.csv`))}.csv`;
     await api.writeText(root, path, csv);
     await api.chartsHelper(root);
+    if (from) keepSource(root, path, from);
     const all = Object.values(p.buffers).join("\n") + h.getText();
     const label = freeName(`fig:${base}`, (n) => all.includes(`<${n}>`));
     const cur = h.cursor(), line = h.getText().split("\n")[cur.line - 1] ?? "";
-    h.insert(schemaInsert(chartFigure(table, o, "/" + path, label), line.slice(0, Math.max(0, cur.column - 1))));
+    h.insert(schemaInsert(chartFigure(table, o, "/" + path, label, code === null ? undefined : withPath(code, chartPath(name), "/" + path)), line.slice(0, Math.max(0, cur.column - 1))));
     const text = h.getText(), ins = chartsImport(text, file);
     if (ins) await writeRange(root, file, text, { from: ins.at, to: ins.at, insert: ins.insert });
     void refreshTree(root, true);
@@ -63,10 +65,91 @@ export async function insertChart(root: string, table: DataTable, csv: string, o
   }
 }
 
+/** Address shown in the code before the data file exists (its real name is chosen when inserting). */
+export const chartPath = (name: string) => `/donnees/${slug(name)}.csv`;
+
+/** Opens the file that draws the charts: colours, sizes, grid… (added to the project if needed). */
+export async function openChartsFile(root: string) {
+  try { await api.chartsHelper(root); await refreshTree(root, true); await openFile(root, "graphiques.typ"); } catch (e) { toast("error", errMsg(e)); }
+}
+
+/** Excel file a data file comes from: kept on this computer only (its address means nothing to a colleague). */
+export interface ChartSource { file: string; sheet: string | null }
+const SOURCES = "typhive-graphiques";
+const sources = (): Record<string, ChartSource> => { try { return (JSON.parse(localStorage.getItem(SOURCES) ?? "{}") as Record<string, ChartSource>) ?? {}; } catch { return {}; } };
+const sourceKey = (root: string, path: string) => `${root}|${path}`;
+export const chartSource = (root: string, path: string): ChartSource | null => sources()[sourceKey(root, path)] ?? null;
+function keepSource(root: string, path: string, from: ChartSource) {
+  const { [sourceKey(root, path)]: _, ...rest } = sources();
+  try { localStorage.setItem(SOURCES, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-200), [sourceKey(root, path), from]]))); } catch { /* full: the file will have to be chosen again */ }
+}
+
+/** A chart of the open file, ready to be edited: its place, its data file and its settings. */
+export interface OpenChart { file: string; text: string; chart: PlacedChart; path: string; csv: string; table: DataTable; before: ChartOptions }
+
+/** Charts of the file being edited, and the cursor's position. */
+export function chartsHere(root: string): { charts: PlacedChart[]; pos: number } {
+  const h = editors[root], file = getProject(root)?.active;
+  return h && file && /\.typ$/i.test(file) ? { charts: findCharts(h.getText()), pos: h.offset() } : { charts: [], pos: 0 };
+}
+
+export async function openChart(root: string, chart: PlacedChart): Promise<OpenChart> {
+  const file = getProject(root)!.active!, text = editors[root]!.getText();
+  const path = dataPath(chart.path, file);
+  if (!path) throw new Error(t("Les données de ce graphique sont en dehors du projet."));
+  const csv = await api.readText(root, path);
+  const table = await api.tablePaste(csv);
+  return { file, text, chart, path, csv, table, before: readChart(chart, table) };
+}
+
+/** Writes the new settings of a chart already placed. */
+export async function saveChart(root: string, c: OpenChart, after: ChartOptions, code: string, now: DataTable = c.table): Promise<boolean> {
+  try {
+    // The document changed behind the window (work received from a colleague): its old place would be wrong.
+    if (getProject(root)?.active !== c.file || editors[root]?.getText() !== c.text) { toast("info", "Le texte a changé entre-temps : rouvrez le graphique."); return false; }
+    await api.chartsHelper(root);
+    await writeRange(root, c.file, c.text, chartEdit(c.text, c.chart, c.table, c.before, after, code, now));
+    requestCompile(root, true);
+    toast("success", "Graphique modifié.");
+    return true;
+  } catch (e) { toast("error", errMsg(e)); return false; }
+}
+
+/** Places a second (third…) chart next to one already there. `path` null: it reads the same data file. */
+export async function addBeside(root: string, c: OpenChart, table: DataTable, o: ChartOptions, code: string, data: { csv: string; name: string; from: ChartSource | null } | null): Promise<boolean> {
+  try {
+    if (getProject(root)?.active !== c.file || editors[root]?.getText() !== c.text) { toast("info", "Le texte a changé entre-temps : rouvrez le graphique."); return false; }
+    let call = code;
+    if (data) {
+      const has = (path: string) => getProject(root)!.tree.some((e) => e.path.toLowerCase() === path);
+      const path = `donnees/${freeName(slug(data.name), (n) => has(`donnees/${n}.csv`))}.csv`;
+      await api.writeText(root, path, data.csv);
+      if (data.from) keepSource(root, path, data.from);
+      call = withPath(code, chartPath(data.name), "/" + path);
+    }
+    await api.chartsHelper(root);
+    await writeRange(root, c.file, c.text, chartBeside(c.text, c.chart, call, chartAlt(table, o)));
+    void refreshTree(root, true);
+    requestCompile(root, true);
+    toast("success", "Graphique ajouté à côté.");
+    return true;
+  } catch (e) { toast("error", errMsg(e)); return false; }
+}
+
+/** Reads the Excel file again: same columns, new numbers. Every chart using this data file changes. */
+export async function refreshChart(root: string, c: OpenChart, from: ChartSource): Promise<boolean> {
+  try {
+    const r = refreshedCsv(c.table.columns, await api.tableRead(from.file, from.sheet, currentLang()));
+    if ("missing" in r) { toast("error", t("Ce tableau n'a pas la colonne : {names}. Rien n'a été changé.", { names: r.missing.join(", ") })); return false; }
+    return await updateChartData(root, c.path, r.csv, from);
+  } catch (e) { toast("error", errMsg(e)); return false; }
+}
+
 /** Replaces the data of a chart already placed (all those reading them change). */
-export async function updateChartData(root: string, path: string, csv: string): Promise<boolean> {
+export async function updateChartData(root: string, path: string, csv: string, from: ChartSource | null = null): Promise<boolean> {
   try {
     await api.writeText(root, path, csv);
+    if (from) keepSource(root, path, from);
     requestCompile(root, true);
     toast("success", t("Données mises à jour : {path}. Les graphiques qui les utilisent ont changé.", { path }));
     return true;

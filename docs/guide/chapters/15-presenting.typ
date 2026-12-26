@@ -8,12 +8,41 @@ you have everything you need: notes, step-by-step reveal, presenter view, pen, l
 
 == Preparing the slides
 
-Everything is in the *Format* panel, on the left. The *Presentation* section has #bouton[Slide], #bouton[Speaker note],
-#bouton[Step-by-step reveal] and #bouton[▶ Present]; the *Insert* section has #bouton[Diagram], #bouton[Video], #bouton[Visual formula] and #bouton[Table].
+Everything is in the *Format* panel, on the left. The *Presentation* section has #bouton[Slide], #bouton[Speaker note]
+and #bouton[Step-by-step reveal]; the *Insert* section has #bouton[Diagram], #bouton[Video], #bouton[Visual formula] and #bouton[Table].
 What you insert goes where the cursor is.
 
 The easiest way to start: the *Demo presentation* template (new project). Each of its slides shows one feature; keep the ones
 you need.
+
+== Choosing a theme
+
+*Format* panel, *Presentation* section, #bouton[Theme] button: choose a theme, and the preview shows *your* presentation with its colours, its font and its headings.
+Change whatever you like (a colour, the font, the footer), then #bouton[Use this theme].
+
+#ecran("images-en/theme.jpg", [The theme is tried on your own slides before it is applied.])
+
+The settings are in the small `theme.typ` file of the project, one per line: the whole presentation follows. #bouton[Remove the theme], in the same window, brings the old look back.
+A colour written by hand in a slide does not change.
+
+== Sorting, copying and hiding slides
+
+#bouton[Sort slides], in the same place, shows all the slides as thumbnails. *Drag one with the mouse* to move it;
+#bouton[Copy] adds a copy, #bouton[Hide] takes it out of the presentation without deleting it: it stays in grey in your text. Nothing changes before #bouton[Save].
+
+#ecran("images-en/trier.jpg", [Sorting the slides. The small sign between them: a transition is chosen.])
+
+A slide that contains a setting for the next ones (⚙) stays in its place. Your kept annotations follow the page number, not the slide.
+
+*Slide too full*: when some text spills onto a second page, or is too small for the back of the room, *⚠ slide to check* appears at the bottom of the window.
+Click it, then #bouton[Split in two]. The alert can be turned off in the settings.
+
+*Transitions*: in the *Presentation* section, choose an effect #bouton[Between slides] and another one for #bouton[Points that appear]: *fade*, *slide in*, *wipe* or *light zoom*.
+For a point that appears, only that point moves. A small sign between the slides, in the preview, recalls that a transition is chosen. The PDF has none; the web presentation does (points appear there with a fade or a wipe).
+
+*Setting a single slide*: in #bouton[Sort slides], click the sign between two slides to choose their transition, or click a slide to open its settings.
+Each point is listed with the moment it appears (*from the start*, *click 1*, *click 2*…): change it, or choose #bouton[One by one]. The arrows below the small picture show the slide click by click.
+The transition is written above the slide, on a line you can change by hand: `// transition: fade, points: wipe`.
 
 == Starting the presentation
 
@@ -53,7 +82,8 @@ The "/" menu offers *Speaker note* and *Step-by-step reveal*. It adds the file `
 - `#notes[…]`: visible *only to you*, in the presenter view. Nothing in the PDF.
 - `#pas-a-pas[…]` ("step by step") wraps *the whole slide*, title included: each step is a page, and only what is inside is repeated.
   The #bouton[Step-by-step reveal] button does it for you, and adds one more point at each click.
-- `#apparait(2)[…]` ("appears"): this piece only appears at the *2nd step*. The exported PDF shows the complete slide.
+- `#apparait(2)[…]` ("appears"): this piece only appears at the *2nd step*. The preview shows the slide *only once, complete*;
+  the presentation and the PDF keep one page per step. A title left outside `#pas-a-pas` keeps its own page in the preview.
 
 #ecran("images-en/presentation-etape.jpg", [A slide at its first step.], largeur: 70%)
 

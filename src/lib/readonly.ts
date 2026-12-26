@@ -39,7 +39,7 @@ export const WRITE_COMMANDS: ReadonlySet<string> = new Set([
  */
 export const READ_COMMANDS: ReadonlySet<string> = new Set([
   "compile_retry",
-  "open_project", "video_status", "video_decide", "video_link", "video_describe", "video_keep_offline", "video_open", "annotations_read", "annotation_preview", "schema_preview", "chart_preview", "ref_map", "list_tree", "read_text", "read_blob", "open_in_system", "get_main_file", "search_project", "render_page", "preview_save", "preview_cached", "scan_comments", "suggestions_list", "status_get", "commons_status",
+  "open_project", "video_status", "video_decide", "video_link", "video_describe", "video_keep_offline", "video_open", "annotations_read", "annotation_preview", "schema_preview", "chart_preview", "deck_read", "deck_arrange", "ref_map", "list_tree", "read_text", "read_blob", "open_in_system", "get_main_file", "search_project", "render_page", "preview_save", "preview_cached", "scan_comments", "suggestions_list", "status_get", "commons_status",
   "hover_info", "signature_help", "definition_at", "project_duplicate", "project_template_get", "outline_document", "export_clean_zip", "bib_analyze",
   "template_save", "prefetch_packages", "backup_now", "backup_list", "backup_versions", "claims_load", "git_incoming", "zip_export", "list_fonts", "check_files",
   "preview_click", "preview_locate", "preview_search", "git_status", "git_log", "git_diff", "git_changed_between", "git_file_at",

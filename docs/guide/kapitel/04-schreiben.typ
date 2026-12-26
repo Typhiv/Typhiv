@@ -94,7 +94,15 @@ Menü „/“ → *Datendiagramm* oder dieselbe Schaltfläche im Bereich #bouton
 )
 
 Die Daten werden in den Ordner `donnees/` des Projekts kopiert; Ihre Excel-Datei wird nicht verändert.
-*Die Tabelle hat sich geändert?* Öffnen Sie das Fenster erneut mit derselben Datei: Typhiv bietet an, *vorhandene Diagramme zu aktualisieren*.
+
+*Fehlerbalken*: Eine Spalte namens „Standardabweichung“ (oder „SD“, „Unsicherheit“…) wird von selbst erkannt. Typhiv kann auch
+*Mittelwert und Standardabweichung* wiederholter Messungen berechnen, eine Spalte pro Messung, oder überall *denselben Fehler* setzen (0,5 oder 5 %).
+Mit Zahlen auf der unteren Achse kommt die *Trendlinie* mit ihrer Gleichung dazu.
+
+*Ein vorhandenes Diagramm ändern*: Setzen Sie den Cursor hinein und klicken Sie auf #bouton[Datendiagramm]. Sie finden seine Einstellungen wieder.
+#bouton[↻ Excel neu lesen] übernimmt die neuen Zahlen. *Code des Diagramms* zeigt den Code, den Sie ändern können: Die Vorschau folgt.
+#bouton[＋ Diagramm daneben] setzt zwei oder drei in dieselbe Abbildung, mit denselben oder anderen Daten.
+Die Projektdatei `graphiques.typ` zeichnet alle Diagramme; ihre Farben stehen ganz oben.
 
 #savoir[Zu eng stehende Zahlen werden nicht in die Zeichnung geschrieben, und ab mehr als 10 Teilen fasst ein Tortendiagramm die kleinsten zusammen.]
 

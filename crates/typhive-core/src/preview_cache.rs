@@ -28,6 +28,9 @@ pub struct CachedPage {
     pub kind: Option<String>,
     /// On disk: file name. To the interface: content (SVG text or `data:` address).
     pub data: Option<String>,
+    /// Step the preview does not show; absent from previews kept before 0.6.3.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub folded: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -77,7 +80,7 @@ pub fn save(data: &Path, engine: &Engine, root: &str, main: &str) -> Result<bool
     let mut kept = vec![];
     let mut out = vec![];
     for (i, p) in pages.into_iter().enumerate() {
-        let mut page = CachedPage { width: p.width, height: p.height, kind: None, data: None };
+        let mut page = CachedPage { width: p.width, height: p.height, kind: None, data: None, folded: p.folded };
         if let Some((kind, bytes)) = p.image.filter(|(_, b)| b.len() <= left) {
             left -= bytes.len();
             let mut h = DefaultHasher::new();

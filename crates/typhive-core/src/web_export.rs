@@ -79,7 +79,7 @@ pub fn export(engine: &Engine, req: &CompileRequest, videos: &Videos, into: Opti
     let data = json!({
         "texts": texts,
         "pages": pages.iter().enumerate().map(|(k, p)| json!({
-            "file": format!("pages/{}.svg", k + 1), "w": p.width, "h": p.height, "group": p.mark.group.map(|g| g.to_string()),
+            "file": format!("pages/{}.svg", k + 1), "w": p.width, "h": p.height, "group": p.mark.group.map(|g| g.to_string()), "enter": p.mark.enter, "reveal": p.mark.reveal,
             "videos": p.mark.videos.iter().map(|v| json!({
                 "source": v.source, "file": files.get(&v.source), "web": found.iter().any(|f| f.source == v.source && f.state == State::Web),
                 "x": v.x, "y": v.y, "width": v.width, "height": v.height,

@@ -5,7 +5,7 @@
 == Où sont vos données ?
 
 - Vos projets sont des *dossiers ordinaires*, là où vous les avez créés. Typhiv ne les cache pas ailleurs.
-- Les réglages, la liste des projets récents et vos snippets sont sur l'ordinateur, dans le dossier de Typhiv.
+- Les réglages, la liste des projets récents et vos snippets sont sur l'ordinateur, dans le dossier de Typhiv, avec une *copie de secours* si un fichier s'abîme.
 - Les clés (GitHub, IA) sont dans le *trousseau sécurisé* du système.
 - Le dossier caché `.typhive/` d'un projet contient les corrections proposées et les réglages du projet.
 
@@ -28,7 +28,7 @@
 aperçu et export, sans internet, Zotero) et la liste de vos raccourcis. Vous y trouvez aussi :
 
 - #bouton[📖 Ouvrir le guide] : *ce guide*, à lire dans Typhiv sans internet, en français, en anglais ou en allemand. #bouton[⬇ Télécharger le PDF…] l'enregistre où vous voulez ;
-- #bouton[🎬 Voir la vidéo (8 min)] : votre navigateur télécharge la vidéo de présentation depuis GitHub (150 Mo, il faut internet) ;
+- #bouton[🎬 Voir la vidéo (10 min)] : votre navigateur télécharge la vidéo de présentation depuis GitHub (195 Mo, il faut internet) ;
 - #bouton[Revoir la visite guidée] ;
 - #bouton[Afficher le journal d'erreurs] : le fichier à joindre à un signalement ;
 - un bouton pour *écrire au développeur*, avec un mail déjà rempli des informations utiles ;

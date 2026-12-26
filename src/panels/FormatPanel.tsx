@@ -1,10 +1,14 @@
-import { formatCurrent, insertItem, itemTitle } from "../actions";
+import { formatCurrent, insertItem, itemTitle, setPref } from "../actions";
 import { t } from "../i18n";
 import { editors } from "../lib/bridge";
+import { pretty } from "../lib/keymap";
 import { SLASH_ITEMS } from "../lib/slash-menu";
 import { MergePanel } from "../components/MergePanel";
+import { SlideAlert } from "../components/SlideAlert";
 import { cx } from "../components/ui";
-import { toast, useStore, type Project } from "../store";
+import { looksLikeSlides } from "../lib/export-memory";
+import { EFFECTS, transitionsOf } from "../lib/transitions";
+import { getProject, toast, useStore, type Project } from "../store";
 
 type Item = { label: string; sample: string; hint: string; title?: () => string; style?: string; run: (h: NonNullable<(typeof editors)[string]>, root: string) => void };
 
@@ -65,6 +69,31 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
 ];
 
+/** What concerns the whole presentation, not the place of the cursor. */
+function DeckTools({ root }: { root: string }) {
+  const prefs = useStore((s) => s.settings.prefs), effects = transitionsOf(prefs);
+  const open = (type: "slide-sorter" | "theme-picker") => {
+    if (!looksLikeSlides(getProject(root)?.compile.pages ?? [])) return toast("info", "Ceci sert aux présentations : ouvrez-en une, ou créez-en une depuis un modèle.");
+    useStore.setState({ modal: { type, root } });
+  };
+  return (
+    <div className="mt-1 space-y-1">
+      <div className="grid grid-cols-2 gap-1">
+        <button className="flex items-center gap-1.5 rounded bg-raise px-1.5 py-1.5 text-left hover:bg-line" data-testid="open-themes" title={t("Couleurs, police, titres et bas de page de toute la présentation, avec l'aperçu avant de choisir")} onClick={() => open("theme-picker")}>
+          <span className="grid h-6 w-7 shrink-0 place-items-center rounded bg-pane text-[13px]" data-no-i18n>🎨</span><span className="text-[12px] leading-tight">Thème</span></button>
+        <button className="flex items-center gap-1.5 rounded bg-raise px-1.5 py-1.5 text-left hover:bg-line" data-testid="open-sorter" title={t("Toutes les diapositives en miniature : les déplacer, les copier, les cacher")} onClick={() => open("slide-sorter")}>
+          <span className="grid h-6 w-7 shrink-0 place-items-center rounded bg-pane text-[13px]" data-no-i18n>▦</span><span className="min-w-0 break-words text-[12px] leading-tight">Trier les diapos</span></button>
+      </div>
+      {([["slideEffect", effects.slide, "Entre les diapositives", "Effet joué quand on passe d'une diapositive à l'autre, pendant la présentation et dans l'export web"],
+        ["stepEffect", effects.step, "Points qui apparaissent", "Effet joué quand un point apparaît : le reste de la diapositive ne bouge pas"]] as const).map(([pref, value, label, hint]) => (
+        <label key={pref} className="flex flex-wrap items-center justify-between gap-1.5 text-[12px]" title={t(hint)}><span>{t(label)}</span>
+          <select className="w-32 px-1.5 py-1" value={value} data-testid={pref} onChange={(e) => void setPref(pref, e.target.value)}>{EFFECTS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></label>
+      ))}
+      <SlideAlert root={root} className="block text-[12px]" />
+    </div>
+  );
+}
+
 /** Panel for beginners: formatting without knowing the Typst syntax. */
 export function FormatPanel({ project }: { project: Project }) {
   const root = project.root;
@@ -90,12 +119,12 @@ export function FormatPanel({ project }: { project: Project }) {
               </button>
             ))}
           </div>
-          {g.title === "Présentation" && <button className="mt-1 w-full rounded bg-raise px-2 py-1.5 text-left text-[12px] hover:bg-line" title="Plein écran (F5). Ensuite, la touche P ouvre l'écran du présentateur, avec vos notes et le temps." onClick={() => useStore.setState({ presenting: true })}>▶ Présenter</button>}
+          {g.title === "Présentation" && <DeckTools root={root} />}
         </div>
       ))}
       <div>
         <div className="mb-1 text-[11px] font-semibold uppercase text-dim">Code</div>
-        <button className="w-full rounded bg-raise px-2 py-1.5 text-left text-[12px] hover:bg-line" onClick={() => void formatCurrent()} title="Remet l'indentation et les espaces au propre (Ctrl+Alt+L)">Mettre le code au propre <span className="text-dim">Ctrl+Alt+L</span></button>
+        <button className="w-full rounded bg-raise px-2 py-1.5 text-left text-[12px] hover:bg-line" onClick={() => void formatCurrent()} title="Remet l'indentation et les espaces au propre (Ctrl+Alt+L)">Mettre le code au propre <span className="text-dim">{pretty("Ctrl+Alt+L")}</span></button>
       </div>
     </div>
   );

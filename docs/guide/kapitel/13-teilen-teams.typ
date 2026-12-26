@@ -38,6 +38,9 @@ Der Bereich „Teilen“ zeigt danach, *wer Zugang* zum Projekt hat, und erlaubt
   ([Überall umbenennen], [Ändert sowohl den Ordner als auch das Projekt auf GitHub; die Kopien der Kollegen ziehen nach. Nur für den Administrator des Projekts.]),
 )
 
+*Sie tippen, während Typhiv die Arbeit eines Kollegen abruft?* Ihre Wörter und die anderen werden zusammengeführt. Wurde die Datei, in der Sie
+schreiben, im Team *gelöscht*, bleibt Ihr Text daneben erhalten, in einer Datei, deren Name auf `-ma-version` endet.
+
 == Schreibgeschützte Projekte
 
 Wenn GitHub Ihnen nur das *Lesen* eines Projekts erlaubt, öffnet Typhiv es ohne die Bearbeitungswerkzeuge: Sie können die Dateien durchsehen,

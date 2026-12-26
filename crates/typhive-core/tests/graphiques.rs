@@ -39,8 +39,12 @@ fn chaque_graphique_compile_et_reste_dans_la_page() {
             let wide = csv.lines().next().unwrap().split(',').count();
             let y = if wide > 2 { "(2, 3)" } else { "(2,)" };
             for t in TYPES {
-                src.push_str(&format!("#page(graphique(csv(\"d{i}.csv\"), type: \"{t}\", y: {y}, valeurs: true, titre-x: \"Titre de l'axe\", titre-y: \"Unité\"))\n"));
-                names.push(format!("{name} / {t}"));
+                // As it is, then with everything added: error bars (column, margin, computed) and trend line.
+                let error = ["erreurs: 20%", "erreurs: (2, none)", "moyenne: true", "erreurs: 3"][i % 4];
+                for (kind, more) in [("", String::new()), (" + erreurs", format!(", {error}, tendance: true, titre: [Titre du dessin]"))] {
+                    src.push_str(&format!("#page(graphique(csv(\"d{i}.csv\"), type: \"{t}\", y: {y}, valeurs: true, titre-x: \"Titre de l'axe\", titre-y: \"Unité\"{more}))\n"));
+                    names.push(format!("{name} / {t}{kind}"));
+                }
             }
         }
         std::fs::write(d.path().join("main.typ"), src).unwrap();
@@ -88,7 +92,7 @@ fn le_code_de_la_fenetre_compile_et_donne_un_pdf_accessible() {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/charts.cases.json");
     let data: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
     let cases = data["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 12);
+    assert_eq!(cases.len(), 17);
     let e = Engine::new();
     for c in cases {
         let d = tempfile::tempdir().unwrap();
@@ -99,4 +103,44 @@ fn le_code_de_la_fenetre_compile_et_donne_un_pdf_accessible() {
         let r = e.access_check(&CompileRequest { root: d.path().to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() }).unwrap_or_else(|x| panic!("{} : {x}", c["name"]));
         assert!(r.ok, "{} : {:?}", c["name"], r.issues);
     }
+}
+
+/// The numbers themselves: standard deviation with n - 1 (as STDEV in Excel), line and R² of a known case.
+#[test]
+fn l_ecart_type_et_la_tendance_sont_justes() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("graphiques.typ"), CHARTS_TYP).unwrap();
+    std::fs::write(d.path().join("main.typ"), r#"#import "graphiques.typ": _gra-moyenne, _gra-tendance
+#let presque(a, b) = assert(calc.abs(a - b) < 0.0001, message: repr(a) + " au lieu de " + repr(b))
+#let (m, e) = _gra-moyenne((2.0, 4.0, 4.0, none, 4.0, 5.0, 5.0, 7.0, 9.0))
+#presque(m, 5) #presque(e, 2.13809)
+#assert.eq(_gra-moyenne((3.0, none)), (3.0, none))
+#assert.eq(_gra-moyenne((none,)), (none, none))
+#let t = _gra-tendance((1.0, 2.0, 3.0, 4.0, 5.0), (2.0, 4.0, 5.0, 4.0, 5.0))
+#presque(t.a, 0.6) #presque(t.b, 2.2) #presque(t.r2, 0.6)
+#assert.eq(_gra-tendance((1.0, 1.0), (2.0, 3.0)), none)
+#assert.eq(_gra-tendance((1.0, 2.0), (2.0, none)), none)
+"#).unwrap();
+    let out = Engine::new().compile(&CompileRequest { root: d.path().to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() });
+    assert!(out.ok, "{:?}", out.diagnostics);
+}
+
+/// Project started before the error bars: its file is replaced, unless someone edited it.
+#[test]
+fn un_ancien_fichier_jamais_retouche_est_mis_a_jour() {
+    let old = include_str!("anciens/graphiques.typ").replace('\r', "");
+    let d = tempfile::tempdir().unwrap();
+    let f = d.path().join("graphiques.typ");
+    std::fs::write(d.path().join("main.typ"), "a").unwrap();
+    for text in [old.clone(), old.replace('\n', "\r\n")] {
+        std::fs::write(&f, text).unwrap();
+        let code = format!("#graphique(csv(\"{CHART_DATA}\"), erreurs: 1)");
+        assert!(Engine::new().chart_svg(&d.path().to_string_lossy(), &code, "A,B\nx,1\ny,2").is_ok(), "l'aperçu ne doit pas attendre la mise à jour");
+        assert!(typhive_core::slides::ensure_charts(d.path()).unwrap());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), CHARTS_TYP);
+    }
+    let mine = old.replace("#e46c0a", "#000000");
+    std::fs::write(&f, &mine).unwrap();
+    assert!(!typhive_core::slides::ensure_charts(d.path()).unwrap());
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), mine);
 }

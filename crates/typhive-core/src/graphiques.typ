@@ -7,6 +7,11 @@
 // (pie) x, y: column numbers (the first one is 1); the first row gives the names
 // couleurs: "couleurs", "bleu", "vert", "gris", "chaud" (or a list of colours)
 // valeurs: true to write each number; hauteur: 12em
+// erreurs: error bars. (3,) = columns of the table holding them, one per column of values (none: no bar);
+//   0.5 or 5% = the same margin everywhere
+// moyenne: true = the columns of values are repeated measurements: their mean, with the standard deviation (n - 1)
+// titre: written above the drawing (several charts side by side)
+// tendance: true = straight trend line (lines and points, with numbers on the horizontal axis) and its equation
 
 #let _gra-palettes = (
   couleurs: (rgb("#e46c0a"), rgb("#3d6fc4"), rgb("#4f8f34"), rgb("#8e44ad"), rgb("#d4a000"), rgb("#7f7f7f")),
@@ -68,6 +73,38 @@
   d
 }
 
+/// Three significant digits, for an equation: 0.00123, 1.23, 123.
+#let _gra-court(v) = _gra-ecrit(v, if v == 0 { 0 } else { calc.max(0, 2 - calc.floor(calc.log(calc.abs(v)))) })
+
+/// Mean and standard deviation (n - 1) of repeated measurements; no deviation for a single one.
+#let _gra-moyenne(valeurs) = {
+  let l = valeurs.filter(v => v != none)
+  if l.len() == 0 { return (none, none) }
+  let m = l.sum() / l.len()
+  (m, if l.len() > 1 { calc.sqrt(l.map(v => calc.pow(v - m, 2)).sum() / (l.len() - 1)) })
+}
+
+/// Straight line closest to the points (least squares): slope, value at zero, R², ends; `none` if there is none.
+#let _gra-tendance(xs, vals) = {
+  let l = xs.zip(vals).filter(((x, v)) => v != none)
+  if l.len() < 2 { return none }
+  let (mx, my) = (l.map(p => p.at(0)).sum() / l.len(), l.map(p => p.at(1)).sum() / l.len())
+  let sxx = l.map(((x, v)) => (x - mx) * (x - mx)).sum()
+  if sxx == 0 { return none }
+  let syy = l.map(((x, v)) => (v - my) * (v - my)).sum()
+  let sxy = l.map(((x, v)) => (x - mx) * (v - my)).sum()
+  let a = sxy / sxx
+  (a: a, b: my - a * mx, r2: if syy == 0 { 1.0 } else { sxy * sxy / (sxx * syy) }, de: calc.min(..l.map(p => p.at(0))), vers: calc.max(..l.map(p => p.at(0))))
+}
+
+/// "y = 2.1 x + 0.3 (R² = 0.98)", one per series, in its colour.
+#let _gra-equations(droites, couleurs) = align(center, block(spacing: 0.6em, {
+  set par(justify: false, leading: 0.5em, first-line-indent: 0pt)
+  droites.enumerate().filter(((i, d)) => d != none).map(((i, d)) => box(text(size: 0.85em, fill: _gra-couleur(couleurs, i).darken(15%), {
+    [y = #_gra-court(d.a).replace("-", "−")\u{a0}x #if d.b < 0 [−] else [+] #_gra-court(calc.abs(d.b)) (R² = #_gra-ecrit(d.r2, 3))]
+  }))).join(h(1.2em, weak: true) + sym.zws)
+}))
+
 #let _gra-legende(noms, couleurs, rond: false) = align(center, block(spacing: 0.6em, {
   set par(justify: false, leading: 0.5em, first-line-indent: 0pt)
   noms.enumerate().map(((i, n)) => box({
@@ -108,7 +145,7 @@
   }))
 }
 
-#let _gra-axes(genre, noms, series, titres, xs, couleurs, valeurs, titre-x, titre-y, largeur, hauteur, plafond) = {
+#let _gra-axes(genre, noms, series, ecarts, droites, titres, xs, couleurs, valeurs, titre-x, titre-y, largeur, hauteur, plafond) = {
   let couche = genre == "barres-couchees"
   let empile = genre == "empilees"
   let barres = couche or empile or genre == "barres"
@@ -118,6 +155,15 @@
     range(n).map(k => series.map(s => calc.max(0, s.at(k, default: 0) + 0)).sum(default: 0)) + (0,)
   } else { series.flatten().filter(v => v != none) }
   if tous.len() == 0 { return align(center)[—] }
+  // Error bars and trend lines stay inside the axes too.
+  let ecart(s, k) = if ecarts == none or empile { none } else { ecarts.at(s).at(k, default: none) }
+  for (s, vals) in series.enumerate() {
+    for (k, v) in vals.enumerate() {
+      let e = ecart(s, k)
+      if v != none and e != none { tous += (v - e, v + e) }
+    }
+  }
+  for d in droites { if d != none { tous += (d.a * d.de + d.b, d.a * d.vers + d.b) } }
   let bas = calc.min(..tous)
   let haut = calc.max(..tous)
   // Bars always start from zero: otherwise they lie.
@@ -208,6 +254,19 @@
         let m = measure(t)
         place(dx: x - m.width / 2, dy: if dessous { y + 0.25 * em } else { y - m.height - 0.25 * em }, t)
       }
+      // Error bar around a point: a line and its two ends, `demi` wide on each side.
+      let barre-erreur(x, v, e, demi, couleur, y: none) = {
+        let trait = (paint: couleur, thickness: 0.9pt)
+        if y != none { // horizontal bars
+          let (p, q) = (x0 + w * part(v - e), x0 + w * part(v + e))
+          place(line(start: (p, y), end: (q, y), stroke: trait))
+          for t in (p, q) { place(line(start: (t, y - demi), end: (t, y + demi), stroke: trait)) }
+        } else {
+          let (p, q) = (y0 + h * (1 - part(v - e)), y0 + h * (1 - part(v + e)))
+          place(line(start: (x, p), end: (x, q), stroke: trait))
+          for t in (p, q) { place(line(start: (x - demi, t), end: (x + demi, t), stroke: trait)) }
+        }
+      }
       if barres {
         let ns = if empile { 1 } else { series.len() }
         let pas = (if couche { h } else { w }) / calc.max(n, 1)
@@ -221,28 +280,41 @@
             let (a, b) = if empile { (pile, pile + v) } else { (calc.min(v, 0), calc.max(v, 0)) }
             pile += if empile { v } else { 0 }
             let long = (part(b) - part(a))
+            let e = ecart(s, k)
+            // The number is written after the error bar, never on it.
+            let bout = if e == none { 0 } else { e }
             let le-long = pas * k + pas * 0.12 + if empile { 0pt } else { epais * s }
             if couche {
               place(dx: x0 + w * part(a), dy: y0 + le-long, rect(width: w * long, height: epais * 0.94, fill: c, stroke: none))
+              if e != none { barre-erreur(none, v, e, calc.min(epais * 0.25, 0.3 * em), luma(50), y: y0 + le-long + epais * 0.47) }
               if valeurs {
                 let t = valeur(v)
                 let m = measure(t)
-                place(dx: if v < 0 { x0 + w * part(a) - m.width - 0.25 * em } else { x0 + w * part(b) + 0.25 * em }, dy: y0 + le-long + epais * 0.47 - m.height / 2, t)
+                place(dx: if v < 0 { x0 + w * part(a - bout) - m.width - 0.25 * em } else { x0 + w * part(b + bout) + 0.25 * em }, dy: y0 + le-long + epais * 0.47 - m.height / 2, t)
               }
             } else {
               place(dx: x0 + le-long, dy: y0 + h * (1 - part(b)), rect(width: epais * 0.94, height: h * long, fill: c, stroke: none))
+              if e != none { barre-erreur(x0 + le-long + epais * 0.47, v, e, calc.min(epais * 0.25, 0.3 * em), luma(50)) }
               if valeurs {
                 if empile {
                   let t = valeur(v, fill: white)
                   let m = measure(t)
                   if h * long > m.height * 1.4 and epais > m.width { place(dx: x0 + le-long + epais * 0.47 - m.width / 2, dy: y0 + h * (1 - (part(a) + part(b)) / 2) - m.height / 2, t) }
-                } else { nombre(v, x0 + le-long + epais * 0.47, y0 + h * (1 - part(if v < 0 { a } else { b })), dessous: v < 0) }
+                } else { nombre(v, x0 + le-long + epais * 0.47, y0 + h * (1 - part(if v < 0 { a - bout } else { b + bout })), dessous: v < 0) }
               }
             }
           }
         }
       } else {
         let ecrites = ()
+        // With error bars, a number is never written on the bar of another series.
+        let gene(s, k, y) = ecarts != none and range(series.len()).any(o => {
+          let v = series.at(o).at(k)
+          if o == s or v == none { return false }
+          let e = ecart(o, k)
+          let e = if e == none { 0 } else { e }
+          y + 0.45 * em > y0 + h * (1 - part(v + e)) and y - 0.45 * em < y0 + h * (1 - part(v - e))
+        })
         for (s, vals) in series.enumerate() {
           let c = _gra-couleur(couleurs, s)
           let points = vals.enumerate().map(((k, v)) => if v == none { none } else { (x0 + px(k), y0 + h * (1 - part(v))) })
@@ -252,16 +324,25 @@
               if p != none and q != none { place(line(start: p, end: q, stroke: (paint: c, thickness: 1.6pt, cap: "round"))) }
             }
           }
+          let d = droites.at(s, default: none)
+          if d != none {
+            let bord(x) = (x0 + w * (x - gx.bas) / (gx.haut - gx.bas), y0 + h * (1 - part(d.a * x + d.b)))
+            place(line(start: bord(d.de), end: bord(d.vers), stroke: (paint: c.darken(15%), thickness: 1.1pt, dash: "dashed")))
+          }
           let r = if genre == "points" { 2.6pt } else if n <= 40 { 2.2pt } else { 0pt }
           for (k, p) in points.enumerate() {
             if p == none { continue }
+            let e = ecart(s, k)
+            let bout = if e == none { 0pt } else { h * (part(vals.at(k) + e) - part(vals.at(k))) }
+            if e != none { barre-erreur(p.at(0), vals.at(k), e, calc.min(0.3 * em, w / calc.max(n, 1) * 0.35), c) }
             if r > 0pt { place(dx: p.at(0) - r, dy: p.at(1) - r, circle(radius: r, fill: c, stroke: none)) }
             if valeurs {
               // Above the point; below it if another number is already there; otherwise it is not written.
-              let libre(y) = ecrites.all(e => e.at(0) != k or calc.abs((e.at(1) - y) / 1pt) > 0.8 * em / 1pt)
-              let (dessus, sous) = (p.at(1) - r - 0.5 * em, p.at(1) + r + 0.5 * em)
-              if libre(dessus) { nombre(vals.at(k), p.at(0), p.at(1) - r); ecrites.push((k, dessus)) }
-              else if libre(sous) and sous + 0.5 * em < y0 + h { nombre(vals.at(k), p.at(0), p.at(1) + r, dessous: true); ecrites.push((k, sous)) }
+              let libre(y) = not gene(s, k, y) and ecrites.all(e => e.at(0) != k or calc.abs((e.at(1) - y) / 1pt) > 0.8 * em / 1pt)
+              let ecarte = calc.max(r, bout)
+              let (dessus, sous) = (p.at(1) - ecarte - 0.5 * em, p.at(1) + ecarte + 0.5 * em)
+              if libre(dessus) { nombre(vals.at(k), p.at(0), p.at(1) - ecarte); ecrites.push((k, dessus)) }
+              else if libre(sous) and sous + 0.5 * em < y0 + h { nombre(vals.at(k), p.at(0), p.at(1) + ecarte, dessous: true); ecrites.push((k, sous)) }
             }
           }
         }
@@ -278,6 +359,7 @@
 #let graphique(
   donnees, type: "courbes", x: 1, y: (2,), couleurs: "couleurs",
   titre-x: none, titre-y: none, legende: auto, valeurs: false, hauteur: 12em, largeur: 100%,
+  erreurs: auto, moyenne: false, tendance: false, titre: none,
 ) = layout(cadre => {
   let genre = type
   let colonnes = if std.type(y) == array { y } else { (y,) }
@@ -286,13 +368,32 @@
   let titres = colonnes.map(c => tete.at(c - 1, default: ""))
   let noms = lignes.map(l => str(l.at(x - 1, default: "")).trim())
   let series = colonnes.map(c => lignes.map(l => _gra-nombre(l.at(c - 1, default: none))))
+  // Error bars: a positive number (or `none`) for each value.
+  let ecarts = if std.type(erreurs) == array {
+    range(series.len()).map(s => {
+      let c = erreurs.at(s, default: none)
+      lignes.map(l => if c != none { let e = _gra-nombre(l.at(c - 1, default: none)); if e != none { calc.abs(e) } })
+    })
+  } else if std.type(erreurs) == ratio {
+    series.map(vals => vals.map(v => if v != none { calc.abs(v) * (erreurs / 100%) }))
+  } else if std.type(erreurs) in (int, float) {
+    series.map(vals => vals.map(v => if v != none { calc.abs(erreurs) }))
+  }
+  if moyenne {
+    let calcul = range(lignes.len()).map(k => _gra-moyenne(series.map(vals => vals.at(k))))
+    series = (calcul.map(c => c.at(0)),)
+    ecarts = if erreurs == auto { (calcul.map(c => c.at(1)),) } else if ecarts != none { (ecarts.first(default: ()),) }
+    titres = (if text.lang == "fr" { "Moyenne" } else if text.lang == "de" { "Mittelwert" } else { "Mean" },)
+  }
   let l = if std.type(largeur) == ratio { cadre.width * largeur } else { largeur.to-absolute() }
   let h = hauteur.to-absolute()
   // Room for the names, the axis title, the legend (and the figure caption) in the page.
   let plafond = if cadre.height == float.inf * 1pt { float.inf * 1pt } else { calc.max(cadre.height * 0.95 - 7em.to-absolute(), cadre.height * 0.3) }
+  let entete = if titre != none { align(center, block(below: 0.6em, { set par(justify: false, first-line-indent: 0pt); strong(titre) })) }
   block(width: 100%, breakable: false, {
+    entete
     // The legend takes space: the drawing is reduced accordingly.
-    let reste(c) = calc.max(plafond - measure(block(width: l, c)).height, 4em.to-absolute())
+    let reste(c) = calc.max(plafond - measure(block(width: l, entete + c)).height, 4em.to-absolute())
     if genre == "secteurs" {
       let vals = series.first(default: ()).map(v => if v == none { 0 } else { calc.max(v, 0) })
       // Beyond ten slices nothing can be read: the smallest ones become "Others".
@@ -309,10 +410,13 @@
     } else {
       let leg = if legende == true or (legende == auto and series.len() > 1) { _gra-legende(titres, couleurs) }
       leg
-      let plafond = reste(leg)
       let xs = noms.map(_gra-nombre)
       let continu = genre in ("courbes", "points") and noms.len() > 1 and xs.all(v => v != none) and xs.dedup().len() > 1
-      _gra-axes(genre, noms, series, titres, if continu { xs } else { none }, couleurs, valeurs, titre-x, titre-y, l, h, plafond)
+      let droites = if tendance and continu { series.map(vals => _gra-tendance(xs, vals)) } else { () }
+      let eq = if droites.any(d => d != none) { _gra-equations(droites, couleurs) }
+      eq
+      let plafond = reste(leg + eq)
+      _gra-axes(genre, noms, series, ecarts, droites, titres, if continu { xs } else { none }, couleurs, valeurs, titre-x, titre-y, l, h, plafond)
     }
   })
 })

@@ -7,7 +7,15 @@ export interface News { version: string; items: string[] }
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
   { version: "0.6.3", items: [
+    "Présentations, thèmes en un clic : couleurs, police, titres et bas de page, avec l'aperçu de votre propre présentation (panneau « Format »). Les réglages sont dans un petit fichier facile à changer.",
+    "Présentations, trier les diapositives : toutes en miniature, à déplacer avec la souris, copier ou cacher sans les supprimer (panneau « Format »).",
+    "Présentations : Typhiv signale en bas de la fenêtre une diapositive trop pleine ou écrite trop petit, et sait la couper en deux.",
+    "Présentations : quatre transitions (fondu, glissement, balayage, zoom léger), entre les diapositives et pour les points qui apparaissent un par un.",
+    "Présentations, réglages par diapositive (« Trier les diapos ») : une transition différente entre chaque diapositive, et pour chaque point, à quel clic il apparaît, avec l'aperçu.",
     "Graphiques : courbes, barres, points ou secteurs à partir d'un tableau Excel ou CSV, sans écrire de code (menu « / », « Graphique »). Quand le tableau change, un clic met les graphiques à jour.",
+    "Graphiques : barres d'erreur (écart-type du tableau, calculé à partir de mesures répétées, ou marge fixe) et droite de tendance avec son équation.",
+    "Graphiques : mettez le curseur dans un graphique déjà posé et cliquez sur « Graphique » pour changer son style, relire Excel ou modifier son code, avec l'aperçu.",
+    "Graphiques : mettez-en deux ou trois côte à côte dans la même figure, chacun avec ses données, son style et son titre.",
     "Publipostage : un document et un tableau Excel donnent un PDF par personne (menu « Exporter »). Cliquez sur une colonne pour la poser dans le texte, regardez le résultat ligne par ligne, puis créez tous les PDF.",
     "PDF accessible (norme PDF/UA), lisible par un lecteur d'écran : Typhiv montre chaque image sans description, vous écrivez une phrase à côté, et c'est prêt (menu « Exporter »).",
     "Carte des renvois : quelle partie du texte parle de quelle figure, les figures jamais citées et les renvois qui n'existent pas (panneau « Biblio »).",
@@ -27,6 +35,7 @@ export const NEWS: News[] = [
     "Export Word : choisissez un fichier Word de votre école ou de votre entreprise, et le document prend ses polices, ses couleurs, ses titres, ses marges, son logo et ses en-têtes.",
     "Export Word : les fonds de couleur sont gardés (cadres, cartes côte à côte, bandeaux des titres, papier), et le texte dedans reste modifiable. Un Word importé garde aussi les siens.",
     "Apparition pas à pas : le nouveau point se place à la suite, dans la même diapositive. Le titre et le texte restent à chaque étape ; avant, ils disparaissaient à la deuxième.",
+    "Aperçu : une diapositive en plusieurs étapes n'y est montrée qu'une fois, complète. La présentation (F5) garde ses étapes.",
     "Bloc de texte (« Insérer » ou menu « / ») : taille, position, fond, bordure et dimensions sont déjà remplis. Tirez le bloc sur la page pour le placer ; dans le code, chaque réglage a sa ligne et son nom.",
     "Schémas : le fichier qui dessine chaque schéma est maintenant dans un dossier « schema » du projet, avec ses couleurs tout en haut. Changez une couleur, une taille ou un détail : tous les schémas de ce genre suivent.",
     "Apparition pas à pas : la puce d'un point pas encore montré ne s'affiche plus toute seule.",

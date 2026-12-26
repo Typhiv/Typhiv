@@ -6,7 +6,7 @@
 == Where is your data?
 
 - Your projects are *ordinary folders*, wherever you created them. Typhiv does not hide them elsewhere.
-- The settings, the list of recent projects and your snippets are on the computer, in Typhiv's folder.
+- The settings, the list of recent projects and your snippets are on the computer, in Typhiv's folder, with a *spare copy* in case a file gets damaged.
 - The keys (GitHub, AI) are in the system's *secure keychain*.
 - A project's hidden `.typhive/` folder contains the suggested corrections and the project's settings.
 
@@ -29,7 +29,7 @@
 preview and export, without internet, Zotero) and the list of your shortcuts. You will also find:
 
 - #bouton[📖 Open the guide]: *this guide*, to read in Typhiv without internet, in English, French or German. #bouton[⬇ Download the PDF…] saves it wherever you want;
-- #bouton[🎬 Watch the video (8 min)]: your browser downloads the introduction video from GitHub (150 MB, internet needed);
+- #bouton[🎬 Watch the video (10 min)]: your browser downloads the introduction video from GitHub (195 MB, internet needed);
 - #bouton[Replay the guided tour];
 - #bouton[Show the error log]: the file to attach to a report;
 - a button to *write to the developer*, with an email already filled in with the useful information;

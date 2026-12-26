@@ -28,6 +28,8 @@ function nesting(s: string): Uint16Array {
 
 export interface StepsEdit { from: number; to: number; insert: string; /** Where to place `tpl` (fields to fill in); `null`: nothing to place. */ caret: number | null; tpl: string }
 
+/** First line of a hidden slide (deck.rs, `HIDDEN`). */
+const HIDDEN = /^\/\* \[(?:diapositive cachée|hidden slide|ausgeblendete Folie)\]/;
 const BLOCK = /#(?:pas-a-pas|step-by-step)\[/g;
 /** Setting (its scope would change) or label (repeated, references would no longer know where to go): this text is not moved. */
 const fixed = (s: string) => /^[ \t]*#(?:set|show|let|import)\b/m.test(s) || /<[\p{L}\d_:.-]+>/u.test(s);
@@ -47,13 +49,18 @@ export function stepsEdit(doc: string, from: number, to = from): StepsEdit | nul
     return { start: m.index, open, close };
   }).filter((b) => doc[b.close] === "]");
   // Slide starts: `at` = where the previous one ends, `body` = where the content starts.
-  const starts = [...doc.matchAll(/^(?:= |#pagebreak\b[^\n]*|#page\()/gm)].filter((m) => d[m.index] === 0 && (heads || m[0] !== "= ")).map((m) => {
+  // Commented text is not a slide; a slide hidden by the slide sorter (a comment, see deck.rs) ends the one before it.
+  const comments = [...doc.matchAll(/\/\*[\s\S]*?\*\//g)].filter((m) => d[m.index] === 0).map((m) => ({ from: m.index, to: m.index + m[0].length, hidden: HIDDEN.test(m[0]) }));
+  const commented = (i: number) => comments.some((c) => i >= c.from && i < c.to);
+  if (comments.some((c) => c.hidden && from >= c.from && from < c.to)) return null;
+  const starts = [...doc.matchAll(/^(?:= |#pagebreak\b[^\n]*|#page\()/gm)].filter((m) => d[m.index] === 0 && !commented(m.index) && (heads || m[0] !== "= ")).map((m) => {
     if (m[0] !== "#page(") return { at: m.index, body: m[0] === "= " ? m.index : m.index + m[0].length };
     let e = m.index + m[0].length;
     while (e < doc.length && (d[e]! > 0 || doc[e] === "[")) e++;
     return { at: m.index, body: e };
   });
   if (heads) for (const b of blocks) if (/^\s*= /.test(doc.slice(b.open, b.close))) starts.push({ at: b.start, body: b.start });
+  for (const c of comments) if (c.hidden) starts.push({ at: c.from, body: c.to });
   starts.sort((a, b) => a.at - b.at);
   const here = starts.filter((s) => s.at <= from).at(-1);
   if (!here || (from < here.body && doc.startsWith("#page(", here.at))) return null;

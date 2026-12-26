@@ -54,6 +54,8 @@ export function flatten(nodes: TreeNode[], collapsed: Set<string>): TreeNode[] {
 
 export const dirname = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 export const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+/** Name of a file chosen on the computer: Windows gives "C:\\Users\\…", and `basename` would keep the whole path. */
+export const chosenName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
 export const isTypst = (p: string) => p.toLowerCase().endsWith(".typ");
 
 /**

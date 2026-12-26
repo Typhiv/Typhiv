@@ -67,13 +67,27 @@
   }
 }
 
+/// The content makes its own page (`page(…)[…]`, or a function made from it).
+#let _typhiv-page-a-part(corps) = {
+  if type(corps) != content { return false }
+  if corps.func() == pagebreak { return true }
+  if corps.has("child") { return _typhiv-page-a-part(corps.child) }
+  if not corps.has("children") { return false }
+  let suite = corps.children.filter(c => c.func() != parbreak and repr(c.func()) != "space")
+  suite.len() > 0 and _typhiv-page-a-part(suite.last())
+}
+
 /// A slide in several steps: the number of steps is the largest `apparait(…)` it contains.
 #let pas-a-pas(corps) = {
   _typhiv-diapo.step()
   context {
     let id = _typhiv-diapo.get().first()
     let n = _typhiv-etapes.final().at(str(id), default: 1)
+    let a-part = _typhiv-page-a-part(corps)
     for k in range(1, n + 1) {
+      let marque = [#metadata((diapo: id, etape: k, etapes: n)) <typhiv-etape>]
+      // After such a page, the mark would be on the next one.
+      if a-part { marque }
       {
         set terms(separator: terms.separator + metadata(((_typhiv-cle): (diapo: id, montre: k))))
         let (puce, numero) = (list.marker, enum.numbering)
@@ -81,8 +95,8 @@
         set enum(numbering: (..n) => _typhiv-puce(if type(numero) == function { numero(..n) } else { numbering(numero, ..n) }))
         corps
       }
-      [#metadata((diapo: id, etape: k, etapes: n)) <typhiv-etape>]
-      if k < n { pagebreak() }
+      if not a-part { marque }
+      if k < n { pagebreak(weak: a-part) }
     }
   }
 }

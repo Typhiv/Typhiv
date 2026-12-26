@@ -11,9 +11,12 @@ import { gitSignal } from "../lib/git-signal";
 import { activityTitle, SLOW_MS, useGitJobs, visibleGitJobs } from "../lib/git-activity";
 import { PINNED_FILES_PREF, PINNED_PREF, isPinned, pinnedFileLabel, pinnedFiles, pinnedFolders, pinnedLabels } from "../lib/pinned";
 import { RailButton } from "./Rail";
+import { SlideAlert } from "./SlideAlert";
+import { looksLikeSlides } from "../lib/export-memory";
 import { Btn, cx } from "./ui";
 import { panelAllowed } from "../lib/readonly";
 import { duration } from "../lib/duration";
+import { previewPages, STEPS_HINT } from "../lib/slides";
 import { useCalmBusy } from "../lib/calm-busy";
 import { currentLang, t, type UiLang } from "../i18n";
 import { answerInvitation, dismissNotice, fetchNewVersions, orgInvitationUrl, pollNotifications } from "../notifications";
@@ -288,7 +291,8 @@ export function StatusBar() {
           {errors ? `✖ ${errors} erreur(s)` : diags.length ? `⚠ ${diags.length} avertissement(s)` : "✔ Aucune erreur"}
         </button>
         <span className="inline-block min-w-[9rem] whitespace-nowrap tabular-nums">{calm ? "Compilation…" : p.compile.done ? `Compilé en ${duration(p.compile.waited)}` : ""}</span>
-        {p.compile.done && p.compile.pages.length > 0 && <span title="Mots du texte affiché (le code n'est pas compté) et pages">{p.compile.words.toLocaleString()} mots · {t(p.compile.pages.length > 1 ? "{n} pages" : "{n} page", { n: p.compile.pages.length })}</span>}
+        {p.compile.done && p.compile.pages.length > 0 && <span title={previewPages(p.compile.pages).length < p.compile.pages.length ? STEPS_HINT : "Mots du texte affiché (le code n'est pas compté) et pages"}>{p.compile.words.toLocaleString()} mots · {t(previewPages(p.compile.pages).length > 1 ? "{n} pages" : "{n} page", { n: previewPages(p.compile.pages).length })}</span>}
+        {root && <SlideAlert root={root} />}
         <span className={unsaved ? "text-warn" : ""} title={unsaved ? "Ctrl+S pour enregistrer tout de suite" : "Tous les fichiers sont sur le disque"}>
           {unsaved ? `● ${unsaved} fichier${unsaved > 1 ? "s" : ""} non enregistré${unsaved > 1 ? "s" : ""}` : "✓ Enregistré"}
         </span>
@@ -400,7 +404,7 @@ export function CommandPalette() {
       { label: "Se connecter à GitHub", run: () => useStore.setState({ modal: { type: "login" } }) },
       { label: "Réglages", run: () => useStore.setState({ modal: { type: "settings" } }) },
       { label: "Guide complet de Typhiv (PDF)", run: () => useStore.setState({ modal: { type: "guide" } }) },
-      { label: "Vidéo de présentation de Typhiv (sur GitHub, 8 min)", run: () => void openExternal(VIDEO_URL) },
+      { label: "Vidéo de présentation de Typhiv (sur GitHub, 10 min)", run: () => void openExternal(VIDEO_URL) },
       { label: "Quoi de neuf ? (nouveautés de Typhiv)", run: showNews },
     ];
     const pins = pinnedFolders({ [PINNED_PREF]: pinnedRaw });
@@ -424,6 +428,7 @@ export function CommandPalette() {
         { label: "Exporter en PDF…", run: () => void exportPdf(root, "ask") },
         { label: "Exporter en PDF/A (archivage)…", run: () => void exportDoc(root, "pdfa", "ask") },
         { label: "Exporter en PDF accessible (PDF/UA)…", run: () => useStore.setState({ modal: { type: "access", root } }) },
+        ...(looksLikeSlides(p.compile.pages) ? [{ label: "Trier les diapositives…", run: () => useStore.setState({ modal: { type: "slide-sorter", root } }) }, ...(readOnly ? [] : [{ label: "Thème de la présentation…", run: () => useStore.setState({ modal: { type: "theme-picker", root } }) }])] : []),
         ...(readOnly ? [] : [{ label: "Publipostage : un PDF par personne…", run: () => void startMerge(root) }, { label: "Insérer un graphique (Excel, CSV)…", run: () => useStore.setState({ modal: { type: "chart-picker", root } }) }]),
         { label: "Carte des renvois (qui parle de quelle figure)", run: () => useStore.setState({ modal: { type: "ref-map", root } }) },
         { label: "Prêt à rendre ? (vérifier avant d'envoyer)", run: () => useStore.setState({ modal: { type: "ready", root } }) },

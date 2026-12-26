@@ -23,7 +23,8 @@ export function SearchPanel({ project }: { project: Project }) {
         await saveAll(root);
         const only = scope === "cur" && project.active ? [project.active] : [];
         setHits(await api.searchProject(root, { query: q, case_sensitive: cs, only }));
-        const ph = await api.previewSearch(root, q, cs);
+        const pages = project.compile.pages;
+        const ph = (await api.previewSearch(root, q, cs)).filter((h) => !pages[h.page - 1]?.folded); // found again on the complete slide
         useStore.setState({ previewHits: { root, hits: ph, index: 0 } });
       } catch (e) { toast("error", errMsg(e)); }
     }, 250);

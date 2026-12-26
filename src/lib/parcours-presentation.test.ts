@@ -23,8 +23,12 @@ afterEach(async () => { await sleep(30); vi.restoreAllMocks(); useStore.setState
 // Requested on 26 Dec 2026: nothing above the code, everything in the "Format" panel.
 it("le panneau Format contient tout ce qu'il faut pour une présentation, et rien ne reste au-dessus du code", () => {
   const html = renderToStaticMarkup(createElement(FormatPanel, { project: { root: ROOT } as Project }));
-  for (const w of ["Diapositive", "Note du présentateur", "Apparition pas à pas", "Schéma", "Vidéo", "Formule visuelle", "Tableau", "▶ Présenter"]) expect(html.split(`>${w}<`), w).toHaveLength(2);
-  expect(readFileSync("src/components/Pane.tsx", "utf8")).not.toContain("PresentationBar");
+  for (const w of ["Diapositive", "Note du présentateur", "Apparition pas à pas", "Schéma", "Vidéo", "Formule visuelle", "Tableau"]) expect(html.split(`>${w}<`), w).toHaveLength(2);
+  // Asked again the same day: « Présenter » only at the top, next to the views.
+  expect(html).not.toContain("▶ Présenter");
+  const top = readFileSync("src/components/Pane.tsx", "utf8");
+  expect(top).toContain("▶ Présenter</Btn>");
+  expect(top).not.toContain("PresentationBar");
 });
 
 it("fichier à peine ouvert : une diapositive ne va jamais avant les réglages", () => {

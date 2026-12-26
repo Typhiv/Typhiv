@@ -31,6 +31,8 @@ import { ToolsModal } from "./ToolsModal";
 import { MathBuilder, TableBuilder } from "./Builders";
 import { SchemaPicker } from "./SchemaPicker";
 import { TextBoxPicker } from "./TextBoxPicker";
+import { SlideSorter } from "./SlideSorter";
+import { ThemePicker } from "./ThemePicker";
 import { ChartPicker } from "./ChartPicker";
 import { AccessModal } from "./AccessModal";
 import { RefMapModal } from "./RefMapModal";
@@ -101,6 +103,8 @@ export function Modals() {
     case "import-doc": return <ImportDocModal key={modal.file} file={modal.file} />;
     case "export-office": return <ExportOfficeModal root={modal.root} />;
     case "text-box": return <TextBoxPicker root={modal.root} />;
+    case "slide-sorter": return <SlideSorter root={modal.root} />;
+    case "theme-picker": return <ThemePicker root={modal.root} />;
     case "schema-picker": return <SchemaPicker root={modal.root} />;
     case "chart-picker": return <ChartPicker root={modal.root} />;
     case "access": return <AccessModal root={modal.root} />;

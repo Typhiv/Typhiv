@@ -542,3 +542,30 @@ fn une_erreur_du_document_reste_une_erreur() {
     let overlay = HashMap::from([(slides::ANNOTATIONS_FILE.to_string(), "#let annotations = (".to_string())]);
     assert!(!Engine::new().check(&CompileRequest { root: p.to_string_lossy().to_string(), main: "main.typ".into(), overlay }).ok);
 }
+
+fn folded(main: &str) -> Vec<bool> {
+    let (_d, out) = compile(&[("main.typ", &format!("#import \"diapo.typ\": *\n#set page(width: 300pt, height: 200pt, margin: 20pt)\n{main}")), ("diapo.typ", slides::DIAPO_TYP)]);
+    marks(&out).iter().map(|m| m.folded).collect()
+}
+
+/// The preview shows a slide in steps once, complete: only what the last step shows entirely is folded.
+#[test]
+fn l_apercu_ne_garde_que_la_diapositive_complete() {
+    let steps = "- un\n#apparait(2)[- deux]\n#apparait(3)[- trois]";
+    assert_eq!(folded(&format!("= A\n#pagebreak()\n#pas-a-pas[= T\n{steps}]\n#pagebreak()\n= Fin")), [false, true, true, false, false]);
+    // Page number, in the middle of a sentence, shapes and several slides.
+    assert_eq!(folded(&format!("#set page(numbering: \"1 / 1\")\n#pas-a-pas[= T\n{steps}]\n#pagebreak()\n#pas-a-pas[Un mot #apparait(2)[caché] ici. #apparait(2)[#rect[x]]]")), [true, true, false, true, false]);
+    // Title left outside: its page is the only one to show it.
+    assert_eq!(folded(&format!("= Titre dehors\n#pas-a-pas[{steps}]")), [false, true, false]);
+    // Shape found on the first step only.
+    assert_eq!(folded("#rect(width: 50pt)\n#pas-a-pas[a #apparait(2)[b]]"), [false, false]);
+    // Steps longer than a page: nothing is lost.
+    assert!(folded("#pas-a-pas[#for i in range(30) [ligne \\ ] #apparait(2)[fin]]").iter().all(|f| !f));
+    assert_eq!(folded("= A\n#pagebreak()\n= A"), [false, false]);
+}
+
+#[test]
+fn les_mots_d_une_diapositive_en_etapes_comptent_une_fois() {
+    let (_d, out) = compile(&[("main.typ", "#import \"diapo.typ\": *\n#pas-a-pas[un #apparait(2)[deux] #apparait(3)[trois]]"), ("diapo.typ", slides::DIAPO_TYP)]);
+    assert_eq!((out.pages.len(), out.words), (3, 3));
+}
