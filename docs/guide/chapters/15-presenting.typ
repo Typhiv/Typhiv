@@ -83,10 +83,10 @@ The "/" menu offers *Speaker note* and *Step-by-step reveal*. It adds the file `
 ```
 
 - `#notes[…]`: visible *only to you*, in the presenter view. Nothing in the PDF.
-- `#pas-a-pas[…]` ("step by step") wraps *the whole slide*, title included: each step is a page, and only what is inside is repeated.
+- `#pas-a-pas[…]` ("step by step") wraps *the whole slide*: everything stays visible, and each `#apparait` is added to it. A text written around it moves inside by itself.
   The #bouton[Step-by-step reveal] button does it for you, and adds one more point at each click.
-- `#apparait(2)[…]` ("appears"): this piece only appears at the *2nd step*. The preview shows the slide *only once, complete*;
-  the presentation and the PDF keep one page per step. A title left outside `#pas-a-pas` keeps its own page in the preview.
+- `#apparait(2)[…]` ("appears"): this piece only appears at the *2nd step*. The preview and the exports show the slide *only once, complete*;
+  the points arrive one by one while you present. A title written above `#pas-a-pas` stays visible too.
 
 #ecran("images-en/presentation-etape.jpg", [A slide at its first step.], largeur: 70%)
 

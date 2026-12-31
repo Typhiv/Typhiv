@@ -37,7 +37,8 @@ In a folder without history, the *Versions* panel offers #bouton[Turn on history
   ([Send], [Puts your versions on GitHub.]),
   ([Fetch], [Brings back your colleagues' versions.]),
   ([Sync], [Fetches then sends in one click (to be shown from the Settings).]),
-  ([Compare…], [Shows the differences between two versions.]),
+  ([Compare…], [Shows the differences between two versions, in the text of the files.]),
+  ([Compare in pictures…], [Shows *the pages* before and after side by side: additions in green, removals in red. Also works with the automatic backups, to choose in the “Before” list.]),
   ([🕘 Open file], [The history of *a single file*, day by day: what differs from today, and #bouton[↩ Take back this passage] to restore an earlier text without touching the rest. Also works without Git, with the automatic backups (*Tools*).]),
   ([Go back to this version], [Restores an earlier state *without erasing anything* (a new version is created).]),
 )

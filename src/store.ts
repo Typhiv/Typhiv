@@ -119,6 +119,8 @@ export type Modal =
   | { type: "file-history"; root: string; path: string }
   | { type: "diff"; root: string; path: string; staged: boolean }
   | { type: "compare"; root: string; a: string; b: string }
+  /** Pages of two versions face to face (`git:…`, `backup:…`, "": today). */
+  | { type: "visual-diff"; root: string; a: string; b: string }
   | { type: "settings" }
   | { type: "tools"; root: string }
   | { type: "table-builder"; root: string; rows?: string[][] }

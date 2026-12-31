@@ -65,6 +65,8 @@ export async function openProjectAt(root: string, pane?: number, opts?: { rememb
     projects: { ...st.projects, [root]: { ...emptyProject(root), main: main || null } },
   }));
   if (replaced && replaced !== root && !panes.includes(replaced)) disposeProject(replaced);
+  // Before the first reading: an earlier `diapo.typ` that nobody edited loses the title at each step (seen on 31 Dec 2026).
+  if (!isReadOnly(root)) await api.slidesRenew(root).catch(() => false);
   await holdCompile(root, async () => { await refreshTree(root); });
   const p = getProject(root);
   if (p) {

@@ -301,13 +301,11 @@ fn export_pdf_d_une_presentation_ajoute_les_notes_pour_pdfpc() {
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(d.path().join("build").join("expose.pdfpc")).unwrap()).unwrap();
     assert_eq!(v["pdfpcFormat"], 2);
     let pages = v["pages"].as_array().unwrap();
-    let marks = marks(&compile(&[("main.typ", SLIDES), ("diapo.typ", slides::DIAPO_TYP)]).1);
-    assert_eq!(pages.len(), marks.len(), "une entrée par page du PDF");
+    assert_eq!(pages.len(), 3, "une entrée par page du PDF : chaque diapositive une fois");
     assert_eq!(pages[0]["note"], "Dire bonjour lentement.");
     assert_eq!(pages[0]["label"], "1");
-    // The steps of one slide: same number, "overlay" 0, 1, 2…
-    assert_eq!((pages[1]["label"].as_str(), pages[1]["overlay"].as_u64()), (Some("2"), Some(0)));
-    assert_eq!((pages[2]["label"].as_str(), pages[2]["overlay"].as_u64()), (Some("2"), Some(1)));
+    assert_eq!((pages[1]["label"].as_str(), pages[1]["overlay"].as_u64(), pages[1]["idx"].as_u64()), (Some("2"), Some(0), Some(1)));
+    assert_eq!((pages[1]["note"].as_str(), pages[2]["label"].as_str()), (Some("Une note sur la diapo en étapes"), Some("3")));
 
     // Ordinary document: no extra file.
     let (e, _) = compile(&[("main.typ", "= Rapport\nTexte")]);
@@ -436,7 +434,7 @@ fn une_etape_ajoutee_reste_dans_sa_diapositive() {
             }
         }
         let (full, got) = (images(&format!("{head}{plain}")), images(&format!("{head}{body}")));
-        assert_eq!(got.len(), full.len() + steps - 1, "{name}");
+        assert_eq!(got.len(), full.len() + (steps - 1) * body.matches("#pas-a-pas[").count(), "{name}");
         let at = full.iter().zip(&got).position(|(a, b)| a != b).unwrap_or_else(|| panic!("{name} : rien n'est caché"));
         assert!(got[at + steps - 1] == full[at], "{name} : la dernière étape montre toute la diapositive");
     }
@@ -555,13 +553,101 @@ fn l_apercu_ne_garde_que_la_diapositive_complete() {
     assert_eq!(folded(&format!("= A\n#pagebreak()\n#pas-a-pas[= T\n{steps}]\n#pagebreak()\n= Fin")), [false, true, true, false, false]);
     // Page number, in the middle of a sentence, shapes and several slides.
     assert_eq!(folded(&format!("#set page(numbering: \"1 / 1\")\n#pas-a-pas[= T\n{steps}]\n#pagebreak()\n#pas-a-pas[Un mot #apparait(2)[caché] ici. #apparait(2)[#rect[x]]]")), [true, true, false, true, false]);
-    // Title left outside: its page is the only one to show it.
-    assert_eq!(folded(&format!("= Titre dehors\n#pas-a-pas[{steps}]")), [false, true, false]);
+    // Title above the block: repeated, so a single slide. Any other text is only on the first step, and it is said.
+    assert_eq!(folded(&format!("= Titre dehors\n#pas-a-pas[{steps}]")), [true, true, false]);
+    assert_eq!(folded(&format!("= Titre dehors\nPhrase\n#pas-a-pas[{steps}]")), [false, true, false]);
     // Shape found on the first step only.
     assert_eq!(folded("#rect(width: 50pt)\n#pas-a-pas[a #apparait(2)[b]]"), [false, false]);
     // Steps longer than a page: nothing is lost.
     assert!(folded("#pas-a-pas[#for i in range(30) [ligne \\ ] #apparait(2)[fin]]").iter().all(|f| !f));
     assert_eq!(folded("= A\n#pagebreak()\n= A"), [false, false]);
+}
+
+/// Compiles `main` with today's `diapo.typ` and says on which pages each text is.
+fn pages_with(main: &str, words: &[&str]) -> Vec<Vec<usize>> {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("main.typ"), format!("#import \"diapo.typ\": *\n#set page(width: 300pt, height: 200pt, margin: 20pt)\n{main}")).unwrap();
+    std::fs::write(d.path().join("diapo.typ"), slides::DIAPO_TYP).unwrap();
+    let root = d.path().to_string_lossy().to_string();
+    let engine = Engine::new();
+    let out = engine.compile(&CompileRequest { root: root.clone(), main: "main.typ".into(), overlay: HashMap::new() });
+    assert!(out.ok && out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+    words.iter().map(|w| engine.search_preview(&root, w, true).iter().map(|h| h.page).collect()).collect()
+}
+
+/// Seen by the user on 31 Dec 2026: the title written above the block was only on the first step. Each step must look
+/// exactly as if the title were inside, whatever the look of the titles.
+#[test]
+fn le_titre_au_dessus_du_bloc_reste_a_chaque_etape() {
+    let steps = "- un\n#apparait(2)[- deux]\n#apparait(3)[- trois]\n";
+    let shots = |body: &str| {
+        let (_d, out) = compile(&[("main.typ", &format!("#import \"diapo.typ\": *\n#set page(width: 300pt, height: 200pt, margin: 20pt, footer: numero-diapo())\n{body}")), ("diapo.typ", slides::DIAPO_TYP)]);
+        assert!(out.ok && out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+        let req = CompileRequest { root: _d.path().to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() };
+        (1..=out.pages.len()).map(|n| Engine::new().page_image(&req, n).unwrap().0).collect::<Vec<_>>()
+    };
+    let band = "#show heading.where(level: 1): it => { pagebreak(weak: true); block(width: 100%, fill: green, inset: 5pt, it.body) }\n";
+    for set in ["", band, "#show heading: set text(red)\n"] {
+        let (above, inside) = (shots(&format!("{set}= A\n#pagebreak(weak: true)\n= T\n#pas-a-pas[\n{steps}]\n")), shots(&format!("{set}= A\n#pagebreak(weak: true)\n#pas-a-pas[\n= T\n{steps}]\n")));
+        assert!(above.len() == 4 && above == inside, "{set}");
+    }
+    // Two titles; a title inside takes the place of its level; numbers and the outline count the title once.
+    let doc = "#set heading(numbering: \"1.1\")\n= A\n#pagebreak()\n= Titre\n== Sous\n#pas-a-pas[\n- un\n#apparait(2)[- deux]]\n#pagebreak()\n= Fin\n#context [total#query(heading.where(outlined: true)).len()]";
+    let seen = pages_with(doc, &["Titre", "Sous", "2.1", "Fin", "total4"]);
+    assert_eq!(seen, [vec![2, 3], vec![2, 3], vec![2, 3], vec![4], vec![4]]);
+    // The number of the next title has not moved: 3, not 4.
+    assert_eq!(pages_with(&format!("{doc}\n#context [fin#counter(heading).display()]"), &["fin3"]), [vec![4]]);
+    assert_eq!(pages_with("= Avant\n#pas-a-pas[\n= Dedans\n- un\n#apparait(2)[- deux]]", &["Avant", "Dedans"]), [vec![1], vec![1, 2]], "un titre dans le bloc remplace celui du dessus");
+}
+
+/// Asked by the user on 31 Dec 2026: as in the preview, an export has each slide once, complete.
+#[test]
+fn chaque_export_a_une_seule_page_par_diapositive() {
+    let doc = "#import \"diapo.typ\": *\n#set document(title: \"Essai\")\n#set text(lang: \"fr\")\n#set page(width: 300pt, height: 200pt, margin: 20pt, footer: numero-diapo())\n= Un\n#pagebreak()\n= Points\n#pas-a-pas[\n- alpha\n#apparait(2)[- beta]\n#apparait(3)[- gamma]\n]\n#pagebreak()\n= Fin\n";
+    let (d, out) = compile(&[("main.typ", doc), ("diapo.typ", slides::DIAPO_TYP)]);
+    assert_eq!(out.pages.len(), 5, "la présentation garde ses étapes");
+    let req = CompileRequest { root: d.path().to_string_lossy().to_string(), main: "main.typ".into(), overlay: HashMap::new() };
+    for format in ["pdf", "pdfa", "pdfua"] {
+        let to = d.path().join(format!("{format}.pdf"));
+        Engine::new().export(&req, &to, format, 100).unwrap();
+        let pdf = hayro::hayro_syntax::Pdf::new(std::fs::read(&to).unwrap()).unwrap();
+        assert_eq!(pdf.pages().len(), 3, "{format}");
+    }
+    // The image of the slide is that of its last step, footer included.
+    let images = Engine::new().export(&req, &d.path().join("p.png"), "png", 72).unwrap();
+    let shown = slides::kept(&marks(&out)).iter().map(|(i, _)| *i).collect::<Vec<_>>();
+    assert_eq!((images.len(), shown), (3, vec![0, 3, 4]));
+    let word = d.path().join("a.docx");
+    typhive_core::convert::export_docx(&req, &word, "fr", None).unwrap();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&word).unwrap()).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(&mut zip.by_name("word/document.xml").unwrap(), &mut xml).unwrap();
+    for w in ["Points", "alpha", "beta", "gamma"] { assert_eq!(xml.matches(w).count(), 1, "{w}"); }
+}
+
+/// A note written on a step that is not kept follows the slide, never the next one.
+#[test]
+fn la_note_d_une_etape_suit_la_diapositive() {
+    let m = |folded, note: Option<&str>| PageMark { folded, notes: note.map(Into::into), ..Default::default() };
+    let kept = slides::kept(&[m(true, Some("a")), m(true, Some("b")), m(false, None), m(false, None), m(true, Some("x")), m(false, Some("y")), m(false, None)]);
+    assert_eq!(kept.iter().map(|(i, m)| (*i, m.notes.as_deref())).collect::<Vec<_>>(), [(2, Some("a")), (3, None), (5, Some("y")), (6, None)]);
+}
+
+/// Files Typhiv wrote are brought up to date when the project opens, edited ones never.
+#[test]
+fn les_anciens_fichiers_non_modifies_sont_mis_a_jour() {
+    let d = tempfile::tempdir().unwrap();
+    assert!(!slides::renew(d.path()).unwrap());
+    assert!(std::fs::read_dir(d.path()).unwrap().next().is_none(), "rien n'est ajouté");
+    slides::ensure_diapo(d.path()).unwrap();
+    assert!(!slides::renew(d.path()).unwrap());
+    for old in [include_str!("anciens/diapo-0.6.4.typ"), include_str!("anciens/diapo-0.6.5.typ")] {
+        std::fs::write(d.path().join("diapo.typ"), old).unwrap();
+        assert!(slides::renew(d.path()).unwrap());
+        assert_eq!(std::fs::read_to_string(d.path().join("diapo.typ")).unwrap(), slides::DIAPO_TYP);
+        std::fs::write(d.path().join("diapo.typ"), format!("{old}\n// à moi\n")).unwrap();
+        assert!(!slides::renew(d.path()).unwrap());
+    }
 }
 
 #[test]

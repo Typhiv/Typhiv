@@ -10,6 +10,7 @@ use typst::diag::{FileError, FileResult};
 use typst::foundations::{Bytes, Datetime, Duration};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
+use typst::foundations::IntoValue;
 use typst::{Library, LibraryExt, World};
 use typst_ide::IdeWorld;
 use typst_kit::datetime::Time;
@@ -263,6 +264,8 @@ pub struct ProjectWorld {
     time: Time,
     /// Compilation to HTML (Word and Excel exports): `html.*` functions allowed.
     html: bool,
+    /// Slides in steps written once, complete (`diapo.typ`, `typhiv-complet`).
+    reading: bool,
 }
 
 impl ProjectWorld {
@@ -279,7 +282,14 @@ impl ProjectWorld {
             data: Default::default(),
             time: Time::system(),
             html: false,
+            reading: false,
         })
+    }
+
+    /// Accessible PDF: each slide once. Not with kept annotations, which follow the page numbers; ordinary documents do not change.
+    pub(crate) fn for_reading(mut self) -> Self {
+        self.reading = self.root.join(crate::slides::DIAPO_FILE).exists() && !crate::engine::LAYER_FILES.iter().any(|f| self.root.join(f).exists());
+        self
     }
 
     pub(crate) fn for_html(mut self) -> Self {
@@ -336,12 +346,17 @@ impl ProjectWorld {
 
 impl World for ProjectWorld {
     fn library(&self) -> &LazyHash<Library> {
+        let complete = || [(typst::foundations::Str::from("typhiv-complet"), "1".into_value())].into_iter().collect::<typst::foundations::Dict>();
+        if self.reading {
+            static READING: OnceLock<LazyHash<Library>> = OnceLock::new();
+            return READING.get_or_init(|| LazyHash::new(Library::builder().with_inputs(complete()).build()));
+        }
         if self.html {
             static HTML: OnceLock<LazyHash<Library>> = OnceLock::new();
             return HTML.get_or_init(|| {
                 use typst::foundations::{NativeElement, Smart, Target};
                 use typst::layout::{Abs, BlockElem, LayoutElem};
-                let mut lib = <Library as typst::LibraryExt>::builder().with_features([typst::Feature::Html].into_iter().collect()).build();
+                let mut lib = <Library as typst::LibraryExt>::builder().with_features([typst::Feature::Html].into_iter().collect()).with_inputs(complete()).build();
                 // `layout(…)` (diagrams, videos): typst-html does nothing with it; here, a drawing as wide as the
                 // text.
                 lib.rules.register::<LayoutElem>(Target::Html, |elem, _, _| Ok(typst_html::FrameElem::new(BlockElem::new().with_width(Smart::Custom(Abs::pt(450.0).into())).with_body(Some(typst::layout::BlockBody::Content(elem.clone().pack()))).pack()).pack()));

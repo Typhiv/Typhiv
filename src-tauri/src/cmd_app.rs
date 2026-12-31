@@ -26,6 +26,13 @@ pub(crate) struct DialogAsk {
 #[tauri::command]
 pub async fn file_dialog(window: tauri::Window, ask: DialogAsk) -> Result<Option<Vec<String>>> {
     use tauri_plugin_dialog::{DialogExt, FilePath};
+    // Automatic trial: nobody is there to choose, the script wrote the answer (one path per line). No answer: cancelled.
+    if let Some(d) = trial() {
+        let answer = d.join("reponse.txt");
+        let said = std::fs::read_to_string(&answer).ok();
+        let _ = std::fs::remove_file(&answer);
+        return Ok(said.map(|s| s.lines().map(String::from).collect()));
+    }
     for attempt in 0..2 {
         let (tx, rx) = tokio::sync::oneshot::channel::<Option<Vec<FilePath>>>();
         {
@@ -358,6 +365,9 @@ fn projects_stay_in_the_folder_of_the_old_name() {
 
 #[tauri::command]
 pub fn default_projects_dir(app: AppHandle) -> String {
+    if let Some(d) = trial() {
+        return d.join("Projets").to_string_lossy().into_owned();
+    }
     app.path()
         .document_dir()
         .or_else(|_| app.path().home_dir())

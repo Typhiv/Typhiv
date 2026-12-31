@@ -469,7 +469,8 @@ fn movie(s: &mut Slide, v: &VideoMark, fit: Fit, poster: String, videos: &Videos
 pub fn export_pptx(req: &CompileRequest, dest: &Path, mode: Slides, notes: bool, videos: &Videos) -> Result<Exported> {
     let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
     let doc = crate::engine::build(world, req).output.map_err(|e| Error::msg(format!("Le document ne compile pas : {}", e.first().map(|d| d.message.to_string()).unwrap_or_default())))?;
-    let marks = crate::slides::page_marks(&doc);
+    // Each slide once, complete, as in the preview (asked by the user on 31 Dec 2026).
+    let marks = crate::slides::kept(&crate::slides::page_marks(&doc));
     let first = doc.pages().first().ok_or_else(|| Error::msg("Ce document est vide."))?;
     // PowerPoint accepts sides from 2.54 to 142 cm.
     let (pw, ph) = (first.frame.width().to_pt(), first.frame.height().to_pt());
@@ -482,7 +483,7 @@ pub fn export_pptx(req: &CompileRequest, dest: &Path, mode: Slides, notes: bool,
         let mut deck = Deck { media: vec![], movies: vec![], notes: vec![] };
         let mut done = HashMap::new();
         let mut slides = vec![];
-        for (page, mark) in doc.pages().iter().zip(&marks) {
+        for (page, mark) in marks.iter().map(|(i, m)| (&doc.pages()[*i], m)) {
             let (w, h) = (page.frame.width().to_pt(), page.frame.height().to_pt());
             let k = (sw / w).min(sh / h);
             let fit = Fit { k, dx: (sw - w * k) / 2.0, dy: (sh - h * k) / 2.0 };

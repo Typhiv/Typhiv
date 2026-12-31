@@ -48,6 +48,14 @@ fn on_greedy(app: &AppHandle, stage: Stage) {
     }
 }
 
+/// Automatic trial of the real application (`npm run essai`, scripts/essai-app.mjs): `TYPHIVE_ESSAI` names an empty folder that
+/// replaces the settings, the projects folder and the keyring. The projects, accounts and keys of the person are then out of reach,
+/// and their own Typhiv may stay open next to it.
+pub(crate) fn trial() -> Option<&'static Path> {
+    static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| std::env::var_os("TYPHIVE_ESSAI").map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir())).as_deref()
+}
+
 pub struct AppState {
     engine: Engine,
     store: Store,
@@ -99,10 +107,13 @@ fn show_window(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     typhive_core::guard::roomy_stacks(); // before anything that starts a thread
+    if trial().is_some() {
+        keyring::set_default_credential_builder(keyring::mock::default_credential_builder()); // in memory only
+    }
     let mut builder = tauri::Builder::default();
     // Typhiv already open: a double-click on a file opens it in the same window. Must remain the first plugin added.
     #[cfg(desktop)]
-    {
+    if trial().is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             if cmd_app::note_opened(&app.state::<Arc<AppState>>(), args.into_iter().skip(1), Path::new(&cwd)) {
                 let _ = app.emit("open-path", ());
@@ -121,7 +132,10 @@ pub fn run() {
     });
     builder
         .setup(|app| {
-            let dir = app.path().app_config_dir()?;
+            let dir = match trial() {
+                Some(d) => d.join("reglages"),
+                None => app.path().app_config_dir()?,
+            };
             typhive_core::journal::init(&dir);
             use_bundled_git(app.handle());
             let state = AppState { engine: Engine::new(), store: Store::new(dir), login_cancel: Mutex::new(None), opened: Mutex::new(None), renewer: Renewer::new(github::WEB) };
@@ -162,14 +176,14 @@ pub fn run() {
             cmd_projects::template_duplicate, cmd_projects::template_preview, cmd_projects::template_path, cmd_projects::template_touch,
             cmd_projects::universe_list, cmd_projects::universe_refresh, cmd_projects::universe_thumb,
             // compilation, preview, export
-            cmd_document::compile, cmd_document::compile_retry, cmd_document::proposal_view, cmd_document::slides_helper, cmd_document::schemas_helper, cmd_document::schema_preview, cmd_document::deck_read, cmd_document::deck_arrange, cmd_document::deck_cut, cmd_document::theme_plan, cmd_data::charts_helper, cmd_data::chart_preview, cmd_data::table_read, cmd_data::table_paste, cmd_data::access_check, cmd_data::ref_map, cmd_data::cite_styles, cmd_data::cite_state, cmd_data::cite_change, cmd_data::cite_preview, cmd_data::sources_read, cmd_data::sources_parse, cmd_data::sources_edit, cmd_data::sources_rename, cmd_data::sources_connect, cmd_data::glossary_read, cmd_data::glossary_edit, cmd_data::references_install, cmd_data::glossary_connect, cmd_data::merge_info, cmd_data::merge_compile, cmd_data::merge_run, cmd_data::merge_stop, cmd_document::annotations_read, cmd_document::annotations_write, cmd_document::annotations_tidy, cmd_document::annotation_preview, cmd_document::check_compile, cmd_document::note_spots, cmd_document::note_fits, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
+            cmd_document::compile, cmd_document::compile_retry, cmd_document::proposal_view, cmd_document::slides_helper, cmd_document::slides_renew, cmd_document::schemas_helper, cmd_document::schema_preview, cmd_document::deck_read, cmd_document::deck_arrange, cmd_document::deck_cut, cmd_document::theme_plan, cmd_data::charts_helper, cmd_data::chart_preview, cmd_data::table_read, cmd_data::table_paste, cmd_data::access_check, cmd_data::ref_map, cmd_data::cite_styles, cmd_data::cite_state, cmd_data::cite_change, cmd_data::cite_preview, cmd_data::sources_read, cmd_data::sources_parse, cmd_data::sources_edit, cmd_data::sources_rename, cmd_data::sources_connect, cmd_data::glossary_read, cmd_data::glossary_edit, cmd_data::references_install, cmd_data::glossary_connect, cmd_data::merge_info, cmd_data::merge_compile, cmd_data::merge_run, cmd_data::merge_stop, cmd_document::annotations_read, cmd_document::annotations_write, cmd_document::annotations_tidy, cmd_document::annotation_preview, cmd_document::check_compile, cmd_document::note_spots, cmd_document::note_fits, cmd_document::page_image, cmd_document::render_page, cmd_document::preview_save, cmd_document::preview_cached, cmd_document::export_pdf, cmd_document::export_pages, cmd_document::outline_document, cmd_document::preview_click, cmd_document::preview_locate, cmd_document::preview_search,
             cmd_document::hover_info, cmd_document::rename_symbol, cmd_document::signature_help, cmd_document::definition_at, cmd_document::format_typst, cmd_document::prefetch_packages, cmd_document::list_fonts,
             // presentation videos
             cmd_video::video_helper, cmd_video::video_status, cmd_video::video_decide, cmd_video::video_link, cmd_video::video_describe, cmd_video::video_copy, cmd_video::video_keep_offline, cmd_video::video_open, cmd_video::video_close, cmd_video::export_web, cmd_convert::convert_import, cmd_convert::convert_export,
             // writing tools: spelling, grammar, bibliography, comments, checks, backups
             cmd_document::spell_zones, cmd_document::grammar_check, cmd_document::bib_analyze, cmd_document::bib_add, cmd_document::bib_doi, cmd_document::rename_label,
             cmd_document::scan_comments, cmd_document::clean_comments, cmd_document::status_get, cmd_document::status_set, cmd_document::suggestions_list, cmd_document::suggestion_save, cmd_document::suggestion_delete, cmd_document::export_clean_zip, cmd_document::check_files, cmd_document::reduce_images,
-            cmd_document::backup_now, cmd_document::backup_list, cmd_document::backup_versions, cmd_document::backup_restore,
+            cmd_document::compare_versions, cmd_document::compared_page, cmd_document::compare_close, cmd_document::backup_now, cmd_document::backup_list, cmd_document::backup_versions, cmd_document::backup_restore,
             // Git
             cmd_git::git_status, cmd_git::git_init, cmd_git::git_stage, cmd_git::git_stage_all, cmd_git::git_repair_push, cmd_git::git_unstage, cmd_git::git_discard, cmd_git::git_commit, cmd_git::git_log, cmd_git::git_diff,
             cmd_git::git_create_tag, cmd_git::git_delete_tag, cmd_git::git_share_tag, cmd_git::git_restore_version, cmd_git::git_file_at, cmd_git::git_changed_between,

@@ -602,6 +602,51 @@ impl Git {
         self.run(&["show", &format!("{commit}:{path}")])
     }
 
+    /// Writes the files of a commit into `dest`. The contents are read as they are stored: neither the working folder, nor the
+    /// list of prepared files, nor the filters a received repository could contain come into play.
+    pub fn write_version(&self, commit: &str, dest: &Path) -> Result<()> {
+        use std::io::{BufRead, Read, Write};
+        no_option(commit)?;
+        // "100644 blob <id>\t<path>": ordinary files only (neither links nor submodules).
+        let list = self.run(&["ls-tree", "-r", "-z", commit])?;
+        let files: Vec<(&str, &str)> = list.split('\0').filter_map(|l| {
+            let (head, path) = l.split_once('\t')?;
+            let mut h = head.split(' ');
+            let (mode, kind, id) = (h.next()?, h.next()?, h.next()?);
+            let inside = Path::new(path).components().all(|c| matches!(c, std::path::Component::Normal(_)));
+            (mode.starts_with("100") && kind == "blob" && inside).then_some((id, path))
+        }).collect();
+        let fail = |e: std::io::Error| Error::Git(format!("Impossible de lire cette version ({e})."));
+        let mut child = self.command(false).args(["cat-file", "--batch"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(fail)?;
+        let (Some(mut asked), Some(answer)) = (child.stdin.take(), child.stdout.take()) else { return Err(Error::Git("Impossible de lancer git.".into())) };
+        let ids: String = files.iter().map(|(id, _)| format!("{id}\n")).collect();
+        // Asked from another thread: Git answers while the list is still being sent.
+        let ask = std::thread::spawn(move || { let _ = asked.write_all(ids.as_bytes()); });
+        let mut answer = std::io::BufReader::new(answer);
+        let done = (|| -> Result<()> {
+            for (_, path) in &files {
+                let mut head = String::new();
+                answer.read_line(&mut head).map_err(fail)?;
+                let size: u64 = head.trim().rsplit(' ').next().and_then(|n| n.parse().ok()).ok_or_else(|| Error::Git(format!("Version incomplète : « {path} » est introuvable.")))?;
+                let to = dest.join(path);
+                if let Some(p) = to.parent() {
+                    std::fs::create_dir_all(p)?;
+                }
+                let mut file = std::io::BufWriter::new(std::fs::File::create(&to)?);
+                if std::io::copy(&mut (&mut answer).take(size), &mut file).map_err(fail)? != size {
+                    return Err(Error::Git("Impossible de lire cette version en entier.".into()));
+                }
+                file.flush()?;
+                answer.read_exact(&mut [0u8]).map_err(fail)?; // line break after each file
+            }
+            Ok(())
+        })();
+        drop(answer);
+        let _ = ask.join();
+        let _ = child.wait();
+        done
+    }
+
     /// Puts the working folder back in the state of an old commit, **without rewriting history**:
     /// the result is staged, ready to be committed as a new commit.
     pub fn restore_version(&self, commit: &str, force: bool) -> Result<()> {

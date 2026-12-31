@@ -13,6 +13,7 @@ import { askPlace, dirtyPaths, getProject, toast, updateProject, useStore, type 
 import { guard, setPref } from "./base";
 import { saveAll, openFile } from "./files";
 import { loadRefs } from "./editing";
+import { gatherSoon } from "./gather-steps";
 import { refreshTree } from "./projects";
 
 // ───────────────────────── compilation ─────────────────────────
@@ -103,6 +104,7 @@ async function runCompile(root: string) {
   void loadRefs(root);
   // The name of a person from the mail merge must not end up on the home page cover.
   if (main === cur.main && !mergeView.has(root)) keepPreview(root, main, pages);
+  gatherSoon(root, request);
 }
 
 // ───────────────────────── preview kept on the computer ─────────────────────────

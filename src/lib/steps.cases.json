@@ -55,6 +55,26 @@
   {
    "name": "pages coupées à la main",
    "typst": "texte\n#pagebreak()\n#pas-a-pas[\n= A\n- un\n#apparait(2)[- Point suivant]\n= Même page\n]\n#pagebreak()\nC"
+  },
+  {
+   "name": "texte au-dessus",
+   "typst": "#pas-a-pas[\n= A\nIntro\n\n  - un\n  #apparait(2)[- deux]\n]\n\n= B"
+  },
+  {
+   "name": "texte en dessous",
+   "typst": "= A\n#pas-a-pas[\n  - un\n  #apparait(2)[- deux]\n\n\nConclusion\n]\n\n= B"
+  },
+  {
+   "name": "des deux côtés",
+   "typst": "#pas-a-pas[\n= A\nIntro\n\n  - un\n  #apparait(2)[- deux]\n\n\nFin\n]"
+  },
+  {
+   "name": "réglage en haut, à la main",
+   "typst": "texte\n#pagebreak()\n#set text(red)\n#pas-a-pas[\n= A\nIntro\n\n  - un\n  #apparait(2)[- deux]\n]\n"
+  },
+  {
+   "name": "deux diapositives",
+   "typst": "#pas-a-pas[\n= A\nIntro\n\n  - un\n  #apparait(2)[- deux]\n]\n\n#pas-a-pas[\n= B\nTexte\n\n  - un\n  #apparait(2)[- deux]\n]\n"
   }
  ]
 }

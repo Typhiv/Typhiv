@@ -189,6 +189,9 @@ In an open project, the « Corbeille » button only appears if something of THAT
 - *On this computer*: size of the repository, **clean the history** (gc), list then delete **untracked files**, **disconnect GitHub**, **delete the Git history** (the project's files are always kept), remove from the recent list. Destructive actions ask for a second click.
 - *My GitHub repositories*: clone, **delete a repository** (confirmation by typing its name; GitHub requires an additional permission, « Autoriser la suppression » button).
 
+## Trying the real application (npm run essai)
+`scripts/essai-app.mjs` opens the built `typhiv.exe` in an empty temporary folder and drives its window through the DevTools protocol of WebView2 (no dependency added). Another program can be given: `npm run essai -- target/debug/typhiv.exe` (built with `npx tauri build --debug --no-bundle`, useful when Typhiv is open from `target/release`). Windows only. The same trial runs at the end of the Windows build on GitHub; its pictures are in the "essai-images" file at the bottom of the build page.
+
 ## User guide (docs/guide)
 Complete guide in Typst, in three languages: `guide.typ` + `chapitres/` (French), `guide-en.typ` + `chapters/` (English), `guide-de.typ` + `kapitel/` (German). Common layout: `gabarit.typ` and `outils.typ`;
 `schemas.typ` = copy of `crates/typhive-core/src/schemas.typ`. Screenshots in `images/`, `images-en/` and `images-de/`, taken with a demonstration copy on a test project, already cropped:

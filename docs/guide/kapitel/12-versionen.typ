@@ -37,7 +37,8 @@ In einem Ordner ohne Verlauf bietet der Bereich *Versionen* #bouton[Verlauf akti
   ([Senden], [Legt Ihre Versionen auf GitHub ab.]),
   ([Abrufen], [Holt die Ihrer Kollegen.]),
   ([Synchronisieren], [Ruft ab und sendet dann, mit einem Klick (in den Einstellungen einzublenden).]),
-  ([Vergleichen…], [Zeigt die Unterschiede zwischen zwei Versionen.]),
+  ([Vergleichen…], [Zeigt die Unterschiede zwischen zwei Versionen im Text der Dateien.]),
+  ([In Bildern vergleichen…], [Zeigt *die Seiten* vorher und nachher nebeneinander: Hinzugefügtes grün, Entferntes rot. Funktioniert auch mit den automatischen Sicherungen, in der Liste „Vorher“ auszuwählen.]),
   ([🕘 Geöffnete Datei], [Der Verlauf *einer einzelnen Datei*, Tag für Tag: was sich von heute unterscheidet, und #bouton[↩ Diese Stelle zurückholen], um einen früheren Text wiederherzustellen, ohne den Rest zu ändern. Funktioniert auch ohne Git, mit den automatischen Sicherungen (*Werkzeuge*).]),
   ([Zu dieser Version zurückkehren], [Stellt einen früheren Stand wieder her, *ohne etwas zu löschen* (es entsteht eine neue Version).]),
 )

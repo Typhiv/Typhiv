@@ -99,6 +99,11 @@ export interface Diag {
   line: number; column: number; end_line: number; end_column: number;
   message: string; hints: string[];
 }
+/** Box on a page, as a share of its size: x, y, width, height. */
+export type Area = [number, number, number, number];
+/** Pages of two versions facing each other (from 0; null: added or removed page). */
+export interface PageRow { old: number | null; new: number | null; kind: "same" | "text" | "look"; oldAreas: Area[]; newAreas: Area[] }
+export interface VisualDiff { broken: "old" | "new" | null; error: Diag | null; rows: PageRow[]; added: number; removed: number; oldRatios: number[]; newRatios: number[] }
 export interface RenderedPage { kind: "svg" | "png"; data: string; bytes: number }
 export interface CompileOutput { ok: boolean; superseded: boolean; pages: PageOut[]; diagnostics: Diag[]; ms: number; words: number; /** Trial only: project files read by Typst. */ files?: string[] }
 /** `loose`: file placed alone in a large folder (Desktop, Downloads…). */
@@ -356,6 +361,7 @@ export const api = {
   /** In-memory trial of a note: "ok", "error" (does not compile), "moved" (a page changes, or the note lands elsewhere). */
   noteFits: (request: CompileRequest, changed: Record<string, string>, first: number, last: number, wanted: boolean) =>
     c<"ok" | "error" | "moved">("note_fits", { request, changed, first, last, wanted }),
+  slidesRenew: (rootPath: string) => c<boolean>("slides_renew", { rootPath }),
   slidesHelper: (rootPath: string) => c<boolean>("slides_helper", { rootPath }),
   videoHelper: (rootPath: string) => c<boolean>("video_helper", { rootPath }),
   videoStatus: (rootPath: string, sources: string[]) => c<VideoStatus[]>("video_status", { rootPath, sources }),
@@ -456,6 +462,9 @@ export const api = {
   grammarCheck: (text: string, lang: string, url: string | null) => c<GrammarMatch[]>("grammar_check", { text, lang, url }),
   logTail: (lines: number) => c<string>("log_tail", { lines }),
   backupNow: (rootPath: string) => c<Backup | null>("backup_now", { rootPath }),
+  compareVersions: (request: CompileRequest, old: string, now: string) => c<VisualDiff>("compare_versions", { request, old, new: now }),
+  comparedPage: (rootPath: string, old: boolean, page: number, widthPx: number) => c<RenderedPage | null>("compared_page", { rootPath, old, page, widthPx }),
+  compareClose: () => c<void>("compare_close"),
   backupList: (rootPath: string) => c<Backup[]>("backup_list", { rootPath }),
   backupVersions: (rootPath: string, path: string) => c<FileVersion[]>("backup_versions", { rootPath, path }),
   backupRestore: (rootPath: string, id: string) => c<number>("backup_restore", { rootPath, id }),

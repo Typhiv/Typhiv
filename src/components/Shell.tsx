@@ -4,7 +4,7 @@ import { VIDEO_URL } from "../lib/guide";
 import { shortcutOf, type ActionId } from "../lib/keymap";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, startMerge, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, compileAgain, saveAll, toggleTheme, openExternal, setView, setCompileMode, importDocument,
+  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, startMerge, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, compileAgain, saveAll, toggleTheme, openExternal, setView, setCompileMode, importDocument, openVisualDiff,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import type { GitStatus } from "../api";
@@ -422,6 +422,7 @@ export function CommandPalette() {
         ...(readOnly ? [{ label: "Faire ma copie modifiable…", run: () => void copyToEdit(root) }] : [
           { label: "Mettre le code en forme", key: "formatCode" as const, run: () => void formatCurrent() },
           ...(p.active && p.buffers[p.active] !== undefined ? [{ label: "Historique du fichier ouvert (comparer, reprendre un passage)", run: () => useStore.setState({ modal: { type: "file-history", root, path: p.active! } }) }] : []),
+          { label: "Comparer deux versions en images", run: () => void openVisualDiff(root) },
           { label: "Outils du projet (zip, polices, vérifier les fichiers…)", run: () => useStore.setState({ modal: { type: "tools", root } }) },
         ]),
         { label: "Ouverture rapide : fichier, titre, étiquette", key: "quickOpen" as const, run: () => useStore.setState({ quickOpen: true }) },

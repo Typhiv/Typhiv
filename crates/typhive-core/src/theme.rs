@@ -39,6 +39,12 @@ fn number_now() -> String {
     all[from..].lines().take(4).map(|l| format!("{l}\n")).collect()
 }
 
+/// A `theme.typ` of 0.6.4 with the right slide number, the rest untouched. `None`: nothing to change.
+pub(crate) fn renewed(text: &str) -> Option<String> {
+    let old = |l: &str| l.trim_end_matches(['\n', '\r']) == NUMBER_OLD;
+    (ours(text) && text.split_inclusive('\n').any(old)).then(|| text.split_inclusive('\n').map(|l| if old(l) { number_now() } else { l.to_string() }).collect())
+}
+
 /// Comments of the file: title, then one per setting, then the title of the second part.
 const WORDS: [[&str; 12]; 3] = [
     [

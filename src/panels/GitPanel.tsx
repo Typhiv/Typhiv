@@ -1,7 +1,7 @@
 // Git panel: simple and advanced modes, versions, history, tags.
 import { useEffect, useMemo, useState } from "react";
 import {
-  copyToEdit, gitCommit, gitDeleteTag, gitDiscard, gitInit, gitPull, gitPush, gitRestoreVersion, gitSync, loadConflicts, openFile, saveSettingsPatch,
+  copyToEdit, gitCommit, gitDeleteTag, gitDiscard, gitInit, gitPull, gitPush, gitRestoreVersion, gitSync, loadConflicts, openVisualDiff, openFile, saveSettingsPatch,
   AUTO_VERSION_SUBJECT, setPref, setSimpleMode, simpleMinutes, syncNow,
 } from "../actions";
 import { api, type FileStatus } from "../api";
@@ -303,6 +303,7 @@ function History({ project, showAuto, setShowAuto, open, setOpen, readOnly = fal
                   <div className="flex flex-wrap gap-1">
                     {!readOnly && <Btn onClick={() => void gitRestoreVersion(root, c.hash, c.short, c.subject)}>{i === 0 ? "Annuler les modifications en cours" : "Revenir à cette version"}</Btn>}
                     <Btn onClick={() => useStore.setState({ modal: { type: "compare", root, a: c.hash, b: i === 0 ? (project.log[1]?.hash ?? "") : "" } })}>Comparer…</Btn>
+                    <Btn title="Les pages d'avant et d'après côte à côte, avec ce qui a changé en couleur" onClick={() => void openVisualDiff(root, "git:" + (i === 0 && !git.files.length ? project.log[1]?.hash ?? c.hash : c.hash))}>Comparer en images…</Btn>
                     {!readOnly && <Btn onClick={() => useStore.setState({ modal: { type: "tag", root, commit: c.hash } })}>Étiqueter</Btn>}
                     {!readOnly && c.tags.map((t) => <Btn key={t} kind="ghost" onClick={() => void gitDeleteTag(root, t)}>Retirer « {t} »</Btn>)}
                   </div>

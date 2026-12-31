@@ -89,7 +89,7 @@ function addStep(root: string, file: string) {
   } else {
     place(SLASH_ITEMS.find((x) => x.id === "steps")!, h);
     toast("info", slides
-      ? "Chaque étape est une page : mettez aussi le titre et le texte de la diapositive entre les crochets de #pas-a-pas[…], sinon ils ne sont que sur la première."
+      ? "Toute la diapositive reste affichée, et chaque #apparait(k)[…] s'y ajoute : dans la présentation, « Suivant » montre le point d'après."
       : "L'apparition pas à pas sert aux présentations : chaque étape devient une page de plus.");
   }
   void ensureDiapo(root, file);

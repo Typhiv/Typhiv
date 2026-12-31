@@ -37,7 +37,8 @@ Dans un dossier sans historique, le panneau *Versions* propose #bouton[Activer l
   ([Envoyer], [Dépose vos versions sur GitHub.]),
   ([Récupérer], [Ramène celles de vos collègues.]),
   ([Synchroniser], [Récupère puis envoie en un clic (à afficher dans les Réglages).]),
-  ([Comparer…], [Montre les différences entre deux versions.]),
+  ([Comparer…], [Montre les différences entre deux versions, dans le texte des fichiers.]),
+  ([Comparer en images…], [Montre *les pages* d'avant et d'après côte à côte : ce qui est ajouté en vert, ce qui est enlevé en rouge. Marche aussi avec les sauvegardes automatiques, à choisir dans la liste « Avant ».]),
   ([🕘 Fichier ouvert], [L'historique d'*un seul fichier*, jour par jour : ce qui diffère d'aujourd'hui, et #bouton[↩ Reprendre ce passage] pour remettre un ancien texte sans toucher au reste. Marche aussi sans Git, avec les sauvegardes automatiques (*Outils*).]),
   ([Revenir à cette version], [Restaure un état précédent *sans rien effacer* (une nouvelle version est créée).]),
 )

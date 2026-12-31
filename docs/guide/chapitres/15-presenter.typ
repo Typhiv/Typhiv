@@ -83,10 +83,10 @@ Le menu « / » propose *Note du présentateur* et *Apparition pas à pas*. Il a
 ```
 
 - `#notes[…]` : visible *seulement par vous*, sur l'écran du présentateur. Rien dans le PDF.
-- `#pas-a-pas[…]` entoure *toute la diapositive*, titre compris : chaque étape est une page, et seul ce qui est dedans est répété.
+- `#pas-a-pas[…]` entoure *toute la diapositive* : tout reste affiché, et chaque `#apparait` s'y ajoute. Un texte écrit autour y entre tout seul.
   Le bouton #bouton[Apparition pas à pas] le fait pour vous, et ajoute un point à la suite à chaque clic.
-- `#apparait(2)[…]` : ce morceau n'apparaît qu'à la *2#super[e] étape*. L'aperçu montre la diapositive *une seule fois, complète* ;
-  la présentation et le PDF gardent une page par étape. Un titre laissé hors de `#pas-a-pas` garde sa page dans l'aperçu.
+- `#apparait(2)[…]` : ce morceau n'apparaît qu'à la *2#super[e] étape*. L'aperçu et les exports montrent la diapositive *une seule fois, complète* ;
+  les points arrivent un par un quand vous présentez. Un titre écrit au-dessus de `#pas-a-pas` reste affiché aussi.
 
 #ecran("images/presentation-etape.jpg", [La même diapositive, à la première étape.], largeur: 70%)
 

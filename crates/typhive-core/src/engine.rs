@@ -133,6 +133,14 @@ pub struct Engine {
     locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     /// Number of the most recent request, per project.
     latest: Mutex<HashMap<String, u64>>,
+    /// Two versions being compared in pictures (`visual_diff`): kept while the window is open.
+    compared: Mutex<Option<Compared>>,
+}
+
+struct Compared {
+    root: String,
+    old: PagedDocument,
+    new: PagedDocument,
 }
 
 /// Result of drawing a preview page.
@@ -331,6 +339,52 @@ impl Engine {
         .unwrap_or_else(|p| Ok(none(internal_failure(&p, t0).diagnostics.remove(0))))
     }
 
+    /// Two versions of the document, page by page. `old`, `new`: `git:<commit>`, `backup:<name>` (`data`: folder of the backups),
+    /// or empty for the text of today (`req`). The pages are then drawn on demand (`compared_page`); the preview is untouched.
+    pub fn compare_versions(&self, data: &Path, req: &CompileRequest, old: &str, new: &str) -> Result<crate::visual_diff::VisualDiff> {
+        use crate::visual_diff::{checkout, compare, VisualDiff};
+        if crate::guard::asleep(&req.root, &req.overlay) {
+            return Err(Error::msg(crate::guard::PAUSED));
+        }
+        self.compare_close();
+        let t0 = Instant::now();
+        let compiled = |key: &str| -> Result<std::result::Result<PagedDocument, Diag>> {
+            let folder = if key.is_empty() { None } else { Some(checkout(data, Path::new(&req.root), key)?) };
+            let req = match &folder {
+                None => req.clone(),
+                Some(f) => CompileRequest { root: f.path().to_string_lossy().into_owned(), main: req.main.clone(), overlay: HashMap::new() },
+            };
+            if !Path::new(&req.root).join(&req.main).is_file() && !req.overlay.contains_key(&req.main) {
+                return Err(Error::msg(format!("« {} » n'existait pas encore dans cette version.", req.main)));
+            }
+            let world = ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?;
+            Ok(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let Built { world, output, .. } = build(world, &req);
+                output.map_err(|e| e.first().map(|d| convert(&world, d)).unwrap_or_else(|| internal_failure(&(Box::new("Typst") as Box<dyn std::any::Any + Send>), t0).diagnostics.remove(0)))
+            })).unwrap_or_else(|p| Err(internal_failure(&p, t0).diagnostics.remove(0))))
+        };
+        let broken = |side, error| Ok(VisualDiff { broken: Some(side), error: Some(error), ..Default::default() });
+        let before = match compiled(old)? { Ok(d) => d, Err(e) => return broken("old", e) };
+        let after = match compiled(new)? { Ok(d) => d, Err(e) => return broken("new", e) };
+        let pages = |d: &PagedDocument| crate::slides::kept(&crate::slides::page_marks(d)).into_iter().map(|(i, _)| i).collect::<Vec<_>>();
+        let out = compare(&before, &pages(&before), &after, &pages(&after));
+        *self.compared.lock().unwrap_or_else(|e| e.into_inner()) = Some(Compared { root: req.root.clone(), old: before, new: after });
+        comemo::evict(3);
+        Ok(out)
+    }
+
+    /// Page (from 0) of one of the versions being compared. `None`: window closed in the meantime.
+    pub fn compared_page(&self, root: &str, old: bool, page: usize, width_px: u32) -> Option<RenderedPage> {
+        let both = self.compared.lock().unwrap_or_else(|e| e.into_inner());
+        let c = both.as_ref().filter(|c| c.root == root)?;
+        draw_page((if old { &c.old } else { &c.new }).pages().get(page)?, width_px)
+    }
+
+    /// Window closed: both documents leave the memory.
+    pub fn compare_close(&self) {
+        *self.compared.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
     /// Preview of a diagram of the "Diagram" window, in SVG, on a presentation page (nothing is written).
     /// The project's files are used if they exist (they may have been edited), otherwise Typhiv's, in memory.
     pub fn schema_svg(&self, root: &str, code: &str) -> Result<(String, f64, f64)> {
@@ -452,7 +506,7 @@ impl Engine {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             Error::msg(format!("Export impossible : {} erreur(s), par exemple « {first} »", errs.len()))
         })?;
-        let bytes = typst_pdf::pdf(&doc, &pdf_options(norm)?).map_err(|errs| {
+        let bytes = typst_pdf::pdf(&doc, &complete_slides(&doc, pdf_options(norm)?)).map_err(|errs| {
             let first = errs.first().map(|d| d.message.to_string()).unwrap_or_default();
             if archival {
                 Error::msg(format!("Ce document ne peut pas être exporté en PDF/A : {first}. Le PDF normal, lui, fonctionne."))
@@ -501,6 +555,7 @@ impl Engine {
             return None;
         }
         let file = dest.with_extension("pdfpc");
+        let marks: Vec<_> = crate::slides::kept(&marks).into_iter().map(|(_, m)| m).collect();
         std::fs::write(&file, crate::slides::pdfpc_json(&marks)).ok()?;
         Some(file.to_string_lossy().into_owned())
     }
@@ -576,11 +631,12 @@ impl Engine {
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let n = doc.pages().len();
+        let pages: Vec<_> = crate::slides::kept(&crate::slides::page_marks(&doc)).into_iter().map(|(i, _)| &doc.pages()[i]).collect();
+        let n = pages.len();
         let stem = dest.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "page".into());
         let dir = dest.parent().unwrap_or(Path::new("."));
         let mut written = vec![];
-        for (i, page) in doc.pages().iter().enumerate() {
+        for (i, page) in pages.into_iter().enumerate() {
             let file = if n == 1 { dest.to_path_buf() } else { dir.join(format!("{stem}-{}.{format}", i + 1)) };
             match format {
                 "svg" => std::fs::write(&file, typst_svg::svg(page, &SvgOptions::default()))?,
@@ -971,7 +1027,7 @@ fn compile_doc(root: &Path, world: &ProjectWorld) -> Warned<typst::diag::SourceR
 
 /// Files of the annotation layer (`annotations` folder, or project root before 0.6.1).
 const LAYER_CODE: [&str; 2] = [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE];
-const LAYER_FILES: [&str; 4] =
+pub(crate) const LAYER_FILES: [&str; 4] =
     [crate::slides::ANNOTATIONS_FILE, crate::slides::OLD_ANNOTATIONS_FILE, crate::slides::ANNOTATIONS_DATA, crate::slides::OLD_ANNOTATIONS_DATA];
 /// Start of the warning shown when the layer is set aside (translated by `typst-errors.ts`).
 pub const LAYER_IGNORED: &str = "annotations ignored: ";
@@ -1021,9 +1077,21 @@ pub(crate) fn pdf_bytes(req: &CompileRequest) -> Result<Vec<u8>> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let first = |errors: &[SourceDiagnostic]| Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into()));
         let doc = build(ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?, req).output.map_err(|e| first(&e))?;
-        typst_pdf::pdf(&doc, &pdf_options(PdfNorm::Plain)?).map_err(|e| first(&e))
+        typst_pdf::pdf(&doc, &complete_slides(&doc, pdf_options(PdfNorm::Plain)?)).map_err(|e| first(&e))
     }))
     .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+}
+
+/// A slide in several steps is a single page of the PDF, complete, as in the preview. Typst cannot keep the structure of a
+/// PDF of which pages are left out: only then is it dropped (the accessible PDF goes through `for_reading`).
+fn complete_slides(doc: &PagedDocument, mut options: PdfOptions) -> PdfOptions {
+    let marks = crate::slides::page_marks(doc);
+    if marks.iter().any(|m| m.folded) {
+        let page = |i: usize| std::num::NonZeroUsize::new(i + 1);
+        options.page_ranges = Some(typst::layout::PageRanges::new(crate::slides::kept(&marks).iter().map(|(i, _)| page(*i)..=page(*i)).collect()));
+        options.tagged = false;
+    }
+    options
 }
 
 /// PDF/UA with formulas described. Inner `Err`: what Typst still refuses, with the world in which to read it.
@@ -1031,7 +1099,7 @@ pub(crate) fn pdf_bytes(req: &CompileRequest) -> Result<Vec<u8>> {
 fn accessible_pdf(req: &CompileRequest) -> Result<std::result::Result<Vec<u8>, (ProjectWorld, Vec<SourceDiagnostic>)>> {
     let (overlay, _) = crate::access::described(Path::new(&req.root), &req.overlay)?;
     let req = CompileRequest { overlay, ..req.clone() };
-    let Built { world, output, .. } = build(ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?, &req);
+    let Built { world, output, .. } = build(ProjectWorld::new(Path::new(&req.root), &req.main, req.overlay.clone())?.for_reading(), &req);
     let options = pdf_options(PdfNorm::Accessible)?;
     Ok(match output.and_then(|doc| typst_pdf::pdf(&doc, &options)) {
         Ok(bytes) => Ok(bytes),
@@ -1045,7 +1113,7 @@ fn access_now(req: &CompileRequest) -> Result<crate::access::AccessReport> {
     let (_, formulas) = described(root, &req.overlay)?;
     let mut out = AccessReport { formulas, title: suggested_title(root, &req.main, &req.overlay), ..Default::default() };
     // First the text as it is written: its positions are the right ones.
-    let Built { world, output, .. } = build(ProjectWorld::new(root, &req.main, req.overlay.clone())?, req);
+    let Built { world, output, .. } = build(ProjectWorld::new(root, &req.main, req.overlay.clone())?.for_reading(), req);
     let doc = output.map_err(|errors| {
         let d = errors.first().map(|d| convert(&world, d)).map(|d| format!("{}:{} : {}", d.file.unwrap_or_default(), d.line, d.message));
         Error::msg(format!("Le document ne compile pas : {}", d.unwrap_or_default()))

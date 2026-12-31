@@ -18,6 +18,12 @@ pub async fn slides_helper(root_path: String) -> Result<bool> {
     blocking(move || typhive_core::slides::ensure_diapo(&root(&root_path))).await
 }
 
+/// Opening a project: brings up to date the slide files Typhiv wrote and nobody edited. True: a file changed.
+#[tauri::command]
+pub async fn slides_renew(root_path: String) -> Result<bool> {
+    blocking(move || typhive_core::slides::renew(&root(&root_path))).await
+}
+
 /// Adds to the project the file drawing a diagram (`schema/cycle.typ`), if it is not there.
 #[tauri::command]
 pub async fn schemas_helper(root_path: String, name: String) -> Result<typhive_core::slides::SchemaFile> {
@@ -102,6 +108,27 @@ pub async fn note_fits(request: CompileRequest, changed: std::collections::HashM
 pub async fn proposal_view(state: S<'_>, request: CompileRequest, file: String, from: usize, to: usize, page: Option<usize>, width_px: u32) -> Result<typhive_core::engine::ProposalView> {
     let st = state.inner().clone();
     blocking(move || st.engine.proposal_view(&request, &file, from, to, page, width_px)).await
+}
+
+/// Two versions compared page by page, in pictures (`git:<commit>`, `backup:<name>`, or empty: today).
+#[tauri::command]
+pub async fn compare_versions(state: S<'_>, request: CompileRequest, old: String, new: String) -> Result<typhive_core::visual_diff::VisualDiff> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.compare_versions(st.store.dir(), &request, &old, &new)).await
+}
+
+/// Page of one of the versions being compared.
+#[tauri::command]
+pub async fn compared_page(state: S<'_>, root_path: String, old: bool, page: usize, width_px: u32) -> Result<Option<typhive_core::engine::RenderedPage>> {
+    let st = state.inner().clone();
+    blocking(move || Ok(st.engine.compared_page(&root_path, old, page, width_px))).await
+}
+
+/// Comparison window closed.
+#[tauri::command]
+pub async fn compare_close(state: S<'_>) -> Result<()> {
+    let st = state.inner().clone();
+    blocking(move || { st.engine.compare_close(); Ok(()) }).await
 }
 
 /// Image of a page (PNG in base64) and number of pages, suggested changes included.

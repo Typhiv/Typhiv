@@ -83,10 +83,10 @@ Das Menü „/“ bietet *Notiz für den Vortragenden* und *Schrittweise einblen
 ```
 
 - `#notes[…]`: *nur für Sie* sichtbar, in der Referentenansicht. Nichts davon im PDF.
-- `#pas-a-pas[…]` („Schritt für Schritt“) umschließt *die ganze Folie*, samt Titel: Jeder Schritt ist eine Seite, und nur was darin steht, wird wiederholt.
+- `#pas-a-pas[…]` („Schritt für Schritt“) umschließt *die ganze Folie*: Alles bleibt sichtbar, und jedes `#apparait` kommt hinzu. Text, der darum herum steht, kommt von selbst hinein.
   Die Schaltfläche #bouton[Schrittweise einblenden] macht das für Sie und fügt bei jedem Klick einen Punkt hinzu.
-- `#apparait(2)[…]` („erscheint“): Dieses Stück erscheint erst beim *2. Schritt*. Die Vorschau zeigt die Folie *nur einmal, vollständig*;
-  die Präsentation und das PDF behalten eine Seite pro Schritt. Ein Titel außerhalb von `#pas-a-pas` behält in der Vorschau seine eigene Seite.
+- `#apparait(2)[…]` („erscheint“): Dieses Stück erscheint erst beim *2. Schritt*. Vorschau und Exporte zeigen die Folie *nur einmal, vollständig*;
+  die Punkte erscheinen beim Präsentieren nacheinander. Ein Titel über `#pas-a-pas` bleibt ebenfalls sichtbar.
 
 #ecran("images-de/presentation-etape.jpg", [Eine Folie beim ersten Schritt.], largeur: 70%)
 

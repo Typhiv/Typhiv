@@ -66,5 +66,6 @@ export * from "./actions/snippets";
 export * from "./actions/editing";
 export * from "./actions/windows";
 export * from "./actions/deck";
+export * from "./actions/visual-diff";
 export * from "./actions/fixes";
 export { dirname } from "./lib/tree";

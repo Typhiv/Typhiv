@@ -213,6 +213,18 @@ fn move_tree(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Writes a backup into `dest`, without touching the project.
+pub fn extract(data: &Path, root: &Path, id: &str, dest: &Path) -> Result<()> {
+    if id.contains(['/', '\\']) || id.contains("..") {
+        return Err(Error::msg("Sauvegarde inconnue."));
+    }
+    let zip = project_dir(data, root).join(id);
+    if !zip.is_file() {
+        return Err(Error::msg("Cette sauvegarde n'existe plus."));
+    }
+    extract_zip(&zip, dest, false).map(|_| ()).map_err(|e| Error::msg(format!("Cette sauvegarde est illisible ({e}).")))
+}
+
 /// Puts the project back in the state of a backup. The current state is backed up first: the restore is reversible.
 ///
 /// Intended order: (1) the chosen backup is extracted into a staging folder — if it is unreadable, the project

@@ -32,6 +32,7 @@ Never "correct" them. The installer replaces the old Typhive: `src-tauri/windows
 - Interface build: `npx vite build`
 - Rust core tests: `cargo test -p typhive-core` (not `--workspace`)
   - a single test filter per call to `cargo test`
+- Try the real application by itself (about a minute, Windows): `npm.cmd run essai` after `npm.cmd run build:fast`
 - Check the Tauri code: `cargo check -p typhive` (long when cold, fast afterwards)
 - Compile the application for the user (PowerShell): `npm.cmd run build:fast`
   - **never** run `cargo clean` (compiling becomes very long)
@@ -194,6 +195,9 @@ Same program as the GitHub version: `cmd_app::from_store` recognises the Store a
   `#pas-a-pas`: the current step is read from a style setting (`terms.separator`), not from a `state`: with a state, the document did not converge. The bullet of a hidden point is hidden; not if the bullet is set inside `#pas-a-pas`, nor in old projects (their `diapo.typ` is never overwritten).
   Preview (26 Dec 2026, chosen by the user): a slide in steps is shown once, complete. `PageMark::folded` (`fold_steps`, slides.rs) marks the steps whose content is all on the last one; the others stay visible, never hide them.
   `compile.pages` keeps ALL the pages (presentation, exports): what displays the preview goes through `previewPages` / `shownPage` (slides.ts).
+  Everything on the slide stays (31 Dec 2026, requested by the user): the title above the block is repeated by `diapo.typ`; any other text around it goes into the block by itself after 1.5 s without typing (`gatherSteps`, `actions/gather-steps.ts`), only if the trial compiles with the same number of pages; Ctrl+Z stops it for that file.
+  Exports: each slide once, complete, as in the preview (31 Dec 2026, requested by the user): `slides::kept` leaves the folded pages out after the layout (kept annotations follow the page numbers, never renumber); Word and PDF/UA use `typhiv-complet` (`diapo.typ`). Only the web presentation keeps the steps.
+  `slides::renew`, at the opening of a project: an earlier `diapo.typ` nobody edited, and the slide number of a 0.6.4 `theme.typ`, are brought up to date (never in a read-only project).
 - Slides as a whole (26 Dec 2026, requested by the user), all in the Format panel, « Présentation » section (`DeckTools`): theme (`theme.rs`, `theme.typ`, `ThemePicker.tsx`, `themes.ts`): one small file per project, one setting per line, never overwrites the user's own `theme.typ` nor their edits; refused with touying / polylux.
   Sorter (`deck.rs`, `SlideSorter.tsx`, `actions/deck.ts`): slides read by Typst's own parser, everything tried in memory then written in one go (one Ctrl+Z); hidden slide = comment `/* [diapositive cachée] … */`; a `#set` / `#let` between two slides is a wall. Kept annotations follow the page number, not the moved slide.
   Slides made by a function (26 Dec 2026, seen in a presentation of the user: `#diapo[…]` = `page(…)[…]`, a single slide was found): `deck::makers` reads the `#let` of the file and of the project files it imports; packages (touying, polylux) are not read. `#let` between two slides: moved to the top when the order needs it (`hoist`), a wall only if the name is used before.
@@ -273,6 +277,11 @@ Same program as the GitHub version: `cmd_app::from_store` recognises the Store a
 - Seven faults found by trying the installed 0.6.4, corrected in 0.6.5 (31 Dec 2026): anything inserted from a panel or a window calls `settleCursor` first (`actions/insert.ts`, rules in `src/lib/insert-place.ts`): a cursor still among the settings at the top goes to the end of the text, before the bibliography. A new insertion must call it too; never for snippets nor AI code (they may be settings).
   Slide number = `numero-diapo()` / `slide-number()` (`diapo.typ`), and the same computation in `theme.typ`: the steps count once. A `theme.typ` from 0.6.4 is put right when a theme is chosen again (`NUMBER_OLD`, theme.rs).
   French words written as they sound: `soundsLike` (speller.ts). Word: the bookmark of a table is before it, given on import to the caption that follows (`held`, docx_in.rs).
+
+- Compare in pictures (31 Dec 2026, requested by the user): `visual_diff.rs`, `VisualDiff.tsx`, `actions/visual-diff.ts`. The old version (Git or automatic backup) is written into a temporary folder and compiled there, never in the project.
+  Colour = words REWRITTEN, compared over the whole document (Myers), not pixels: a text that only slid to the next page is "layout moved" (`look`), never coloured. A slide in steps counts once (`slides::kept`). 300 pages: about 1 s.
+- Automatic trial of the real application (31 Dec 2026, requested by the user): `npm run essai` (`scripts/essai-app.mjs`), Windows only: opens `typhiv.exe`, clicks, types, exports, compares, presents, closes; pictures in `target/essai/`.
+  `TYPHIVE_ESSAI` (`trial`, lib.rs) = separate folder for settings and projects, keyring in memory, file windows answered by `reponse.txt`: never the user's data. Last step of the Windows build in `release.yml`: if it is red, do not publish the draft. A feature moves: correct the script too.
 
 ## Not checked on a real machine yet
 (Checked by the user in December 2026: the automatic update works and the GitHub sign-in survives an update. Checked by users of the Typst forum in December 2026:

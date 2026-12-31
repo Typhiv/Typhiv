@@ -8,6 +8,7 @@ import { isMac } from "../lib/keymap";
 import { sideBySide } from "../lib/linediff";
 import { Inter, toItems } from "./DiffRows";
 import { FileHistoryModal } from "./FileHistory";
+import { VisualDiffModal } from "./VisualDiff";
 import {
   afterLogin, rememberAccount, createFromTemplate, createProjectNamed, gitCreateTag, guard, loadTeams, openExternal, openProjectAt, publishToTeam, refreshGit, makeTemplate, templateSpaces, saveSettingsPatch, setIdentity, setPref, toastGitError,
 } from "../actions";
@@ -84,6 +85,7 @@ export function Modals() {
     case "welcome-new": return <NewProjectModal initialTpl={modal.tpl} team={modal.team} sub={modal.sub} />;
     case "clone": return <CloneModal initial={modal.url} />;
     case "identity": return <IdentityModal then={modal.then} />;
+    case "visual-diff": return <VisualDiffModal root={modal.root} a={modal.a} b={modal.b} />;
     case "compare": return <CompareModal root={modal.root} a={modal.a} b={modal.b} />;
     case "diff": return <DiffModal root={modal.root} path={modal.path} staged={modal.staged} />;
     case "file-history": return <FileHistoryModal root={modal.root} path={modal.path} />;
@@ -581,7 +583,7 @@ function CompareModal({ root, a, b: b0 }: { root: string; a: string; b: string }
           ))}
         </div>
       </div>
-      <div className="mt-3 flex justify-end"><Btn onClick={close}>Fermer</Btn></div>
+      <div className="mt-3 flex justify-between"><Btn onClick={() => useStore.setState({ modal: { type: "visual-diff", root, a: "git:" + a, b: b && "git:" + b } })}>Voir les pages en images</Btn><Btn onClick={close}>Fermer</Btn></div>
     </Dialog>
   );
 }

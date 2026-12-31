@@ -6,6 +6,12 @@ export interface News { version: string; items: string[] }
 
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
+  { version: "0.6.6", items: [
+    "Nouveau : comparer deux versions en images. Les pages d'avant et d'après s'affichent côte à côte, ce qui est ajouté en vert, ce qui est enlevé en rouge (panneau Git, « Comparer en images… »).",
+    "Apparition pas à pas : tout ce qui est écrit sur la diapositive reste affiché, et chaque point s'ajoute quand vous présentez. L'aperçu montre une seule diapositive, complète.",
+    "Rien à faire : si un texte est autour de #pas-a-pas[…], Typhiv l'y fait entrer tout seul (Ctrl+Z annule). Les présentations déjà faites en profitent à leur ouverture.",
+    "Exports (PDF, images, PowerPoint, Word) : une diapositive dont les points arrivent un par un fait une seule page, complète. Seule la « Présentation web » garde les étapes, pour présenter depuis un navigateur.",
+  ] },
   { version: "0.6.5", items: [
     "Un graphique, une image, une citation ou un tableau posé sans avoir cliqué dans le texte va maintenant à la fin du texte. Avant, il se mettait tout en haut et faisait une page presque vide.",
     "Export Word : une liste numérotée sous une puce garde ses chiffres (1. 2.), et le titre de la table des matières a la même couleur que vos autres titres.",

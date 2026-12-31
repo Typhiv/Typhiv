@@ -34,6 +34,7 @@
 | [editing.ts](../src/actions/editing.ts) | Writing aids: pasted images, bibliography and labels, code formatting. |
 | [files.ts](../src/actions/files.ts) | Files and tabs: open, modify, save (in order), rename, delete, import. |
 | [fixes.ts](../src/actions/fixes.ts) | Fixes for a compilation error: in one click (offline, src/lib/quick-fix.ts) or by the AI assistant. |
+| [gather-steps.ts](../src/actions/gather-steps.ts) | Slides with "step by step" points: whatever is written on the slide stays at every step (asked by the user on 31 Dec 2026). |
 | [git.ts](../src/actions/git.ts) | Git: status, versions, push and pull, tags, going back, merge conflicts. |
 | [github.ts](../src/actions/github.ts) | GitHub accounts: checking the sign-in, switching account, signing out. |
 | [insert.ts](../src/actions/insert.ts) | What the "/" menu offers can also be placed in one click, from "Insert" in the "Formatting" panel. |
@@ -55,6 +56,7 @@
 | [team.ts](../src/actions/team.ts) | "Team" space: projects of a GitHub organisation and its sub-teams, one-click copy, creating a project in the team, internal reminders and discussions. |
 | [text-box.ts](../src/actions/text-box.ts) | "Text box": tried in memory on the real page, then written at the cursor (or in place of the selected text). |
 | [videos.ts](../src/actions/videos.ts) | Videos of a presentation: consents (kept on this computer), video found again, copy into the project, adding to the document. |
+| [visual-diff.ts](../src/actions/visual-diff.ts) | "Compare in pictures": which versions, and opening the window. |
 | [web-export.ts](../src/actions/web-export.ts) | "Web presentation" export: a folder that opens with a double-click in a browser (crates/typhive-core/src/web_export.rs). |
 | [windows.ts](../src/actions/windows.ts) | Second window (preview alone, audience slides) seen from the main window: open it, announce the pages to it after each compilation and the page being presented. |
 
@@ -138,6 +140,7 @@
 | [VideoLayer.tsx](../src/components/VideoLayer.tsx) | Real video players placed on the slide, exactly in place of the `#video("…")` frame (position given by Typst). |
 | [VideoPicker.tsx](../src/components/VideoPicker.tsx) | "/" menu → "Video": choose a file or paste a path or link, link or copy it, choose the preview image. |
 | [VideoState.tsx](../src/components/VideoState.tsx) | What is wrong with a video, and the buttons to settle it: the same under the image during the presentation, in the list before the presentation and in "✓ Ready?". |
+| [VisualDiff.tsx](../src/components/VisualDiff.tsx) | "Compare in pictures": the pages of two versions face to face, the rewritten words in colour (asked by the user on 31 Dec 2026). |
 | [WhatsNew.tsx](../src/components/WhatsNew.tsx) | "What's new" window: news of the version (shown once after an update, then from the palette). |
 | [ui.tsx](../src/components/ui.tsx) | Small shared pieces: buttons, choices, red dot. |
 
@@ -291,6 +294,7 @@
 | [universe.ts](../src/lib/universe.ts) | Typst Universe templates: identifiers and search without accents. |
 | [use-typst-shot.ts](../src/lib/use-typst-shot.ts) | Live preview of a small piece of Typst ("Table" and "Formula" windows): compiled by Typst, nothing is written. |
 | [videos.ts](../src/lib/videos.ts) | Videos of a presentation (`#video("…")`): recognise YouTube and Vimeo links, find the videos written in the text, keep the same player from one step to the next, say what is wrong. |
+| [visual-diff.ts](../src/lib/visual-diff.ts) | "Compare in pictures" window: rules without side effects, tested alone. |
 | [web-plan.ts](../src/lib/web-plan.ts) | What is announced before writing a "Web presentation": total size, videos copied, videos that will not be in it. |
 | [whats-new.ts](../src/lib/whats-new.ts) | "What's new": after an update, a small window sums up the news in a few simple sentences. |
 | [zoom.ts](../src/lib/zoom.ts) | Zoom and movement of a page in the presentation. |
@@ -379,6 +383,7 @@
 | [universe.rs](../crates/typhive-core/src/universe.rs) | Catalogue of Typst's official templates (Typst Universe, https://typst.app/universe). |
 | [update.rs](../crates/typhive-core/src/update.rs) | Application update: clear messages and new attempts when the network falters. |
 | [video.rs](../crates/typhive-core/src/video.rs) | Videos of a presentation (`#video("…")`, see `video.typ`): find the file, check that we may read it, then give it to the player piece by piece (a 90 MB video is never loaded into memory). |
+| [visual_diff.rs](../crates/typhive-core/src/visual_diff.rs) | Two versions of a document compared page by page, in pictures (asked by the user on 31 Dec 2026). |
 | [web_export.rs](../crates/typhive-core/src/web_export.rs) | "Web presentation" export: a folder with `presentation.html`, one SVG image per page and a copy of the videos. |
 | [world.rs](../crates/typhive-core/src/world.rs) | The Typst "world": where the compiler fetches files, fonts and packages. |
 
@@ -421,6 +426,7 @@
 | [check-upstream.mjs](../scripts/check-upstream.mjs) | Checks whether Typst (crates.io) or Git for Windows (MinGit) have a new version. node scripts/check-upstream.mjs → displays the result node scripts/check-upstream.mjs --apply → updates Cargo.toml (Typst) and upstream-state.json Also writes… |
 | [code-map.mjs](../scripts/code-map.mjs) | Writes docs/CODE-MAP.md: one line per source file, taken from the comment at the top of each file. |
 | [envoyer-video.mjs](../scripts/envoyer-video.mjs) | Puts the introduction video on the page of its GitHub release, without dragging anything by hand: npm run video The version and file name are read from VIDEO_URL (src/lib/guide.ts); the video is taken from the video/ folder. |
+| [essai-app.mjs](../scripts/essai-app.mjs) | Automatic trial of the REAL application (requested by the user on 31 Dec 2026): opens Typhiv, clicks, types and exports like a person, then says what works. |
 | [extract-i18n.mjs](../scripts/extract-i18n.mjs) | Lists the French texts displayed by the interface, to prepare/check the translations (src/i18n/*.ts). |
 | [fetch-mingit.mjs](../scripts/fetch-mingit.mjs) | Downloads MinGit (Git for Windows, minimal version) into src-tauri/resources/mingit to bundle it in the Windows installer. |
 | [store-msix.mjs](../scripts/store-msix.mjs) | Microsoft Store package (MSIX), from the already built application (`npm run build:fast`). |

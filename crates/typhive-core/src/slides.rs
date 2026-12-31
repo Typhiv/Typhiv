@@ -281,7 +281,7 @@ fn drawn(frame: &Frame, texts: &mut Vec<String>, others: &mut usize) {
 }
 
 /// The preview shows a slide in several steps once, complete (requested by the user on 26 Dec 2026): the earlier steps are marked
-/// `folded`, but only if the last one shows all they show. A title left outside `#pas-a-pas`, an annotation kept on a step or
+/// `folded`, but only if the last one shows all they show. A text left above `#pas-a-pas` (the title is repeated), an annotation kept on a step or
 /// an `#only(1)` of touying therefore stay visible: the preview never hides something found nowhere else.
 fn fold_steps(doc: &PagedDocument, marks: &mut [PageMark]) {
     let mut first = 0;
@@ -308,10 +308,27 @@ fn fold_steps(doc: &PagedDocument, marks: &mut [PageMark]) {
     }
 }
 
-/// Writes `diapo.typ` into the project if it is not there. Returns true if it was just written.
+/// Brings up to date what Typhiv wrote in a presentation, never what someone edited: an earlier `diapo.typ`, and the slide
+/// number of `theme.typ`. Returns true if a file changed.
+pub fn renew(root: &Path) -> Result<bool> {
+    let mut changed = false;
+    let p = root.join(DIAPO_FILE);
+    if std::fs::read_to_string(&p).is_ok_and(|t| outdated_diapo(&t)) {
+        crate::fsx::write_atomic(&p, DIAPO_TYP.as_bytes())?;
+        changed = true;
+    }
+    let p = root.join(crate::theme::FILE);
+    if let Some(text) = std::fs::read_to_string(&p).ok().and_then(|t| crate::theme::renewed(&t)) {
+        crate::fsx::write_atomic(&p, text.as_bytes())?;
+        changed = true;
+    }
+    Ok(changed)
+}
+
+/// Writes `diapo.typ` into the project if it is not there, or if it is an earlier version nobody edited. Returns true if it was just written.
 pub fn ensure_diapo(root: &Path) -> Result<bool> {
     let p = root.join(DIAPO_FILE);
-    if p.exists() {
+    if p.exists() && !std::fs::read_to_string(&p).is_ok_and(|t| outdated_diapo(&t)) {
         return Ok(false);
     }
     std::fs::write(&p, DIAPO_TYP)?;
@@ -445,7 +462,7 @@ pub fn ensure_schema(root: &Path, function: &str) -> Result<SchemaFile> {
 }
 
 /// `diapo.typ` files written by earlier versions, untouched since (up to 0.5.6, the same with videos, 0.6.3 before slides made by a function).
-const DIAPO_OLD: [u64; 4] = [0xf6da03c0462bfd1b, 0x37645f8111a2df97, 0xb400f5d983c44d7d, 0x3bdfada280e7b87c];
+const DIAPO_OLD: [u64; 5] = [0xf6da03c0462bfd1b, 0x37645f8111a2df97, 0xb400f5d983c44d7d, 0x3bdfada280e7b87c, 0x55c8be50eeef7000];
 
 /// This `diapo.typ` is exactly as an earlier Typhiv wrote it: it can be replaced, nobody edited it.
 pub fn outdated_diapo(text: &str) -> bool {
@@ -641,6 +658,24 @@ pub fn slide_ranges(marks: &[PageMark]) -> Vec<std::ops::RangeInclusive<usize>> 
 /// Does the document have notes or steps (otherwise no pdfpc file)?
 pub fn has_slide_marks(marks: &[PageMark]) -> bool {
     marks.iter().any(|m| m.notes.is_some() || m.group.is_some())
+}
+
+/// Pages an export keeps (asked by the user on 31 Dec 2026): those of the preview, a slide in steps only once, complete.
+/// A note written on a step that is not kept goes with the slide.
+pub fn kept(marks: &[PageMark]) -> Vec<(usize, PageMark)> {
+    let mut note = None;
+    let mut out = vec![];
+    for (i, m) in marks.iter().enumerate() {
+        if m.folded {
+            note = note.or_else(|| m.notes.clone());
+            continue;
+        }
+        let mut m = m.clone();
+        let before = note.take();
+        m.notes = m.notes.or(before);
+        out.push((i, m));
+    }
+    out
 }
 
 /// `.pdfpc` file (format 2) placed next to the PDF: notes and steps, read by pdfpc and the presentation

@@ -13,6 +13,7 @@
     "map": "node scripts/code-map.mjs",
     "video": "node scripts/envoyer-video.mjs",
     "build:fast": "tauri build --bundles nsis",
+    "essai": "node scripts/essai-app.mjs",
     "build:store": "npm run build:fast && node scripts/store-msix.mjs",
     "prepare:git": "node scripts/fetch-mingit.mjs"
   },

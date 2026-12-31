@@ -136,3 +136,15 @@ jobs:
           name: paquet-microsoft-store
           path: target/release/bundle/msix/*.msix
           if-no-files-found: error
+      # The application that was just built is opened, clicked, written in and exported from, like a person would do. Last on purpose:
+      # a failure shows in red but the draft and the Store package are already there. Do not publish the draft before looking.
+      - name: Essai de la vraie application
+        if: matrix.platform == 'windows-latest'
+        timeout-minutes: 10
+        run: npm run essai
+      - uses: actions/upload-artifact@v6
+        if: always() && matrix.platform == 'windows-latest'
+        with:
+          name: essai-images
+          path: target/essai
+          if-no-files-found: ignore

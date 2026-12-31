@@ -136,7 +136,7 @@ export function ExportOfficeModal({ root }: { root: string }) {
             <Choice on={slides === "exact"} title="Identique au PDF" text="Chaque diapositive est une image : rien ne bouge, rien ne se modifie." onClick={() => setSlides("exact")} />
           </div>
           <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} />Avec les notes du présentateur</label>
-          <p className="text-[12px] text-dim">Les vidéos MP4 du projet sont mises dans le fichier. Une diapositive en plusieurs étapes donne plusieurs diapositives.</p>
+          <p className="text-[12px] text-dim">Les vidéos MP4 du projet sont mises dans le fichier. Une diapositive dont les points arrivent un par un est mise une seule fois, complète.</p>
         </>}
         {kind === "docx" && <>
           <div className="flex gap-2" role="radiogroup" aria-label="Allure">

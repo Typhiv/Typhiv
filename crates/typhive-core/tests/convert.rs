@@ -281,20 +281,20 @@ fn powerpoint_texte_modifiable_ou_identique() {
     let v = Videos { root: d.path(), places: &places, permissions: &permissions };
     let to = d.path().join("sortie.pptx");
     let r = export_pptx(&req(d.path()), &to, Slides::Editable, true, &v).unwrap();
-    assert_eq!(r.count, 4, "deux étapes, la page sombre, la dernière");
+    assert_eq!(r.count, 3, "la diapositive en étapes une fois, la page sombre, la dernière");
     let z = unpack(&to);
     sound(&z);
-    let s = part(&z, "ppt/slides/slide2.xml");
-    assert!(part(&z, "ppt/slides/slide1.xml").contains("Un titre &amp; demi") && s.contains("<a:buChar") && s.contains("Deuxième"), "{s}");
+    let s = part(&z, "ppt/slides/slide1.xml");
+    assert!(s.contains("Un titre &amp; demi") && s.contains("<a:buChar") && s.contains("Deuxième"), "{s}");
     assert!(s.matches("<a:p>").count() <= 4, "un paragraphe sur deux lignes reste un seul paragraphe : {s}");
-    assert!(part(&z, "ppt/notesSlides/notesSlide2.xml").contains("Dire bonjour &lt;à tous&gt;</a:t>"), "deux paragraphes, pas collés");
-    let dark = part(&z, "ppt/slides/slide3.xml");
+    assert!(part(&z, "ppt/notesSlides/notesSlide1.xml").contains("Dire bonjour &lt;à tous&gt;</a:t>"), "deux paragraphes, pas collés");
+    let dark = part(&z, "ppt/slides/slide2.xml");
     assert!(dark.contains("<a:srgbClr val=\"102030\"/>") && dark.contains("Clair sur sombre") && dark.contains("hlinkClick"), "{dark}");
-    let last = part(&z, "ppt/slides/slide4.xml");
+    let last = part(&z, "ppt/slides/slide3.xml");
     assert!(last.contains("<p:pic>") && last.contains("<a:blipFill>"), "photo à part, formule dans le fond : {last}");
     // The way back to Typst compiles.
     let back = import(&to, d.path(), "retour", false, "fr").unwrap();
-    assert!(back.ok && back.pages == 4, "{:?}", back.error);
+    assert!(back.ok && back.pages == 3, "{:?}", back.error);
     assert!(main_of(&back).contains("Deuxième"));
     // Identical to the PDF, without the notes.
     export_pptx(&req(d.path()), &to, Slides::Exact, false, &v).unwrap();

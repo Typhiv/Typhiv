@@ -50,6 +50,7 @@ pub mod typst_guide;
 pub mod universe;
 pub mod update;
 pub mod video;
+pub mod visual_diff;
 pub mod web_export;
 pub mod world;
 

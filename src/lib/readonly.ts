@@ -23,7 +23,7 @@ export function setLocked(root: string, on: boolean) {
 
 /** Commands that change the project, its versions or its GitHub repository: refused in read-only mode. */
 export const WRITE_COMMANDS: ReadonlySet<string> = new Set([
-  "write_text", "video_helper", "video_copy", "slides_helper", "schemas_helper", "charts_helper", "annotations_write", "annotations_tidy", "create_file", "create_dir", "delete_entry", "trash_restore", "trash_purge", "rename_entry", "replace_file", "import_paths", "set_main_file", "replace_project",
+  "write_text", "video_helper", "video_copy", "slides_helper", "slides_renew", "schemas_helper", "charts_helper", "annotations_write", "annotations_tidy", "create_file", "create_dir", "delete_entry", "trash_restore", "trash_purge", "rename_entry", "replace_file", "import_paths", "set_main_file", "replace_project",
   "save_pasted_image", "rename_label", "rename_symbol", "project_template_set", "clean_comments", "suggestion_save", "suggestion_delete", "status_set", "commons_use", "commons_update", "commons_unlink", "bib_add", "references_install", "backup_restore", "reduce_images",
   "claims_set", "git_init", "git_stage", "git_stage_all", "git_repair_push", "git_unstage", "git_commit", "git_create_tag", "git_delete_tag", "git_share_tag",
   "git_restore_version", "git_push", "git_resolve_conflicts", "git_resolve_side", "git_finish_merge",
@@ -41,7 +41,7 @@ export const READ_COMMANDS: ReadonlySet<string> = new Set([
   "compile_retry",
   "open_project", "video_status", "video_decide", "video_link", "video_describe", "video_keep_offline", "video_open", "annotations_read", "annotation_preview", "schema_preview", "chart_preview", "deck_read", "deck_arrange", "ref_map", "cite_state", "cite_change", "cite_preview", "glossary_read", "sources_read", "sources_edit", "sources_rename", "sources_connect", "glossary_edit", "glossary_connect", "list_tree", "read_text", "read_blob", "open_in_system", "get_main_file", "main_choices", "search_project", "render_page", "preview_save", "preview_cached", "scan_comments", "suggestions_list", "status_get", "commons_status",
   "hover_info", "signature_help", "definition_at", "project_duplicate", "project_template_get", "outline_document", "export_clean_zip", "bib_analyze",
-  "template_save", "prefetch_packages", "backup_now", "backup_list", "backup_versions", "claims_load", "git_incoming", "zip_export", "list_fonts", "check_files",
+  "template_save", "prefetch_packages", "backup_now", "backup_list", "compared_page", "backup_versions", "claims_load", "git_incoming", "zip_export", "list_fonts", "check_files",
   "preview_click", "preview_locate", "preview_search", "git_status", "git_log", "git_diff", "git_changed_between", "git_file_at",
   "git_set_identity", "git_fetch", "git_pull", "git_conflict_segments", "git_abort_merge", "git_discard", "project_functions", "git_maintenance", "git_repo_size",
   "git_clean_preview", "git_clean_untracked", "git_remove_remote", "git_remove_repo", "github_repo_info", "github_collaborators",
