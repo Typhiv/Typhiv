@@ -850,7 +850,7 @@ impl Tex<'_> {
                 if let Some(n) = busy.get_mut(&col).filter(|n| **n > 0) { *n -= 1; col += span; continue }
                 if tall > 1 { for x in col..col + span { busy.insert(x, tall - 1); } }
                 let b = self.blocks(&text);
-                row.push(Cell { body: b, cols: span, rows: tall, fill: None, align: align.map(str::to_string) });
+                row.push(Cell { body: b, cols: span, rows: tall, fill: None, align: align.map(str::to_string), stroke: None });
                 col += span;
             }
             if col > t.widths.len() { t.widths.resize(col, 0.0) }

@@ -16,6 +16,8 @@ export const slashOpeners = (root: string, file: () => string): Partial<Record<s
   textbox: () => useStore.setState({ modal: { type: "text-box", root } }),
   schema: () => useStore.setState({ modal: { type: "schema-picker", root } }),
   chart: () => useStore.setState({ modal: { type: "chart-picker", root } }),
+  gloss: () => useStore.setState({ modal: { type: "glossary", root } }),
+  biblio: () => useStore.setState({ modal: { type: "cite-style", root } }),
   notes: () => void ensureDiapo(root, file()),
   steps: () => addStep(root, file()),
 });

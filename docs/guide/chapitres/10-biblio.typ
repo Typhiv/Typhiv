@@ -22,12 +22,41 @@ Le panneau *Bibliographie et références* (#touche[Ctrl] + #touche[Maj] + #touc
 *références* de votre bibliographie.
 
 #etapes(
-  [#bouton[＋ Ajouter] : collez un *DOI*, une entrée *BibTeX*, ou remplissez les champs (auteur, titre, année…). Typhiv crée ou complète le fichier `refs.bib`.],
-  [Écrivez une seule fois, à la fin du document : `#bibliography("refs.bib")`.],
+  [#bouton[＋ Ajouter] : collez un *DOI*, une entrée *BibTeX*, ou remplissez les champs (auteur, titre, année…). Typhiv complète le fichier de sources du projet, ou en crée un.],
+  [Cliquez sur #bouton[Style des citations…] et choisissez le vôtre : la bibliographie se place toute seule à la fin du document.],
   [Dans le texte, tapez `@` puis choisissez la référence : `@dupont2024`.],
 )
 
-Typst met en forme la bibliographie dans le style choisi (`style: "apa"`, `"ieee"`, `"chicago-author-date"`…).
+== Vos sources
+
+Panneau Biblio → #bouton[Sources…]. C'est la même fenêtre que le glossaire, à l'onglet *Sources*. Toutes les sources de vos fichiers `.bib` sont là, avec leur `@clé` et le nombre de fois où le texte les cite.
+
+- #bouton[＋ Ajouter une source] : choisissez le type (livre, article, site web…) et remplissez les cases, avec *un auteur par ligne* (« Curie, Marie »). Pour un article, collez son *numéro DOI* et cliquez sur #bouton[Remplir] : Typhiv trouve le reste sur internet.
+- #bouton[Placer] met la citation là où est le curseur. S'il manque la bibliographie dans le document, elle s'ajoute toute seule.
+- Le mot après `@` se change avec #bouton[Modifier] (ou #bouton[F2] sur la citation) : toutes les citations du texte changent avec lui.
+- #bouton[Modifier] ne change que ce que vous changez : le reste du fichier ne bouge pas. Une source encore citée n'est pas supprimée.
+
+== Le style des citations
+
+#bouton[Style des citations…] montre tous les styles (APA, IEEE, Chicago, ISO 690…), les plus demandés en premier. À droite, l'aperçu avec *vos* sources.
+#bouton[Utiliser ce style] le change dans tout le document. Votre école a son propre style ? Mettez son fichier `.csl` dans le projet : il apparaît dans la liste.
+
+Sans rien choisir, c'est *IEEE* : des numéros entre crochets, `[1]`, dans l'ordre du texte. C'est aussi le réglage du modèle officiel de travail de Bachelor de l'école d'ingénieurs de Sion (HES-SO Valais). Votre professeur a toujours le dernier mot.
+
+== Acronymes, abréviations et glossaire
+
+Panneau Biblio → #bouton[Glossaire et abréviations…], ou #touche[/] puis « acronyme ».
+
+#etapes(
+  [#bouton[＋ Ajouter un mot] : la forme courte (HEI), la forme longue (Haute École d'Ingénierie), et une explication si vous voulez.],
+  [Dans le texte, tapez `@hei`. La première fois, le lecteur voit « Haute École d'Ingénierie (HEI) », ensuite « HEI ».],
+  [Ou cliquez sur #bouton[Placer] : le mot se met au curseur, et l'`#import` en haut du document s'ajoute s'il manque.],
+  [Les listes se placent toutes seules à la fin, avec seulement les mots utilisés.],
+)
+
+`@hei:pl` écrit le pluriel, `@hei:long` toujours la forme longue. Rien dans votre projet ? Typhiv crée un seul dossier, `references/`, avec vos sources (`refs.bib`), vos acronymes, vos abréviations et votre glossaire, faciles à modifier à la main.
+Il cherche d'abord dans tout le projet : ce qui existe déjà reste à sa place, et c'est là que Typhiv le complète.
+Pas encore de document ? Il crée `main.typ`. Plusieurs fichiers et aucun `main.typ` ? Il vous demande une fois lequel est votre document principal.
 
 == Avec Zotero
 

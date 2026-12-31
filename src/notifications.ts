@@ -1,3 +1,4 @@
+// The bell: invitations, new versions, mentions, reminders; what is checked, when, and what was already said.
 import { api, errMsg, type Reminder, type Team } from "./api";
 import { currentLang, t } from "./i18n";
 import { checkMentions, claimWho, gitPull, isMyClaim, loadClaims, loadTeams, refreshGit, requireOnline, saveSeen, seenList } from "./actions";

@@ -1,3 +1,4 @@
+// Readable title of a heading that contains Typst code.
 import { SYMBOL_GROUPS } from "./symbols";
 
 const SYM: Record<string, string> = Object.fromEntries(SYMBOL_GROUPS.flatMap((g) => g.items.map((i) => [i.name, i.ch])));

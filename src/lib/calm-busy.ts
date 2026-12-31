@@ -1,3 +1,4 @@
+// Shows « Compilation… » only when it lasts, so that the text does not flicker.
 import { useEffect, useState } from "react";
 
 /**

@@ -1,3 +1,4 @@
+// Comments panel: comments, tasks and mentions of the project.
 import { t } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import { api, errMsg, type CommentItem } from "../api";

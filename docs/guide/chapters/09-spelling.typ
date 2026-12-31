@@ -8,7 +8,7 @@
 Spelling is checked *while you write*, without internet: the *French, English and German* dictionaries are built in.
 Only the text is checked, not the code.
 
-- Misspelled words are *underlined*. *Right-click* (or click) a word: suggested corrections, ignore, add to dictionary.
+- Misspelled words are *underlined with purple dots* (grammar in blue). Red is only for errors that stop the document from compiling. *Right-click* (or click) a word: suggested corrections, ignore, add to dictionary.
 - The *language* follows your document: `#set text(lang: "en")`. Without that, the one from the Settings is used.
 - The *Spelling* panel (#touche[Ctrl] + #touche[Shift] + #touche[L]) lists the mistakes in the open file; a click takes you there.
 - *abc* next to a file (Files panel) leaves it out of the check: useful for code appendices or a quotation in another language.

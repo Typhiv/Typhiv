@@ -1,3 +1,4 @@
+// Tools of a project: files, images, fonts, packages, backups, template.
 import { useEffect, useState } from "react";
 import { backupNow, backupRestore, guard, zipExport, zipImport } from "../actions";
 import { api, errMsg, type Backup, type PackageFetch, type ReduceReport } from "../api";

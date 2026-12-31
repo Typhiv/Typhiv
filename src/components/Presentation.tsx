@@ -1,3 +1,4 @@
+// Full-screen presentation: one page at a time, keys, pointer, videos, annotations.
 import { wheelTurns } from "../lib/click-pref";
 import { enterFullscreen, leaveFullscreen, windowFullscreen } from "../lib/fullscreen";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";

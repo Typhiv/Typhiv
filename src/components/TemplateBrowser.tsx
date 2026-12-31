@@ -1,3 +1,4 @@
+// Templates of the home page: included, Typst Universe, personal.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errMsg, type TemplateInfo, type UniCatalog, type UniTemplate } from "../api";
 import { setPref } from "../actions";

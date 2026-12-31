@@ -1,3 +1,4 @@
+// Left panel, with its draggable width.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { setPref } from "../actions";
 import { SIDE_DEFAULT, sideWidth } from "../lib/side-width";

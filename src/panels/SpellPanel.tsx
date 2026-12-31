@@ -1,3 +1,4 @@
+// Spelling panel: languages, mistakes, dictionary, files left out.
 import { useMemo } from "react";
 import { openFile } from "../actions";
 import { Btn } from "../components/ui";

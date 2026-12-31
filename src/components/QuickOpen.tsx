@@ -1,3 +1,4 @@
+// Ctrl+P: jump to a file, a heading, a label, or insert a snippet.
 import { useEffect, useMemo, useState } from "react";
 import { api, type DocHeading } from "../api";
 import { followJump, insertSnippet } from "../actions";

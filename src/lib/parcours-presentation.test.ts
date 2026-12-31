@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { dropFiles, exportOffice, openProjectAt, outOfSettings } from "../actions";
+import { dropFiles, explainSlides, exportOffice, openProjectAt, outOfSettings } from "../actions";
 import { api } from "../api";
 import { FormatPanel } from "../panels/FormatPanel";
 import { getProject, useStore, type Project } from "../store";
@@ -102,4 +102,28 @@ it("modèle Word : gardé dans les réglages, envoyé seulement pour Word", asyn
   expect(last().at(-1)).toBeNull();
   await exportOffice(ROOT, { kind: "pptx", slides: "exact", notes: true, model: "C:/e.dotx" });
   expect(last().at(-1)).toBeNull();
+});
+
+// Requested on 31 Dec 2026: "This is for presentations" did not say how to make one.
+it("Thème ou Trier dans un rapport : explique comment faire une présentation, et propose d'en créer une", async () => {
+  const pages = (p: unknown[]) => useStore.setState({ projects: { [ROOT]: { root: ROOT, compile: { pages: p } } as unknown as Project } });
+  const modal = () => useStore.getState().modal;
+  pages([]);
+  await explainSlides(ROOT);
+  expect(modal()).toBeNull();
+  expect(toasts().join()).toContain("L'aperçu est vide");
+  pages([{ width: 595, height: 842 }]);
+  for (const [answer, next] of [[null, null], ["new", { type: "welcome-new", tpl: "bundled:slides" }]] as const) {
+    const done = explainSlides(ROOT);
+    const m = modal();
+    if (m?.type !== "choice") throw new Error("pas de question");
+    for (const w of ['#set page(paper: "presentation-16-9")', "= Mon titre", "#pagebreak()"]) expect(m.message).toContain(w);
+    expect(m.message).not.toMatch(/\{\w+\}/);
+    useStore.setState({ modal: null });
+    m.resolve(answer);
+    await done;
+    expect(modal()).toEqual(next);
+  }
+  // The preselected template exists, and the advice really gives wide pages.
+  expect(readFileSync("crates/typhive-core/src/templates.rs", "utf8")).toContain('mk("slides"');
 });

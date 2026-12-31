@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 mod docx_in;
 mod docx_model;
 mod docx_out;
+mod docx_table;
 mod dom;
 mod latex_in;
 mod math;
@@ -40,6 +41,10 @@ pub(crate) struct Head {
     pub color: Option<String>,
     pub before: f64,
     pub after: f64,
+    /// Written in capitals.
+    pub upper: bool,
+    /// Line under the heading (Typst stroke).
+    pub rule: Option<String>,
 }
 
 /// Layout found in the file (lengths in points).
@@ -59,13 +64,25 @@ pub(crate) struct Look {
     pub justify: bool,
     /// First-line indent (LaTeX).
     pub first_line: bool,
+    /// Same indent on every paragraph, in points (Word).
+    pub indent: Option<f64>,
     pub headings: Vec<Head>,
     pub title: Option<Head>,
     pub title_center: bool,
+    /// The subtitle, if it is not placed like the title.
+    pub subtitle_center: Option<bool>,
     pub numbering: Option<String>,
     pub equations: bool,
     pub header: Option<String>,
     pub footer: Option<String>,
+    /// First page different from the others: its header, its footer ("": nothing).
+    pub first: Option<[String; 2]>,
+    /// Page number at the bottom although the file has no footer.
+    pub numbered: bool,
+    /// Captions written above the tables.
+    pub table_caption_top: bool,
+    /// Word written before the number of a figure, of a table ("Figure", "Tableau").
+    pub words: [Option<String>; 2],
     pub lang: Option<String>,
     /// Helpers added at the end of `style.typ`.
     pub extra: Option<String>,
@@ -74,8 +91,8 @@ pub(crate) struct Look {
 impl Default for Look {
     fn default() -> Self {
         Self {
-            page: (595.28, 841.89), margin: [70.9; 4], columns: 1, font: None, head_font: None, size: 11.0, color: None, after: 8.0, line: 1.0, justify: false, first_line: false,
-            headings: vec![], title: None, title_center: false, numbering: None, equations: false, header: None, footer: None, lang: None, extra: None,
+            page: (595.28, 841.89), margin: [70.9; 4], columns: 1, font: None, head_font: None, size: 11.0, color: None, after: 8.0, line: 1.0, justify: false, first_line: false, indent: None,
+            headings: vec![], title: None, title_center: false, subtitle_center: None, numbering: None, equations: false, header: None, footer: None, first: None, numbered: true, table_caption_top: false, words: [None, None], lang: None, extra: None,
         }
     }
 }
@@ -188,7 +205,7 @@ pub fn import(file: &Path, parent: &Path, name: &str, clean: bool, lang: &str) -
     let bytes = std::fs::read(file)?;
     // A damaged file must never bring the application down.
     let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match ext.as_str() {
-        "docx" | "docm" => docx_in::read(bytes),
+        "docx" | "docm" => docx_in::read(bytes, clean),
         "xlsx" | "xlsm" => xlsx_in::read(bytes, lang),
         "pptx" | "pptm" => pptx_in::read(bytes, clean, lang),
         "pdf" => pdf_in::read(bytes),
@@ -219,13 +236,25 @@ fn write(mut x: Imported, parent: &Path, name: &str, clean: bool, lang: &str) ->
             for f in [&mut x.look.font, &mut x.look.head_font] {
                 if let Some(n) = f.take() {
                     *f = has(&n);
-                    if f.is_none() && !missing.contains(&n) { missing.push(n) }
+                    if f.is_some() { continue }
+                    // A font of the same family rather than Typst's, which has serifs (Aptos, Word's font since 2024, has none).
+                    if !serif(&n) { *f = SANS.iter().find_map(|s| has(s)) }
+                    if !missing.contains(&n) { missing.push(n) }
                 }
             }
         }
         x.notes.extend(missing.into_iter().map(|f| (format!("font:{f}"), 1)));
-        let style = x.slides.clone().unwrap_or_else(|| style_file(&x.look, clean, lang) + x.look.extra.as_deref().unwrap_or(""));
-        std::fs::write(dir.join("style.typ"), style)?;
+        let styled = |look: &Look| x.slides.clone().unwrap_or_else(|| style_file(look, clean, lang) + look.extra.as_deref().unwrap_or(""));
+        std::fs::write(dir.join("style.typ"), styled(&x.look))?;
+        // A header Typst refuses must not take the whole document with it: tried alone first, then left out.
+        if x.look.header.is_some() || x.look.footer.is_some() || x.look.first.is_some() {
+            let req = CompileRequest { root: dir.to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::from([("main.typ".to_string(), "#import \"style.typ\": *\n#show: modele\nA\n#pagebreak()\nB\n".to_string())]) };
+            if !Engine::new().check(&req).ok {
+                (x.look.header, x.look.footer, x.look.first, x.look.numbered) = (None, None, None, true);
+                std::fs::write(dir.join("style.typ"), styled(&x.look))?;
+                x.notes.push(("header".into(), 1));
+            }
+        }
         let mut args = vec![];
         if let Some(t) = &x.title { args.push(format!("title: {}", typ::string(t))) }
         if let Some(a) = &x.author { args.push(format!("author: {}", typ::string(a))) }
@@ -322,6 +351,15 @@ fn culprit(root: &typst_syntax::LinkedNode<'_>, at: usize) -> Option<std::ops::R
     }
 }
 
+/// Sans-serif fonts found on most computers.
+const SANS: [&str; 7] = ["Calibri", "Carlito", "Segoe UI", "Helvetica Neue", "Arial", "Liberation Sans", "DejaVu Sans"];
+
+/// Fonts with serifs, by name.
+fn serif(font: &str) -> bool {
+    let f = font.to_lowercase();
+    !f.contains("sans") && ["serif", "times", "georgia", "garamond", "cambria", "book", "palatino", "century", "constantia", "roman", "minion", "baskerville", "didot", "bodoni", "caslon", "perpetua", "goudy", "libertin", "charter", "cmr", "sitka", "merriweather", "playfair"].iter().any(|s| f.contains(s)) && !f.contains("gothic")
+}
+
 fn lang_code(l: Option<&str>, or: &str) -> String {
     let c: String = l.unwrap_or(or).chars().take_while(|c| c.is_ascii_alphabetic()).collect::<String>().to_lowercase();
     if (2..=3).contains(&c.len()) { c } else { "fr".into() }
@@ -349,11 +387,20 @@ fn style_file(l: &Look, clean: bool, ui: &str) -> String {
         }
         s.push_str(&format!("  set page(margin: (top: {}, right: {}, bottom: {}, left: {}))\n", cm(m[0]), cm(m[1]), cm(m[2]), cm(m[3])));
         if l.columns > 1 { s.push_str(&format!("  set page(columns: {})\n", l.columns)) }
-        if let Some(h) = &l.header { s.push_str(&format!("  set page(header: {})\n", typ::indent(&typ::content(h), 2).trim_start())) }
-        match &l.footer {
-            Some(f) => s.push_str(&format!("  set page(footer: {})\n", typ::indent(&typ::content(f), 2).trim_start())),
-            None => s.push_str("  set page(numbering: \"1\")\n"),
+        let first = l.first.clone().map(|[h, f]| [Some(h), Some(f)]).unwrap_or_default();
+        for (k, name, usual) in [(0, "header", &l.header), (1, "footer", &l.footer)] {
+            let block = |t: &str| typ::indent(&typ::content(t), 2).trim_start().to_string();
+            let is_first = first[k].as_deref().is_some_and(|f| f.trim() != usual.as_deref().unwrap_or("").trim());
+            let code = match (usual, first[k].as_deref().filter(|_| is_first)) {
+                (Some(u), Some("")) => format!("context if here().page() > 1 {}", block(u)),
+                (Some(u), Some(f)) => format!("context if here().page() == 1 {} else {}", block(f), block(u)),
+                (None, Some(f)) => format!("context if here().page() == 1 {}", block(f)),
+                (Some(u), None) => block(u),
+                (None, None) => continue,
+            };
+            s.push_str(&format!("  set page({name}: {code})\n"));
         }
+        if l.footer.is_none() && l.first.is_none() && l.numbered { s.push_str("  set page(numbering: \"1\")\n") }
     };
     let document = "#let modele(title: none, author: none, body) = {\n  set document(title: title, author: if author == none { () } else { author })\n\n";
     let extra = |s: &mut String| {
@@ -384,9 +431,11 @@ fn style_file(l: &Look, clean: bool, ui: &str) -> String {
     s.push_str(&format!("  set text(font: font, size: {}, lang: \"{lang}\"{color})\n", pt(l.size)));
     // Word's single spacing ≈ 1.2 times the letter size; Typst counts the space between two lines.
     let lead = (l.line * 1.2 - 0.7).clamp(0.3, 2.5);
-    let indent = if l.first_line { ", first-line-indent: 1.5em" } else { "" };
+    let indent = match l.indent { Some(i) => format!(", first-line-indent: (amount: {}, all: true)", cm(i)), None if l.first_line => ", first-line-indent: 1.5em".into(), _ => String::new() };
     s.push_str(&format!("  set par(justify: {}, leading: {}em, spacing: {}{indent})\n", l.justify, num(lead), pt(lead * l.size + l.after)));
     s.push_str("  set table(stroke: 0.5pt, inset: 5pt)\n");
+    for (kind, w) in ["image", "table"].iter().zip(&l.words) { if let Some(w) = w { s.push_str(&format!("  show figure.where(kind: {kind}): set figure(supplement: [{w}])\n")) } }
+    if l.table_caption_top { s.push_str("  show figure.where(kind: table): set figure.caption(position: top)\n") }
     let paint = |c: &Option<String>| match (c, &accent) {
         (Some(c), Some(a)) if c == a => ", fill: main-color".to_string(),
         (Some(c), _) => format!(", fill: rgb(\"#{c}\")"),
@@ -399,11 +448,15 @@ fn style_file(l: &Look, clean: bool, ui: &str) -> String {
     for (i, h) in l.headings.iter().enumerate() {
         let sel = format!("  show heading.where(level: {}): ", i + 1);
         if let Some(f) = &h.fill { s.push_str(&format!("{sel}block.with(width: 100%, inset: 5pt, fill: rgb(\"#{f}\"))\n")) }
+        if let Some(r) = &h.rule { s.push_str(&format!("{sel}block.with(width: 100%, inset: (bottom: 4pt), stroke: (bottom: {r}))\n")) }
+        if h.upper { s.push_str(&format!("{sel}upper\n")) }
         s.push_str(&format!("{sel}{}\n{sel}set block(above: {}, below: {})\n", text(h), pt(h.before + lead * l.size), pt(h.after + lead * h.size * 0.6)));
     }
     let title = l.title.clone().unwrap_or(Head { size: l.size * 1.8, bold: true, after: 12.0, ..Default::default() });
     s.push_str(&format!("  show std.title: {}\n  show std.title: set block(below: {})\n", text(&title), pt(title.after + 6.0)));
+    if title.upper { s.push_str("  show std.title: upper\n") }
     if l.title_center { s.push_str("  show std.title: set align(center)\n") }
-    s.push_str(&format!("  body\n}}\n\n#let subtitle(body) = block(below: 1.5em, {}text(size: {}, fill: luma(90), body){})\n", if l.title_center { "align(center, " } else { "" }, pt(l.size * 1.3), if l.title_center { ")" } else { "" }));
+    let middle = l.subtitle_center.unwrap_or(l.title_center);
+    s.push_str(&format!("  body\n}}\n\n#let subtitle(body) = block(below: 1.5em, {}text(size: {}, fill: luma(90), body){})\n", if middle { "align(center, " } else { "" }, pt(l.size * 1.3), if middle { ")" } else { "" }));
     s
 }

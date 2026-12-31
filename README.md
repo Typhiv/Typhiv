@@ -45,7 +45,7 @@ Typhiv is made for working **alone or each on your own part**, without depending
   (included, no internet needed), or one of the official Typst templates (with a preview of the first page).
 - **Format without knowing Typst**: a “Formatting” panel (bold, headings, lists, table, image…),
   pasting an image directly, ready-made pieces of code.
-- **Manage references** (BibTeX, DOI, Zotero) and cross-references (`@figure`, `@chapter`).
+- **Manage references** (BibTeX, DOI, Zotero), choose the citation style with a preview, keep acronyms and a glossary, and cross-references (`@figure`, `@chapter`).
 - **Check before handing in**: the “✓ Ready?” button lists errors, forgotten to-dos,
   highlighted passages, figures without a caption and empty translations.
 - **Export** to PDF, PNG or SVG, or the whole project as a zip archive.
@@ -165,7 +165,7 @@ For a crash, Settings → “Show the error log” opens a file to attach
 
 ## For developers
 
-How to build and change Typhiv: see [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (Tauri 2, Rust, React / TypeScript, Typst 0.15 embedded).
+Start with [AGENTS.md](AGENTS.md) and [how Typhiv works](docs/ARCHITECTURE.md). How to build and change it: [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (Tauri 2, Rust, React / TypeScript, Typst 0.15 embedded).
 Code and images taken from other projects: [docs/licences-tierces.md](docs/licences-tierces.md).
 
 ## Licence

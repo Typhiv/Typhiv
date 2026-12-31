@@ -1,3 +1,5 @@
+//! The errors of the engine; their French text is shown to the user (translated by the interface).
+
 use serde::{Serialize, Serializer};
 
 #[derive(Debug, thiserror::Error)]

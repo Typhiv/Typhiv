@@ -6421,6 +6421,7 @@ dependencies = [
  "chrono",
  "comemo",
  "flate2",
+ "hayagriva",
  "hayro",
  "image",
  "reqwest 0.12.28",

@@ -499,7 +499,7 @@ impl Deck<'_> {
                 let pr = child(tc, "tcPr");
                 let fill = pr.and_then(|p| child(p, "solidFill")).and_then(|s| self.color(s)).or_else(|| (head && !clean).then(|| accent.clone()));
                 let n = |k: &str| float(at(tc, k)).unwrap_or(1.0).clamp(1.0, 200.0) as usize;
-                row.push(Cell { body, cols: n("gridSpan"), rows: n("rowSpan"), fill: if clean { None } else { fill }, align: common.align.filter(|a| *a != "left").map(str::to_string) });
+                row.push(Cell { body, stroke: None, cols: n("gridSpan"), rows: n("rowSpan"), fill: if clean { None } else { fill }, align: common.align.filter(|a| *a != "left").map(str::to_string) });
             }
             tab.rows.push(row);
         }

@@ -1,3 +1,4 @@
+// The code editor (CodeMirror): connects typing, colours, completions, spelling, errors and AI review to the state.
 import { useEffect, useRef, useState } from "react";
 import { EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, closeHoverTooltips, hoverTooltip, tooltips, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";

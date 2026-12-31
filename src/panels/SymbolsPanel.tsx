@@ -1,3 +1,4 @@
+// Symbols panel.
 import { useState } from "react";
 import { editors } from "../lib/bridge";
 import { FORMULAS, FORMULA_CODES, SYMBOL_GROUPS } from "../lib/symbols";

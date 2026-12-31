@@ -1,3 +1,4 @@
+// Small shared pieces: buttons, choices, red dot.
 import { currentLang, t } from "../i18n";
 import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";

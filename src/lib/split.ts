@@ -1,3 +1,4 @@
+// Width shared between the code and the preview.
 export const PREVIEW_DEFAULT = 42;
 export const PREVIEW_MIN = 15;
 export const PREVIEW_MAX = 80;

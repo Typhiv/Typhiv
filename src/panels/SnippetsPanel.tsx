@@ -1,3 +1,4 @@
+// Snippets panel: personal snippets and online catalogue.
 import { useEffect, useMemo, useState } from "react";
 import { exportSnippets, importSnippets, insertSnippet, moveSnippetScope, persistProjectSnippets, persistSnippets } from "../actions";
 import { api, errMsg, type CatalogItem, type Snippet } from "../api";

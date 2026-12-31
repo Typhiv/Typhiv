@@ -6,7 +6,7 @@ import { previews } from "../lib/bridge";
 import { changeOf, likeEol, startOrder } from "../lib/deck";
 import { shownPage } from "../lib/slides";
 import { translateDiag } from "../lib/typst-errors";
-import { getProject, toast } from "../store";
+import { askChoice, getProject, toast, useStore } from "../store";
 import { refuseIfReadOnly } from "./access";
 import { compileTarget, overlayOf, previewOverlay, requestCompile } from "./compile";
 import { writeRange } from "./files";
@@ -67,6 +67,19 @@ export async function cutSlide(root: string, page: number): Promise<boolean> {
     return true;
   } catch (e) { toast("info", t(errMsg(e))); return false; }
 }
+
+/** Theme or sorter asked for in a document that is not a presentation: says how to make one, and offers to create it (requested by the user, 31 Dec 2026). */
+export async function explainSlides(root: string) {
+  if (!getProject(root)?.compile.pages.length) return toast("info", "L'aperçu est vide : attendez qu'il s'affiche, ou corrigez les erreurs, puis réessayez.");
+  const answer = await askChoice({
+    title: "Comment faire une présentation ?",
+    message: t(SLIDES_HELP, { page: '#set page(paper: "presentation-16-9")', title: "= Mon titre", cut: "#pagebreak()" }),
+    options: [{ id: "stay", label: "Fermer" }, { id: "new", label: "Créer une présentation…", kind: "primary" }],
+  });
+  if (answer === "new") useStore.setState({ modal: { type: "welcome-new", tpl: "bundled:slides" } });
+}
+
+const SLIDES_HELP = "Ce document a des pages en hauteur, comme une feuille. Une présentation a des pages larges, comme un écran : une page par diapositive.\n\nLe plus simple : créez une présentation à partir d'un modèle, puis remplacez le texte par le vôtre.\n\nOu à la main, dans un document à part :\n1. Tout en haut, écrivez {page}\n2. Commencez chaque diapositive par son titre : {title}\n3. Entre deux diapositives, écrivez {cut}. Le bouton « Diapositive » du panneau « Format » le fait pour vous.\n\nEnsuite, « Thème », « Trier les diapos » et « ▶ Présenter » fonctionnent.";
 
 /** Shows page `at` (from 0) in the preview. */
 export function showSlide(root: string, at: number) {

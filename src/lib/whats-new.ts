@@ -6,6 +6,20 @@ export interface News { version: string; items: string[] }
 
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
+  { version: "0.6.4", items: [
+    "Citations : choisissez le style de vos sources (APA, IEEE, Chicago, celui de votre école…) dans une liste, avec l'aperçu de vos propres références (panneau « Biblio »). La bibliographie se place toute seule.",
+    "Glossaire : acronymes, abréviations et mots expliqués, dans une petite fenêtre (menu « / » ou panneau « Biblio »). Écrivez @hei : la forme longue vient la première fois, puis « HEI ». Les listes à la fin ne montrent que les mots utilisés.",
+    "Biblio, « Ajouter » : la référence s'enregistre aussi quand le document désigne son fichier .bib par un autre dossier (« Chemin non autorisé »), et le menu montre tous les fichiers .bib du projet.",
+    "Biblio, « Sources… » : tous vos fichiers .bib au même endroit que le glossaire, pour voir, modifier, supprimer ou ajouter une source, un auteur par ligne. « Placer » met la citation au curseur et ajoute la bibliographie si elle manque.",
+    "« Prêt à rendre ? » contrôle aussi les sources : auteur, titre ou année qui manque, site web sans date de consultation, source écrite deux fois ou jamais citée. Un clic ouvre la source à corriger.",
+    "Sources : changez le mot après @ d'une source (« Modifier », ou F2 sur la citation), et toutes ses citations changent avec lui.",
+    "Glossaire : un bouton « Placer », les longues explications se déroulent, et on peut toujours ajouter des abréviations, même si le projet n'en a pas encore.",
+    "Import Word plus fidèle : tableaux avec leurs vraies bordures et couleurs, colonnes, retraits, tabulations, en-têtes différents sur la première page, traits et capitales. Les renvois (« voir Figure 2 », « page 5 ») restent vivants et suivent le texte.",
+    "Export Word plus fidèle : police, taille du texte, marges, en-têtes, numéros de page, bordures des tableaux, colonnes et pages en largeur suivent maintenant votre document.",
+    "Présentations : « Thème » et « Trier les diapos » expliquent comment faire une présentation quand le document n'en est pas une, avec un bouton pour partir d'un modèle.",
+    "Correcteur : les fautes d'orthographe sont soulignées en pointillés violets, la grammaire en bleu. Le rouge ne sert plus qu'aux erreurs qui empêchent le document de compiler.",
+    "« Nouveau projet » : un clic à côté ne ferme plus la fenêtre pendant la création, ni quand un nom est écrit. Si le téléchargement du modèle rate, Typhiv réessaie tout seul, puis vous le dit dans la fenêtre.",
+  ] },
   { version: "0.6.3", items: [
     "Présentations, thèmes en un clic : couleurs, police, titres et bas de page, avec l'aperçu de votre propre présentation (panneau « Format »). Les réglages sont dans un petit fichier facile à changer.",
     "Présentations, trier les diapositives : toutes en miniature, à déplacer avec la souris, copier ou cacher sans les supprimer (panneau « Format »).",

@@ -1,3 +1,4 @@
+// File tree: built from the flat list of the engine, filtered, folded.
 import type { Entry } from "../api";
 
 export interface TreeNode { entry: Entry; name: string; depth: number; children: TreeNode[] }

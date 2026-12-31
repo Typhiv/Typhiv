@@ -69,6 +69,25 @@ fn abbreviations_are_not_missing_references() {
     assert_eq!(rep.used_bibs, vec!["settings/refs.bib"]);
 }
 
+/// Seen on the user's computer on 31 Dec 2026: "layout/../settings/refs.bib" was offered as the destination, then refused ("path not allowed").
+#[test]
+fn a_bibliography_reached_through_a_parent_folder_can_be_added_to() {
+    let d = tempfile::tempdir().unwrap();
+    let r = d.path();
+    std::fs::create_dir_all(r.join("settings")).unwrap();
+    std::fs::create_dir_all(r.join("layout/deep")).unwrap();
+    std::fs::write(r.join("settings/refs.bib"), "@book{k1, title={T}, author={A}, year={2020}}\n").unwrap();
+    std::fs::write(r.join("layout/end.typ"), "#bibliography(\"../settings/refs.bib\")\n").unwrap();
+    std::fs::write(r.join("layout/deep/x.typ"), "#bibliography(\"../../settings/./refs.bib\")\n#bibliography(\"../../../outside.bib\")\n").unwrap();
+    std::fs::write(r.join("main.typ"), "@k1 #include \"layout/end.typ\"\n#let b = \"/settings/refs.bib\"\n").unwrap();
+    let rep = typhive_core::bib::analyze(r).unwrap();
+    assert_eq!(rep.used_bibs, vec!["settings/refs.bib"], "one file, one name");
+    assert_eq!(append_bibtex(r, &rep.used_bibs[0], "@book{k2, title={U}, author={B}, year={2021}}").unwrap(), "k2");
+    assert!(std::fs::read_to_string(r.join("settings/refs.bib")).unwrap().contains("@book{k2"));
+    // A path that leaves the folder is still refused when writing.
+    assert!(append_bibtex(r, "../outside.bib", "@book{k3, title={U}}").is_err());
+}
+
 /// Old .bib files are often not in UTF-8: adding a reference used to treat them as empty and overwrite the whole bibliography.
 #[test]
 fn a_bibliography_we_cannot_read_is_never_overwritten() {

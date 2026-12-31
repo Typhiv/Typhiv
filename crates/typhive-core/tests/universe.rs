@@ -137,3 +137,34 @@ async fn failures_leave_cache_and_disk_clean() {
     let e = refresh(data.path(), "http://127.0.0.1:9/preview").await.unwrap_err().to_string();
     assert!(e.contains("Réseau indisponible"), "{e}");
 }
+
+/// Connection cut twice while the template is downloaded: the third attempt creates the project. Always cut: an error, and no empty folder.
+#[tokio::test]
+async fn une_connexion_qui_rate_est_retentee() {
+    for (cuts, works) in [(2, true), (usize::MAX, false)] {
+        let data = tempfile::tempdir().unwrap();
+        let (index, _) = serve(HashMap::from([("/preview/index.json", (200, INDEX.as_bytes().to_vec()))]));
+        refresh(data.path(), &index).await.unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/preview", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(0usize));
+        let count = seen.clone();
+        std::thread::spawn(move || {
+            let pkg = tar_gz(&[("template/letter.typ", b"= A")]);
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { return };
+                let _ = s.read(&mut [0u8; 4096]);
+                let n = { let mut c = count.lock().unwrap(); *c += 1; *c };
+                if n <= cuts { continue; }
+                let _ = s.write_all(format!("HTTP/1.1 200 X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", pkg.len()).as_bytes());
+                let _ = s.write_all(&pkg);
+            }
+        });
+        let parent = tempfile::tempdir().unwrap();
+        let r = instantiate(data.path(), &base, "lettre", "1.2.0", parent.path(), "fl").await;
+        assert_eq!(r.is_ok(), works, "{r:?}");
+        assert_eq!(parent.path().join("fl").join("letter.typ").is_file(), works);
+        assert_eq!(parent.path().join("fl").exists(), works, "aucun dossier vide ne reste");
+        assert_eq!(*seen.lock().unwrap(), 3);
+    }
+}

@@ -150,8 +150,31 @@ fn client() -> Result<reqwest::Client> {
         .map_err(|e| Error::msg(e.to_string()))
 }
 
+/// `tries`: a connection that fails is tried again (project creation failed twice in a row on the user's computer, 31 Dec 2026),
+/// but not after a long wait: someone is watching the window.
+async fn send(url: &str, max_tries: u64) -> Result<reqwest::Response> {
+    let (client, start) = (client()?, std::time::Instant::now());
+    let mut tries = 0u64;
+    loop {
+        match client.get(url).send().await {
+            Ok(r) => return Ok(r),
+            Err(e) => {
+                tries += 1;
+                if tries >= max_tries || start.elapsed().as_secs() > 40 {
+                    return Err(Error::msg(format!("Réseau indisponible : {e}")));
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(tries)).await;
+            }
+        }
+    }
+}
+
 async fn get(url: &str, max: usize) -> Result<Vec<u8>> {
-    let resp = client()?.get(url).send().await.map_err(|e| Error::msg(format!("Réseau indisponible : {e}")))?;
+    get_trying(url, max, 1).await
+}
+
+async fn get_trying(url: &str, max: usize, tries: u64) -> Result<Vec<u8>> {
+    let resp = send(url, tries).await?;
     if !resp.status().is_success() {
         return Err(Error::msg(format!("Le catalogue Typst a répondu {}.", resp.status().as_u16())));
     }
@@ -278,7 +301,7 @@ async fn archive(data: &Path, base: &str, name: &str, version: &str) -> Result<P
     if file.is_file() {
         return Ok(file);
     }
-    let bytes = get(&format!("{base}/{name}-{version}.tar.gz"), MAX_ARCHIVE).await?;
+    let bytes = get_trying(&format!("{base}/{name}-{version}.tar.gz"), MAX_ARCHIVE, 3).await?;
     if bytes.len() < 2 || bytes[0] != 0x1f || bytes[1] != 0x8b {
         return Err(Error::msg("Archive de modèle illisible : ce n'est pas un .tar.gz."));
     }

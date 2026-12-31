@@ -158,9 +158,10 @@ select, input, textarea { background: var(--bg); color: var(--fg); border: 1px s
 .md a { color: #2563eb; text-decoration: underline; } .md img { max-width: 100%; } .md hr { margin: 1.2em 0; border: 0; border-top: 1px solid #ddd; }
 
 /* Spelling */
-.cm-spell { text-decoration: underline wavy #e5484d; text-decoration-skip-ink: none; text-underline-offset: 3px; cursor: pointer; }
+/* Never red nor wavy: that means "the document does not compile" (seen on the user's computer, 31 Dec 2026). */
+.cm-spell { text-decoration: underline dotted 2px #8b5cf6; text-decoration-skip-ink: none; text-underline-offset: 3px; cursor: pointer; }
 
-.cm-grammar { text-decoration: underline wavy #4f8ff7; text-decoration-skip-ink: none; text-underline-offset: 3px; cursor: pointer; }
+.cm-grammar { text-decoration: underline dotted 2px #4f8ff7; text-decoration-skip-ink: none; text-underline-offset: 3px; cursor: pointer; }
 
 /* Error written at the end of its line: never wider than the window, never selected with the text. */
 .cm-line-error { display: inline-block; max-width: min(46ch, 90%); margin-left: 1.6em; padding: 0 .6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; border-radius: 4px; background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); font: 0.86em system-ui, sans-serif; line-height: inherit; user-select: none; pointer-events: none; }

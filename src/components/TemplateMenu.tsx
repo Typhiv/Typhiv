@@ -1,3 +1,4 @@
+// Right-click menu on a template.
 import { useEffect, useState } from "react";
 import { api, errMsg, type TemplateInfo } from "../api";
 import { toast, useStore } from "../store";

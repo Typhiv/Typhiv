@@ -1,12 +1,13 @@
+// « Prêt ? » window: what was forgotten before handing in.
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
-import { copyVideo, openFile, saveAll } from "../actions";
+import { copyVideo, openFile, readSources, saveAll } from "../actions";
 import { isReadOnly } from "../lib/readonly";
 import { readyText, videoCalls, type VideoCall } from "../lib/videos";
 import { api } from "../api";
 import { editors } from "../lib/bridge";
-import { READY_GROUPS, scanText, sortIssues, type ReadyIssue } from "../lib/ready";
-import { getProject } from "../store";
+import { checkSources, READY_GROUPS, scanText, sortIssues, type ReadyIssue } from "../lib/ready";
+import { getProject, useStore } from "../store";
 import { Btn, cx } from "./ui";
 
 /** Everything left to do before handing in the document, reading all the .typ files of the project. */
@@ -15,11 +16,13 @@ async function collect(root: string): Promise<ReadyIssue[]> {
   if (!p) return [];
   const list: ReadyIssue[] = [];
   const videos: (VideoCall & { file: string })[] = [];
+  let full = false;
   const files = p.tree.filter((e) => !e.is_dir && /\.typ$/i.test(e.path)).slice(0, 400);
   for (const f of files) {
     const text = p.buffers[f.path] ?? (await api.readText(root, f.path).catch(() => null));
     if (text === null || text.length >= 2_000_000) continue;
     list.push(...scanText(f.path, text));
+    full ||= /^[^/\n]*bibliography\([^)]*full:\s*true/m.test(text);
     videos.push(...videoCalls(text).map((v) => ({ ...v, file: f.path })));
   }
   if (videos.length) {
@@ -35,6 +38,7 @@ async function collect(root: string): Promise<ReadyIssue[]> {
   }
   const refs = await api.bibAnalyze(root).catch(() => null);
   for (const [key, file, line] of refs?.missing ?? []) list.push({ kind: "ref", file, line, text: "@" + key });
+  list.push(...checkSources(await readSources(root).catch(() => []), full));
   return sortIssues(list);
 }
 
@@ -50,6 +54,7 @@ export function ReadyModal({ root, onClose }: { root: string; onClose: () => voi
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   const go = async (i: ReadyIssue) => {
+    if (i.source !== undefined) return useStore.setState({ modal: { type: "sources", root, find: i.source } });
     if (!i.file) return;
     onClose();
     await openFile(root, i.file);
@@ -78,7 +83,7 @@ export function ReadyModal({ root, onClose }: { root: string; onClose: () => voi
                   {g.slice(0, 100).map((i, k) => (
                     <li key={k} className="flex items-center gap-2">
                       <button className="flex min-w-0 flex-1 items-baseline gap-2 rounded px-1.5 py-1 text-left text-[12px] hover:bg-raise" onClick={() => void go(i)}
-                        title={t("Aller à {file}, ligne {line}", { file: i.file, line: i.line })}>
+                        title={i.source !== undefined ? t("Ouvrir la fenêtre des sources") : t("Aller à {file}, ligne {line}", { file: i.file, line: i.line })}>
                         <span className="shrink-0 font-mono text-[11px] text-dim" data-no-i18n>{i.file}:{i.line}</span>
                         <span className="min-w-0 truncate font-mono" data-no-i18n>{i.text}</span>
                       </button>

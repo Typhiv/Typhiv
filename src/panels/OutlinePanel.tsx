@@ -1,3 +1,4 @@
+// Outline panel: headings of the whole document or of the open file.
 import { useEffect, useMemo, useState } from "react";
 import { api, type DocHeading } from "../api";
 import { followJump } from "../actions";

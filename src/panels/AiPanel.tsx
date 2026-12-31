@@ -1,3 +1,4 @@
+// AI panel: discussions, sending a question, answers, accepting and undoing changes.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errMsg, type AiRequest } from "../api";
 import { openExternal, openFile, refreshTree, removeEntries, reportAiAnswer, setPref, startAiReview, writeRange } from "../actions";

@@ -1,3 +1,4 @@
+// Welcome word and language at launch.
 import type { UiLang } from "../i18n";
 
 const HELLO: Record<UiLang, string> = { fr: "Bonjour", en: "Hello", de: "Hallo" };

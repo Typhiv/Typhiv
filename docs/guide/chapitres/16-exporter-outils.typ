@@ -51,7 +51,7 @@ Quand tout y est, enregistrez le PDF.
 #tableau(titres: ([Format], [Ce que vous obtenez]),
   ([PowerPoint, textes modifiables], [Une diapositive par page. Textes, photos, tableaux et formes simples sont de vrais objets PowerPoint ; formules et dessins compliqués restent en image.]),
   ([PowerPoint, identique au PDF], [Chaque diapositive est une image : rien ne bouge, mais rien ne se modifie.]),
-  ([Word], [Titres, listes, tableaux, notes, liens et formules modifiables. La mise en page est simple et propre, pas celle du PDF ; les fonds de couleur (cadres, bandeaux des titres) sont gardés. *Comme mon modèle Word* : choisissez un fichier Word de votre école ou de votre entreprise, l'export prend ses polices, ses couleurs, ses titres, ses marges, son logo et ses en-têtes. Son texte n'est pas repris.]),
+  ([Word], [Titres, listes, tableaux, notes, liens et formules modifiables. La police, les marges, les en-têtes, les numéros de page, les bordures et les fonds de couleur suivent votre document ; les coupures de page peuvent changer un peu. *Comme mon modèle Word* : choisissez un fichier Word de votre école ou de votre entreprise, l'export prend ses polices, ses couleurs, ses titres, ses marges, son logo et ses en-têtes. Son texte n'est pas repris.]),
   ([Excel], [Chaque tableau du document dans sa feuille, avec de vrais nombres.]),
 )
 
@@ -69,6 +69,8 @@ Sur la page d'accueil, *glissez le fichier dans la fenêtre*. Ou, sur l'accueil 
 
 #attention[Un PDF ne dit pas ce qui est un titre ou un tableau : Typhiv le devine. Si vous avez le fichier Word, PowerPoint ou LaTeX d'origine, partez plutôt de lui.]
 
+#astuce[Dans un Word importé, les renvois (« voir Figure 2 », « page 5 ») et la table des matières restent vivants : ils suivent le texte. Les commentaires, les dessins et les graphiques d'Office ne sont pas repris ; le bilan le dit.]
+
 Tout se fait sur votre ordinateur, sans internet.
 
 == Prêt à rendre ?
@@ -79,6 +81,7 @@ Avant de rendre un devoir ou d'envoyer un rapport, cette vérification passe en 
 
 - *Erreurs de compilation* ;
 - *Références introuvables* (`@fig:…` qui ne mène nulle part) ;
+- *Sources à compléter* : auteur, titre ou année qui manque, site web sans date de consultation, source écrite deux fois ou jamais citée ;
 - *Choses encore à faire* : les `TODO` oubliés ;
 - *Passages surlignés* restés dans le texte ;
 - *Figures sans légende* ;

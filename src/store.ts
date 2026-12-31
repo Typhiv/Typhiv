@@ -1,3 +1,4 @@
+// The single state of the interface (zustand): open projects, texts being typed, settings, windows. Changed by src/actions/ only.
 import { create } from "zustand";
 import { api } from "./api";
 import type { OutboxItem } from "./lib/outbox";
@@ -128,6 +129,9 @@ export type Modal =
   | { type: "chart-picker"; root: string }
   | { type: "access"; root: string }
   | { type: "ref-map"; root: string }
+  | { type: "cite-style"; root: string }
+  | { type: "glossary"; root: string }
+  | { type: "sources"; root: string; find?: string }
   | { type: "merge-run"; root: string }
   /** Convert a Word, PowerPoint, Excel, PDF or LaTeX document into a project. */
   | { type: "import-doc"; file: string }

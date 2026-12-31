@@ -27,6 +27,8 @@ export const NOTES: Record<string, string> = {
   smartart: "Graphique SmartArt : à refaire (Typhiv a des schémas semblables : tapez /schema).",
   chart: "Graphique d'Office : à refaire, ou à coller en image.",
   shape: "Forme dessinée : pas reprise.",
+  header: "En-tête ou pied de page que Typst ne peut pas reproduire : pas repris.",
+  header_image: "Image dans l'en-tête ou le pied de page : à remettre dans Word.",
   image: "Image illisible : pas reprise.",
   model_headings: "Votre modèle Word n'a pas de style « Titre 1 » : les titres ont l'allure habituelle de Typhiv.",
   // Excel

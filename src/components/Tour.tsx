@@ -1,3 +1,4 @@
+// Guided tour of the first launch.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setPref } from "../actions";
 import { useStore } from "../store";

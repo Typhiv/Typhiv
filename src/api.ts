@@ -139,7 +139,21 @@ export interface CommentItem { file: string; line: number; start: number; end: n
 export interface Suggestion { id: string; file: string; before: string; after: string; pre: string; post: string; note: string; author: string; login: string; date: string }
 export interface BibEntry { key: string; kind: string; title: string; authors: string; year: string; file: string; line: number }
 export interface DialogAsk { mode: "open" | "folder" | "save"; multiple: boolean; title: string | null; defaultPath: string | null; filters: { name: string; extensions: string[] }[] }
-export interface RefReport { entries: BibEntry[]; labels: [string, string, number][]; missing: [string, string, number][]; unused: string[]; glossary: string[]; used_bibs: string[] }
+export interface RefReport { entries: BibEntry[]; labels: [string, string, number][]; missing: [string, string, number][]; unused: string[]; glossary: string[]; used_bibs: string[];
+  /** Words of the acronym, abbreviation and glossary lists: [key, short form, long form]. */
+  words?: [string, string, string][] }
+/** Citation style known by Typst. `kind`: [1], (Doe, 2024), footnote… */
+export interface CiteStyle { id: string; name: string; kind: "number" | "author" | "note" | "label" | "other"; common: boolean }
+/** `style` null: chosen by the user's own code. `own`: `.csl` files of the project. */
+export interface CiteState { style: string | null; placed: boolean; sources: string[]; own: string[] }
+/** Passage to replace (positions of the editor). */
+export interface TextEdit { file: string; from: number; to: number; insert: string }
+export interface GlossWord { key: string; short: string; long: string; plural: string; longplural: string; description: string }
+export interface GlossList { kind: "acronyms" | "abbreviations" | "terms" | "other"; name: string; file: string; words: (GlossWord & { line: number; uses: number })[] }
+export interface Glossary { lists: GlossList[]; to_connect: boolean }
+/** Reference of a .bib file: fields as written, in their order. */
+export interface BibSource { key: string; kind: string; fields: [string, string][] }
+export type ListedSource = BibSource & { file: string; line: number; uses: number; editable: boolean };
 export interface DocHeading { file: string; level: number; title: string; line: number }
 export interface SpellZones { ranges: { from: number; to: number }[]; langs: { at: number; lang: string }[] }
 export interface UniTemplate {
@@ -327,6 +341,7 @@ export const api = {
   replaceFile: (rootPath: string, rel: string, source: string, permanent = false) => c<{ path: string; changed: string[] }>("replace_file", { rootPath, rel, source, permanent }),
   importPaths: (rootPath: string, dest: string, sources: string[]) => c<string[]>("import_paths", { rootPath, dest, sources }),
   getMainFile: (rootPath: string) => c<string | null>("get_main_file", { rootPath }),
+  mainChoices: (rootPath: string) => c<string[]>("main_choices", { rootPath }),
   setMainFile: (rootPath: string, rel: string) => c<void>("set_main_file", { rootPath, rel }),
   searchProject: (rootPath: string, options: SearchOptions) => c<SearchHit[]>("search_project", { rootPath, options }),
   replaceProject: (rootPath: string, options: SearchOptions, withText: string) =>
@@ -403,6 +418,20 @@ export const api = {
   cleanComments: (rootPath: string, items: CommentItem[]) => c<number>("clean_comments", { rootPath, items }),
   exportCleanZip: (rootPath: string, dest: string, items: CommentItem[]) => c<number>("export_clean_zip", { rootPath, dest, items }),
   bibAnalyze: (rootPath: string) => c<RefReport>("bib_analyze", { rootPath }),
+  citeStyles: () => c<CiteStyle[]>("cite_styles"),
+  citeState: (rootPath: string, overrides: Record<string, string>) => c<CiteState>("cite_state", { rootPath, overrides }),
+  citeChange: (rootPath: string, main: string, overrides: Record<string, string>, style: string) => c<TextEdit[]>("cite_change", { rootPath, main, overrides, style }),
+  citePreview: (rootPath: string, style: string, lang: string) => c<{ svg: string; width: number; height: number }>("cite_preview", { rootPath, style, lang }),
+  glossaryRead: (rootPath: string, overrides: Record<string, string>) => c<Glossary>("glossary_read", { rootPath, overrides }),
+  glossaryEdit: (rootPath: string, overrides: Record<string, string>, file: string, name: string, action: "add" | "change" | "delete", word: GlossWord) =>
+    c<TextEdit>("glossary_edit", { rootPath, overrides, file, name, action, word }),
+  referencesInstall: (rootPath: string, lang: string) => c<string[]>("references_install", { rootPath, lang }),
+  glossaryConnect: (rootPath: string, main: string, overrides: Record<string, string>) => c<TextEdit[]>("glossary_connect", { rootPath, main, overrides }),
+  sourcesRead: (rootPath: string, overrides: Record<string, string>) => c<ListedSource[]>("sources_read", { rootPath, overrides }),
+  sourcesEdit: (rootPath: string, overrides: Record<string, string>, file: string, action: "add" | "change" | "delete", source: BibSource) => c<TextEdit>("sources_edit", { rootPath, overrides, file, action, source }),
+  sourcesRename: (rootPath: string, overrides: Record<string, string>, old: string, newKey: string) => c<TextEdit[]>("sources_rename", { rootPath, overrides, old, new: newKey }),
+  sourcesParse: (text: string) => c<BibSource>("sources_parse", { text }),
+  sourcesConnect: (rootPath: string, main: string, overrides: Record<string, string>, file: string) => c<TextEdit[]>("sources_connect", { rootPath, main, overrides, file }),
   bibAdd: (rootPath: string, file: string, entry: string) => c<string>("bib_add", { rootPath, file, entry }),
   bibDoi: (doi: string) => c<string>("bib_doi", { doi }),
   readExternalText: (path: string) => c<string>("read_external_text", { path }),

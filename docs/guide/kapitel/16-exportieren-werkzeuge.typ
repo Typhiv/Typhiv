@@ -52,7 +52,7 @@ Wenn alles da ist, speichern Sie das PDF.
 #tableau(titres: ([Format], [Was Sie erhalten]),
   ([PowerPoint, bearbeitbare Texte], [Eine Folie pro Seite. Texte, Fotos, Tabellen und einfache Formen sind echte PowerPoint-Objekte; Formeln und aufwendige Zeichnungen bleiben Bilder.]),
   ([PowerPoint, genau wie im PDF], [Jede Folie ist ein Bild: Nichts verschiebt sich, aber nichts ist bearbeitbar.]),
-  ([Word], [Titel, Listen, Tabellen, Fußnoten, Links und Formeln bearbeitbar. Das Layout ist einfach und sauber, nicht das des PDFs; Hintergrundfarben (Kästen, Titelbalken) bleiben erhalten. *Wie meine Word-Vorlage*: Wählen Sie eine Word-Datei Ihrer Schule oder Firma, und der Export übernimmt ihre Schriften, Farben, Titel, Ränder, das Logo und die Kopfzeilen. Ihr Text wird nicht übernommen.]),
+  ([Word], [Titel, Listen, Tabellen, Fußnoten, Links und Formeln bearbeitbar. Schrift, Ränder, Kopfzeilen, Seitenzahlen, Rahmen und Hintergrundfarben folgen Ihrem Dokument; Seitenumbrüche können sich leicht verschieben. *Wie meine Word-Vorlage*: Wählen Sie eine Word-Datei Ihrer Schule oder Firma, und der Export übernimmt ihre Schriften, Farben, Titel, Ränder, das Logo und die Kopfzeilen. Ihr Text wird nicht übernommen.]),
   ([Excel], [Jede Tabelle des Dokuments auf einem eigenen Blatt, mit echten Zahlen.]),
 )
 
@@ -68,6 +68,8 @@ Auf der Startseite *ziehen Sie die Datei ins Fenster*. Oder, auf der Startseite 
   [Eine *Übersicht* sagt, was zu prüfen ist: eine fehlende Schrift, ein neu zu erstellendes Diagramm, ein unbekannter LaTeX-Befehl…],
 )
 
+#astuce[In einer importierten Word-Datei bleiben Querverweise („siehe Abbildung 2“, „Seite 5“) und das Inhaltsverzeichnis lebendig: Sie folgen dem Text. Kommentare, Zeichnungen und Office-Diagramme werden nicht übernommen; die Übersicht sagt es.]
+
 #attention[Ein PDF sagt nicht, was ein Titel oder eine Tabelle ist: Typhiv errät es. Wenn Sie die ursprüngliche Word-, PowerPoint- oder LaTeX-Datei haben, gehen Sie lieber von ihr aus.]
 
 Alles geschieht auf Ihrem Computer, ohne Internet.
@@ -80,6 +82,7 @@ Bevor Sie eine Arbeit abgeben oder einen Bericht senden, geht diese Prüfung das
 
 - *Kompilierfehler*;
 - *Nicht gefundene Verweise* (`@fig:…`, das nirgendwohin führt);
+- *Zu ergänzende Quellen*: fehlender Autor, Titel oder Jahr, Website ohne Abrufdatum, doppelte oder nie zitierte Quelle;
 - *Noch zu erledigen*: vergessene `TODO`;
 - *Markierte Stellen*, die im Text geblieben sind;
 - *Abbildungen ohne Beschriftung*;

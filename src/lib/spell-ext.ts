@@ -1,3 +1,4 @@
+// Underlined mistakes in the editor (CodeMirror extension).
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import type { Fault } from "./spell";

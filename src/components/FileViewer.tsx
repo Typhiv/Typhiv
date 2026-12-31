@@ -1,3 +1,4 @@
+// Shows an image or a PDF of the project in a tab.
 import { useEffect, useState } from "react";
 import { api, errMsg } from "../api";
 import { replacePicture } from "../actions";

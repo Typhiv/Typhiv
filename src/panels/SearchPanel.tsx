@@ -1,3 +1,4 @@
+// Search and replace in the project.
 import { useEffect, useState } from "react";
 import { api, errMsg, type SearchHit } from "../api";
 import { followJump, replaceInProject, saveAll } from "../actions";

@@ -1,3 +1,4 @@
+// « Gérer Git et GitHub » window: size, cleaning, disconnecting, deleting repositories.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { guard, moveProject, openExternal, renameBlocked, renameProject, revealFolder, openProjectAt, refreshGit, rememberAccount, saveSettingsPatch } from "../actions";
 import { api, errMsg, type Repo } from "../api";

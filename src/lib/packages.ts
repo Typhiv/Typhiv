@@ -1,3 +1,4 @@
+// Sentence summing up a download of Typst packages.
 import type { PackageFetch } from "../api";
 
 export type PackageSummary =

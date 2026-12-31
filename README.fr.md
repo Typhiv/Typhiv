@@ -47,7 +47,7 @@ Typhiv est fait pour travailler **seul ou chacun sur sa partie**, sans dépendre
   (inclus, sans internet), ou un des modèles officiels de Typst (avec aperçu de la première page).
 - **Mettre en forme sans connaître Typst** : panneau « Mise en forme » (gras, titres, listes, tableau, image…),
   coller une image directement, morceaux de code tout prêts.
-- **Gérer la bibliographie** (BibTeX, DOI, Zotero) et les renvois (`@figure`, `@chapitre`).
+- **Gérer la bibliographie** (BibTeX, DOI, Zotero), choisir le style des citations avec un aperçu, tenir un glossaire et ses acronymes, et les renvois (`@figure`, `@chapitre`).
 - **Vérifier avant de rendre** : le bouton « ✓ Prêt ? » liste les erreurs, les choses à faire oubliées,
   les passages surlignés, les figures sans légende et les traductions vides.
 - **Exporter** en PDF, PNG ou SVG, ou tout le projet en archive zip.
@@ -165,7 +165,7 @@ Pour un plantage, Réglages → « Afficher le journal d'erreurs » ouvre un fic
 
 ## Pour les développeurs
 
-Comment compiler et modifier Typhiv : voir [DEVELOPPEMENT.md](DEVELOPPEMENT.md)
+Pour reprendre ou comprendre le projet : [AGENTS.md](AGENTS.md), puis [le plan de Typhiv](docs/ARCHITECTURE.md) (en anglais). Comment compiler et modifier Typhiv : voir [DEVELOPPEMENT.md](DEVELOPPEMENT.md)
 (Tauri 2, Rust, React / TypeScript, Typst 0.15 embarqué).
 Code et images repris d'autres projets : [docs/licences-tierces.md](docs/licences-tierces.md).
 

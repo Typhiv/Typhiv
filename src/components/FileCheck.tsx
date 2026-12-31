@@ -1,3 +1,4 @@
+// Tools: broken references and unused files, with preview and deletion.
 import { useEffect, useState } from "react";
 import { guard, openFile, removeEntries } from "../actions";
 import { api, errMsg, type FileIssue } from "../api";

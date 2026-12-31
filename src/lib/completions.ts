@@ -1,3 +1,4 @@
+// What the editor offers while typing: Typst and project functions, file paths, people, references.
 import { snippetCompletion, type Completion, type CompletionSource } from "@codemirror/autocomplete";
 import type { RefReport } from "../api";
 import { syntaxTree } from "@codemirror/language";
@@ -111,6 +112,7 @@ export function refCompletions(get: () => RefReport | undefined): CompletionSour
         label: e.key, type: "text", detail: [e.authors.split(";")[0], e.year].filter(Boolean).join(" · "), boost: 2,
         info: () => { const d = document.createElement("div"); d.textContent = `${e.title}${e.authors ? "\n" + e.authors : ""}${e.year ? "\n" + e.year : ""}`; d.style.whiteSpace = "pre-wrap"; d.style.maxWidth = "320px"; return d; },
       })),
+      ...(isCite ? [] : r.words ?? []).map(([key, short, long]): Completion => ({ label: key, type: "constant", detail: [short, long].filter(Boolean).join(" · "), boost: 1 })),
       ...r.labels.map(([n, f, l]): Completion => ({ label: n, type: "variable", detail: `étiquette · ${f}:${l}` })),
     ];
     if (!opts.length) return null;

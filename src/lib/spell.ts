@@ -1,3 +1,4 @@
+// Spelling rules: which words are checked, languages, mistakes that follow the text.
 import type { SpellZones } from "../api";
 import type { SpellRequest } from "./spell.worker";
 

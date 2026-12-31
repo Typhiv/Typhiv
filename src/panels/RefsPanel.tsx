@@ -1,11 +1,27 @@
+// Bibliography panel: entries, DOI, labels, missing references.
 import { useEffect, useMemo, useState } from "react";
 import { api, errMsg, type RefReport } from "../api";
-import { followJump, guard, loadRefs, openFile, refreshTree, reloadAll, saveAll, renameLabel } from "../actions";
+import { followJump, guard, loadRefs, openFile, prepareReferences, readCiteState, refreshTree, reloadAll, saveAll, renameLabel } from "../actions";
 import { Btn, Field } from "../components/ui";
+import { bibFiles, NEW_BIB, newBibName } from "../lib/bib-files";
 import { editors } from "../lib/bridge";
+import { isReadOnly } from "../lib/readonly";
 import { toast, useStore, type Project } from "../store";
 
 const TEMPLATE = (k: string) => `@book{${k || "cle"},\n  author = {Nom, Prénom},\n  title = {Titre},\n  year = {2024},\n  publisher = {Éditeur},\n}`;
+
+/** File the reference goes into: a real menu (a text box with suggestions hid every file that did not look like the text already there). */
+export function BibFileField({ files, value, own, onChange, used }: { files: string[]; value: string; own: string | null; onChange: (value: string, own: string | null) => void; used: boolean }) {
+  return (
+    <Field label={used ? "Ajouter à ce fichier .bib (celui utilisé par ton document est proposé)" : "Ajouter à ce fichier .bib"}>
+      <select value={own === null ? value : "+"} onChange={(e) => (e.target.value === "+" ? onChange(value, "") : onChange(e.target.value, null))} className="w-full px-2 py-1 font-mono text-[12px]" data-testid="bib-file">
+        {files.map((f) => <option key={f} value={f} data-no-i18n>{f}</option>)}
+        <option value="+">Nouveau fichier…</option>
+      </select>
+      {own !== null && <input autoFocus value={own} onChange={(e) => onChange(value, e.target.value)} placeholder="references/mes-sources.bib" aria-label="Nom du nouveau fichier" className="mt-1 w-full px-2 py-1 font-mono text-[12px]" data-testid="bib-new" />}
+    </Field>
+  );
+}
 
 export function RefsPanel({ project }: { project: Project }) {
   const root = project.root;
@@ -13,12 +29,15 @@ export function RefsPanel({ project }: { project: Project }) {
   const [rep, setRep] = useState<RefReport | null>(null);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
-  const [file, setFile] = useState("refs.bib");
+  const [picked, setPicked] = useState("");
+  /** Name typed for a new file; `null`: a file of the list is used. */
+  const [own, setOwn] = useState<string | null>(null);
+  const [sources, setSources] = useState<string[] | null>(null);
   const [entry, setEntry] = useState(TEMPLATE(""));
   const [doi, setDoi] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = async () => { await saveAll(root); setRep((await loadRefs(root, true)) ?? null); };
+  const load = async () => { await saveAll(root); setRep((await loadRefs(root, true)) ?? null); setSources(await readCiteState(root).then((s) => s.sources, () => null)); };
   useEffect(() => { void load(); }, [root, project.compile.pages.length]);
   // Zotero (Better BibTeX) or a colleague may modify the .bib outside Typhiv: we read it again when coming back to the
   // window.
@@ -28,18 +47,21 @@ export function RefsPanel({ project }: { project: Project }) {
     return () => window.removeEventListener("focus", onFocus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root]);
-  // Default destination file: the one #bibliography(...) really uses
-  useEffect(() => { if (rep?.used_bibs[0]) setFile((f) => (f === "refs.bib" || !f ? rep.used_bibs[0]! : f)); }, [rep]);
-
-  const bibs = useMemo(() => [...new Set((rep?.entries ?? []).map((e) => e.file).filter((f) => f.endsWith(".bib")))], [rep]);
+  // First of the list: the file #bibliography(...) really uses, otherwise one found in the project, otherwise a new folder.
+  const bibs = useMemo(() => bibFiles(rep, sources), [rep, sources]);
+  const listed = bibs.includes(picked) ? picked : bibs[0]!;
   const list = (rep?.entries ?? []).filter((e) => (e.key + e.title + e.authors + e.year).toLowerCase().includes(q.toLowerCase()));
 
   const add = async () => {
+    const file = own === null ? listed : newBibName(own);
+    if (!file) { toast("error", "Écrivez le nom du nouveau fichier, par exemple « references/mes-sources.bib »."); return; }
+    if (entry.trim() === TEMPLATE("")) { toast("error", "Remplacez d'abord l'exemple par votre source (auteur, titre, année…), ou cherchez un DOI."); return; }
     await saveAll(root); // the .bib file open in the editor must not overwrite the addition afterwards
+    if (file === NEW_BIB && !sources?.length && !(await prepareReferences(root))) return;
     const key = await guard(() => api.bibAdd(root, file, entry));
     if (key) {
       toast("success", `« ${key} » ajoutée à ${file}. Cite-la avec @${key}`);
-      setAdding(false); setEntry(TEMPLATE("")); await refreshTree(root); await reloadAll(root); await load();
+      setPicked(file); setOwn(null); setAdding(false); setEntry(TEMPLATE("")); await refreshTree(root); await reloadAll(root); await load();
     }
   };
   const fromDoi = async () => {
@@ -53,20 +75,21 @@ export function RefsPanel({ project }: { project: Project }) {
     <div className="space-y-2 px-3 pb-4">
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une référence…" className="w-full px-2 py-1.5 text-[12px]" />
       <div className="flex gap-1"><Btn onClick={() => setAdding(!adding)}>＋ Ajouter</Btn><Btn onClick={() => void load()} title="Relire">↻</Btn></div>
+      <Btn className="w-full" title="Voir, modifier, supprimer ou placer les sources de vos fichiers .bib" onClick={() => useStore.setState({ modal: { type: "sources", root } })} data-testid="open-sources">Sources…</Btn>
+      <Btn className="w-full" title="APA, IEEE, Chicago… : la façon d'écrire vos sources, avec l'aperçu" onClick={() => useStore.setState({ modal: { type: "cite-style", root } })} data-testid="open-cite-style">Style des citations…</Btn>
+      <Btn className="w-full" title="Acronymes, abréviations, mots à expliquer et sources, au même endroit" onClick={() => useStore.setState({ modal: { type: "glossary", root } })} data-testid="open-glossary">Glossaire et abréviations…</Btn>
       <Btn className="w-full" title="Quelle partie du texte parle de quelle figure, et les figures oubliées" onClick={() => useStore.setState({ modal: { type: "ref-map", root } })}>Carte des renvois…</Btn>
       <p className="text-[11px] text-dim">Dans le texte, tape <span className="font-mono">@</span> pour choisir une référence ou une étiquette.</p>
 
       {adding && (
         <div className="space-y-2 rounded border border-line p-2">
-          <Field label={rep?.used_bibs.length ? "Ajouter à ce fichier .bib (celui utilisé par ton document est proposé)" : "Ajouter à ce fichier .bib"}>
-            <input list="bibfiles" value={file} onChange={(e) => setFile(e.target.value)} className="w-full px-2 py-1 font-mono text-[12px]" />
-            <datalist id="bibfiles">{bibs.map((b) => <option key={b} value={b} />)}</datalist>
-          </Field>
+          <BibFileField files={bibs} value={listed} own={own} used={!!rep?.used_bibs.length} onChange={(f, o) => { setPicked(f); setOwn(o); }} />
           <textarea value={entry} onChange={(e) => setEntry(e.target.value)} rows={8} spellCheck={false} className="w-full px-2 py-1 font-mono text-[11px]" />
           <div className="flex gap-1">
             <input value={doi} onChange={(e) => setDoi(e.target.value)} placeholder="ou un DOI : 10.1000/xyz" className="min-w-0 flex-1 px-2 py-1 text-[12px]" />
-            <Btn disabled={!doi || !online || busy} title={online ? "Récupère l'entrée sur doi.org" : "Demande internet"} onClick={() => void fromDoi()}>{busy ? "…" : "Chercher"}</Btn>
+            <Btn disabled={!doi || !online || busy} title={online ? "Récupère l'entrée sur doi.org" : "Demande internet"} onClick={() => void fromDoi()}>{busy ? "…" : "Remplir"}</Btn>
           </div>
+          <p className="text-[11px] text-dim">Le DOI est le numéro d'un article, écrit sur sa première page : Typhiv trouve l'auteur, le titre et l'année sur internet. Sinon, remplissez les cases à la main.</p>
           <Btn kind="primary" onClick={() => void add()}>Ajouter la référence</Btn>
         </div>
       )}
@@ -109,7 +132,11 @@ export function RefsPanel({ project }: { project: Project }) {
         </details>
       )}
 
-      {rep && list.length === 0 && <p className="text-[12px] text-dim">{rep.entries.length ? "Aucun résultat." : "Aucune bibliographie trouvée. Ajoutes-en une avec « Ajouter », puis écris #bibliography(\"refs.bib\") dans ton document."}</p>}
+      {rep && sources?.length === 0 && !isReadOnly(root) && <div className="space-y-1 rounded border border-line p-2 text-[12px]" data-testid="refs-none">
+        <p className="text-dim">Rien trouvé dans ce projet. Typhiv peut préparer un dossier « references » avec vos sources, vos acronymes, vos abréviations et votre glossaire.</p>
+        <Btn className="w-full" onClick={() => void prepareReferences(root).then(load)} data-testid="refs-prepare">Créer le dossier « references »</Btn>
+      </div>}
+      {rep && list.length === 0 && !!(rep.entries.length || sources?.length) && <p className="text-[12px] text-dim">{rep.entries.length ? "Aucun résultat." : "Aucune source pour l'instant. Ajoutez-en une avec « Ajouter », puis choisissez son style avec « Style des citations… » : la bibliographie se place toute seule."}</p>}
       {list.map((e) => (
         <div key={e.key + e.file} className="group rounded px-1.5 py-1 hover:bg-raise">
           <div className="flex gap-2">

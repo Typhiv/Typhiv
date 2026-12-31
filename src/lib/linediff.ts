@@ -1,3 +1,4 @@
+// Line-by-line difference of two texts, in two columns.
 export type Row = { kind: "same" | "add" | "del" | "mod"; left?: string; right?: string; ln?: number; rn?: number };
 
 /** Line-by-line difference (LCS), presented in two columns: neighbouring deletions and additions are put opposite each other. */

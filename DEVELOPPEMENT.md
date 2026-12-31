@@ -4,7 +4,9 @@
 > Names between « » are the French labels of the interface, as written in the code (their translations are in `src/i18n/`).
 
 **Local** Typst editor with built-in Git and GitHub (Tauri 2 + Rust + React/TypeScript/Tailwind).
-Typst 0.15 is embedded in the application: nothing else to install except Git.
+Typst 0.15 is embedded in the application, and so is Git on Windows (on Mac and Linux, the system's Git is used).
+
+> Taking over the project? Start with [AGENTS.md](AGENTS.md), then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). One line per file: [docs/CODE-MAP.md](docs/CODE-MAP.md) (`npm run map`).
 
 ## Requirements
 - Rust (stable): https://rustup.rs
@@ -194,6 +196,14 @@ no Windows user name, e-mail address or GitHub account. A name to hide is erased
 PDFs: `guide-typhiv.pdf`, `typhiv-guide-en.pdf` and `typhiv-handbuch-de.pdf`, included in the program (`cmd_app::guide_bytes`). When the application changes: correct all three languages, then redo the three PDFs:
 `cargo run --release -p typhive-core --example guide_pdf`. `tests/guide.rs` checks that all three compile. The Teams and AI pages are shown in French in the English and German guides.
 
+## "Sources" tab
+Engine: `sources.rs` (reads every .bib, returns the passage to write: only the fields that changed; unknown fields, comments and layout stay), `cite_style::connect` (file added to the `#bibliography(…)`, or the bibliography at the end). Interface: `SourcesTab.tsx` (a tab of `GlossaryModal`: one window for everything, asked by the user), `lib/sources.ts`.
+"Placer" (sources and words): `place` in `actions/references.ts`, tried in memory first, one Ctrl+Z in the open file. A key never changes, and a source still cited is not deleted.
+
+## Citation style, acronyms and glossary
+Engine: `cite_style.rs` (Typst's own list of styles; finds every `bibliography(…)` of the project and says what to write), `glossary.rs` (finds the lists `#let x = ((key: …, short: …), …)` wherever they are, adds, changes or deletes a word),
+`glossaire.typ` (functions copied into the project's `references/` folder, no package). Interface: `actions/references.ts`, `lib/glossary.ts`, windows `CiteStyleModal`, `GlossaryModal`. The engine only answers "what to write"; the interface tries it in memory, then writes. Tests: `tests/glossaire.rs`, `parcours-references.test.ts`.
+
 ## Charts, mail merge, accessible PDF, reference map
 Engine: `data.rs` (reads Excel, CSV and pasted tables), `graphiques.typ` (drawing, added to the project), `merge.rs` (fills `«Colonne»` in memory, one PDF per row), `access.rs` (what is missing for PDF/UA and where to write it), `refmap.rs`.
 Commands: `cmd_data.rs`. Interface: `actions/data.ts`, `lib/charts.ts`, `merge-fields.ts`, `ref-map.ts`, windows `ChartPicker`, `MergePanel`, `AccessModal`, `RefMapModal`.
@@ -202,12 +212,12 @@ The code produced by the « Graphique » window is compiled by `tests/graphiques
 ## Code organisation
 
 - **Interface** (`src/`): components stay thin; all the logic is in `src/actions/`, sorted by theme
-  (`base`, `app`, `projects`, `files`, `compile`, `git`, `auto`, `github`, `claims`, `snippets`, `editing`).
+  (`files`, `compile`, `git`, `team`, `insert`…: see the map of the code).
   `src/actions.ts` is now only the table of contents (`export *`): components always import from `../actions`.
   `src/actions/modules.test.ts` checks that each file loads whatever the order and that no name is exported twice.
 - **Tauri shell** (`src-tauri/src/`): `lib.rs` keeps the shared state, the startup and the `generate_handler!` list;
   the commands are sorted by theme in `cmd_app.rs`, `cmd_projects.rs`, `cmd_document.rs`, `cmd_git.rs`,
-  `cmd_github.rs`, `cmd_ai.rs`, and the GitHub token in `tokens.rs`. A command must be `pub` and registered with
+  `cmd_github.rs`, `cmd_ai.rs`, `cmd_team.rs`, `cmd_video.rs`, `cmd_convert.rs`, `cmd_data.rs`, and the GitHub token in `tokens.rs`. A command must be `pub` and registered with
   its file in front of its name (`cmd_git::git_status`).
 - **Contract test** (`src/lib/tauri-contract.test.ts`): reads `src/api.ts` and the whole Tauri shell again, and checks the names of
   commands, arguments (camelCase ⇄ snake_case), registration, the file of each command and the fields of the structures exchanged.
@@ -221,7 +231,7 @@ The code produced by the « Graphique » window is compiled by `tests/graphiques
 - Offline packages: only « Paquets utilisés par ce projet »; "already downloaded" message if everything is cached.
 - React error #185 (rendering loop) when opening the Snippets panel: a store selector made a new array at each call. A test (`selectors.test.ts`) now forbids this pattern.
 - The editor allows scrolling about 15 lines past the end of the text, no more.
-- Full review (`rapport-revue-typhive.md`): atomic writes of all files (settings, accounts, project files, CRLF kept), safe backup restoration (extraction first, project intact if the archive is unreadable), size cap for backups, secure zip import (Git configuration cleaned, `__MACOSX` folders ignored), renaming of the main file followed in the configuration, renaming that only changes the case, protected deletion (`.git`, root), case-insensitive search/replace for all alphabets, project names with special characters, GitHub pagination (more than 100 repositories), repository deletion refused if the owner is another account, GitHub sign-in tolerant of network cuts, hardened Git (hooks/fsmonitor disabled, minimum version), BibTeX parsing without crashing, spell checking in linear time.
+- Full review: atomic writes of all files (settings, accounts, project files, CRLF kept), safe backup restoration (extraction first, project intact if the archive is unreadable), size cap for backups, secure zip import (Git configuration cleaned, `__MACOSX` folders ignored), renaming of the main file followed in the configuration, renaming that only changes the case, protected deletion (`.git`, root), case-insensitive search/replace for all alphabets, project names with special characters, GitHub pagination (more than 100 repositories), repository deletion refused if the owner is another account, GitHub sign-in tolerant of network cuts, hardened Git (hooks/fsmonitor disabled, minimum version), BibTeX parsing without crashing, spell checking in linear time.
 - Startup: the welcome word is in the HTML (displayed before the code loads), the interface no longer waits for the network or Git, the editor (CodeMirror) is loaded on demand, Git is checked in the background.
 - Preview: no more recompilation loop on a one- or two-page document (the scrollbar no longer changes the available width).
 - Grammar: the whole document is checked (up to 180,000 characters), not only the beginning.

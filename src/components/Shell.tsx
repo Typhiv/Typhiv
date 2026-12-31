@@ -1,3 +1,4 @@
+// Frame around the work areas: temporary messages, Git progress, order of the panels, status bar.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { VIDEO_URL } from "../lib/guide";
 import { shortcutOf, type ActionId } from "../lib/keymap";

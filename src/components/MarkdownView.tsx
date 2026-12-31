@@ -1,3 +1,4 @@
+// Preview of an open .md file.
 import { useMemo } from "react";
 import { openExternal } from "../actions";
 import { renderMarkdown } from "../lib/markdown";

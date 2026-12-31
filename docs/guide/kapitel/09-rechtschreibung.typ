@@ -8,7 +8,7 @@
 Die Rechtschreibung wird *beim Schreiben* geprüft, ohne Internet: Die Wörterbücher für *Französisch, Englisch und Deutsch* sind enthalten.
 Nur der Text wird geprüft, nicht der Code.
 
-- Falsch geschriebene Wörter werden *unterstrichen*. *Rechtsklick* (oder Klick) auf ein Wort: Vorschläge, ignorieren, zum Wörterbuch hinzufügen.
+- Falsch geschriebene Wörter werden *violett gepunktet unterstrichen* (Grammatik blau). Rot steht nur für Fehler, die das Kompilieren verhindern. *Rechtsklick* (oder Klick) auf ein Wort: Vorschläge, ignorieren, zum Wörterbuch hinzufügen.
 - Die *Sprache* folgt Ihrem Dokument: `#set text(lang: "de")`. Ohne diese Angabe gilt die aus den Einstellungen.
 - Der Bereich *Rechtschreibung* (#touche[Strg] + #touche[Umschalt] + #touche[L]) listet die Fehler der geöffneten Datei auf; ein Klick führt dorthin.
 - *abc* neben einer Datei (Bereich „Dateien“) nimmt sie von der Prüfung aus: nützlich für Code-Anhänge oder ein fremdsprachiges Zitat.

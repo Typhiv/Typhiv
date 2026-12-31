@@ -1,3 +1,4 @@
+// Window shown when an image is pasted: name, folder, caption.
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_IMAGE_TEMPLATE, commitPastedImage, imageCode, imageTemplate, loadRefs, saveSettingsPatch } from "../actions";
 import { useStore } from "../store";

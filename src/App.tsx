@@ -1,3 +1,4 @@
+// Root of the main window: startup, keyboard shortcuts, layout (left bar, panel, panes, windows).
 import { lazy, Suspense, useEffect } from "react";
 import { LocalBoundary } from "./components/ErrorBoundary";
 import { allSnippets, closePages, init, insertSnippet, pickAndOpenProject, refreshTreesOnFocus } from "./actions";

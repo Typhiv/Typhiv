@@ -1,3 +1,4 @@
+// Settings of the AI assistant: service, model, address and key.
 import { useEffect, useState } from "react";
 import { api, errMsg } from "../api";
 import { openExternal, setPref } from "../actions";

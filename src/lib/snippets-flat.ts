@@ -1,3 +1,4 @@
+// All known snippets in one list, to detect shortcut conflicts.
 import { useStore } from "../store";
 
 /** All known snippets (application + all open projects) to detect shortcut conflicts. */

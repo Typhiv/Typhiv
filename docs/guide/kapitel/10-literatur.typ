@@ -23,12 +23,41 @@ Der Bereich *Bibliografie und Verweise* (#touche[Strg] + #touche[Umschalt] + #to
 *Einträge* Ihrer Bibliografie.
 
 #etapes(
-  [#bouton[＋ Hinzufügen]: Fügen Sie einen *DOI* oder einen *BibTeX*-Eintrag ein, oder füllen Sie die Felder aus (Autor, Titel, Jahr…). Typhiv erstellt oder ergänzt die Datei `refs.bib`.],
-  [Schreiben Sie ein einziges Mal, am Ende des Dokuments: `#bibliography("refs.bib")`.],
+  [#bouton[＋ Hinzufügen]: Fügen Sie einen *DOI* oder einen *BibTeX*-Eintrag ein, oder füllen Sie die Felder aus (Autor, Titel, Jahr…). Typhiv ergänzt die Quellendatei des Projekts oder legt eine an.],
+  [Klicken Sie auf #bouton[Zitierstil…] und wählen Sie Ihren: Das Literaturverzeichnis wird von selbst am Ende des Dokuments eingefügt.],
   [Tippen Sie im Text `@` und wählen Sie den Eintrag: `@mueller2024`.],
 )
 
-Typst formatiert die Bibliografie im gewählten Stil (`style: "apa"`, `"ieee"`, `"chicago-author-date"`…).
+== Ihre Quellen
+
+Bereich „Literatur“ → #bouton[Quellen…]. Es ist dasselbe Fenster wie beim Glossar, im Tab *Quellen*. Hier stehen alle Quellen Ihrer `.bib`-Dateien, mit ihrem `@Schlüssel` und der Anzahl Zitate im Text.
+
+- #bouton[＋ Quelle hinzufügen]: Wählen Sie die Art (Buch, Artikel, Website…) und füllen Sie die Felder aus, *ein Autor pro Zeile* („Curie, Marie“). Bei einem Artikel fügen Sie die *DOI-Nummer* ein und klicken auf #bouton[Ausfüllen]: Typhiv findet den Rest im Internet.
+- #bouton[Einsetzen] setzt das Zitat an die Cursorposition. Fehlt das Literaturverzeichnis im Dokument, wird es von selbst hinzugefügt.
+- Das Wort nach `@` lässt sich mit #bouton[Bearbeiten] ändern (oder #bouton[F2] auf dem Zitat): Alle Zitate im Text ändern sich mit.
+- #bouton[Bearbeiten] ändert nur, was Sie ändern: Der Rest der Datei bleibt, wie er ist. Eine noch zitierte Quelle wird nicht gelöscht.
+
+== Der Zitierstil
+
+#bouton[Zitierstil…] zeigt alle Stile (APA, IEEE, Chicago, ISO 690…), die am häufigsten verlangten zuerst. Rechts die Vorschau mit *Ihren* Quellen.
+#bouton[Diesen Stil verwenden] ändert ihn im ganzen Dokument. Hat Ihre Schule einen eigenen Stil? Legen Sie die `.csl`-Datei ins Projekt: Er erscheint in der Liste.
+
+Wenn Sie nichts wählen, gilt *IEEE*: Nummern in eckigen Klammern, `[1]`, in der Reihenfolge des Textes. So ist auch die offizielle Bachelorarbeit-Vorlage der Ingenieurschule in Sitten (HES-SO Wallis) eingestellt. Ihre Lehrperson hat immer das letzte Wort.
+
+== Akronyme, Abkürzungen und Glossar
+
+Bereich „Literatur“ → #bouton[Glossar und Abkürzungen…], oder #touche[/] und dann „Akronym“.
+
+#etapes(
+  [#bouton[＋ Wort hinzufügen]: die Kurzform (HEI), die Langform (Haute École d'Ingénierie) und auf Wunsch eine Erklärung.],
+  [Tippen Sie im Text `@hei`. Beim ersten Mal sieht man „Haute École d'Ingénierie (HEI)“, danach „HEI“.],
+  [Oder klicken Sie auf #bouton[Einsetzen]: Das Wort kommt an die Cursorposition, und der `#import` oben im Dokument wird hinzugefügt, falls er fehlt.],
+  [Die Listen werden von selbst am Ende eingefügt, nur mit den verwendeten Wörtern.],
+)
+
+`@hei:pl` schreibt die Mehrzahl, `@hei:long` immer die Langform. Noch nichts im Projekt? Typhiv legt einen einzigen Ordner `references/` an, mit Ihren Quellen (`refs.bib`), Akronymen, Abkürzungen und Ihrem Glossar, leicht von Hand zu ändern.
+Zuerst wird das ganze Projekt durchsucht: Was es schon gibt, bleibt an seinem Platz und wird dort ergänzt.
+Noch kein Dokument? Typhiv legt `main.typ` an. Mehrere Dateien und keine `main.typ`? Dann fragt es einmal, welche Ihr Hauptdokument ist.
 
 == Mit Zotero
 

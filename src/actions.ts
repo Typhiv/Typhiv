@@ -56,6 +56,7 @@ export * from "./actions/videos";
 export * from "./actions/web-export";
 export * from "./actions/convert";
 export * from "./actions/data";
+export * from "./actions/references";
 export * from "./actions/pinned";
 export * from "./actions/mentions";
 export * from "./actions/suggestions";

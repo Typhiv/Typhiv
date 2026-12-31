@@ -1,3 +1,4 @@
+// Displays the window requested by the state (`modal`), and holds the small ones (questions, new project, export…).
 import { t } from "../i18n";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "../lib/dialog";
@@ -36,6 +37,8 @@ import { ThemePicker } from "./ThemePicker";
 import { ChartPicker } from "./ChartPicker";
 import { AccessModal } from "./AccessModal";
 import { RefMapModal } from "./RefMapModal";
+import { CiteStyleModal } from "./CiteStyleModal";
+import { GlossaryModal } from "./GlossaryModal";
 import { MergeRun } from "./MergePanel";
 import { ExportOfficeModal, ImportDocModal } from "./Convert";
 import { ReadyModal } from "./ReadyModal";
@@ -109,6 +112,9 @@ export function Modals() {
     case "chart-picker": return <ChartPicker root={modal.root} />;
     case "access": return <AccessModal root={modal.root} />;
     case "ref-map": return <RefMapModal root={modal.root} />;
+    case "cite-style": return <CiteStyleModal root={modal.root} />;
+    case "sources": return <GlossaryModal key="sources" root={modal.root} start="sources" find={modal.find} />;
+    case "glossary": return <GlossaryModal root={modal.root} />;
     case "merge-run": return <MergeRun root={modal.root} />;
     case "video-picker": return <VideoPicker root={modal.root} />;
     case "math-builder": return <MathBuilder root={modal.root} />;
@@ -319,6 +325,7 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   const [refreshing, setRefreshing] = useState(false);
   const [extra, setExtra] = useState<TemplateInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   // Another colour than the previous project; it does not change while typing the name.
   const [color, setColor] = useState<CoverColor>(() => { const s = useStore.getState().settings, last = s.recent_projects[0]; const used = last ? colorOf(s.prefs, last) : -1; return typeof used === "number" ? (used + 1) % COVER_COLORS.length : 0; });
   const online = useStore((s) => s.online);
@@ -364,12 +371,13 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
   );
   const remove = async (id: string) => { await api.templateDelete(id).catch((e) => toast("error", errMsg(e))); setTpls(await api.templateList()); if (tpl === id) setTpl(""); };
   return (
-    <Dialog title="Nouveau projet" wide>
+    <Dialog title="Nouveau projet" wide busy={busy} filled={!!name.trim()}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => {
-        setBusy(true);
+        if (busy) return;
+        setBusy(true); setFailed(false);
         try {
           const root = await (tpl ? createFromTemplate(tpl, parent, name.trim()) : createProjectNamed(parent, name.trim()));
-          if (!root) return;
+          if (!root) return setFailed(true);
           await setPref(COLORS_PREF, withColor(useStore.getState().settings.prefs, root, color));
           close();
           if (where && useStore.getState().online) await publishToTeam(root, where, name.trim(), sub || null);
@@ -399,7 +407,8 @@ function NewProjectModal({ initialTpl, team, sub: sub0 }: { initialTpl?: string;
           </div>
         </div>
         </div>
-        <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim() || !parent || busy}>{busy ? (isUniId(tpl) ? "Téléchargement du modèle…" : "Création…") : "Créer"}</Btn></div>
+        {failed && <p role="alert" className="text-[12px] text-bad">Le projet n'a pas été créé. Rien n'est perdu ici : cliquez sur « Créer » pour réessayer.</p>}
+        <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" disabled={busy} onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim() || !parent || busy}>{busy ? (isUniId(tpl) ? "Téléchargement du modèle…" : "Création…") : "Créer"}</Btn></div>
       </form>
       {menu && <TemplateMenu menu={menu} onClose={() => setMenu(null)} onUse={(t) => choose(t.id)} onChanged={() => { void api.templateList().then(setTpls); if (menu.t.id === tpl) setTpl(""); }} />}
     </Dialog>

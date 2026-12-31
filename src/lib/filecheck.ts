@@ -1,3 +1,4 @@
+// File check: kinds of preview, groups, and which files may be offered for deletion.
 import type { FileIssue } from "../api";
 
 export type PreviewKind = "image" | "pdf" | "text" | "none";

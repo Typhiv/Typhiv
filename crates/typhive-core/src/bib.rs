@@ -234,6 +234,8 @@ pub struct RefReport {
     pub glossary: Vec<String>,
     /// Bibliography files really used by `#bibliography(...)`.
     pub used_bibs: Vec<String>,
+    /// Words of the acronym, abbreviation and glossary lists: (key, short form, long form).
+    pub words: Vec<(String, String, String)>,
 }
 
 pub fn analyze(root: &Path) -> Result<RefReport> {
@@ -262,7 +264,10 @@ pub fn analyze(root: &Path) -> Result<RefReport> {
                     if l.ends_with(".bib") || l.ends_with(".yml") || l.ends_with(".yaml") {
                         let dir = rel.rsplit_once('/').map(|x| x.0).unwrap_or("");
                         let joined = if let Some(r) = lit.strip_prefix('/') { r.to_string() } else if dir.is_empty() { lit.to_string() } else { format!("{dir}/{lit}") };
-                        bibs.insert(joined);
+                        // "layout/../settings/refs.bib" is "settings/refs.bib": the plain name can be shown, compared and written to.
+                        if let Some(plain) = crate::project::normalize_inside(&joined) {
+                            bibs.insert(plain);
+                        }
                     }
                 }
                 SyntaxKind::Label => {
@@ -287,12 +292,15 @@ pub fn analyze(root: &Path) -> Result<RefReport> {
         walk(&LinkedNode::new(&tree), &text, &rel, &mut labels, &mut used, &mut strings, &mut used_bibs);
     }
     let known: BTreeSet<&str> = entries.iter().map(|e| e.key.as_str()).chain(labels.iter().map(|l| l.0.as_str())).collect();
+    let words: Vec<(String, String, String)> = crate::glossary::read(root, &Default::default())?.lists.into_iter().flat_map(|l| l.words).map(|w| (w.word.key, w.word.short, w.word.long)).collect();
+    // "@hei:pl": plural of the word "hei".
+    let listed = |k: &str| words.iter().any(|w| w.0 == crate::glossary::base(k, |x| words.iter().any(|w| w.0 == x)));
     let cited: BTreeSet<&str> = used.iter().map(|u| u.0.as_str()).collect();
-    let (glossary_hits, missing): (Vec<_>, Vec<_>) = used.iter().filter(|u| !known.contains(u.0.as_str())).cloned().partition(|u| strings.contains(&u.0));
-    let glossary: Vec<String> = glossary_hits.into_iter().map(|u| u.0).collect::<BTreeSet<_>>().into_iter().collect();
+    let (glossary_hits, missing): (Vec<_>, Vec<_>) = used.iter().filter(|u| !known.contains(u.0.as_str())).cloned().partition(|u| listed(&u.0) || strings.contains(&u.0));
+    let glossary: Vec<String> = glossary_hits.into_iter().map(|u| u.0).filter(|k| !listed(k)).collect::<BTreeSet<_>>().into_iter().collect();
     let unused = entries.iter().filter(|e| !cited.contains(e.key.as_str())).map(|e| e.key.clone()).collect();
     let used_bibs: Vec<String> = used_bibs.into_iter().filter(|b| root.join(b).is_file()).collect();
-    Ok(RefReport { entries, labels, missing, unused, glossary, used_bibs })
+    Ok(RefReport { entries, labels, missing, unused, glossary, used_bibs, words })
 }
 
 /// Adds a BibTeX entry at the end of a .bib file (created if needed). Refuses a key already present.

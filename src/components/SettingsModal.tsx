@@ -1,3 +1,4 @@
+// Settings window.
 import { useEffect, useState } from "react";
 import { checkAppUpdate, reportProblem, openExternal, openLog, saveSettingsPatch, setPref, setUiLang } from "../actions";
 import { UI_LANGS, currentLang } from "../i18n";

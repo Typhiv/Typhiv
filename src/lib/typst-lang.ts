@@ -1,3 +1,4 @@
+// Colours of Typst code in the editor (light reader, not Typst's own parser).
 import { StreamLanguage, syntaxHighlighting, type StringStream } from "@codemirror/language";
 import { Tag, tagHighlighter, tags as t } from "@lezer/highlight";
 import { codeLang, codeToken } from "./code-langs";

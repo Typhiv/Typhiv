@@ -1,3 +1,4 @@
+// Readable durations.
 import { currentLang } from "../i18n";
 
 /** Readable duration: "47 ms", "6,4 s", "1 min 05 s". */

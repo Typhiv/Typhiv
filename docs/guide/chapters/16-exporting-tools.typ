@@ -52,7 +52,7 @@ When everything is there, save the PDF.
 #tableau(titres: ([Format], [What you get]),
   ([PowerPoint, editable text], [One slide per page. Text, photos, tables and simple shapes are real PowerPoint objects; formulas and complex drawings stay as images.]),
   ([PowerPoint, identical to the PDF], [Each slide is an image: nothing moves, but nothing can be edited.]),
-  ([Word], [Editable headings, lists, tables, notes, links and formulas. The layout is simple and clean, not the PDF's; background colours (boxes, heading bars) are kept. *Like my Word template*: choose a Word file from your school or company, and the export takes on its fonts, colours, headings, margins, logo and headers. Its text is not used.]),
+  ([Word], [Editable headings, lists, tables, notes, links and formulas. The font, margins, headers, page numbers, borders and background colours follow your document; page breaks may move a little. *Like my Word template*: choose a Word file from your school or company, and the export takes on its fonts, colours, headings, margins, logo and headers. Its text is not used.]),
   ([Excel], [Each table of the document on its own sheet, with real numbers.]),
 )
 
@@ -68,6 +68,8 @@ On the home page, *drag the file into the window*. Or, on the home page and in t
   [A *summary* tells you what to check: a missing font, a chart to redo, an unknown LaTeX command…],
 )
 
+#astuce[In an imported Word file, cross-references (“see Figure 2”, “page 5”) and the table of contents stay live: they follow the text. Comments, drawings and Office charts are not carried over; the summary says so.]
+
 #attention[A PDF does not say what is a heading or a table: Typhiv guesses. If you have the original Word, PowerPoint or LaTeX file, start from that instead.]
 
 Everything happens on your computer, without internet.
@@ -80,6 +82,7 @@ Before handing in an assignment or sending a report, this check goes through the
 
 - *Compilation errors*;
 - *References not found* (`@fig:…` leading nowhere);
+- *Sources to complete*: missing author, title or year, website without the date you visited it, source written twice or never cited;
 - *Things still to do*: forgotten `TODO` notes;
 - *Highlighted passages* left in the text;
 - *Figures without caption*;

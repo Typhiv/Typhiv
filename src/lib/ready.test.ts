@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { READY_GROUPS, scanText, sortIssues } from "./ready";
+import type { ListedSource } from "../api";
+import { checkSources, READY_GROUPS, scanText, sortIssues } from "./ready";
 
 const kinds = (file: string, text: string) => scanText(file, text).map((i) => `${i.kind}:${i.line}`);
 
@@ -54,6 +55,35 @@ describe("Prêt à rendre ?", () => {
       { kind: "error", file: "z.typ", line: 1, text: "" },
     ]);
     expect(s.map((i) => `${i.kind}:${i.file}:${i.line}`)).toEqual(["error:z.typ:1", "todo:a.typ:3", "todo:b.typ:9", "caption:b.typ:1"]);
-    expect(new Set(READY_GROUPS.map((g) => g[0])).size).toBe(7);
+    expect(new Set(READY_GROUPS.map((g) => g[0])).size).toBe(8);
+  });
+});
+
+describe("sources", () => {
+  const src = (key: string, fields: Record<string, string>, more: Partial<ListedSource> = {}): ListedSource => ({ key, kind: "book", fields: Object.entries(fields), file: "r.bib", line: 1, uses: 1, editable: true, ...more });
+  const whole = { author: "Curie, Marie", title: "Traité", year: "1910" };
+  const said = (l: ListedSource[], full?: boolean) => checkSources(l, full).map((i) => i.text);
+
+  it("nothing to say about complete sources, whatever the names of the fields", () => {
+    expect(said([src("a", whole), src("b", { editor: "X", title: "Y", date: "2020-01-02" }), src("c", { title: "Page", organization: "HEI", year: "2024", url: "u", urldate: "2026-01-01" }, { kind: "online" }), src("d", { crossref: "a" }), src("e", { title: "Z" }, { editable: false })])).toEqual([]);
+  });
+
+  it("what is missing is named; a source never cited is only reported as such", () => {
+    expect(said([src("a", { title: "T" }), src("b", { author: "{ }", year: "2020" })])).toEqual(["@a : il manque l'auteur, l'année", "@b : il manque l'auteur, le titre"]);
+    expect(said([src("s", { ...whole, url: "u" }, { kind: "online" })])).toEqual(["@s : site web sans la date où vous l'avez consulté"]);
+    expect(said([src("a", { title: "T" }, { uses: 0 })])).toEqual(["@a n'est jamais citée : elle n'apparaîtra pas dans la bibliographie"]);
+    expect(said([src("a", { title: "T" }, { uses: 0 })], true)).toEqual(["@a : il manque l'auteur, l'année"]);
+  });
+
+  it("the same source twice: same DOI or same title, author and year; not two editions, nor a copy of the file", () => {
+    expect(said([src("a", { ...whole, doi: "10.1/X" }), src("b", { author: "C", title: "Autre", year: "1911", doi: "https://doi.org/10.1/x" })])).toEqual(["@a et @b : la même source deux fois"]);
+    expect(said([src("a", whole), src("b", { ...whole, title: "{TRAITE}." })])).toHaveLength(1);
+    expect(said([src("a", whole), src("b", { ...whole, year: "1935" })])).toEqual([]);
+    expect(said([src("a", whole), src("a", whole, { file: "copie.bib" })])).toEqual([]);
+  });
+
+  it("a whole library never cited takes one line", () => {
+    const l = Array.from({ length: 300 }, (_, i) => src("k" + i, { ...whole, title: "T" + i }, { uses: 0 }));
+    expect(said(l)).toEqual(["300 sources ne sont jamais citées : elles n'apparaîtront pas dans la bibliographie"]);
   });
 });

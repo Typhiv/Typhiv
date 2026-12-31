@@ -1,3 +1,4 @@
+// Files panel: tree, creation, moving, trash, claims.
 import { useMemo, useRef, useState } from "react";
 import { imageCode, pathFromActive, togglePinFile, toggleClaim, isMyClaim, claimWho, deleteEntry, importWithDialog, reloadFiles, moveEntry, newFile, newFolder, openFile, renameEntry, setMainFile } from "../actions";
 import { editors } from "../lib/bridge";

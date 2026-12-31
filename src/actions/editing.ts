@@ -12,6 +12,7 @@ import { refuseIfReadOnly } from "./access";
 import { guard } from "./base";
 import { refreshTree } from "./projects";
 import { saveAll, reloadAll } from "./files";
+import { renameSource } from "./references";
 
 // ───────────────────────── pasting an image (Ctrl+V) ─────────────────────────
 
@@ -136,6 +137,16 @@ export async function renameAt(root: string, line: string, col: number) {
 /** Renames a label <name> and all the project's @name references. */
 export async function renameLabel(root: string, old: string) {
   if (refuseIfReadOnly(root)) return;
+  // "@curie1910" is written in a .bib file too, "@hei" in a list: changing only the text would break the document.
+  const source = refsCache[root]?.entries.find((e) => e.key === old);
+  if (source) {
+    const key = (await askText({ title: t("Renommer la source @{key}", { key: old }), label: "Nouveau mot après @ (changé dans le fichier .bib et dans tout le texte)", initial: old, confirm: "Renommer" }))?.trim().replace(/^@/, "");
+    if (!key || key === old) return;
+    const bad = await renameSource(root, source.file, old, key);
+    if (bad) toast("error", bad);
+    return;
+  }
+  if (refsCache[root]?.words?.some((w) => w[0] === old.split(":")[0])) return toast("info", "Ce mot vient du glossaire : il se change dans la fenêtre « Glossaire ».");
   const to = await askText({ title: `Renommer l'étiquette <${old}>`, label: "Nouveau nom (toutes les références @" + old + " seront mises à jour)", initial: old, confirm: "Renommer" });
   const name = to?.trim().replace(/^[<@]|>$/g, "");
   if (!name || name === old) return;

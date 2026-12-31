@@ -1,3 +1,4 @@
+// Small menu on an underlined word.
 import { useEffect, useState } from "react";
 import { editors } from "../lib/bridge";
 import { suggest } from "../lib/spell";

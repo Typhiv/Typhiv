@@ -396,7 +396,7 @@ impl Doc {
                 let body = self.text(&Para { lines: ls, center: false }, k == 0 && bold, 0);
                 let (a, b) = (min - xs[c], xs[c + span] - max);
                 let align = if min == f64::MAX { None } else if (a - b).abs() < 3.0 && a > 8.0 { Some("center") } else if b < a - 6.0 && b < 9.0 { Some("right") } else { None };
-                out.push(Cell { body: if k == 0 && bold { format!("*{body}*") } else { body }, cols: span, rows: 1, fill: None, align: align.map(String::from) });
+                out.push(Cell { body: if k == 0 && bold { format!("*{body}*") } else { body }, cols: span, rows: 1, fill: None, stroke: None, align: align.map(String::from) });
             }
             t.rows.push(out);
         }
@@ -806,7 +806,7 @@ pub fn read(bytes: Vec<u8>) -> Result<Imported> {
                     let t = p.lines[0].text();
                     let num = number(&t).filter(|_| numbered);
                     let level = num.map(|n| n.0).unwrap_or_else(|| kinds.iter().position(|x| *x == kind(p)).unwrap_or(0) + 1).min(5);
-                    styles.entry(level).or_insert_with(|| Head { size: p.lines[0].size, bold: kind(p).1, italic: p.lines[0].all(|x| d.fonts[x.font].italic), color: tone(p), before: 12.0, after: 4.0, fill: None });
+                    styles.entry(level).or_insert_with(|| Head { size: p.lines[0].size, bold: kind(p).1, italic: p.lines[0].all(|x| d.fonts[x.font].italic), color: tone(p), before: 12.0, after: 4.0, ..Default::default() });
                     let body = d.text(p, true, num.map_or(0, |n| letters_for(&p.lines[0], n.1)));
                     if numbered && num.is_none() { out.push(format!("#heading(level: {level}, numbering: none)[{body}]")) } else { out.push(format!("{} {body}", "=".repeat(level))) }
                 } else if let Some((num, skip)) = marker(&p.lines[0]) {

@@ -1,3 +1,4 @@
+// Picture of the page with an AI suggestion applied, shown on hover.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { closePeek, holdPeek, peekProposal, proposalView, type Shown } from "../actions";
 import { errMsg } from "../api";

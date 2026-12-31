@@ -16,6 +16,8 @@ typst-svg = "0.15.1"
 typst-html = "=0.15.1"
 roxmltree = "0.21"
 typst-ide = "0.15.1"
+# Already in Typst: the list of citation styles.
+hayagriva = "0.10.1"
 typstyle-core = { version = "0.15.3", default-features = false }
 typst-syntax = "0.15.1"
 typst-render = "0.15.1"

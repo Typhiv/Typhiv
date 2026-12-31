@@ -12,6 +12,9 @@ Everything is in the *Format* panel, on the left. The *Presentation* section has
 and #bouton[Step-by-step reveal]; the *Insert* section has #bouton[Diagram], #bouton[Video], #bouton[Visual formula] and #bouton[Table].
 What you insert goes where the cursor is.
 
+A presentation has *wide pages*, one per slide. In an ordinary document, #bouton[Theme] and #bouton[Sort slides] explain
+how to make one.
+
 The easiest way to start: the *Demo presentation* template (new project). Each of its slides shows one feature; keep the ones
 you need.
 

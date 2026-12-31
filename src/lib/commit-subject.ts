@@ -1,3 +1,4 @@
+// Automatic Git version titles, displayed in the interface language.
 import type { UiLang } from "../i18n";
 
 /**

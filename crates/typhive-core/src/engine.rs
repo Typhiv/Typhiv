@@ -796,6 +796,25 @@ impl Engine {
         .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
     }
 
+    /// What a citation style looks like: with the project's own references if they can be read, otherwise with known works.
+    pub fn cite_svg(&self, root: &str, style: &str, lang: &str) -> Result<(String, f64, f64)> {
+        const MAIN: &str = ".typhive/citations-apercu.typ";
+        let dir = Path::new(root);
+        let draw = |code: String| -> Result<(String, f64, f64)> {
+            let world = ProjectWorld::new(dir, MAIN, HashMap::from([(MAIN.to_string(), code)]))?;
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let doc = compile_doc(dir, &world).output.map_err(|errors| Error::msg(errors.first().map(|d| d.message.to_string()).unwrap_or_else(|| "Erreur de Typst".into())))?;
+                let p = doc.pages().first().ok_or_else(|| Error::msg("Aperçu vide."))?;
+                Ok((typst_svg::svg(p, &SvgOptions::default()), p.frame.width().to_pt(), p.frame.height().to_pt()))
+            }))
+            .unwrap_or_else(|p| Err(Error::msg(format!("Typst a rencontré une erreur interne : {}", panic_text(&p)))))
+        };
+        if let Some(Ok(shown)) = crate::cite_style::sample(dir, style, lang, true).map(draw) {
+            return Ok(shown);
+        }
+        draw(crate::cite_style::sample(dir, style, lang, false).unwrap_or_default())
+    }
+
     /// Slides of the document last compiled, for the slide sorter.
     pub fn deck(&self, root: &str) -> Result<crate::deck::DeckView> {
         let s = self.session(root).ok_or_else(|| Error::msg("Le document ne compile pas."))?;

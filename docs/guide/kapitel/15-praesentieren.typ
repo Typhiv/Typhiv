@@ -12,6 +12,9 @@ Alles steht links im Bereich *Format*. Der Abschnitt *Präsentation* enthält #b
 und #bouton[Schrittweise einblenden]; der Abschnitt *Einfügen* enthält #bouton[Diagramm], #bouton[Video], #bouton[Visuelle Formel] und #bouton[Tabelle].
 Was Sie einfügen, landet an der Stelle des Cursors.
 
+Eine Präsentation hat *breite Seiten*, eine pro Folie. In einem gewöhnlichen Dokument erklären #bouton[Design] und #bouton[Folien sortieren],
+wie man eine macht.
+
 Am einfachsten beginnen Sie mit der Vorlage *Demo-Präsentation* (neues Projekt). Jede Folie zeigt dort eine Funktion; behalten Sie,
 was Sie brauchen.
 

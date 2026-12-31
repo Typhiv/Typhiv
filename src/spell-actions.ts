@@ -1,3 +1,4 @@
+// Spelling: starts the checks, personal dictionary, files left out, corrections.
 import { api, errMsg } from "./api";
 import { t } from "./i18n";
 import { saveSettingsPatch } from "./actions";

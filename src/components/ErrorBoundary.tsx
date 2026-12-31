@@ -1,3 +1,4 @@
+// Safety net: a display error shows an explanation instead of a white screen.
 import { Component, type ReactNode } from "react";
 import { SUPPORT_EMAIL, reportProblem } from "../actions";
 import { translate } from "../i18n";

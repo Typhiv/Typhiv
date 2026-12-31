@@ -1,3 +1,4 @@
+// Git panel: simple and advanced modes, versions, history, tags.
 import { useEffect, useMemo, useState } from "react";
 import {
   copyToEdit, gitCommit, gitDeleteTag, gitDiscard, gitInit, gitPull, gitPush, gitRestoreVersion, gitSync, loadConflicts, openFile, saveSettingsPatch,

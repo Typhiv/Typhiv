@@ -1,3 +1,4 @@
+// Conflict screen: keep the local version, the remote one, both, or write one's own.
 import { useState } from "react";
 import { abortMerge, finishMerge, resolveConflictFile, selectConflictFile, setConflictChoice } from "../actions";
 import { t } from "../i18n";

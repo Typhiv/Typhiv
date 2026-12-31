@@ -1,4 +1,5 @@
-import { formatCurrent, insertItem, itemTitle, setPref } from "../actions";
+// Format panel: everything that can be inserted or laid out without knowing Typst.
+import { explainSlides, formatCurrent, insertItem, itemTitle, setPref } from "../actions";
 import { t } from "../i18n";
 import { editors } from "../lib/bridge";
 import { pretty } from "../lib/keymap";
@@ -73,7 +74,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
 function DeckTools({ root }: { root: string }) {
   const prefs = useStore((s) => s.settings.prefs), effects = transitionsOf(prefs);
   const open = (type: "slide-sorter" | "theme-picker") => {
-    if (!looksLikeSlides(getProject(root)?.compile.pages ?? [])) return toast("info", "Ceci sert aux présentations : ouvrez-en une, ou créez-en une depuis un modèle.");
+    if (!looksLikeSlides(getProject(root)?.compile.pages ?? [])) return void explainSlides(root);
     useStore.setState({ modal: { type, root } });
   };
   return (

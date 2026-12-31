@@ -9,6 +9,9 @@ const COLON: char = '\u{E002}';
 const OPEN: [(char, char); 3] = [('\u{E010}', '('), ('\u{E012}', '['), ('\u{E014}', '{')];
 const CLOSE: [(char, char); 3] = [('\u{E011}', ')'), ('\u{E013}', ']'), ('\u{E015}', '}')];
 
+/// Between an equation and the number Word writes at its right ("E = mc²#(1)").
+pub const NUMBER: char = '\u{E021}';
+
 /// Functions that Typst sets upright.
 pub const FUNCTIONS: &[&str] = &[
     "arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "csch", "ctg", "deg", "det", "dim", "exp", "gcd", "lcm", "hom", "id", "im", "inf", "ker",
@@ -253,8 +256,25 @@ fn one(n: Node<'_, '_>) -> String {
             delimited(open, close, &list.into_iter().map(seq).collect::<Vec<_>>().join(&format!(" {} ", chars(sep, false))))
         }
         "m" => matrix(n, "#none"),
-        "eqArr" => kids(n, "e").map(seq).collect::<Vec<_>>().join(" \\ "),
+        "eqArr" => {
+            let list: Vec<Node<'_, '_>> = kids(n, "e").collect();
+            // One line with "#": what follows is the number of the equation.
+            if let [e] = list[..] {
+                let sharp = |r: &Node<'_, '_>| is(*r, "r") && kids(*r, "t").any(|t| t.text().is_some_and(|t| t.contains('#')));
+                let all: Vec<Node<'_, '_>> = e.children().filter(Node::is_element).collect();
+                if let Some(k) = all.iter().position(|r| sharp(r)) {
+                    let body: Vec<String> = all[..=k].iter().map(|c| one(*c)).filter(|s| !s.is_empty()).collect();
+                    return format!("{}{NUMBER}", row(&body.join(" ")));
+                }
+            }
+            list.into_iter().map(seq).collect::<Vec<_>>().join(" \\ ")
+        }
         "func" => format!("{} {}", child(n, "fName").map(func_name).unwrap_or_default(), part(n, "e")),
+        // A brace and its text: Typst has a place for it.
+        "limLow" | "limUpp" if braced(n) => {
+            let b = part(n, "e");
+            format!("{}, {})", b.strip_suffix(')').unwrap_or(&b), arg(&part(n, "lim")))
+        }
         "limLow" => format!("{}{}", limits(&part(n, "e")), script('_', &part(n, "lim"))),
         "limUpp" => format!("{}{}", limits(&part(n, "e")), script('^', &part(n, "lim"))),
         "acc" => {
@@ -275,6 +295,12 @@ fn one(n: Node<'_, '_>) -> String {
         "oMath" | "ins" | "smartTag" | "sdt" | "sdtContent" => seq(n),
         _ => String::new(),
     }
+}
+
+/// Text above "⏞" or below "⏟", and nothing else under the brace.
+fn braced(n: Node<'_, '_>) -> bool {
+    let inner: Vec<Node<'_, '_>> = child(n, "e").map(|e| e.children().filter(|c| c.is_element() && !is(*c, "ctrlPr")).collect()).unwrap_or_default();
+    matches!(inner[..], [g] if is(g, "groupChr")) && part(n, "e").starts_with(if is(n, "limUpp") { "overbrace(" } else { "underbrace(" })
 }
 
 /// Function name: upright even if Word did not say so.

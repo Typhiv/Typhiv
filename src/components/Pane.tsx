@@ -1,3 +1,4 @@
+// One work area: tabs, code, preview, and the buttons above them (views, Present, Export).
 import { useEffect, useRef, useState } from "react";
 import {
   closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, shareTemplateEdit, dropTemplateEdit, templateNotShared, toggleTemplateFlag, updateTemplate, exportDoc, startMerge, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,

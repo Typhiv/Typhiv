@@ -15,19 +15,23 @@ const FILE: &str = "typhiv-export-office.typ";
 
 /// Rules placed around the document. `width`: text width, for drawings that take the whole line.
 /// `size`: body text size.
-fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
+fn wrapper(main: &str, width: f64, colours: bool, size: f64, font: &str) -> String {
     let colours = if colours {
         r##"
 #let _plain(f) = type(f) == color and (f == black or f == luma(0))
+#let _face(f) = if type(f) == array { f.map(_face).join(",") } else if type(f) == str { lower(f) } else if type(f) == dictionary { lower(f.at("name", default: "")) } else { "" }
 #show text: it => context {
   let math = lower(repr(text.font)).contains("math")
   let other = calc.abs(text.size.pt() - _size) > 0.6
   let strong = type(text.weight) == int and text.weight >= 600 or text.weight in ("semibold", "bold", "extrabold", "black")
-  if target() != "html" or math or (not strong and not other and text.style == "normal" and (_plain(text.fill) or type(text.fill) != color)) { it } else {
+  if target() != "html" or math or (not strong and not other and text.style == "normal" and (_plain(text.fill) or type(text.fill) != color) and (_font == "" or _face(text.font).split(",").contains(_font)) and _x() == "") { it } else {
+    let own = _face(text.font)
     html.elem("span", attrs: (class: "look", style: (
       if strong { "b" } else { "" }, if text.style != "normal" { "i" } else { "" },
       if _plain(text.fill) or type(text.fill) != color { "" } else { text.fill.to-hex() },
       if other { str(calc.round(text.size.pt() / _size * 11, digits: 1)) } else { "" },
+      if _font == "" or own.split(",").contains(_font) { "" } else { own },
+      _x(),
     ).join("|")), it)
   }
 }
@@ -49,8 +53,9 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
   let w = if s.thickness == auto {{ 1.0 }} else {{ s.thickness.to-absolute().pt() }}
   if w > 0 {{ _hex(if s.paint == auto {{ black }} else {{ s.paint }}) + "," + str(w) }} else {{ "" }}
 }}
+#let _x() = {{ let x = align.alignment.x; if x == center {{ "center" }} else if x in (right, end) {{ "right" }} else {{ "" }} }}
 #let _lines(s) = ("top", "right", "bottom", "left").map(k => _line(if type(s) == dictionary {{ s.at(k, default: none) }} else {{ s }})).join("|")
-#let _wide(w) = if type(w) == ratio {{ str(w / 1%) + "r" }} else if type(w) == length {{ str(w.to-absolute().pt()) + "p" }} else if type(w) == relative {{ str(w.ratio / 1%) + "r" }} else {{ "" }}
+#let _wide(w) = if type(w) == ratio {{ str(w / 1%) + "r" }} else if type(w) == length {{ str(w.to-absolute().pt()) + "p" }} else if type(w) == relative and w.ratio == 0% {{ str(w.length.to-absolute().pt()) + "p" }} else if type(w) == relative {{ str(w.ratio / 1%) + "r" }} else {{ "" }}
 // Frame or background colour around a text: recorded, so that Word makes it again with real text inside.
 #let _boxed(it, line) = html.elem("div", attrs: (class: "box", style: _hex(it.fill) + "|" + _lines(line) + "|" + _wide(it.width)), it.body)
 #let _full(it) = it.has("body") and type(it.body) == content
@@ -100,17 +105,60 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
   else {{ x.fields().values().any(_shape) }}
 }}
 #show stack: _web(it => if it.dir in (ltr, rtl) and _shape(it.children) {{ _pic(it) }} else {{ for c in it.children {{ if type(c) == content {{ block(c) }} }} }})
-#show columns: _body
-#show pad: _body
+// Side by side in the middle of a page, indents, spaces, tabs: recorded, Word has the same.
+#let _abs(v) = if type(v) == length {{ v.to-absolute().pt() }} else if type(v) == relative {{ v.length.to-absolute().pt() }} else {{ 0.0 }}
+#show columns: _web(it => if it.count > 1 {{ html.elem("div", attrs: (class: "cols", style: str(it.count)), it.body) }} else {{ it.body }})
+#show pad: _web(it => if _abs(it.left) > 2 or _abs(it.right) > 2 {{ html.elem("div", attrs: (class: "pad", style: str(_abs(it.left)) + "|" + str(_abs(it.right))), it.body) }} else {{ it.body }})
 #show align: _web(_side)
 #show place: _body
 #show move: _body
-#show rotate: _body
+// A quarter turn (text standing up in a table): Word has the same.
+#show rotate: _web(it => if it.angle in (90deg, -90deg, 270deg) and it.reflow {{ html.elem("div", attrs: (class: "turn", style: if it.angle == 90deg {{ "tbRl" }} else {{ "btLr" }}), it.body) }} else {{ it.body }})
+// Number of an equation, letters of a list ("a)"): the web tree leaves them out.
+#show math.equation.where(block: true): _web(it => if it.numbering == none {{ it }} else {{ html.elem("div", attrs: (class: "number"), counter(math.equation).display(it.numbering)); it }})
+#show enum: _web(it => if type(it.numbering) == str and it.numbering != "1." {{ html.elem("div", attrs: (class: "enum", style: it.numbering), it) }} else {{ it }})
 #show scale: _body
 #show skew: _body
 #show hide: _none
-#show v: _web(it => parbreak())
-#show h: _web(it => if type(it.amount) == fraction or it.amount.to-absolute() > 1pt {{ if type(it.amount) != fraction and it.amount.to-absolute() > 0.9em.to-absolute() {{ [\u{{2003}}] }} else {{ [ ] }} }})
+#show v: _web(it => {{ parbreak(); if type(it.amount) != fraction and _abs(it.amount) >= 18 {{ html.elem("div", attrs: (class: "space", style: str(_abs(it.amount)))) }} }})
+#show h: _web(it => if type(it.amount) == fraction {{ html.elem("span", attrs: (class: "far", style: ""), [ ]) }}
+  else if _abs(it.amount) > 0.9em.to-absolute().pt() {{ html.elem("span", attrs: (class: "gap", style: str(_abs(it.amount))), [\u{{2003}}]) }}
+  else if _abs(it.amount) > 1 {{ [ ] }})
+// Page settings where a paragraph or a table stands: margins (top, right, bottom, left), size, columns, header, footer, number.
+#let _page() = {{
+  let (w, h) = (page.width, page.height).map(v => if type(v) == length {{ v.to-absolute().pt() }} else {{ 0.0 }})
+  if page.flipped and w < h {{ (w, h) = (h, w) }}
+  let usual = 2.5 / 21 * calc.min(..(w, h).map(v => if v == 0 {{ 595.28 }} else {{ v }}))
+  let one(v, whole) = if type(v) == ratio {{ v / 100% * whole }} else if type(v) == relative {{ _abs(v) + v.ratio / 100% * whole }} else if type(v) == length {{ _abs(v) }} else {{ usual }}
+  let m = page.margin
+  let side(k, other, whole) = one(if type(m) == dictionary {{ m.at(k, default: m.at(other, default: m.at("rest", default: auto))) }} else {{ m }}, whole)
+  let there(v) = if v == auto {{ "a" }} else if v == none {{ "n" }} else {{ "y" }}
+  (side("top", "y", h), side("right", "outside", w), side("bottom", "y", h), side("left", "inside", w), w, h, page.columns).map(v => str(calc.round(v, digits: 2))).join(",") + "," + there(page.header) + there(page.footer) + if page.numbering == none {{ "n" }} else {{ "y" }}
+}}
+#show par: _web(it => {{
+  let f = it.first-line-indent
+  let (first, all) = if type(f) == dictionary {{ (f.at("amount", default: 0pt), f.at("all", default: false)) }} else {{ (f, false) }}
+  html.elem("p", attrs: (class: "par", style: (if it.justify {{ "j" }} else {{ "" }}, str(calc.round(_abs(it.leading), digits: 2)), str(calc.round(_abs(it.spacing), digits: 2)), str(_abs(first)), if all {{ "a" }} else {{ "" }}, str(_abs(it.hanging-indent))).join("|") + "#" + _page()), it.body)
+}})
+// Table: width of the columns, then the lines drawn one by one (row or column, from, to, colour, thickness).
+#show table: _web(it => {{
+  let cols = if type(it.columns) == int {{ (auto,) * it.columns }} else if type(it.columns) == array {{ it.columns }} else {{ (it.columns,) }}
+  let n = calc.max(cols.len(), 1)
+  let size(c) = if type(c) == fraction {{ str(c / 1fr) + "f" }} else if type(c) == ratio {{ str(c / 1%) + "r" }} else if type(c) == length {{ str(_abs(c)) + "p" }} else if type(c) == relative and c.ratio != 0% {{ str(c.ratio / 1%) + "r" }} else if type(c) == relative {{ str(_abs(c)) + "p" }} else {{ "a" }}
+  let lines = ()
+  let k = 0
+  for c in it.children {{
+    for d in if c.has("children") {{ c.children }} else {{ (c,) }} {{
+      let get(f, v) = if d.has(f) and d.at(f) not in (auto, none) {{ d.at(f) }} else {{ v }}
+      if d.func() in (table.hline, table.vline) {{
+        let flat = d.func() == table.hline
+        let s = if d.has("stroke") {{ d.stroke }} else {{ 1pt }}
+        lines.push((if flat {{ "h" }} else {{ "v" }}, str(get(if flat {{ "y" }} else {{ "x" }}, if flat {{ calc.ceil(k / n) }} else {{ calc.rem(k, n) }})), str(get("start", 0)), str(get("end", 9999)), _line(s).replace("#", "")).join(","))
+      }} else if d.has("body") {{ k += get("colspan", 1) * get("rowspan", 1) }}
+    }}
+  }}
+  html.elem("div", attrs: (class: "tbl", style: cols.map(size).join(";") + "#" + lines.join(";") + "#" + _page()), it)
+}})
 // Diagrams (cetz, fletcher, schemas.typ, videos): a single image, not pieces.
 // Also a box of a given height with shapes in it: only the box knows that the bars of a chart stand on its bottom.
 #let _drawn(it) = it.width != auto or it.func() == box and _full(it) and _shape(it.body)
@@ -118,7 +166,13 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
   else if not _full(it) or _hex(it.fill) + _lines(it.stroke) == "|||" {{ it }}
   else if it.func() == box and it.width == auto {{ html.elem("span", attrs: (class: "back", style: _hex(it.fill) + "|" + _lines(it.stroke)), it.body) }}
   else {{ _boxed(it, it.stroke) }})
-#show box: _fixed
+// Text of a given width, line of dots up to the margin: tabs.
+#let _tab = _web(it => if type(it.width) == fraction and it.has("body") and type(it.body) == content and it.body.func() == repeat {{
+    let c = it.body.body
+    html.elem("span", attrs: (class: "far", style: if c.has("text") {{ c.text }} else if c == [\_] {{ "_" }} else {{ "." }}), [ ])
+  }} else if type(it.width) in (length, relative) and _abs(it.width) > 0 and it.height == auto and _full(it) and _hex(it.fill) + _lines(it.stroke) == "|||" and not _shape(it.body) {{ html.elem("span", attrs: (class: "tab", style: str(_abs(it.width))), it.body + [ ]) }}
+  else {{ _fixed(it) }})
+#show box: _tab
 #show block: _fixed
 // Highlighter in another colour than the usual yellow.
 #show highlight: _web(it => if _hex(it.fill) in ("", _hex(rgb("#fffd11a1"))) {{ it }} else {{ html.elem("span", attrs: (class: "back", style: _hex(it.fill) + "||||"), it.body) }})
@@ -126,7 +180,8 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
   let side = if type(it.align) == alignment and it.align.x != none {{ repr(it.align.x) }} else {{ "" }}
   let fill = _hex(it.fill)
   it.body
-  if side + fill != "" {{ html.elem("i", attrs: (class: "cell", style: fill + "|" + side)) }}
+  let lines = _lines(it.stroke)
+  if side + fill + lines != "|||" {{ html.elem("i", attrs: (class: "cell", style: fill + "|" + side + "|" + lines)) }}
 }})
 #show math.overline: _web(it => math.accent(it.body, "\u{{0304}}"))
 #show colbreak: _none
@@ -140,9 +195,11 @@ fn wrapper(main: &str, width: f64, colours: bool, size: f64) -> String {
 #show curve: _draw
 #show image: _web(it => if type(it.source) == bytes or lower(it.source).ends-with(regex("svg|pdf")) {{ _pic(it) }} else {{ it }})
 #let _size = {size}
+#let _font = {}
 {colours}
 #include {}
 "##,
+        super::typ::string(font),
         super::typ::string(&format!("/{main}"))
     )
 }
@@ -152,6 +209,108 @@ pub struct Page {
     pub height: f64,
     /// Paper colour.
     pub fill: Option<String>,
+    /// Font and size of the body text (points).
+    pub font: String,
+    pub size: f64,
+    /// Fonts of the document: name in lower case → real name.
+    pub fonts: HashMap<String, String>,
+    /// The first pages as they are laid out: the header and the footer are only there.
+    pub sheets: Vec<Sheet>,
+    pub count: usize,
+    /// Headings and captions, in order, with their page number: the web tree has no pages.
+    pub places: Vec<Place>,
+}
+
+/// `level`: depth of a heading, 0 for a caption.
+pub struct Place { pub text: String, pub page: usize, pub level: usize }
+
+/// Letters and digits only: what is left when two copies of the same title are compared.
+pub fn letters(s: &str) -> String { s.chars().filter(|c| c.is_alphanumeric()).collect() }
+
+fn places(d: &typst_layout::PagedDocument) -> Vec<Place> {
+    use typst::foundations::{NativeElement, StyleChain};
+    use typst::introspection::Introspector;
+    use typst::model::{FigureCaption, HeadingElem};
+    let intro = d.introspector();
+    let page = |c: &typst::foundations::Content| Some(d.pages().get(intro.page(c.location()?)?.get() - 1)?.number as usize);
+    let mut l: Vec<Place> = intro.query(&HeadingElem::ELEM.select()).iter().filter_map(|c| {
+        let h = c.to_packed::<HeadingElem>()?;
+        Some(Place { text: letters(&h.body.plain_text()), page: page(c)?, level: h.resolve_level(StyleChain::default()).get() })
+    }).collect();
+    l.extend(intro.query(&FigureCaption::ELEM.select()).iter().filter_map(|c| Some(Place { text: letters(&c.to_packed::<FigureCaption>()?.body.plain_text()), page: page(c)?, level: 0 })));
+    l
+}
+
+/// "page 3" written with the page counter: the web tree would always say 1. The number of the real pages is put there,
+/// inside a mark which becomes a Word field.
+fn page_numbers(text: &str, d: &typst_layout::PagedDocument) -> String {
+    use typst::introspection::Introspector;
+    const START: &str = "#context counter(page).at(<";
+    const END: &str = ">).first()";
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(a) = rest.find(START) {
+        let from = &rest[a + START.len()..];
+        let name = from.find('>').map(|k| &from[..k]).filter(|n| from[n.len()..].starts_with(END));
+        let found = name.and_then(|n| {
+            let label = typst::foundations::Label::new(typst::utils::PicoStr::intern(n))?;
+            let at = d.introspector().query_label(label).ok()?.location()?;
+            Some((n, d.pages().get(d.introspector().page(at)?.get() - 1)?.number))
+        });
+        out += &rest[..a];
+        match found {
+            Some((n, page)) => { out += &format!("#link(<{n}>, html.elem(\"span\", attrs: (class: \"page\"), \"{page}\"))"); rest = &from[n.len() + END.len()..] }
+            None => { out += START; rest = from }
+        }
+    }
+    out + rest
+}
+
+/// What is written on a page, and where (points).
+pub struct Sheet { pub number: usize, pub words: Vec<Word>, pub lines: Vec<(f64, String)>, pub pictures: Vec<f64> }
+pub struct Word { pub x: f64, pub y: f64, pub wide: f64, pub size: f64, pub text: String, pub color: Option<String> }
+
+fn sheet(p: &typst_layout::Page) -> Sheet {
+    use typst::layout::FrameItem;
+    fn go(f: &Frame, dx: f64, dy: f64, width: f64, s: &mut Sheet) {
+        for (at, i) in f.items() {
+            let (x, y) = (dx + at.x.to_pt(), dy + at.y.to_pt());
+            match i {
+                FrameItem::Group(g) => go(&g.frame, x + g.transform.tx.to_pt(), y + g.transform.ty.to_pt(), width, s),
+                FrameItem::Text(t) => {
+                    let color = match &t.fill { typst::visualize::Paint::Solid(c) => super::office::hex(&c.to_hex()).filter(|c| c != "000000"), _ => None };
+                    s.words.push(Word { x, y, wide: t.width().to_pt(), size: t.size.to_pt(), text: t.text.to_string(), color });
+                }
+                FrameItem::Shape(g, _) => {
+                    // Line across the page, under a header or above a footer.
+                    if let (typst::visualize::Geometry::Line(to), Some(st)) = (&g.geometry, &g.stroke) {
+                        if to.y.to_pt().abs() < 0.5 && to.x.to_pt() > width * 0.4 { s.lines.push((y, match &st.paint { typst::visualize::Paint::Solid(c) => super::office::hex(&c.to_hex()).unwrap_or_default(), _ => "000000".into() })) }
+                    }
+                }
+                FrameItem::Image(..) => s.pictures.push(y),
+                _ => {}
+            }
+        }
+    }
+    let mut s = Sheet { number: p.number as usize, words: vec![], lines: vec![], pictures: vec![] };
+    go(&p.frame, 0.0, 0.0, p.frame.width().to_pt(), &mut s);
+    s
+}
+
+/// Most frequent font, by number of letters, then all those used.
+fn faces<'a>(pages: impl Iterator<Item = &'a Frame>) -> (String, HashMap<String, String>) {
+    fn go(f: &Frame, n: &mut std::collections::BTreeMap<String, usize>) {
+        for (_, i) in f.items() {
+            match i {
+                typst::layout::FrameItem::Text(t) => { let k = t.font.info().family.to_string(); if !k.to_lowercase().contains("math") { *n.entry(k).or_default() += t.glyphs.len() } }
+                typst::layout::FrameItem::Group(g) => go(&g.frame, n),
+                _ => {}
+            }
+        }
+    }
+    let mut n = std::collections::BTreeMap::new();
+    for p in pages { go(p, &mut n) }
+    (n.iter().max_by_key(|p| p.1).map(|p| p.0.clone()).unwrap_or_default(), n.into_keys().map(|k| (k.to_lowercase(), k)).collect())
 }
 
 /// Paper colour, if all pages share the same one.
@@ -195,6 +354,9 @@ pub fn cell_lines(td: &HtmlElement) -> Lines {
     frame(s.split_once('|').map_or("", |x| x.1)).1
 }
 
+/// Borders of a table cell (written after its background and its side).
+pub fn cell_lines_of(td: &HtmlElement) -> Lines { cell_lines(td) }
+
 /// Frame that is the only content of a cell: the cell itself takes its background.
 pub fn only(nodes: &[HtmlNode]) -> Option<&HtmlElement> {
     let mut found = None;
@@ -209,7 +371,7 @@ pub fn only(nodes: &[HtmlNode]) -> Option<&HtmlElement> {
         }
     }
     let e = found?;
-    match (name(e).as_str(), attr(e, "class").as_deref()) { ("div", Some("box")) => Some(e), ("div" | "p", None) => only(&e.children), _ => None }
+    match (name(e).as_str(), attr(e, "class").as_deref()) { ("div", Some("box")) => Some(e), ("div" | "p", None | Some("par")) => only(&e.children), _ => None }
 }
 
 /// Background and side of a table cell, recorded by the rules above.
@@ -226,19 +388,25 @@ pub fn cell(td: &HtmlElement) -> (Option<String>, Option<&'static str>) {
 pub fn tree(req: &CompileRequest) -> Result<(HtmlDocument, Page)> {
     let world = |main: &str, overlay: HashMap<String, String>| ProjectWorld::new(Path::new(&req.root), main, overlay);
     let built = crate::engine::build(world(&req.main, req.overlay.clone())?, req);
-    let page = built.output.as_ref().ok().and_then(|d| d.pages().first().map(|p| Page { width: p.frame.width().to_pt(), height: p.frame.height().to_pt(), fill: paper(d) }));
-    let size = built.output.as_ref().ok().map_or(11.0, |d| usual(d.pages().iter().take(60).map(|p| &p.frame)));
+    let page = built.output.as_ref().ok().and_then(|d| d.pages().first().map(|p| {
+        let (font, fonts) = faces(d.pages().iter().take(60).map(|p| &p.frame));
+        Page { width: p.frame.width().to_pt(), height: p.frame.height().to_pt(), fill: paper(d), font, fonts, size: usual(d.pages().iter().take(60).map(|p| &p.frame)), sheets: d.pages().iter().take(3).map(sheet).collect(), count: d.pages().len(), places: places(d) }
+    }));
+    let size = page.as_ref().map_or(11.0, |p| p.size);
     let first = |e: &typst::ecow::EcoVec<typst::diag::SourceDiagnostic>| e.first().map(|d| d.message.to_string()).unwrap_or_default();
     let page = match (page, &built.output) {
         (Some(p), _) => p,
         (_, Err(e)) => return Err(Error::msg(format!("Le document ne compile pas : {}", first(e)))),
-        _ => Page { width: 595.28, height: 841.89, fill: None },
+        _ => Page { width: 595.28, height: 841.89, fill: None, font: String::new(), size: 11.0, fonts: HashMap::new(), sheets: vec![], count: 1, places: vec![] },
     };
     let mut why = String::new();
+    let main = built.world.overlay().get(&req.main).cloned().or_else(|| std::fs::read_to_string(Path::new(&req.root).join(&req.main)).ok());
+    let main = main.zip(built.output.as_ref().ok()).map(|(t, d)| page_numbers(&t, d));
     // Colours go through a rule set on all the text: if a document cannot take it, do without them.
     for colours in [true, false] {
         let mut overlay = built.world.overlay().clone();
-        overlay.insert(FILE.into(), wrapper(&req.main, (page.width - 140.0).clamp(150.0, 500.0), colours, size));
+        if let Some(t) = &main { overlay.insert(req.main.clone(), t.clone()); }
+        overlay.insert(FILE.into(), wrapper(&req.main, (page.width - 140.0).clamp(150.0, 500.0), colours, size, &page.font.to_lowercase()));
         let w = world(FILE, overlay)?.for_html();
         let watch = crate::guard::watch(Path::new(&req.root));
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| typst::compile::<HtmlDocument>(&w).output));

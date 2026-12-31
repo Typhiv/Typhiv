@@ -98,3 +98,95 @@ pub async fn merge_stop() -> Result<()> {
     STOP.store(true, Ordering::SeqCst);
     Ok(())
 }
+
+/// Citation styles known by Typst, the usual ones first.
+#[tauri::command]
+pub async fn cite_styles() -> Result<Vec<typhive_core::cite_style::StyleInfo>> {
+    blocking(|| Ok(typhive_core::cite_style::styles().to_vec())).await
+}
+
+/// Citation style in use, with the text being typed.
+#[tauri::command]
+pub async fn cite_state(root_path: String, overrides: std::collections::HashMap<String, String>) -> Result<typhive_core::cite_style::StyleState> {
+    blocking(move || typhive_core::cite_style::state(&root(&root_path), &overrides)).await
+}
+
+/// What to write to change the style (nothing is written here).
+#[tauri::command]
+pub async fn cite_change(root_path: String, main: String, overrides: std::collections::HashMap<String, String>, style: String) -> Result<Vec<typhive_core::cite_style::Edit>> {
+    blocking(move || typhive_core::cite_style::change(&root(&root_path), &main, &overrides, &style)).await
+}
+
+/// Citations and bibliography drawn with a style (nothing is written in the project).
+#[tauri::command]
+pub async fn cite_preview(state: S<'_>, root_path: String, style: String, lang: String) -> Result<cmd_document::Sticker> {
+    let st = state.inner().clone();
+    blocking(move || st.engine.cite_svg(&root_path, &style, &lang).map(|(svg, width, height)| cmd_document::Sticker { svg, width, height, pad: 0.0 })).await
+}
+
+/// References of the project's .bib files.
+#[tauri::command]
+pub async fn sources_read(root_path: String, overrides: std::collections::HashMap<String, String>) -> Result<Vec<typhive_core::sources::Listed>> {
+    blocking(move || typhive_core::sources::read(&root(&root_path), &overrides)).await
+}
+
+/// First reference of a pasted or downloaded BibTeX text.
+#[tauri::command]
+pub async fn sources_parse(text: String) -> Result<typhive_core::sources::Source> {
+    blocking(move || typhive_core::sources::first(&text)).await
+}
+
+/// What to write to add, change or delete a reference (nothing is written here).
+#[tauri::command]
+pub async fn sources_edit(
+    root_path: String,
+    overrides: std::collections::HashMap<String, String>,
+    file: String,
+    action: typhive_core::glossary::Action,
+    source: typhive_core::sources::Source,
+) -> Result<typhive_core::cite_style::Edit> {
+    blocking(move || typhive_core::sources::edit(&root(&root_path), &overrides, &file, action, &source)).await
+}
+
+/// What to write to change the word after "@" of a source everywhere (nothing is written here).
+#[tauri::command]
+pub async fn sources_rename(root_path: String, overrides: std::collections::HashMap<String, String>, old: String, new: String) -> Result<Vec<typhive_core::cite_style::Edit>> {
+    blocking(move || typhive_core::sources::rename(&root(&root_path), &overrides, &old, &new)).await
+}
+
+/// What to add so that the document reads this .bib file (nothing is written here).
+#[tauri::command]
+pub async fn sources_connect(root_path: String, main: String, overrides: std::collections::HashMap<String, String>, file: String) -> Result<Vec<typhive_core::cite_style::Edit>> {
+    blocking(move || typhive_core::cite_style::connect(&root(&root_path), &main, &overrides, &file)).await
+}
+
+/// Acronyms, abbreviations and glossary of the project.
+#[tauri::command]
+pub async fn glossary_read(root_path: String, overrides: std::collections::HashMap<String, String>) -> Result<typhive_core::glossary::Glossary> {
+    blocking(move || typhive_core::glossary::read(&root(&root_path), &overrides)).await
+}
+
+/// What to write to add, change or delete a word (nothing is written here).
+#[tauri::command]
+pub async fn glossary_edit(
+    root_path: String,
+    overrides: std::collections::HashMap<String, String>,
+    file: String,
+    name: String,
+    action: typhive_core::glossary::Action,
+    word: typhive_core::glossary::Word,
+) -> Result<typhive_core::cite_style::Edit> {
+    blocking(move || typhive_core::glossary::edit(&root(&root_path), &overrides, &file, &name, action, &word)).await
+}
+
+/// Prepares the `references/` folder (sources, glossary), only with what exists nowhere in the project.
+#[tauri::command]
+pub async fn references_install(root_path: String, lang: String) -> Result<Vec<String>> {
+    blocking(move || typhive_core::glossary::install(&root(&root_path), &lang)).await
+}
+
+/// What to add to the main file so that it uses the lists.
+#[tauri::command]
+pub async fn glossary_connect(root_path: String, main: String, overrides: std::collections::HashMap<String, String>) -> Result<Vec<typhive_core::cite_style::Edit>> {
+    blocking(move || typhive_core::glossary::connect(&root(&root_path), &main, &overrides)).await
+}

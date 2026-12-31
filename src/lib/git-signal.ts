@@ -1,3 +1,4 @@
+// Colour of the Git light at the bottom right.
 import type { GitStatus } from "../api";
 
 export type GitLevel = "none" | "ok" | "send" | "receive";

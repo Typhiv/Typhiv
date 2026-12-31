@@ -1,3 +1,4 @@
+// Typst Universe templates: identifiers and search without accents.
 import type { UniTemplate } from "../api";
 
 /** Identifier used by "Create a project" for a template of Typst's catalogue. */

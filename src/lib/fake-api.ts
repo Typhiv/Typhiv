@@ -66,6 +66,7 @@ export function installFakeApi(initial: Record<string, string>): FakeDisk {
   const impl: Record<string, (...a: never[]) => unknown> = {
     openProject: async () => mainOf(),
     getMainFile: async () => mainOf(),
+    mainChoices: async () => [],
     setMainFile: async (_r: string, p: string) => {
       if (!disk.files.has(p)) throw new Error(`« ${p} » n'existe pas`);
       disk.main = p;

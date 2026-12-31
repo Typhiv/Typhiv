@@ -1,3 +1,4 @@
+// Magnifier of the preview, shown by a long press.
 import { useEffect, useRef, useState } from "react";
 import { LOUPE_HOLD_MS, LOUPE_SIZE, LOUPE_SLIP, loupeView, type LoupeView } from "../lib/loupe";
 

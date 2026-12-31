@@ -1,3 +1,4 @@
+// Management of personal templates.
 import { useCallback, useEffect, useState } from "react";
 import { editTemplate } from "../actions";
 import { api, errMsg, type TemplateInfo } from "../api";

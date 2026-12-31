@@ -12,6 +12,9 @@ Tout est dans le panneau *Format*, à gauche. La section *Présentation* contien
 et #bouton[Apparition pas à pas] ; la section *Insérer* contient #bouton[Schéma], #bouton[Vidéo], #bouton[Formule visuelle] et #bouton[Tableau].
 Ce que vous insérez arrive à l'endroit du curseur.
 
+Une présentation a des *pages larges*, une par diapositive. Dans un document ordinaire, #bouton[Thème] et #bouton[Trier les diapos] vous expliquent
+comment en faire une.
+
 Le plus simple pour commencer : le modèle *Présentation de démonstration* (nouveau projet). Chaque diapositive y montre une fonction ; gardez celles
 qui vous servent.
 

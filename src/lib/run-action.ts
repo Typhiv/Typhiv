@@ -1,3 +1,4 @@
+// Runs an action from its name (keyboard shortcut or palette).
 import {
   closeTab, closePages, exportAgain, formatCurrent, locateInPreview, newFile, pickAndOpenProject, refuseIfReadOnly, compileAgain, requestCompile, saveAll, toggleTheme,
 } from "../actions";

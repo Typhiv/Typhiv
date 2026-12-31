@@ -1,3 +1,4 @@
+// Limits of the width of the left panel.
 export const SIDE_DEFAULT = 300;
 /** Width of the left panel: neither too narrow, nor so wide as to hide the document. */
 export function sideWidth(v: unknown, windowWidth: number): number {

@@ -1,3 +1,4 @@
+// The preview: pages drawn when visible, zoom, click towards the code.
 import { currentLang, t } from "../i18n";
 import { isGreedy, translateDiag } from "../lib/typst-errors";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";

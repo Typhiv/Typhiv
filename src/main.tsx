@@ -1,3 +1,4 @@
+// Entry point: shows the main window, or a second window (preview, slides) depending on `?w=`.
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";

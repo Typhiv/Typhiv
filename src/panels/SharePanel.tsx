@@ -1,3 +1,4 @@
+// Sharing panel: GitHub sign-in, publishing, collaborators, contacts.
 import { useCallback, useEffect, useState } from "react";
 import { api, errMsg, type Collaborator, type RepoInfo } from "../api";
 import { githubLogout, openExternal, rememberAccount, switchAccount } from "../actions";

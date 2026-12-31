@@ -179,7 +179,7 @@ fn join(file: &str, path: &str) -> String {
     parts.join("/")
 }
 
-const HELPERS: [&str; 5] = [crate::slides::DIAPO_FILE, crate::slides::VIDEO_FILE, crate::slides::SCHEMAS_FILE, crate::slides::CHARTS_FILE, crate::theme::FILE];
+pub(crate) const HELPERS: [&str; 5] = [crate::slides::DIAPO_FILE, crate::slides::VIDEO_FILE, crate::slides::SCHEMAS_FILE, crate::slides::CHARTS_FILE, crate::theme::FILE];
 
 #[derive(Debug, Clone)]
 pub(crate) struct Deck {

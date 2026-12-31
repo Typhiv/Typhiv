@@ -73,6 +73,8 @@ pub fn esc(text: &str) -> String {
             '*' | '_' => !(word(before) && word(after)),
             '/' => matches!(before, Some('/')) || matches!(after, Some('/' | '*')),
             '-' => matches!(before, Some('-')) || (ch == '-' && after == Some('?')),
+            // "1'250": after a digit, Typst would draw the sign for feet or minutes.
+            '\'' | '"' => before.is_some_and(|b| b.is_ascii_digit()),
             ' ' if before == Some(' ') => continue,
             _ => false,
         };
@@ -123,6 +125,8 @@ pub struct Fmt {
     pub sup: bool,
     pub sub: bool,
     pub caps: bool,
+    /// Written in capitals by the software, not by the author.
+    pub upper: bool,
     pub mono: bool,
     /// `rrggbb`
     pub color: Option<String>,
@@ -205,6 +209,7 @@ fn styled(core: &str, f: &Fmt, free: bool) -> (String, bool) {
     wrap(f.sup, "#super");
     wrap(f.sub && !f.sup, "#sub");
     wrap(f.caps, "#smallcaps");
+    wrap(f.upper && !f.mono, "#upper");
     wrap(f.under, "#underline");
     wrap(f.strike, "#strike");
     if let Some(m) = &f.mark {
@@ -287,6 +292,8 @@ pub struct Cell {
     pub fill: Option<String>,
     /// "center", "right", "horizon"…
     pub align: Option<String>,
+    /// Borders of this cell alone (Typst code).
+    pub stroke: Option<String>,
 }
 
 #[derive(Default, Clone, Debug)]
@@ -297,6 +304,10 @@ pub struct Table {
     /// Header rows, repeated at the top of each page.
     pub header: usize,
     pub borders: bool,
+    /// Exact borders (Typst code), instead of the usual ones.
+    pub stroke: Option<String>,
+    /// Lines drawn one by one: "table.hline(…)".
+    pub rules: Vec<String>,
     /// Layout columns ("#grid") rather than a real table.
     pub grid: bool,
     /// Available space in points: a table almost as wide takes the whole line.
@@ -338,9 +349,12 @@ pub fn table(t: &Table) -> String {
     if t.grid {
         out.push_str("  gutter: 8pt,\n");
         if cells().any(|c| c.fill.is_some()) { out.push_str("  inset: 6pt,\n") }
+    } else if let Some(s) = &t.stroke {
+        out.push_str(&format!("  stroke: {s},\n"));
     } else if !t.borders {
         out.push_str("  stroke: none,\n");
     }
+    for r in &t.rules { out.push_str(&format!("  {r},\n")) }
     let row = |r: &[Cell]| {
         r.iter()
             .map(|c| {
@@ -348,6 +362,7 @@ pub fn table(t: &Table) -> String {
                 if c.cols > 1 { args.push(format!("colspan: {}", c.cols)) }
                 if c.rows > 1 { args.push(format!("rowspan: {}", c.rows)) }
                 if let Some(f) = &c.fill { args.push(format!("fill: rgb(\"#{f}\")")) }
+                if let Some(s) = &c.stroke { args.push(format!("stroke: {s}")) }
                 if c.align != align { args.push(format!("align: {}", c.align.as_deref().unwrap_or("start"))) }
                 let body = content(&if t.ready { c.body.clone() } else { line_start(&c.body) });
                 if args.is_empty() { body } else { format!("{kind}.cell({}){body}", args.join(", ")) }

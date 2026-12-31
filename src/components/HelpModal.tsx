@@ -1,3 +1,4 @@
+// Help window (F1): short chapters, links to the guide and the video.
 import { useEffect, useState } from "react";
 import { SUPPORT_EMAIL, openExternal, openLog, reportProblem } from "../actions";
 import { VIDEO_URL } from "../lib/guide";

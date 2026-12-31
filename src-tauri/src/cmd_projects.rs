@@ -426,6 +426,12 @@ pub fn get_main_file(root_path: String) -> Option<String> {
     project::main_file(&root(&root_path))
 }
 
+/// Files that may be the document when nothing tells which one (empty: certain).
+#[tauri::command]
+pub async fn main_choices(root_path: String) -> Vec<String> {
+    project::main_choices(&root(&root_path))
+}
+
 #[tauri::command]
 pub fn set_main_file(root_path: String, rel: String) -> Result<()> {
     project::set_main_file(&root(&root_path), &rel)

@@ -368,7 +368,7 @@ fn rewrite_after_rename(text: &str, origin: &str, now: &str, root: Option<&Path>
 }
 
 /// Like `normalize`, but `None` if the path leaves the project (more ".." than folders).
-fn normalize_inside(path: &str) -> Option<String> {
+pub(crate) fn normalize_inside(path: &str) -> Option<String> {
     let mut parts: Vec<&str> = vec![];
     for p in path.split('/') {
         match p {
@@ -595,11 +595,44 @@ pub fn main_file(root: &Path) -> Option<String> {
     if root.join("main.typ").is_file() {
         return Some("main.typ".into());
     }
-    list_tree(root)
-        .ok()?
-        .into_iter()
-        .find(|e| e.kind == "typst")
-        .map(|e| e.path)
+    // Files added by Typhiv are never the document: with "references/" made in a project whose document is "these.typ", they came first.
+    let files: Vec<String> = list_tree(root).ok()?.into_iter().filter(|e| e.kind == "typst" && !["references/", "schema/", "annotations/"].iter().any(|f| e.path.starts_with(f))).map(|e| e.path).collect();
+    files.iter().find(|f| !crate::deck::HELPERS.contains(&f.as_str())).or(files.first()).cloned()
+}
+
+/// Files that may be the document, when nothing tells which one: not chosen by the user, no `main.typ`, several `.typ`.
+/// Those no other file includes or imports come alone, if there are any. Empty: `main_file` is certain.
+pub fn main_choices(root: &Path) -> Vec<String> {
+    if load_config(root).main.is_some_and(|m| root.join(m).is_file()) || root.join("main.typ").is_file() {
+        return vec![];
+    }
+    let own = |f: &String| !["references/", "schema/", "annotations/"].iter().any(|d| f.starts_with(d)) && !crate::deck::HELPERS.contains(&f.as_str());
+    let files: Vec<String> = typst_files(root, &Default::default()).unwrap_or_default().into_iter().filter(own).collect();
+    if files.len() < 2 {
+        return vec![];
+    }
+    let mut used = BTreeSet::new();
+    for f in &files {
+        let text = read_text(root, f).unwrap_or_default();
+        let dir = f.rsplit_once('/').map(|x| x.0).unwrap_or("");
+        let mut todo = vec![typst_syntax::parse(&text)];
+        while let Some(n) = todo.pop() {
+            if matches!(n.kind(), typst_syntax::SyntaxKind::ModuleInclude | typst_syntax::SyntaxKind::ModuleImport) {
+                for s in n.children().filter(|c| c.kind() == typst_syntax::SyntaxKind::Str) {
+                    let s = s.leaf_text().trim_matches('"').to_string();
+                    let whole = s.strip_prefix('/').map(String::from).unwrap_or_else(|| format!("{dir}/{s}").trim_start_matches('/').to_string());
+                    used.extend(normalize_inside(&whole).filter(|p| p != f));
+                }
+            }
+            todo.extend(n.children().cloned());
+        }
+    }
+    let tops: Vec<String> = files.iter().filter(|f| !used.contains(*f)).cloned().collect();
+    match tops.as_slice() {
+        [] => files,
+        [one] if main_file(root).as_ref() == Some(one) => vec![],
+        _ => tops,
+    }
 }
 
 pub fn set_main_file(root: &Path, rel: &str) -> Result<()> {
@@ -1135,6 +1168,40 @@ mod tests {
         set_main_file(d.path(), "chapitres/intro.typ").unwrap();
         assert_eq!(main_file(d.path()).as_deref(), Some("chapitres/intro.typ"));
         assert!(set_main_file(d.path(), "nope.typ").is_err());
+    }
+
+    #[test]
+    fn the_document_is_asked_only_when_nothing_tells_it() {
+        let d = tempfile::tempdir().unwrap();
+        let put = |f: &str, t: &str| {
+            std::fs::create_dir_all(d.path().join(f).parent().unwrap()).unwrap();
+            std::fs::write(d.path().join(f), t).unwrap();
+        };
+        assert!(main_choices(d.path()).is_empty());
+        put("rapport.typ", "#include \"chapitres/a.typ\"\n#import \"/style.typ\": *\n");
+        assert!(main_choices(d.path()).is_empty(), "only one");
+        put("chapitres/a.typ", "#import \"../style.typ\": x\n");
+        put("style.typ", "#let x = 1\n");
+        crate::glossary::install(d.path(), "fr").unwrap();
+        // One file includes the others: found, even if the first of the list is another one.
+        assert_eq!(main_file(d.path()).as_deref(), Some("chapitres/a.typ"));
+        assert_eq!(main_choices(d.path()), ["rapport.typ"]);
+        put("annexe.typ", "Autre document.\n");
+        assert_eq!(main_choices(d.path()), ["annexe.typ", "rapport.typ"]);
+        set_main_file(d.path(), "rapport.typ").unwrap();
+        assert!(main_choices(d.path()).is_empty(), "chosen by the user");
+        put("main.typ", "");
+        assert!(main_choices(d.path()).is_empty());
+    }
+
+    #[test]
+    fn files_added_by_typhiv_are_never_the_document() {
+        let d = tempfile::tempdir().unwrap();
+        crate::glossary::install(d.path(), "fr").unwrap();
+        assert_eq!(main_file(d.path()), None);
+        std::fs::write(d.path().join("diapo.typ"), "").unwrap();
+        std::fs::write(d.path().join("these.typ"), "").unwrap();
+        assert_eq!(main_file(d.path()).as_deref(), Some("these.typ"));
     }
 
     #[test]
