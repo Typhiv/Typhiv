@@ -1,7 +1,7 @@
 // One work area: tabs, code, preview, and the buttons above them (views, Present, Export).
 import { useEffect, useRef, useState } from "react";
 import {
-  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, shareTemplateEdit, dropTemplateEdit, templateNotShared, toggleTemplateFlag, updateTemplate, exportDoc, startMerge, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
+  closeFolder, copyToEdit, moveProject, renameBlocked, renameProject, revealFolder, closeAllTabs, closeTab, loadClaims, isMyClaim, claimWho, toggleClaim, compileTarget, duplicateProject, finishTemplateEdit, shareTemplateEdit, dropTemplateEdit, templateNotShared, toggleTemplateFlag, updateTemplate, exportDoc, startMerge, exportWeb, exportAgain, openSecondWindow, toggleFollow, followsPref, openProjectAt, pickAndOpenProject, setActive,
   setCompileMode, setPref, setView, importDocument,
 } from "../actions";
 import { currentLang, t } from "../i18n";
@@ -248,7 +248,8 @@ export function Pane({ index, root }: { index: number; root: string }) {
 
 function Tabs({ project }: { project: Project }) {
   return (
-    <div className="flex overflow-x-auto border-b border-line bg-pane">
+    <div className="flex border-b border-line bg-pane">
+    <div className="flex min-w-0 flex-1 overflow-x-auto">
       {project.tabs.map((f) => (
         <div key={f} className={cx("flex items-center whitespace-nowrap border-r border-line", project.active === f ? "border-t-2 border-t-acc bg-bg" : "text-dim")}>
           <button title={f} onClick={() => setActive(project.root, f)} className="py-1.5 pl-3 pr-1 font-mono text-[12px]">
@@ -257,6 +258,8 @@ function Tabs({ project }: { project: Project }) {
           <button aria-label={`Fermer ${f}`} className="px-1.5 text-dim hover:text-fg" onClick={() => void closeTab(project.root, f)}>×</button>
         </div>
       ))}
+    </div>
+    {project.tabs.length > 1 && <button className="shrink-0 border-l border-line px-2.5 text-[11px] text-dim hover:bg-raise hover:text-fg" data-testid="close-all" title="Ferme tous les fichiers ouverts, après les avoir enregistrés" onClick={() => void closeAllTabs(project.root)}>Tout fermer</button>}
     </div>
   );
 }

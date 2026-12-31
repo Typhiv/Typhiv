@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (f: string) => readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8");
-const FILES = ["release.yml", "watch-upstream.yml"];
+const FILES = ["release.yml", "essai.yml", "watch-upstream.yml"];
 
 /** Minimum (major) version running on Node 24 for each action used. */
 const NODE24: Record<string, number> = {

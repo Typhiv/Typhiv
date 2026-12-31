@@ -5,7 +5,7 @@
 
 == The editor
 
-The editor, in the middle, contains the Typst code. Each open file has its tab at the top; #touche[Ctrl] + #touche[W] closes the tab.
+The editor, in the middle, contains the Typst code. Each open file has its tab at the top; #touche[Ctrl] + #touche[W] closes the tab, and #bouton[Close all], to the right of the tabs, closes them all after saving them.
 Files are *saved automatically* (this can be turned off); #touche[Ctrl] + #touche[S] saves everything and recompiles at once.
 A *red dot* on a tab (and in the Files panel) marks a file that is not saved yet.
 

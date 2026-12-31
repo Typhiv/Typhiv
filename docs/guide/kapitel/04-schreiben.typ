@@ -5,7 +5,7 @@
 
 == Der Editor
 
-Der Editor in der Mitte enthält den Typst-Code. Jede geöffnete Datei hat oben ihren Tab; #touche[Strg] + #touche[W] schließt den Tab.
+Der Editor in der Mitte enthält den Typst-Code. Jede geöffnete Datei hat oben ihren Tab; #touche[Strg] + #touche[W] schließt den Tab, und #bouton[Alle schließen] rechts neben den Tabs schließt alle, nachdem sie gespeichert wurden.
 Dateien werden *automatisch gespeichert* (abschaltbar); #touche[Strg] + #touche[S] speichert alles und kompiliert sofort neu.
 Ein *roter Punkt* an einem Tab (und im Bereich „Dateien“) zeigt eine noch nicht gespeicherte Datei.
 

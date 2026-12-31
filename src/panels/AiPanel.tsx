@@ -10,7 +10,7 @@ import { asksLeave, isRealAnswer, imagesRefused, runAgent, toolsRefused, without
 import { makeTools, withProposal } from "../lib/ai-tools";
 import { loadRefs } from "../actions/editing";
 import { isReadOnly } from "../lib/readonly";
-import { makeUndo, undoPlace } from "../lib/ai-undo";
+import { makeUndo, undoPlan } from "../lib/ai-undo";
 import { compileTarget } from "../actions/compile";
 import { t } from "../i18n";
 import { aboutLatex, latexAdvice, latexInReply, latexQuestion } from "../lib/latex-check";
@@ -102,9 +102,11 @@ export async function undoAccepted(root: string, chatId: string, index: number, 
   if (!m) return 0;
   const edits = editsOf(root, m.content).edits;
   let left = [...ids].reverse().filter((i) => edits[i]);
-  let done = 0;
+  let done = 0, already = 0;
+  const refused = new Set<number>(); // the person prefers to keep their edits
   // Several passes: undoing one may make the place of another, right next to it, recognisable.
-  for (let again = true; again && left.length;) {
+  // First what is certain; a question is asked only once nothing else moves.
+  for (let again = true, ask = false; again && left.length;) {
     again = false;
     const failed: number[] = [];
     for (const i of left) {
@@ -114,16 +116,27 @@ export async function undoAccepted(root: string, chatId: string, index: number, 
       let ok = false;
       if (text !== null && u.created) ok = text === u.neu && (await removeEntries(root, [e.file])).length === 1;
       else if (text !== null) {
-        const at = undoPlace(text, u);
-        if (at) { await writeRange(root, e.file, text, at); ok = true; }
+        const at = undoPlan(text, u);
+        const go = !!at && (at.sure || (ask && !refused.has(i) && await askConfirm({
+          title: "Vous avez retouché ce passage",
+          message: t("Le passage écrit par l'IA dans « {file} » a été retouché depuis :\n\n{now}\n\nRemettre l'ancien texte à la place ? Vos retouches à cet endroit seront perdues (Ctrl+Z les ramène).", { file: e.file, now: at.now.trim().slice(0, 400) }),
+          confirm: "Remettre l'ancien texte",
+          danger: false,
+        })));
+        if (at && !at.sure && ask && !go) refused.add(i);
+        // The question may have stayed open while the text changed.
+        if (at && go && (await currentText(root, e.file)) === text) { if (at.already) already++; else await writeRange(root, e.file, text, at); ok = true; }
       }
       if (ok) { done++; again = true; decide(root, reviewKey(chatId, index, i), "undone"); } else failed.push(i);
     }
-    left = failed;
+    left = failed.filter((i) => !refused.has(i));
+    if (!again && !ask && left.length) again = ask = true;
   }
+  done -= already;
+  if (already && !done) toast("info", "C'était déjà fait : l'ancien texte est en place.");
   if (done) toast("success", done === 1 ? "1 modification annulée : l'ancien texte est revenu." : t("{n} modifications annulées : l'ancien texte est revenu.", { n: String(done) }));
-  if (left.length) toast("info", t("Pas annulées : {n}. Le texte a changé à cet endroit depuis (ou a déjà été remis) : rien n'a été touché.", { n: String(left.length) }));
-  return done;
+  if (left.length) toast("info", t("Pas annulées : {n}. Je ne retrouve plus ce passage dans le texte : rien n'a été touché.", { n: String(left.length) }));
+  return done + already;
 }
 
 /** Changes of a message; a file path badly guessed by the AI is replaced with the matching project file. */

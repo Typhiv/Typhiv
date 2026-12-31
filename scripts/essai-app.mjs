@@ -7,7 +7,7 @@
 // Everything happens in an empty temporary folder (TYPHIVE_ESSAI, see `trial` in src-tauri/src/lib.rs): neither the projects,
 // nor the settings, nor the accounts of the person are touched, and their own Typhiv may stay open. Only the program started
 // here is closed at the end. Pictures of each step and result: target/essai/.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -50,10 +50,10 @@ const project = (name, files) => {
 const port = await new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const app = spawn(exe, [], {
   stdio: "ignore",
-  env: { ...process.env, TYPHIVE_ESSAI: home, GIT_CONFIG_GLOBAL: join(home, "gitconfig"), WEBVIEW2_USER_DATA_FOLDER: join(home, "web"), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
+  env: { ...process.env, TYPHIVE_ESSAI: home, GIT_CONFIG_GLOBAL: join(home, "gitconfig"), TYPHIVE_ESSAI_PORT: String(port), WEBVIEW2_USER_DATA_FOLDER: join(home, "web") },
 });
-let gone = false;
-const left = new Promise((r) => app.on("exit", () => { gone = true; r(); }));
+let gone = false, code = null;
+const left = new Promise((r) => { app.on("exit", (c) => { gone = true; code = c; r(); }); app.on("error", (e) => { gone = true; code = e.message; r(); }); });
 
 // ───────────── driving the window ─────────────
 const waiting = new Map(), faults = [];
@@ -85,7 +85,10 @@ const at = (what) => {
 };
 const see = (what, ms) => until(`voir ${JSON.stringify(what)}`, () => at(what), ms);
 const click = async (what, ms) => {
-  const p = await see(what, ms);
+  // The target must have stopped moving (a list being loaded makes a window grow): otherwise the click falls beside it.
+  let p = await see(what, ms), before = null;
+  for (let k = 0; k < 40 && !(before && p && before.x === p.x && before.y === p.y); k++) { before = p; await sleep(100); p = await at(what); }
+  if (!p) p = await see(what, ms);
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p });
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...p, button: "left", clickCount: 1 });
 };
@@ -110,6 +113,20 @@ const photo = async (name) => {
 };
 const head = (file, bytes) => until(`le fichier ${file}`, () => existsSync(file) && statSync(file).size > 800 && readFileSync(file).subarray(0, bytes.length).toString("latin1") === bytes, 60000);
 const same = (a, b, what) => { if (a !== b) throw new Error(`${what} : ${a} au lieu de ${b}`); };
+/** Item of the "Export" menu. The menu closes when the mouse leaves it, and the real mouse of the computer may move at that moment: it is then opened
+ *  again, twice at most, and this is said (a button that really does nothing is still a failure). */
+const exportItem = async (item, done) => {
+  for (let k = 1; ; k++) {
+    await click(["button", "Exporter"]);
+    let ok = true;
+    try { await click(item, 3000); await until(`l'effet de ${item}`, done, 5000); } catch (e) { ok = false; if (k === 3) throw e; }
+    if (ok) return;
+    console.log(`  (menu « Exporter » refermé avant le clic, essai ${k + 1})`);
+    if (await at(item)) await click(["button", "Exporter"]); // still open: closed first
+  }
+};
+/** The "Save as" window was opened: it took the answer. */
+const asked = () => !existsSync(join(home, "reponse.txt"));
 /** Office export done: a report if something could not be converted, otherwise the window closes by itself. */
 const finished = async () => {
   await until("la fin de l'export", async () => !(await at("[role=dialog]")) || at("[data-testid=export-report]"));
@@ -143,16 +160,25 @@ const steps = [
     for (let k = 0; k < 8; k++) await key("Backspace");
     await until("plus d'erreur", async () => !(await js("!!document.querySelector('.cm-lintRange-error')")), 20000);
   }],
+  ["Fermer tous les fichiers, puis les rouvrir", async () => {
+    const tabs = () => js("document.querySelectorAll('[aria-label^=\"Fermer \"][class*=px-1]').length");
+    await click(["span, button, div", ".gitignore"]);
+    await until("deux fichiers ouverts", async () => (await tabs()) === 2);
+    await click("[data-testid=close-all]");
+    await until("plus aucun fichier ouvert", async () => (await tabs()) === 0);
+    await click(["button", "Rouvrir"]);
+    await until("les deux fichiers revenus", async () => (await tabs()) === 2);
+    await click(["button[title]", "main.typ"]); // the next steps write in it
+    await see(".cm-content");
+  }],
   ["Export PDF", async () => {
     const file = answer(join(home, "sorties", "essai.pdf"));
-    await click(["button", "Exporter"]);
-    await click(["button", "PDF — en"]);
+    await exportItem(["button", "PDF — en"], asked);
     await head(file, "%PDF");
   }],
   ["Export Word", async () => {
     const file = answer(join(home, "sorties", "essai.docx"));
-    await click(["button", "Exporter"]);
-    await click("[data-testid=export-office]");
+    await exportItem("[data-testid=export-office]", () => at(["[role=dialog] [role=radio]", "Word"]));
     await click(["[role=dialog] [role=radio]", "Word"]);
     await click(["[role=dialog] button", "Enregistrer sous"]);
     await head(file, "PK");
@@ -200,15 +226,13 @@ const steps = [
   }],
   ["Export PDF de la présentation : une page par diapositive", async () => {
     const file = answer(join(home, "sorties", "etapes.pdf"));
-    await click(["button", "Exporter"]);
-    await click(["button", "PDF — en"]);
+    await exportItem(["button", "PDF — en"], asked);
     await head(file, "%PDF");
     same((readFileSync(file, "latin1").match(/\/Type\s*\/Page\b/g) ?? []).length, 1, "pages du PDF");
   }],
   ["Export PowerPoint", async () => {
     const file = answer(join(home, "sorties", "etapes.pptx"));
-    await click(["button", "Exporter"]);
-    await click("[data-testid=export-office]");
+    await exportItem("[data-testid=export-office]", () => at(["[role=dialog] [role=radio]", "Word"]));
     await click(["[role=dialog] [role=radio]", "PowerPoint"]);
     await click(["[role=dialog] button", "Enregistrer sous"]);
     await head(file, "PK");
@@ -216,12 +240,32 @@ const steps = [
   }],
 ];
 
+/** The window cannot be reached: everything that may explain it, with a picture of the screen. */
+const why = () => {
+  const script = `
+$ErrorActionPreference = 'Continue'
+"administrateur : " + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+"WebView2 : " + ((Get-ItemProperty 'HKLM:/SOFTWARE/WOW6432Node/Microsoft/EdgeUpdate/Clients/{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv)
+"fenetre : " + (Get-Process -Id ${app.pid} -ErrorAction SilentlyContinue).MainWindowTitle
+Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*typhiv*' } | ForEach-Object { "affichage : " + $_.CommandLine.Substring(0, [Math]::Min(500, $_.CommandLine.Length)) }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+[System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+$i.Save('${join(shots, "ecran.png")}')`;
+  // The screen is only photographed on GitHub's computers, never on a person's.
+  const lines = process.env.GITHUB_ACTIONS ? script : script.split("Add-Type")[0];
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-Command", lines], { encoding: "utf8", timeout: 30000 });
+  return `${gone ? `Typhiv s'est fermé (code ${code})` : "Typhiv tourne"}\n${r.stdout}${r.stderr}`.trim();
+};
+
 const results = [];
 try {
   const page = await until("la fenêtre de Typhiv", async () => {
-    if (gone) throw new Error("Typhiv s'est fermé");
+    if (gone) return "fermé";
     return (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page" && t.webSocketDebuggerUrl);
   }, 60000);
+  if (gone) throw new Error(`Typhiv s'est fermé tout de suite (code ${code})`);
   ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("Impossible de piloter la fenêtre")); });
   ws.onmessage = (e) => {
@@ -250,12 +294,14 @@ try {
   if (results.every((r) => r.ok)) {
     spawn("taskkill", ["/PID", String(app.pid)], { stdio: "ignore" }); // without /F: asks to close, like the cross of the window
     await Promise.race([left, sleep(15000)]);
+    if (!gone) await photo("ECHEC Fermeture");
     results.push({ name: "Fermeture", ok: gone, error: gone ? "" : "Typhiv est resté ouvert" });
     console.log(gone ? "✓ Fermeture" : "✗ Fermeture : Typhiv est resté ouvert");
   }
 } catch (e) {
-  results.push({ name: "Démarrage", ok: false, error: e.message });
-  console.log(`✗ Démarrage\n    ${e.message}`);
+  const more = `${e.message}\n${why()}`;
+  results.push({ name: "Démarrage", ok: false, error: more });
+  console.log(`✗ Démarrage\n    ${more}`);
 } finally {
   if (!gone) { app.kill(); await Promise.race([left, sleep(5000)]); }
   const log = join(home, "reglages", "typhive.log");
@@ -265,4 +311,6 @@ try {
 const ok = results.every((r) => r.ok) && results.length > steps.length;
 writeFileSync(join(shots, "resultat.json"), JSON.stringify(results, null, 2));
 console.log(ok ? `\nTout marche (${results.length} contrôles).` : "\nL'essai a trouvé un problème : voir les images dans target/essai.");
+// Shown on the page of the GitHub build, without having to open the log.
+if (!ok && process.env.GITHUB_ACTIONS) for (const r of results.filter((r) => !r.ok)) console.log(`::error title=Essai de Typhiv : ${r.name.replace(/[:,]/g, " ")}::${String(r.error).replace(/%/g, "%25").replace(/\r?\n/g, "%0A")}`);
 process.exit(ok ? 0 : 1);

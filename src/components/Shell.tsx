@@ -4,7 +4,7 @@ import { VIDEO_URL } from "../lib/guide";
 import { shortcutOf, type ActionId } from "../lib/keymap";
 import { dirtyPaths } from "../store";
 import {
-  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, startMerge, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, compileAgain, saveAll, toggleTheme, openExternal, setView, setCompileMode, importDocument, openVisualDiff,
+  changeReminder, closePages, openReview, showNews, copyToEdit, openContacts, openTrash, openTeams, openMention, openPinnedFile, togglePinFolder, exportDoc, startMerge, exportWeb, goHome, exportPdf, formatCurrent, setPref, openProjectAt, pickAndOpenProject, compileAgain, saveAll, toggleTheme, openExternal, setView, setCompileMode, importDocument, openVisualDiff, closeAllTabs,
 } from "../actions";
 import { dismissToast, holdToast, releaseToast, useStore, type Panel } from "../store";
 import type { GitStatus } from "../api";
@@ -427,6 +427,7 @@ export function CommandPalette() {
         ]),
         { label: "Ouverture rapide : fichier, titre, étiquette", key: "quickOpen" as const, run: () => useStore.setState({ quickOpen: true }) },
         { label: "Réinitialiser l'ordre des panneaux", run: () => void setPref("panelOrder", null).then(() => setPref("homeOrder", null)) },
+        ...(p.tabs.length ? [{ label: "Fermer tous les fichiers ouverts", run: () => void closeAllTabs(root) }] : []),
         { label: "Exporter en PDF…", run: () => void exportPdf(root, "ask") },
         { label: "Exporter en PDF/A (archivage)…", run: () => void exportDoc(root, "pdfa", "ask") },
         { label: "Exporter en PDF accessible (PDF/UA)…", run: () => useStore.setState({ modal: { type: "access", root } }) },

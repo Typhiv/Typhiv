@@ -65,6 +65,27 @@ export async function closeTab(root: string, path: string) {
   });
 }
 
+/**
+ * Closes every open file (asked by the user on 31 Dec 2026), each saved first like with its own ×. A file that could not be saved, and that
+ * the person wants to keep, stays open. The active one goes last: the editor does not show the others one after the other.
+ */
+export async function closeAllTabs(root: string) {
+  const p = getProject(root);
+  if (!p?.tabs.length) return;
+  const { tabs, active } = p;
+  for (const f of [...tabs.filter((x) => x !== active), ...tabs.filter((x) => x === active)]) await closeTab(root, f);
+  const left = getProject(root)?.tabs ?? [];
+  const closed = tabs.filter((f) => !left.includes(f));
+  if (!closed.length) return;
+  toast("info", closed.length === 1 ? t("1 fichier fermé.") : t("{n} fichiers fermés.", { n: closed.length }), {
+    label: t("Rouvrir"),
+    run: () => void (async () => {
+      for (const f of closed) if (getProject(root)?.tree.some((x) => x.path === f)) await openFile(root, f);
+      if (active && getProject(root)?.tabs.includes(active)) setActive(root, active);
+    })(),
+  });
+}
+
 export function setActive(root: string, path: string) {
   updateProject(root, { active: path });
   const p = getProject(root);

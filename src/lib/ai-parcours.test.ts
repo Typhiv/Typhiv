@@ -14,7 +14,7 @@ import { emptyProject, useStore, type Project } from "../store";
 import { contextTokens, deleteChat, loadChats, newChat, pickedFiles, SELECTION_ACTIONS, SELECTION_MAX, scopeOf, selectionQuestion, toSend, withPicked, type AiMsg } from "./ai";
 import { applyEdit, CUT_MARK, parseEdits, takeCut } from "./ai-edits";
 import { clearReviews, decide, mayAccept, reviewKey, reviewsFor } from "./ai-review";
-import { makeUndo, undoPlace } from "./ai-undo";
+import { makeUndo, undoPlace, undoPlan } from "./ai-undo";
 import { installFakeApi, type FakeDisk } from "./fake-api";
 
 const ROOT = "C:/Projets/labo";
@@ -172,6 +172,33 @@ describe("annuler une modification acceptée", () => {
       const p = undoPlace(t, u)!;
       expect(t.slice(0, p.from) + p.insert + t.slice(p.to)).toBe(t.replace("Deux mots.", "Un mot."));
     }
+  });
+
+  it("passage retouché depuis : les retouches sont gardées ; mêmes mots : on demande ; jamais ailleurs", () => {
+    const before = "= Début du rapport\n\nPremière phrase de départ.\nDeuxième ligne.\nTroisième ligne.\n\nLa suite du rapport est ici.\n";
+    const u = makeUndo(before, { file: "a.typ", search: "Première phrase de départ.", replace: "Première phrase écrite par l'IA.\nUne ligne ajoutée par l'IA.\nEncore une ligne de l'IA." })!;
+    const after = before.replace(u.old, u.neu);
+    const run = (s: string) => { const p = undoPlan(s, u); return p && { sure: p.sure, already: !!p.already, text: s.slice(0, p.from) + p.insert + s.slice(p.to) }; };
+    expect(run(after)).toEqual({ sure: true, already: false, text: before });
+    // Everything around was rewritten too: still found.
+    expect(run(after.replace("Début du rapport", "Autre titre").replace("Deuxième ligne.", "Ligne deux, revue."))).toMatchObject({ sure: true, text: before.replace("Début du rapport", "Autre titre").replace("Deuxième ligne.", "Ligne deux, revue.") });
+    // A line of the user in the middle of the AI's text: same place as what goes away, so we ask, and say what would be lost.
+    const mixed = undoPlan(after.replace("Une ligne ajoutée par l'IA.", "Une ligne ajoutée par moi."), u)!;
+    expect(mixed.sure).toBe(false);
+    expect(mixed.now).toContain("par moi");
+    expect(run(after.replace("Une ligne ajoutée par l'IA.", "Une ligne ajoutée par moi."))!.text).toBe(before);
+    expect(run(before)).toEqual({ sure: true, already: true, text: before }); // already restored
+    expect(undoPlan("= Autre document\n\nRien à voir avec le reste.\n", u)).toBeNull();
+  });
+
+  it("retouche à côté des mots de l'IA : gardée sans question", () => {
+    const line = (w: string, end: string) => `Avant, un texte assez long.\n\nLe chat ${w} dort sur le lit de la chambre${end}\nLe chien reste dehors toute la nuit.\n\nAprès, un autre texte assez long.\n`;
+    const both = "Le chat noir dort sur le lit de la chambre.\nLe chien reste dehors toute la nuit.";
+    const u = makeUndo(line("noir", "."), { file: "a", search: both, replace: both.replace("noir", "blanc") })!;
+    const now = line("blanc", ".").replace("toute la nuit", "jusqu'au matin");
+    const p = undoPlan(now, u)!;
+    expect(p.sure).toBe(true);
+    expect(now.slice(0, p.from) + p.insert + now.slice(p.to)).toBe(line("noir", ".").replace("toute la nuit", "jusqu'au matin"));
   });
 
   it("une suppression est remise au bon endroit ; un ajout à la fin est retiré ; fins de ligne Windows comprises", () => {

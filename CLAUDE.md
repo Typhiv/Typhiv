@@ -93,7 +93,7 @@ Same program as the GitHub version: `cmd_app::from_store` recognises the Store a
   Claude / OpenAI / Ollama formats written from the documentation, never tried against the real services. Automatic light model: `pickModel`.
   Debugging mode 🐞: `DEBUG_CASES` (ai.rs), each error and its fix are compiled by a test. « Arrêter »: `requestId` + `ai_stop`
   (closes the connection; the service may still count the tokens already used). Choice of files read: `Scope` (ai.ts), `only_listed` (ai.rs).
-  Undoing an accepted change: `src/lib/ai-undo.ts` (touches nothing if the place is not certain).
+  Undoing an accepted change: `src/lib/ai-undo.ts` (31 Dec 2026, the user saw it refused too often: `undoPlan` finds the passage again by what surrounds it and merges the edits made since; same words edited = question; place not found = nothing touched).
 - AI, short request about a text (correct, rephrase, translate: `isQuickText`): a SINGLE call with the open file, short instructions (`build_quick_system`) and little thinking (`chat_quick`), never the loop;
   mistake made up by the AI (suggested text already in the file): discarded, two texts backwards: turned the right way round or asked again (`upsideDown`); passage not found: redone once; overloaded model: `otherModel`.
   The user does NOT want any time limit imposed on the AI: optimise, and only show what applies and compiles. « essai », « bonjour » (`isHello`): nothing of the project is sent;
@@ -281,7 +281,7 @@ Same program as the GitHub version: `cmd_app::from_store` recognises the Store a
 - Compare in pictures (31 Dec 2026, requested by the user): `visual_diff.rs`, `VisualDiff.tsx`, `actions/visual-diff.ts`. The old version (Git or automatic backup) is written into a temporary folder and compiled there, never in the project.
   Colour = words REWRITTEN, compared over the whole document (Myers), not pixels: a text that only slid to the next page is "layout moved" (`look`), never coloured. A slide in steps counts once (`slides::kept`). 300 pages: about 1 s.
 - Automatic trial of the real application (31 Dec 2026, requested by the user): `npm run essai` (`scripts/essai-app.mjs`), Windows only: opens `typhiv.exe`, clicks, types, exports, compares, presents, closes; pictures in `target/essai/`.
-  `TYPHIVE_ESSAI` (`trial`, lib.rs) = separate folder for settings and projects, keyring in memory, file windows answered by `reponse.txt`: never the user's data. Last step of the Windows build in `release.yml`: if it is red, do not publish the draft. A feature moves: correct the script too.
+  `TYPHIVE_ESSAI` (`trial`, lib.rs) = separate folder for settings and projects, keyring in memory, file windows answered by `reponse.txt`: never the user's data. Last step of the Windows build in `release.yml`: if it is red, do not publish the draft. A feature moves: correct the script too. `TYPHIVE_ESSAI_PORT` opens the port the script drives the window through (`context`, lib.rs; only during a trial). `essai.yml` runs the trial alone on GitHub, without publishing.
 
 ## Not checked on a real machine yet
 (Checked by the user in December 2026: the automatic update works and the GitHub sign-in survives an update. Checked by users of the Typst forum in December 2026:

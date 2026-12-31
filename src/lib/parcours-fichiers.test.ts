@@ -2,7 +2,7 @@
 // in-memory disk behind the same commands as the application (src/lib/fake-api.ts). The real delays
 // (automatic save 0.8 s after the last keystroke) are kept: that is where the defects hide.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeTab, deleteEntry, importDropped, moveEntry, newFile, newFolder, openFile, openProjectAt, removeEntries, renameEntry, replacePicture, saveAll, setActive, setBuffer, setMainFile, reloadAll } from "../actions";
+import { closeAllTabs, closeTab, deleteEntry, importDropped, moveEntry, newFile, newFolder, openFile, openProjectAt, removeEntries, renameEntry, replacePicture, saveAll, setActive, setBuffer, setMainFile, reloadAll } from "../actions";
 import { api } from "../api";
 import { editors, type EditorHandle } from "./bridge";
 import { dirtyPaths, getProject, useStore } from "../store";
@@ -28,6 +28,33 @@ afterEach(async () => {
   await sleep(50);
   vi.restoreAllMocks();
   useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], settings: initialSettings });
+});
+
+describe("tout fermer", () => {
+  it("enregistre puis ferme tout ; « Rouvrir » ramène les fichiers ; un fichier impossible à enregistrer reste si on le garde", async () => {
+    await open({ "main.typ": "= Titre\n", "a.typ": "A", "b.typ": "B" });
+    await openFile(ROOT, "a.typ");
+    await openFile(ROOT, "b.typ");
+    setActive(ROOT, "a.typ");
+    setBuffer(ROOT, "a.typ", "A tapé à l'instant");
+    await closeAllTabs(ROOT);
+    expect(p().tabs).toEqual([]);
+    expect(p().active).toBeNull();
+    expect(disk.files.get("a.typ")).toBe("A tapé à l'instant");
+    useStore.getState().toasts.at(-1)!.action!.run();
+    await until(() => p().tabs.length === 3 && p().active === "a.typ", "fichiers rouverts");
+    expect(p().buffers["a.typ"]).toBe("A tapé à l'instant");
+
+    setBuffer(ROOT, "b.typ", "B non enregistrable");
+    disk.failWrite.add("b.typ");
+    const closing = closeAllTabs(ROOT);
+    await until(() => useStore.getState().modal?.type === "confirm", "question avant de perdre le texte");
+    answerModal(false);
+    await closing;
+    expect(p().tabs).toEqual(["b.typ"]);
+    expect(p().buffers["b.typ"]).toBe("B non enregistrable");
+    disk.failWrite.clear();
+  });
 });
 
 describe("ouvrir, écrire, enregistrer", () => {

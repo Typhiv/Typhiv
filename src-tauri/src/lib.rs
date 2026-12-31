@@ -56,6 +56,21 @@ pub(crate) fn trial() -> Option<&'static Path> {
     DIR.get_or_init(|| std::env::var_os("TYPHIVE_ESSAI").map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir())).as_deref()
 }
 
+/// Configuration of the window. During the automatic trial, the display opens the port through which the script drives it: set here
+/// rather than by an environment variable alone, which had no effect on GitHub's computers (31 Dec 2026).
+fn context() -> tauri::Context {
+    #[allow(unused_mut)]
+    let mut c = tauri::generate_context!();
+    #[cfg(windows)]
+    if let Some(port) = trial().and_then(|_| std::env::var("TYPHIVE_ESSAI_PORT").ok()?.parse::<u16>().ok()) {
+        for w in &mut c.config_mut().app.windows {
+            // The first part is what the display module (wry) sets by itself.
+            w.additional_browser_args = Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --remote-debugging-port={port}"));
+        }
+    }
+    c
+}
+
 pub struct AppState {
     engine: Engine,
     store: Store,
@@ -204,7 +219,7 @@ pub fn run() {
             cmd_ai::ai_key_set, cmd_ai::ai_key_status, cmd_ai::ai_chat, cmd_ai::ai_save_pasted, cmd_ai::ai_stop,
             cmd_ai::ai_files_left, cmd_ai::ai_agent_system, cmd_ai::ai_agent_step, cmd_ai::typst_docs, cmd_ai::ai_web_search, cmd_ai::ai_web_read, cmd_ai::typst_guide, cmd_ai::ai_prompt, cmd_ai::ai_models, cmd_ai::project_functions,
         ])
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("erreur au lancement de Typhiv")
         .run(|_app, _event| {
             // Mac: a double-click does not arrive as an argument, but through this event.

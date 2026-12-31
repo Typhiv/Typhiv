@@ -1,0 +1,33 @@
+# Tries the real Windows application (npm run essai) without publishing anything. Started when the trial itself changes, or by hand
+# (Actions → Essayer l'application → Run workflow). The pictures are at the bottom of the page of the build.
+name: Essayer l'application
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/essai-app.mjs", ".github/workflows/essai.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ". -> target" }
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - run: npm run essai -- target/debug/typhiv.exe
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: essai-images
+          path: target/essai
+          if-no-files-found: ignore

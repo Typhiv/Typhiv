@@ -5,7 +5,7 @@
 
 == L'éditeur
 
-L'éditeur, au milieu, contient le code Typst. Chaque fichier ouvert a son onglet en haut ; #touche[Ctrl] + #touche[W] ferme l'onglet.
+L'éditeur, au milieu, contient le code Typst. Chaque fichier ouvert a son onglet en haut ; #touche[Ctrl] + #touche[W] ferme l'onglet, et #bouton[Tout fermer], à droite des onglets, les ferme tous après les avoir enregistrés.
 Les fichiers sont *enregistrés automatiquement* (réglable) ; #touche[Ctrl] + #touche[S] enregistre tout et recompile aussitôt.
 Un *point rouge* sur un onglet (et dans le panneau Fichiers) signale un fichier pas encore enregistré.
 

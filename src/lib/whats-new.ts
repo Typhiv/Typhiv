@@ -6,6 +6,10 @@ export interface News { version: string; items: string[] }
 
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
+  { version: "0.6.7", items: [
+    "Nouveau bouton « Tout fermer » à droite des onglets : tous les fichiers ouverts se ferment d'un coup, enregistrés ; « Rouvrir » les ramène.",
+    "Annuler une modification de l'IA marche aussi si vous avez retouché le passage ensuite : vos retouches sont gardées. Si elles touchent les mêmes mots, Typhiv vous demande.",
+  ] },
   { version: "0.6.6", items: [
     "Nouveau : comparer deux versions en images. Les pages d'avant et d'après s'affichent côte à côte, ce qui est ajouté en vert, ce qui est enlevé en rouge (panneau Git, « Comparer en images… »).",
     "Apparition pas à pas : tout ce qui est écrit sur la diapositive reste affiché, et chaque point s'ajoute quand vous présentez. L'aperçu montre une seule diapositive, complète.",
