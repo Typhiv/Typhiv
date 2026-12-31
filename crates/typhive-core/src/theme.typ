@@ -9,7 +9,10 @@
     set text(size: 11pt, fill: _soft)
     if bas-de-page == "titre-numero" [#document.title]
     h(1fr)
-    counter(page).display("1 / 1", both: true)
+    // A slide in several steps counts once.
+    let steps = query(<typhiv-etape>).filter(m => m.value.etape > 1)
+    let before = steps.filter(m => m.location().page() <= here().page()).len()
+    [#(counter(page).get().first() - before) / #(counter(page).final().first() - steps.len())]
   }) if bas-de-page in ("titre-numero", "numero")
   set page(footer: none) if bas-de-page == "aucun"
   set text(fill: encre)

@@ -1,7 +1,7 @@
 // Bibliography panel: entries, DOI, labels, missing references.
 import { useEffect, useMemo, useState } from "react";
 import { api, errMsg, type RefReport } from "../api";
-import { followJump, guard, loadRefs, openFile, prepareReferences, readCiteState, refreshTree, reloadAll, saveAll, renameLabel } from "../actions";
+import { followJump, guard, loadRefs, openFile, prepareReferences, readCiteState, refreshTree, reloadAll, saveAll, settleCursor, renameLabel } from "../actions";
 import { Btn, Field } from "../components/ui";
 import { bibFiles, NEW_BIB, newBibName } from "../lib/bib-files";
 import { editors } from "../lib/bridge";
@@ -139,7 +139,7 @@ export function RefsPanel({ project }: { project: Project }) {
       {list.map((e) => (
         <div key={e.key + e.file} className="group rounded px-1.5 py-1 hover:bg-raise">
           <div className="flex gap-2">
-            <button className="font-mono text-[12px] text-acc" title="Insérer @clé au curseur" onClick={() => editors[root]?.insert(`@${e.key}`)}>@{e.key}</button>
+            <button className="font-mono text-[12px] text-acc" title="Insérer @clé au curseur" onClick={() => { settleCursor(root); editors[root]?.insert(`@${e.key}`); }}>@{e.key}</button>
             <button className="ml-auto text-[11px] text-dim hover:text-fg" title="Voir dans le fichier" onClick={() => { void openFile(root, e.file); setTimeout(() => editors[root]?.goTo(e.line, 1), 60); }}>{e.file}</button>
           </div>
           <div className="text-[12px]">{e.title || <i className="text-dim">(sans titre)</i>}</div>

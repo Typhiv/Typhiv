@@ -2,9 +2,11 @@
 import { t } from "../i18n";
 import { editors, type EditorHandle } from "../lib/bridge";
 import { looksLikeSlides } from "../lib/export-memory";
+import { beforeText, textEnd } from "../lib/insert-place";
 import { SLASH_ITEMS, localTpl, type SlashItem } from "../lib/slash-menu";
 import { stepsEdit } from "../lib/steps";
 import { getProject, toast, useStore } from "../store";
+import { isReadOnly } from "../lib/readonly";
 import { ensureDiapo } from "./annotations";
 import { selectedRange } from "./text-box";
 
@@ -50,6 +52,24 @@ export function outOfSettings(doc: string, pos: number): number | null {
   return inside || /^#(?:set|show|import|let)\b/m.test(doc.slice(doc.lastIndexOf("\n", pos - 1) + 1, end)) ? doc.length : null;
 }
 
+/**
+ * To call before writing at the cursor what the user picked elsewhere (chart, image, table, citation…). File just opened,
+ * cursor never put in the text: it goes to the end of the text, and the user is told. A selection or a cursor in the text stays.
+ */
+export function settleCursor(root: string): void {
+  const h = editors[root], file = getProject(root)?.active;
+  if (!h || !file || !/\.typ$/i.test(file) || isReadOnly(root)) return;
+  const doc = h.getText(), pos = h.offset();
+  const slides = looksLikeSlides(getProject(root)!.compile.pages) && outOfSettings(doc, pos) !== null;
+  if ((!slides && !beforeText(doc, pos)) || h.around().selected) return;
+  const { from, to, closing } = textEnd(doc);
+  if (closing || !slides) {
+    h.edit([{ from, to, insert: closing ? "\n\n\n\n" : "\n\n" }]);
+    h.goToOffset(from + 2);
+  } else h.goToOffset(doc.length);
+  toast("info", "Votre curseur était encore dans les réglages du début : c'est placé à la fin du texte.");
+}
+
 function place(i: SlashItem, h: EditorHandle) {
   const s = h.around();
   const how = placeItem(i, s.before, s.selected, s.after);
@@ -79,9 +99,8 @@ export function insertItem(root: string, id: string) {
   const i = SLASH_ITEMS.find((x) => x.id === id), h = editors[root], file = getProject(root)?.active;
   if (!i) return;
   if (!h || !file || !/\.typ$/i.test(file)) return void toast("info", "Ouvrez d'abord un fichier .typ pour mettre en forme.");
-  const doc = getProject(root)!.buffers[file];
-  const to = doc !== undefined && looksLikeSlides(getProject(root)!.compile.pages) ? outOfSettings(doc, h.offset()) : null;
-  if (to !== null) h.goToOffset(to);
+  // Windows (table, chart…) do it themselves, once something is really inserted.
+  if ((i.tpl && !i.own) || id === "steps" || id === "textbox") settleCursor(root);
   if (i.tpl && !i.own) place(i, h);
   slashOpeners(root, () => file)[id]?.();
 }

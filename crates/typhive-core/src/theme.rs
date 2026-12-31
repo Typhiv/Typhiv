@@ -29,6 +29,16 @@ pub struct Choice {
     pub footer: String,
 }
 
+/// Page number of the themes up to 0.6.4: it also counted the steps of a slide.
+const NUMBER_OLD: &str = "    counter(page).display(\"1 / 1\", both: true)";
+
+/// The lines that replace it, taken from today's layout.
+fn number_now() -> String {
+    let all = LAYOUT.replace("\r\n", "\n");
+    let from = all.find("    // A slide in several steps").unwrap_or(0);
+    all[from..].lines().take(4).map(|l| format!("{l}\n")).collect()
+}
+
 /// Comments of the file: title, then one per setting, then the title of the second part.
 const WORDS: [[&str; 12]; 3] = [
     [
@@ -125,6 +135,7 @@ pub fn plan(req: &CompileRequest, choice: Option<&Choice>, lang: &str) -> Result
             .split_inclusive('\n')
             .map(|l| match NAMES.iter().position(|n| setting_line(t, n) == Some(l.trim_end_matches(['\n', '\r']))) {
                 Some(k) => format!("#let {} = {} // {}\n", NAMES[k], values[k], words[k + 1]),
+                None if l.trim_end_matches(['\n', '\r']) == NUMBER_OLD => number_now(),
                 None => l.to_string(),
             })
             .collect(),

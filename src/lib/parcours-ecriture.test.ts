@@ -28,6 +28,7 @@ function fakeEditor(): EditorHandle {
   return {
     insert: (t: string) => { inserted.push(t); set(editorText + t); },
     getText: () => editorText,
+    offset: () => editorText.length,
     replaceAll: (t: string) => set(t),
   } as unknown as EditorHandle;
 }

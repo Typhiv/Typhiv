@@ -151,9 +151,12 @@ struct Reader<'p> {
     size: f64,
     /// Bookmarks met since the last paragraph, then where they lead: name → label.
     marks: Vec<String>,
+    /// Bookmarks written before a table: they are for the caption that follows it.
+    held: Vec<String>,
     targets: HashMap<String, String>,
     labels: HashSet<String>,
-    counts: [usize; 2],
+    /// Labels given to figures, tables, equations.
+    counts: [usize; 3],
     /// Large first letter, waiting for its paragraph.
     drop: String,
     toc_head: bool,
@@ -564,6 +567,7 @@ impl Reader<'_> {
             out.push(Block::Picture(if let [one] = &imgs[..] { one.clone() } else {
                 format!("grid(\n  columns: {},\n  gutter: 0.5em,\n  {},\n)", imgs.len().min(3), imgs.iter().map(|i| flexible(i)).collect::<Vec<_>>().join(",\n  "))
             }, side_of(align.as_deref())));
+            self.held.clear();
             out.append(&mut aside);
             return;
         }
@@ -604,13 +608,18 @@ impl Reader<'_> {
         let list = settle_tabs(list, if free { &stops } else { &[] }, if free { (left + first).max(0.0) } else { 0.0 }, self.size, self.room);
         let body = typ::pieces(&list);
         let mut body = body.trim().trim_end_matches('\\').trim().to_string();
-        let marks = std::mem::take(&mut self.marks);
+        let mut marks = std::mem::take(&mut self.marks);
+        if !body.is_empty() { let held = std::mem::take(&mut self.held); if caption { marks.extend(held) } }
+        // Numbered equation: references point to it.
+        if body.is_empty() && !marks.is_empty() {
+            if let Some(Block::Math(m)) = aside.iter_mut().find(|b| matches!(b, Block::Math(m) if m.ends_with(super::math::NUMBER))) {
+                self.counts[2] += 1;
+                *m += &self.label(format!("eq-{}", self.counts[2]), std::mem::take(&mut marks));
+            }
+        }
         if !body.is_empty() && (caption || heading.is_some()) && !marks.is_empty() {
             let label = if caption { let k = table_caption as usize; self.counts[k] += 1; format!("{}-{}", ["fig", "tab"][k], self.counts[k]) } else { slug(&list) };
-            let label = (1..).map(|n| if n == 1 { label.clone() } else { format!("{label}-{n}") }).find(|l| !self.labels.contains(l)).unwrap_or_default();
-            self.labels.insert(label.clone());
-            for m in marks { self.targets.insert(m, label.clone()); }
-            body += &format!("{LABEL}{label}{END}");
+            body += &self.label(label, marks);
         }
         let own = ppr.map(|p| dt::edges(child(p, "pBdr"))).unwrap_or_default();
         let sides = chain.iter().fold(Edges::default(), |e, s| dt::mix(&e, &s.edges));
@@ -661,6 +670,14 @@ impl Reader<'_> {
             });
         }
         out.append(&mut aside);
+    }
+
+    /// Label not used yet, where these bookmarks lead: the mark to write after what it names.
+    fn label(&mut self, wanted: String, marks: Vec<String>) -> String {
+        let label = (1..).map(|n| if n == 1 { wanted.clone() } else { format!("{wanted}-{n}") }).find(|l| !self.labels.contains(l)).unwrap_or_default();
+        self.labels.insert(label.clone());
+        for m in marks { self.targets.insert(m, label.clone()); }
+        format!("{LABEL}{label}{END}")
     }
 
     fn item(&mut self, id: String, level: usize, body: String) -> Block {
@@ -851,7 +868,10 @@ impl Reader<'_> {
                 return format!("#block({args}inset: 6pt){}", typ::content(&body));
             }
         }
-        tab.widths = if widths.len() == n { widths } else { vec![0.0; n] };
+        // "Fit to the text": Word works the widths out itself, those of the file say nothing.
+        let fitted = !grid && down(t, &["tblPr", "tblW"]).and_then(|w| at(w, "type")) == Some("auto") && down(t, &["tblPr", "tblLayout"]).and_then(|l| at(l, "type")) != Some("fixed")
+            && !t.descendants().any(|c| is(c, "tcW") && at(c, "type") != Some("auto") && float(at(c, "w")).unwrap_or(0.0) > 0.0);
+        tab.widths = if widths.len() == n && !fitted { widths } else { vec![0.0; n] };
         if !self.clean && !grid { dt::borders(&mut tab, &spots, &whole, &parts, use_) }
         typ::table(&tab)
     }
@@ -864,7 +884,14 @@ impl Reader<'_> {
                     self.paragraph(c, &mut out);
                     if let Some(s) = down(c, &["pPr", "sectPr"]) { self.section_end(s, &mut out) }
                 }
-                "tbl" => { let (t, side) = self.table(c); out.push(Block::Table(t, side)) }
+                "tbl" => {
+                    // Typhiv up to 0.6.4 wrote the bookmark of the table in its first cell.
+                    if let Some(p) = c.descendants().find(|n| is(*n, "p")) { for b in kids(p, "bookmarkStart") { self.mark(b) } }
+                    let held = std::mem::take(&mut self.marks);
+                    let (t, side) = self.table(c);
+                    self.held = held;
+                    out.push(Block::Table(t, side))
+                }
                 "bookmarkStart" => self.mark(c),
                 "sdt" => {
                     if let Some(k) = child(c, "sdtContent") { out.extend(self.body(k)) }
@@ -983,17 +1010,20 @@ fn resolve(text: String, targets: &HashMap<String, String>, numbered: bool) -> S
         let shown = if shown.contains(REF) { resolve(shown.to_string(), &HashMap::new(), false) } else { shown.to_string() };
         let label = targets.get(name).filter(|l| there(l)).cloned();
         let code = label.as_ref().and_then(|l| {
-            let plain = shown.trim();
+            // An equation is often shown as its number in brackets: "(1)".
+            let round = shown.trim().strip_prefix('(').and_then(|s| s.strip_suffix(')')).filter(|_| l.starts_with("eq-"));
+            let plain = round.unwrap_or(shown.trim());
             let digits = plain.trim_start_matches(|c: char| !c.is_ascii_digit());
             let word = plain[..plain.len() - digits.len()].trim_end_matches(|c: char| c.is_whitespace() || c == '\u{a0}');
             let number = !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) && word.chars().all(|c| c.is_alphabetic() || c == '.');
-            let figure = l.starts_with("fig-") || l.starts_with("tab-");
+            let figure = l.starts_with("fig-") || l.starts_with("tab-") || l.starts_with("eq-");
             Some(match kind {
                 "p" => format!("#context counter(page).at(<{l}>).first()"),
+                _ if figure && number && round.is_some() => format!("(@{l}[])"),
                 _ if figure && number => format!("@{l}[{word}]"),
                 "n" if numbered && !figure => format!("@{l}[]"),
                 _ if plain.is_empty() || plain.starts_with("#link(") => return None,
-                _ => format!("#link(<{l}>)[{plain}]"),
+                _ => format!("#link(<{l}>)[{}]", shown.trim()),
             })
         });
         match code {
@@ -1226,8 +1256,9 @@ fn render(blocks: Vec<Block>) -> String {
             Block::Quote(s) => out.push(format!("#quote(block: true)[{s}]")),
             Block::Math(m) => {
                 let code = |m: &str| if m.contains('\n') { format!("$\n  {m}\n$") } else { format!("$ {m} $") };
+                let (m, label) = m.find(LABEL).map_or((m.as_str(), ""), |k| m.split_at(k));
                 out.push(match m.strip_suffix(super::math::NUMBER) {
-                    Some(m) => format!("#math.equation(block: true, numbering: \"(1)\", {})", code(m)),
+                    Some(m) => format!("#math.equation(block: true, numbering: \"(1)\", {}){label}", code(m)),
                     None => code(&m.replace(super::math::NUMBER, "")),
                 });
             }
@@ -1435,7 +1466,7 @@ pub fn read(bytes: Vec<u8>, clean: bool) -> Result<Imported> {
     let room = (first.w - first.m[1] - first.m[3] - 36.0 * (first.cols - 1) as f64) / first.cols as f64;
     if wrap.is_some() { first.cols = 1 }
     let mut r = Reader {
-        bands: vec![], wrap, page_cols: first.cols, clean, cell: vec![], in_cell: 0, after, line, size: 11.0, marks: vec![], targets: HashMap::new(), labels: HashSet::new(), counts: [0; 2], drop: String::new(), toc_head: false, depth: 0, captions: [0; 2], words: [None, None], centred: [None; 2],
+        bands: vec![], wrap, page_cols: first.cols, clean, cell: vec![], in_cell: 0, after, line, size: 11.0, marks: vec![], held: vec![], targets: HashMap::new(), labels: HashSet::new(), counts: [0; 3], drop: String::new(), toc_head: false, depth: 0, captions: [0; 2], words: [None, None], centred: [None; 2],
         pack: &mut pack, styles, base, theme, levels, counters: HashMap::new(), rels: rels.clone(), foot: HashMap::new(), end: HashMap::new(), pics: Pictures::default(), fields: vec![], toc: false,
         room, default_style, notes: HashMap::new(), in_header: false, section: 0, sections, aside: vec![],
     };

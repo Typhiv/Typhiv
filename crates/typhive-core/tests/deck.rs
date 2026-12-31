@@ -265,6 +265,35 @@ fn a_theme_never_replaces_a_file_of_the_user_nor_the_place_of_page_breaks() {
     assert!(plan(&touying.req(), Some(&choice("trait", "numero")), "fr").is_err());
 }
 
+/// "2 / 3" written at the bottom of each page.
+fn numbers(p: &Project) -> Vec<String> {
+    let out = p.compile();
+    assert!(out.diagnostics.is_empty(), "{:?}", out.diagnostics);
+    let n = out.pages.len();
+    (0..n).map(|k| (1..=n).flat_map(|a| (1..=n).map(move |b| format!("{a} / {b}"))).find(|t| p.engine.search_preview(&p.root(), t, true).iter().any(|h| h.page == k + 1)).unwrap_or_default()).collect()
+}
+
+#[test]
+fn the_number_at_the_bottom_counts_slides_not_steps() {
+    let main = "#import \"diapo.typ\": *\n#set page(paper: \"presentation-16-9\")\n\n= Un\n\n#pas-a-pas[\n  = Deux\n  - a\n  #apparait(2)[- b]\n  #apparait(3)[- c]\n]\n\n= Trois\n\n#pas-a-pas[\n  = Quatre\n  #apparait(2)[d]\n]\n";
+    let wanted = ["1 / 4", "2 / 4", "2 / 4", "2 / 4", "3 / 4", "4 / 4", "4 / 4"];
+    let p = Project::new(main);
+    apply(&p, Some(&choice("trait", "numero")), "fr");
+    assert_eq!(numbers(&p), wanted);
+    // A theme given by 0.6.4 is put right the next time a theme is chosen; the user's own edits stay.
+    let file = p.dir.path().join("theme.typ");
+    let now = std::fs::read_to_string(&file).unwrap();
+    let (a, b) = (now.find("    // A slide in several steps").unwrap(), now.find("  }) if bas-de-page").unwrap());
+    let old = format!("{}    counter(page).display(\"1 / 1\", both: true)\n{}", &now[..a], &now[b..]).replace("radius: 5pt", "radius: 9pt");
+    p.write("theme.typ", &old);
+    assert_eq!(numbers(&p)[6], "7 / 7");
+    apply(&p, Some(&choice("trait", "numero")), "fr");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), now.replace("radius: 5pt", "radius: 9pt"));
+    // Same number for a presentation without a theme, as in the included templates.
+    let p = Project::new(&main.replace("-16-9\")", "-16-9\", footer: numero-diapo())\n#show heading: it => { pagebreak(weak: true); it }"));
+    assert_eq!(numbers(&p), wanted);
+}
+
 // ───────────────────────── slides made by a function, effects and order of appearance ─────────────────────────
 
 /// Made like the presentation of a user on 26 Dec 2026, where only one slide was found.

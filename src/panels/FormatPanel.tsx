@@ -1,5 +1,5 @@
 // Format panel: everything that can be inserted or laid out without knowing Typst.
-import { explainSlides, formatCurrent, insertItem, itemTitle, setPref } from "../actions";
+import { explainSlides, formatCurrent, insertItem, itemTitle, setPref, settleCursor } from "../actions";
 import { t } from "../i18n";
 import { editors } from "../lib/bridge";
 import { pretty } from "../lib/keymap";
@@ -102,6 +102,7 @@ export function FormatPanel({ project }: { project: Project }) {
   const go = (it: Item) => {
     const h = editors[root];
     if (!h) return toast("info", "Ouvrez d'abord un fichier .typ pour mettre en forme.");
+    if (!it.title) settleCursor(root); // the others do it themselves
     it.run(h, root);
   };
   return (

@@ -1,6 +1,7 @@
 // "Table" and "Formula" windows: fill in a grid (or paste into it from Excel) and click on buttons,
 // without knowing Typst code. The result is drawn live by Typst, with its code, before being inserted at the cursor.
 import { useMemo, useState } from "react";
+import { settleCursor } from "../actions";
 import { editors } from "../lib/bridge";
 import { localPiece, MATH_GROUPS, matrixTypst, wrapMath } from "../lib/math-builder";
 import { BORDERS, CELL_COLORS, needsWhite, paintCells, parseTsv, tableTypst, type Borders } from "../lib/table-builder";
@@ -13,6 +14,7 @@ import { Btn, cx } from "./ui";
 const insert = (root: string, code: string) => {
   const h = editors[root];
   if (!h) return;
+  settleCursor(root);
   h.insert(code);
   closeModal();
   setTimeout(() => h.focus(), 0);

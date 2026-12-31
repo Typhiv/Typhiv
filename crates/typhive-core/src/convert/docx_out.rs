@@ -774,6 +774,10 @@ impl Word {
     }
 
     fn table(&mut self, e: &HtmlElement, f: &Look) {
+        self.flush();
+        // Bookmarks of the table itself: before it, not in its first cell.
+        let marks: String = std::mem::take(&mut self.pending).into_iter().map(|id| self.bookmark(&id)).collect();
+        self.body += &marks;
         self.table_code(e, f);
         self.safe = self.body.len();
         self.followed = false;
@@ -1180,15 +1184,16 @@ fn styles(lang: &str, numbered: Option<usize>, dress: &[Option<Dress>; 6], title
     let scale = base.map_or(1.0, |b| b.size / 11.0);
     let mut s = format!("{HEAD}<w:styles {NS}><w:docDefaults><w:rPrDefault><w:rPr>{font}<w:sz w:val=\"{size}\"/><w:lang w:val=\"{lang}\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"{after}\" w:line=\"{line}\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/>{just}</w:style><w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultParagraphFont\"><w:name w:val=\"Default Paragraph Font\"/></w:style>");
     s += &par("Title", "Title", "<w:spacing w:after=\"200\" w:line=\"240\" w:lineRule=\"auto\"/>", &title.filter(|t| t.looked()).map_or_else(|| format!("<w:b/>{blue}<w:sz w:val=\"48\"/>"), |t| t.letters(scale)));
-    for (k, z) in [32, 26, 23, 22, 22, 22].iter().enumerate() {
-        s += &par(&format!("Heading{}", k + 1), &format!("heading {}", k + 1), &format!("<w:keepNext/><w:keepLines/>{}{}<w:spacing w:before=\"{}\" w:after=\"100\"/><w:outlineLvl w:val=\"{k}\"/>", numbered.map(|n| format!("<w:numPr><w:ilvl w:val=\"{k}\"/><w:numId w:val=\"{n}\"/></w:numPr>")).unwrap_or_default(), dress[k].as_ref().map(edges).unwrap_or_default(), [360, 280, 220, 180, 160, 160][k]), &dress[k].as_ref().filter(|d| base.is_some() && (d.size.is_some() || d.bold || d.italic || d.font.is_some())).map(|d| d.letters(scale)).unwrap_or_else(|| format!("<w:b/>{}{}<w:sz w:val=\"{z}\"/>", if k > 3 { "<w:i/>" } else { "" }, dress[k].as_ref().and_then(|d| d.color.as_ref()).map_or(blue.to_string(), |c| format!("<w:color w:val=\"{}\"/>", c.to_uppercase())))));
+    let letters = |k: usize| dress[k].as_ref().filter(|d| base.is_some() && (d.size.is_some() || d.bold || d.italic || d.font.is_some())).map(|d| d.letters(scale)).unwrap_or_else(|| format!("<w:b/>{}{}<w:sz w:val=\"{}\"/>", if k > 3 { "<w:i/>" } else { "" }, dress[k].as_ref().and_then(|d| d.color.as_ref()).map_or(blue.to_string(), |c| format!("<w:color w:val=\"{}\"/>", c.to_uppercase())), [32, 26, 23, 22, 22, 22][k]));
+    for k in 0..6 {
+        s += &par(&format!("Heading{}", k + 1), &format!("heading {}", k + 1), &format!("<w:keepNext/><w:keepLines/>{}{}<w:spacing w:before=\"{}\" w:after=\"100\"/><w:outlineLvl w:val=\"{k}\"/>", numbered.map(|n| format!("<w:numPr><w:ilvl w:val=\"{k}\"/><w:numId w:val=\"{n}\"/></w:numPr>")).unwrap_or_default(), dress[k].as_ref().map(edges).unwrap_or_default(), [360, 280, 220, 180, 160, 160][k]), &letters(k));
     }
     s += &par("Caption", "caption", "<w:spacing w:before=\"60\" w:after=\"240\"/><w:jc w:val=\"center\"/>", "<w:color w:val=\"555555\"/><w:sz w:val=\"19\"/>");
     s += &par("Quote", "Quote", "<w:ind w:left=\"567\" w:right=\"567\"/>", "<w:i/><w:color w:val=\"444444\"/>");
     s += &par("Code", "Code", "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F3F5F7\"/><w:spacing w:line=\"240\" w:lineRule=\"auto\"/>", "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Consolas\"/><w:noProof/><w:sz w:val=\"19\"/>");
     s += &par("Bibliography", "Bibliography", "<w:ind w:left=\"425\" w:hanging=\"425\"/>", "");
     s += &par("TableText", "Table Text", "<w:spacing w:before=\"40\" w:after=\"40\" w:line=\"240\" w:lineRule=\"auto\"/>", "");
-    s += &par("TOCHeading", "TOC Heading", "<w:keepNext/><w:spacing w:before=\"240\" w:after=\"100\"/>", &format!("<w:b/>{blue}<w:sz w:val=\"32\"/>"));
+    s += &par("TOCHeading", "TOC Heading", "<w:keepNext/><w:spacing w:before=\"240\" w:after=\"100\"/>", &letters(0)); // a heading of level 1 for Typst
     for k in 0..3 { s += &par(&format!("TOC{}", k + 1), &format!("toc {}", k + 1), &format!("<w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"9060\"/></w:tabs><w:spacing w:after=\"60\"/><w:ind w:left=\"{}\"/>", k * 240), "") }
     s += &par("FootnoteText", "footnote text", "<w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/>", "<w:sz w:val=\"18\"/>");
     s += "<w:style w:type=\"character\" w:styleId=\"FootnoteReference\"><w:name w:val=\"footnote reference\"/><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"Hyperlink\"><w:name w:val=\"Hyperlink\"/><w:rPr><w:color w:val=\"0563C1\"/><w:u w:val=\"single\"/></w:rPr></w:style><w:style w:type=\"character\" w:styleId=\"CodeChar\"><w:name w:val=\"Code Char\"/><w:rPr><w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Consolas\"/><w:noProof/><w:sz w:val=\"20\"/></w:rPr></w:style>";
@@ -1285,7 +1290,8 @@ pub fn export_docx(req: &CompileRequest, dest: &Path, lang: &str, model: Option<
     let tw = twips;
     let sect = if !last_sect.is_empty() { last_sect } else { format!("<w:sectPr><w:footerReference w:type=\"default\" r:id=\"rFoot\"/><w:pgSz w:w=\"{}\" w:h=\"{}\"{}/><w:pgMar w:top=\"{m}\" w:right=\"{m}\" w:bottom=\"{m}\" w:left=\"{m}\" w:header=\"500\" w:footer=\"500\" w:gutter=\"0\"/></w:sectPr>", tw(page.width), tw(page.height), if page.width > page.height { " w:orient=\"landscape\"" } else { "" }, m = tw(margin)) };
     let bullets: String = (0..9).map(|k| format!("<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr></w:lvl>", ["•", "–", "▪"][k % 3], 720 + 360 * k)).collect();
-    let digits: String = (0..9).map(|k| format!("<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/><w:lvlText w:val=\"%{}{}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr></w:lvl>", ["decimal", "lowerLetter", "lowerRoman"][k % 3], k + 1, if k % 3 == 1 { ")" } else { "." }, 720 + 360 * k)).collect();
+    // Without a setting, Typst numbers every level "1.".
+    let digits: String = (0..9).map(|k| format!("<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%{}.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr></w:lvl>", k + 1, 720 + 360 * k)).collect();
     // One definition per way of numbering, after the three usual ones.
     let mut ways: Vec<(&'static str, String)> = vec![];
     for (_, k, t) in &w.letters { if !ways.iter().any(|x| x.0 == *k && x.1 == *t) { ways.push((k, t.clone())) } }

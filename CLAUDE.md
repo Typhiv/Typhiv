@@ -270,6 +270,10 @@ Same program as the GitHub version: `cmd_app::from_store` recognises the Store a
   `guard::roomy_stacks` (first line of `run`): 16 MB of stack per thread, otherwise a very nested document closed the application. A stack overflow cannot be caught.
   Before rewriting a file, never take an unreadable one for an empty one (`fsx::read_kept`, `append_bibtex`); settings and snippets have a spare copy (`….json.copie`, store.rs). File deleted by a colleague while one types in it: typing kept in "…-ma-version" (`reloadAll`).
 
+- Seven faults found by trying the installed 0.6.4, corrected in 0.6.5 (31 Dec 2026): anything inserted from a panel or a window calls `settleCursor` first (`actions/insert.ts`, rules in `src/lib/insert-place.ts`): a cursor still among the settings at the top goes to the end of the text, before the bibliography. A new insertion must call it too; never for snippets nor AI code (they may be settings).
+  Slide number = `numero-diapo()` / `slide-number()` (`diapo.typ`), and the same computation in `theme.typ`: the steps count once. A `theme.typ` from 0.6.4 is put right when a theme is chosen again (`NUMBER_OLD`, theme.rs).
+  French words written as they sound: `soundsLike` (speller.ts). Word: the bookmark of a table is before it, given on import to the caption that follows (`held`, docx_in.rs).
+
 ## Not checked on a real machine yet
 (Checked by the user in December 2026: the automatic update works and the GitHub sign-in survives an update. Checked by users of the Typst forum in December 2026:
 the application opens on an Apple silicon Mac, and the full-screen presentation works on Ubuntu 25.10.)

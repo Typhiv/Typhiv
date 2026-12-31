@@ -1,6 +1,6 @@
 // Files panel: tree, creation, moving, trash, claims.
 import { useMemo, useRef, useState } from "react";
-import { imageCode, pathFromActive, togglePinFile, toggleClaim, isMyClaim, claimWho, deleteEntry, importWithDialog, reloadFiles, moveEntry, newFile, newFolder, openFile, renameEntry, setMainFile } from "../actions";
+import { imageCode, pathFromActive, togglePinFile, toggleClaim, isMyClaim, claimWho, deleteEntry, importWithDialog, reloadFiles, moveEntry, newFile, newFolder, openFile, renameEntry, setMainFile, settleCursor } from "../actions";
 import { editors } from "../lib/bridge";
 import { isSpellOff, spellOffList } from "../lib/spell-scope";
 import { setSpellOff } from "../spell-actions";
@@ -138,6 +138,7 @@ export function FilesPanel({ project }: { project: Project }) {
                 {!readOnly && !dir && !isMain && (
                   <button title="Insérer dans le code" aria-label="Insérer dans le code" className={ACT} onClick={stop(() => {
                     const rel = pathFromActive(root, path);
+                    settleCursor(root);
                     editors[root]?.insert(entry.kind === "typst" ? `#include "${rel}"\n` : entry.kind === "image" || entry.kind === "pdf" ? imageCode(root, path, path) + "\n" : `"${rel}"`);
                   })}>⤴</button>
                 )}

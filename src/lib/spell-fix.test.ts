@@ -5,7 +5,7 @@ import { api } from "../api";
 import { checkGrammar, checkSpelling } from "../spell-actions";
 import { useStore } from "../store";
 import { followFaults, type Fault } from "./spell";
-import { makeSpeller, proposals } from "./speller";
+import { makeSpeller, proposals, soundsLike } from "./speller";
 
 const g = (text: string, word: string): Fault => { const from = text.indexOf(word); return { from, to: from + word.length, word, lang: "fr", grammar: { message: "Accord", replacements: ["composée"], rule: "A" } }; };
 
@@ -49,5 +49,14 @@ describe("propositions pour une lettre restée enfoncée", () => {
   }, 30_000);
   it("les autres fautes gardent leurs propositions", () => {
     for (const w of ["courrant", "machinne", "tennsion"]) expect(proposals(fr, w)).toEqual(fr.suggest(w).slice(0, 6));
+  }, 30_000);
+  it("un mot écrit comme il s'entend : le bon mot vient en premier", () => {
+    for (const [bad, good] of [["fotte", "faute"], ["Fotte", "Faute"], ["fottes", "fautes"], ["gato", "gâteau"], ["kestion", "question"], ["fransais", "français"], ["ossi", "aussi"], ["sinfonie", "symphonie"], ["maizon", "maison"], ["farmacie", "pharmacie"]] as const) expect(proposals(fr, bad)[0], bad).toBe(good);
+    // The other suggestions stay behind it, and the window never lists more than six.
+    expect(proposals(fr, "fotte")).toEqual(["faute", ...fr.suggest("fotte").slice(0, 5)]);
+    // Only real words, and nothing for the other languages, whose sounds are written otherwise.
+    for (const w of ["xqzt", "a", "l'eau", "abc123"]) expect(soundsLike(fr, w)).toEqual([]);
+    const en = load("en");
+    for (const w of ["fotte", "recieve", "hous"]) expect(proposals(en, w)).toEqual([...new Set(en.suggest(w))].slice(0, 6));
   }, 30_000);
 });

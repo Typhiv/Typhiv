@@ -299,3 +299,62 @@ fn export_nouvelle_section_commence_au_saut_de_page() {
     has(&x, &["1'250"]);
     has(&back, &["1\\'250", "#pagebreak(weak: true)"]);
 }
+
+#[test]
+fn export_sous_liste_numerotee_garde_ses_chiffres() {
+    let (_, _, more, back) = out("- Un\n- Deux\n  + dedans\n  + encore\n\n+ Premier\n  + sous-point\n    + plus bas", &["word/numbering.xml"]);
+    hasnt(&more[0], &["lowerLetter", "lowerRoman"]);
+    has(&more[0], &["w:val=\"decimal\"/><w:lvlText w:val=\"%2.\"/>"]);
+    has(&back, &["- Deux\n  + dedans\n  + encore", "+ Premier\n  + sous-point\n    + plus bas"]);
+    hasnt(&back, &["numbering:"]);
+    // Letters asked for in the document stay letters.
+    let (_, _, more, _) = out("#set enum(numbering: \"1.a)\")\n+ Premier\n  + sous-point", &["word/numbering.xml"]);
+    has(&more[0], &["lowerLetter"]);
+}
+
+#[test]
+fn export_titre_du_sommaire_comme_les_autres_titres() {
+    let look = |s: &str, id: &str| { let h = &s[s.find(&format!("w:styleId=\"{id}\"")).unwrap()..]; let h = &h[..h.find("</w:style>").unwrap()]; h[h.find("<w:rPr>").unwrap()..].to_string() };
+    for set in ["", "#show heading: set text(fill: rgb(\"#aa0000\"))\n"] {
+        let (x, s, _, _) = out(&format!("{set}#outline()\n= Un\nTexte.\n= Deux\nTexte."), &[]);
+        has(&x, &["w:val=\"TOCHeading\""]);
+        assert_eq!(look(&s, "TOCHeading"), look(&s, "Heading1"));
+        hasnt(&look(&s, "TOCHeading"), &["1F5F8B"]);
+    }
+}
+
+#[test]
+fn tableau_ajuste_a_son_texte_reste_petit() {
+    let table = |pr: &str, tc: &str| {
+        let cell = |t: &str| format!("<w:tc><w:tcPr>{tc}</w:tcPr>{}</w:tc>", p("", "", t));
+        let line = |a: &str, b: &str| format!("<w:tr>{}{}</w:tr>", cell(a), cell(b));
+        format!(r#"<w:tbl><w:tblPr>{pr}</w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="6000"/></w:tblGrid>{}{}</w:tbl>"#, line("a", "b"), line("c", "d"))
+    };
+    let auto = r#"<w:tblW w:w="0" w:type="auto"/>"#;
+    for tc in ["", r#"<w:tcW w:w="0" w:type="auto"/>"#] { has(&word(&table(auto, tc), HEADINGS, &[], false).0, &["columns: 2,"]) }
+    // Widths really chosen in Word are kept.
+    for (pr, tc) in [(auto.to_string(), r#"<w:tcW w:w="3000" w:type="dxa"/>"#), (format!(r#"{auto}<w:tblLayout w:type="fixed"/>"#), ""), (r#"<w:tblW w:w="9000" w:type="dxa"/>"#.into(), "")] {
+        has(&word(&table(&pr, tc), HEADINGS, &[], false).0, &["columns: (1fr, 2fr)"]);
+    }
+    // There and back: the table is written as it was.
+    has(&out("#align(center, table(columns: 3, [a], [b], [c]))", &[]).3, &["columns: 3,"]);
+}
+
+#[test]
+fn renvois_vers_un_tableau_et_une_equation() {
+    let main = "#set text(lang: \"fr\")\n#set math.equation(numbering: \"(1)\")\n= Début\nVoir @t, @f et l'équation @e.\n\n$ U = R I $ <e>\n\n#figure(table(columns: 2, [a], [b]), caption: [Mesures]) <t>\n\n= Suite\n#figure(rect(width: 2cm, height: 1cm, fill: red), caption: [Un carré]) <f>\n\n$ a = b $";
+    let (_, _, _, back) = out(main, &[]);
+    has(&back, &["<tab-1>", "@tab-1[Tableau]", "<fig-1>", "@fig-1[", "<eq-1>", "@eq-1["]);
+    // The second equation is not pointed to, the heading after the table does not take its mark.
+    hasnt(&back, &["<eq-2>", "<suite>"]);
+    // Number alone in brackets, as Word users write it; a table without a caption gives its mark to nobody.
+    let eq = format!(r#"<w:p>{}<m:oMathPara><m:oMath><m:eqArr><m:eqArrPr><m:maxDist m:val="1"/></m:eqArrPr><m:e><m:r><m:t>E=m#(1)</m:t></m:r></m:e></m:eqArr></m:oMath></m:oMathPara></w:p>"#, mark("_E"));
+    let bare = format!(r#"{}<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>"#, mark("_T"), p("", "", "case"));
+    let (m, _) = word(&format!("{eq}{bare}{}<w:p>{}{}{}{}</w:p>", p("T1", "", "Titre"), run("", "Voir "), field("REF _E \\h", "(1)"), run("", " puis "), field("REF _T \\h", "le tableau")), HEADINGS, &[], false);
+    has(&m, &["<eq-1>", "Voir (@eq-1[]) puis le tableau"]);
+    hasnt(&m, &["<titre>"]);
+    // Files written by Typhiv up to 0.6.4: the bookmark is in the first cell.
+    let old = format!(r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p>{}{}</w:p></w:tc></w:tr></w:tbl><w:p/>"#, mark("t_5"), run("", "case"));
+    let (m, _) = word(&format!(r#"{old}{}<w:p>{}<w:hyperlink w:anchor="t_5">{}</w:hyperlink></w:p>"#, p("L", "", "Tableau 1. Mesures"), run("", "Voir "), run("", "Tableau 1")), HEADINGS, &[], false);
+    has(&m, &["<tab-1>", "Voir @tab-1[Tableau]"]);
+}

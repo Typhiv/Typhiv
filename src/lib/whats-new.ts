@@ -6,6 +6,13 @@ export interface News { version: string; items: string[] }
 
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
+  { version: "0.6.5", items: [
+    "Un graphique, une image, une citation ou un tableau posé sans avoir cliqué dans le texte va maintenant à la fin du texte. Avant, il se mettait tout en haut et faisait une page presque vide.",
+    "Export Word : une liste numérotée sous une puce garde ses chiffres (1. 2.), et le titre de la table des matières a la même couleur que vos autres titres.",
+    "Import Word : un petit tableau reste petit, et les renvois vers un tableau ou une équation restent vivants, comme ceux vers une figure.",
+    "Présentations : le numéro en bas compte les diapositives, plus chaque étape d'apparition (« 2 / 3 » au lieu de « 4 / 5 »). Présentation déjà faite avec un thème : choisissez de nouveau un thème pour en profiter.",
+    "Correcteur : un mot français écrit comme il s'entend trouve son vrai mot (« fotte » propose « faute », « gato » propose « gâteau »).",
+  ] },
   { version: "0.6.4", items: [
     "Citations : choisissez le style de vos sources (APA, IEEE, Chicago, celui de votre école…) dans une liste, avec l'aperçu de vos propres références (panneau « Biblio »). La bibliographie se place toute seule.",
     "Glossaire : acronymes, abréviations et mots expliqués, dans une petite fenêtre (menu « / » ou panneau « Biblio »). Écrivez @hei : la forme longue vient la première fois, puis « HEI ». Les listes à la fin ne montrent que les mots utilisés.",

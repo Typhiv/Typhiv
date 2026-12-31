@@ -218,6 +218,7 @@
 | [heading-title.ts](../src/lib/heading-title.ts) | Readable title of a heading that contains Typst code. |
 | [home-search.ts](../src/lib/home-search.ts) | Home page search: your projects, and those of your teams (already on the computer or only on GitHub). |
 | [inline-error.ts](../src/lib/inline-error.ts) | Compilation error written at the end of its line, in addition to the underlining. |
+| [insert-place.ts](../src/lib/insert-place.ts) | Where a chart, a citation, an image… goes when the cursor is still in the settings at the top of the file. |
 | [instructions.ts](../src/lib/instructions.ts) | File where the user writes their instructions for the AI (same default name as the Rust core). |
 | [keymap.ts](../src/lib/keymap.ts) | Keyboard shortcuts of the application: default values adapted to the system, customisable in the settings. |
 | [latex-check.ts](../src/lib/latex-check.ts) | Spots LaTeX in the code suggested by the AI (many models write it out of habit, especially in equations). |

@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { askText, focusedRoot, getProject, toast, useStore } from "../store";
 import { refuseIfReadOnly } from "./access";
 import { guard } from "./base";
+import { settleCursor } from "./insert";
 import { refreshTree } from "./projects";
 import { saveAll, reloadAll } from "./files";
 import { renameSource } from "./references";
@@ -59,6 +60,7 @@ export async function commitPastedImage(root: string, rel: string, base64: strin
   const saved = await guard(() => api.savePastedImage(root, rel, base64));
   if (saved === undefined) return false;
   await loadRefs(root, true);
+  settleCursor(root);
   editors[root]?.insert(imageCode(root, saved.split("/").pop() ?? saved, saved, tpl));
   await refreshTree(root);
   toast("success", saved === rel ? `Image enregistrée : ${saved}` : `Le nom existait déjà : enregistrée sous ${saved}`);

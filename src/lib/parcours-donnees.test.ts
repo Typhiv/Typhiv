@@ -26,10 +26,11 @@ const panel = () => {
 let disk: FakeDisk;
 const toasts = () => useStore.getState().toasts.map((x) => x.text).join("\n");
 /** Minimal editor: what the actions use. */
-function editor(start: string) {
-  let text = start, at = start.length;
+function editor(start: string, cursor = start.length) {
+  let text = start, at = cursor;
   const put = (from: number, to: number, s: string) => { text = text.slice(0, from) + s + text.slice(to); at = from + s.length; };
   const h = { getText: () => text, insert: (s: string) => put(at, at, s), replaceRange: put, focus: () => {}, goTo: () => {}, offset: () => at,
+    around: () => ({ before: "", selected: "", after: "" }), goToOffset: (n: number) => { at = n; }, edit: (l: { from: number; to: number; insert: string }[]) => { for (const e of l) put(e.from, e.to, e.insert); },
     cursor: () => { const b = text.slice(0, at).split("\n"); return { line: b.length, column: b[b.length - 1]!.length + 1 }; } };
   editors[ROOT] = h as never;
   return h;
@@ -43,6 +44,25 @@ beforeEach(async () => {
   await until(() => getProject(ROOT)?.active === "main.typ", "attente");
 });
 afterEach(async () => { await sleep(30); vi.restoreAllMocks(); delete editors[ROOT]; useMerge.setState({}, true); mergeView.clear(); useStore.setState({ panes: [], projects: {}, modal: null, toasts: [], home: false }); });
+
+it("graphique, curseur jamais mis dans le texte : posé à la fin, avant la bibliographie, jamais avant les réglages", async () => {
+  const o = { ...guessChart(people), x: 0, ys: [2] }, csv = chartCsv(people, o), top = '#import "/references/glossaire.typ": *\n#set text(size: 11pt)\n\n';
+  vi.spyOn(api, "chartsHelper").mockResolvedValue(true);
+  const h = editor(top + '= Classe\nTexte\n\n#bibliography("r.bib")\n', 0);
+  expect(await insertChart(ROOT, people, csv, o, "Notes.xlsx", null)).toBe(true);
+  const [text, end] = [h.getText(), h.getText().indexOf("#bibliography(")];
+  expect(text.indexOf("= Classe\nTexte\n\n#figure(")).toBeGreaterThan(0);
+  expect(text.indexOf("#figure(")).toBeLessThan(end);
+  expect(text.slice(0, end)).toMatch(/<fig:notes>\n\n+$/);
+  expect(text.startsWith('#import "/references/glossaire.typ"')).toBe(true);
+  expect(toasts()).toContain("Votre curseur était encore dans les réglages");
+  // Cursor in the text: it stays there, and nothing is said.
+  useStore.setState({ toasts: [] });
+  const k = editor(top + "= Classe\nUn.\n\nDeux.", top.length + 12);
+  await insertChart(ROOT, people, csv, o, "Notes.xlsx", null);
+  expect(k.getText()).toMatch(/Un\.\n\n#figure\([\s\S]*Deux\.$/);
+  expect(toasts()).not.toContain("Votre curseur");
+});
 
 it("graphique : données rangées, code posé, puis mis à jour sans toucher au document", async () => {
   const h = editor("= Classe\nTexte"), o = { ...guessChart(people), x: 0, ys: [2] }, csv = chartCsv(people, o);

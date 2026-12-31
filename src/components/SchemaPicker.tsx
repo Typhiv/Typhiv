@@ -3,7 +3,7 @@
 // by Typst (nothing is written); "Insert" is only possible if the diagram compiles.
 import { useEffect, useMemo, useState } from "react";
 import { api, errMsg } from "../api";
-import { ensureSchemas } from "../actions";
+import { ensureSchemas, settleCursor } from "../actions";
 import { t } from "../i18n";
 import { editors } from "../lib/bridge";
 import { DEFAULT_COLORS, inCategory, SCHEMA_CATEGORIES, SCHEMA_COLORS, SCHEMA_SWATCHES, schemaCode, schemaInsert, SCHEMAS, type SchemaDef } from "../lib/schemas";
@@ -78,6 +78,7 @@ export function SchemaPicker({ root }: { root: string }) {
     const h = editors[root];
     const c = schemaCode(def, text, colors);
     if (!h || !c) return;
+    settleCursor(root);
     const cur = h.cursor();
     const line = h.getText().split("\n")[cur.line - 1] ?? "";
     h.insert(schemaInsert(c, line.slice(0, Math.max(0, cur.column - 1))));

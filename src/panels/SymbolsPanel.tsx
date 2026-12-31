@@ -1,5 +1,6 @@
 // Symbols panel.
 import { useState } from "react";
+import { settleCursor } from "../actions";
 import { editors } from "../lib/bridge";
 import { FORMULAS, FORMULA_CODES, SYMBOL_GROUPS } from "../lib/symbols";
 import { toast, type Project } from "../store";
@@ -10,6 +11,7 @@ export function SymbolsPanel({ project }: { project: Project }) {
   const put = (code: string, math: boolean) => {
     const h = editors[root];
     if (!h) return toast("info", "Ouvre d'abord un fichier .typ pour y insérer le symbole.");
+    settleCursor(root);
     h.insert(math ? h.inMath() ? code : `$${code}$` : code);
   };
   const needle = q.trim().toLowerCase();

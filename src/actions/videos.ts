@@ -10,6 +10,7 @@ import { isReadOnly, rootKey } from "../lib/readonly";
 import { projectSource, typstString, videoCalls, videoCode, videoImport, type Site, type SiteAnswers, type VideoOptions } from "../lib/videos";
 import { getProject, toast } from "../store";
 import { guard } from "./base";
+import { settleCursor } from "./insert";
 import { writeRange } from "./files";
 import { refreshTree } from "./projects";
 
@@ -125,6 +126,7 @@ export async function addVideo(root: string, v: VideoPicked, o: VideoOptions & {
       else await api.videoLink(root, source, v.path);
     }
     const apercu = o.frame ? projectSource(await api.savePastedImage(root, posterName(v.name), o.frame), file) : null;
+    settleCursor(root);
     const cur = h.cursor();
     const before = (h.getText().split("\n")[cur.line - 1] ?? "").slice(0, Math.max(0, cur.column - 1));
     h.insert((before.trim() ? "\n\n" : "") + videoCode(source, { ...o, apercu }) + "\n");

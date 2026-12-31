@@ -10,6 +10,7 @@ import { defaultPattern, field, mergeView } from "../lib/merge-fields";
 import { schemaInsert } from "../lib/schemas";
 import { basename } from "../lib/tree";
 import { getProject, toast, useStore } from "../store";
+import { settleCursor } from "./insert";
 import { compileTarget, overlayOf, requestCompile } from "./compile";
 import { openFile, writeRange } from "./files";
 import { refreshTree } from "./projects";
@@ -50,6 +51,7 @@ export async function insertChart(root: string, table: DataTable, csv: string, o
     if (from) keepSource(root, path, from);
     const all = Object.values(p.buffers).join("\n") + h.getText();
     const label = freeName(`fig:${base}`, (n) => all.includes(`<${n}>`));
+    settleCursor(root);
     const cur = h.cursor(), line = h.getText().split("\n")[cur.line - 1] ?? "";
     h.insert(schemaInsert(chartFigure(table, o, "/" + path, label, code === null ? undefined : withPath(code, chartPath(name), "/" + path)), line.slice(0, Math.max(0, cur.column - 1))));
     const text = h.getText(), ins = chartsImport(text, file);

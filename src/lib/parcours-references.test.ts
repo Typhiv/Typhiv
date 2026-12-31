@@ -124,6 +124,23 @@ describe("« Placer »", () => {
     expect(vi.mocked(api.glossaryConnect).mock.calls.at(-1)![2]["main.typ"]).toBe(doc);
   });
 
+  it("cursor never put in the text: the word goes to the end of the text, not before the settings", async () => {
+    const top = '#import "x": *\n#show: a\n\n#set page(numbering: "1")\n';
+    for (const [doc, wanted] of [["= Un\nFin.\n\n#tables-glossaire()\n#bibliography(\"r.bib\")\n", "= Un\nFin.\n\n@hei\n\n#tables-glossaire()\n#bibliography(\"r.bib\")\n"], ["= Un\nFin.\n", "= Un\nFin.\n\n@hei\n"]] as const) {
+      const e = editor(top + doc, 0);
+      expect(await placeWord(ROOT, "hei")).toBeNull();
+      expect(e.text).toBe(top + wanted);
+      await sleep(5);
+      expect(e.text.slice(0, e.caret).endsWith("@hei")).toBe(true);
+    }
+    // Lists added at the end in the same go.
+    const doc = top + "Fin.\n";
+    vi.mocked(api.glossaryConnect).mockResolvedValue([{ file: "main.typ", from: doc.length - 1, to: doc.length, insert: "\n\n#tables()\n" }]);
+    const e = editor(doc, 0);
+    await placeWord(ROOT, "hei");
+    expect(e.text).toBe(top + "Fin.\n\n@hei\n\n#tables()\n");
+  });
+
   it("a source: the bibliography is completed in its own file; a key « @ » cannot read is written otherwise", async () => {
     vi.mocked(api.sourcesConnect).mockResolvedValue([{ file: "layout/fin.typ", from: 14, to: 21, insert: "(\"r.bib\", \"/b.bib\")" }]);
     const e = editor("Voir", 4);

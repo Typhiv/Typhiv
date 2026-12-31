@@ -14,7 +14,7 @@
   fill: fond,
   footer: context {
     set text(size: 11pt, fill: luma(110))
-    [{{name}} #h(1fr) #counter(page).display("1 / 1", both: true)]
+    [{{name}} #h(1fr) #numero-diapo()]
   },
 )
 #set text(font: "Libertinus Serif", size: 22pt, lang: "fr")

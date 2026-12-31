@@ -445,7 +445,7 @@ pub fn ensure_schema(root: &Path, function: &str) -> Result<SchemaFile> {
 }
 
 /// `diapo.typ` files written by earlier versions, untouched since (up to 0.5.6, the same with videos, 0.6.3 before slides made by a function).
-const DIAPO_OLD: [u64; 3] = [0xf6da03c0462bfd1b, 0x37645f8111a2df97, 0xb400f5d983c44d7d];
+const DIAPO_OLD: [u64; 4] = [0xf6da03c0462bfd1b, 0x37645f8111a2df97, 0xb400f5d983c44d7d, 0x3bdfada280e7b87c];
 
 /// This `diapo.typ` is exactly as an earlier Typhiv wrote it: it can be replaced, nobody edited it.
 pub fn outdated_diapo(text: &str) -> bool {

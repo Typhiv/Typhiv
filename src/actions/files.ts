@@ -14,6 +14,7 @@ import { followSpellOffRename, loadProjectWords } from "../spell-actions";
 import { askConfirm, askNameIn, askText, dirtyPaths, focusedRoot, getProject, toast, updateProject, useStore, type Project } from "../store";
 import { refuseIfReadOnly } from "./access";
 import { guard, refreshRecent } from "./base";
+import { settleCursor } from "./insert";
 import { refreshTree } from "./projects";
 import { checkTabs, clashesAnswered, keepCopy, outsideText, settleClash } from "./disk";
 import { requestCompile } from "./compile";
@@ -546,6 +547,7 @@ async function importInto(root: string, paths: string[]) {
     // Typst reads the path from the open file's folder (at the time of the click).
     insertable ? { label: "Insérer dans le code", run: () => {
       const active = getProject(root)?.active;
+      settleCursor(root);
       editors[root]?.insert(`#image("${pathFrom(active && isTypst(active) ? active : null, first)}", width: 80%)\n`);
     } } : undefined,
   );

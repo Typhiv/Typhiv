@@ -363,7 +363,7 @@ describe("importer, dossiers, fichier principal", () => {
       return `${dest}/${name}`;
     })) as never);
     const inserted: string[] = [];
-    editors[ROOT] = { insert: (t: string) => inserted.push(t) } as unknown as EditorHandle;
+    editors[ROOT] = { insert: (t: string) => inserted.push(t), getText: () => "", offset: () => 0 } as unknown as EditorHandle;
     await openFile(ROOT, "chapitres/intro.typ");
     await importDropped(["C:\\Users\\moi\\Images\\carte.png"]);
     expect(vi.mocked(api.importPaths).mock.calls.at(-1)).toEqual([ROOT, "chapitres/figures", ["C:\\Users\\moi\\Images\\carte.png"]]);

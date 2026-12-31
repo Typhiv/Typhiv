@@ -5,6 +5,7 @@ import { NEW_BIB } from "../lib/bib-files";
 import { editors } from "../lib/bridge";
 import { citation } from "../lib/sources";
 import { askFile, getProject, toast, useStore } from "../store";
+import { beforeText, textEnd } from "../lib/insert-place";
 import { compileTarget, overlayOf, requestCompile } from "./compile";
 import { requestOf } from "./data";
 import { loadRefs } from "./editing";
@@ -184,9 +185,11 @@ async function place(root: string, code: string, needs: (main: string, overrides
   const h = editors[root], file = getProject(root)?.active;
   try {
     if (!h || !file || !/\.typ$/i.test(file)) { const n = await needed(root, (main) => needs(main, typed(root))); return await placeAtEnd(root, n.main, code, n.edits); }
-    const text = h.getText(), at = h.offset();
+    const text = h.getText();
+    // Cursor never put in the text (file just opened): the end of the text, on a line of its own.
+    const lost = beforeText(text, h.offset()), at = lost ? textEnd(text).from : h.offset();
     const { edits } = await needed(root, (main) => needs(main, { ...typed(root), [file]: text }));
-    const word = (/[\p{L}\p{N}]$/u.test(text.slice(0, at)) ? " " : "") + code + (/^[\p{L}\p{N}_]/u.test(text.slice(at)) ? " " : "");
+    const word = lost ? `\n\n${code}` : (/[\p{L}\p{N}]$/u.test(text.slice(0, at)) ? " " : "") + code + (/^[\p{L}\p{N}_]/u.test(text.slice(at)) ? " " : "");
     const here = edits.filter((e) => e.file === file).sort((a, b) => a.from - b.from);
     // What replaces the blank end of the text would swallow a cursor placed there: the word goes just before.
     const pos = here.find((e) => e.from < at && at <= e.to)?.from ?? at;
@@ -210,9 +213,8 @@ async function place(root: string, code: string, needs: (main: string, overrides
 
 /** No text open, so no cursor: at the end of the document, before its lists and its bibliography. The document is then shown. */
 async function placeAtEnd(root: string, main: string, code: string, needs: TextEdit[]): Promise<string | null> {
-  const text = await textOf(root, main), lists = text.search(/^#(?:bibliography|tables-glossaire)\(/m);
-  const from = lists < 0 ? text.trimEnd().length : lists;
-  const word: TextEdit = { file: main, from, to: from, insert: lists < 0 ? `\n\n${code}` : `${code}\n\n` };
+  const text = await textOf(root, main), { from } = textEnd(text);
+  const word: TextEdit = { file: main, from, to: from, insert: `\n\n${code}` };
   // After the "#import" of the top, before what is added at the end.
   const files = await withEdits(root, [...needs.filter((e) => e.insert.startsWith("#import")), word, ...needs.filter((e) => !e.insert.startsWith("#import"))]);
   const bad = await refusal(root, files);

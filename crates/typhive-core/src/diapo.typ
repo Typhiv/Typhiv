@@ -101,7 +101,15 @@
   }
 }
 
+/// Number of the slide and how many there are, for the footer. A slide in several steps counts once.
+#let numero-diapo() = context {
+  let suites = query(<typhiv-etape>).filter(m => m.value.etape > 1)
+  let avant = suites.filter(m => m.location().page() <= here().page()).len()
+  [#(counter(page).get().first() - avant) / #(counter(page).final().first() - suites.len())]
+}
+
 // Same functions, English names.
+#let slide-number = numero-diapo
 #let speaker-notes = notes
 #let appear = apparait
 #let step-by-step = pas-a-pas
