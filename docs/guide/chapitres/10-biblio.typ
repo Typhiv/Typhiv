@@ -45,7 +45,7 @@ Sans rien choisir, c'est *IEEE* : des numéros entre crochets, `[1]`, dans l'ord
 
 == Acronymes, abréviations et glossaire
 
-Panneau Biblio → #bouton[Glossaire et abréviations…], ou #touche[/] puis « acronyme ».
+Panneau Biblio → #bouton[Sources…], puis l'onglet *Acronymes*, *Abréviations* ou *Glossaire*. Ou, dans le texte, #touche[/] puis « acronyme ».
 
 #etapes(
   [#bouton[＋ Ajouter un mot] : la forme courte (HEI), la forme longue (Haute École d'Ingénierie), et une explication si vous voulez.],

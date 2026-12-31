@@ -46,7 +46,7 @@ Wenn Sie nichts wählen, gilt *IEEE*: Nummern in eckigen Klammern, `[1]`, in der
 
 == Akronyme, Abkürzungen und Glossar
 
-Bereich „Literatur“ → #bouton[Glossar und Abkürzungen…], oder #touche[/] und dann „Akronym“.
+Bereich „Literatur“ → #bouton[Quellen…], dann der Tab *Akronyme*, *Abkürzungen* oder *Glossar*. Oder im Text #touche[/] und dann „Akronym“.
 
 #etapes(
   [#bouton[＋ Wort hinzufügen]: die Kurzform (HEI), die Langform (Haute École d'Ingénierie) und auf Wunsch eine Erklärung.],

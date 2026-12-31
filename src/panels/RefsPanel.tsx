@@ -75,9 +75,8 @@ export function RefsPanel({ project }: { project: Project }) {
     <div className="space-y-2 px-3 pb-4">
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une référence…" className="w-full px-2 py-1.5 text-[12px]" />
       <div className="flex gap-1"><Btn onClick={() => setAdding(!adding)}>＋ Ajouter</Btn><Btn onClick={() => void load()} title="Relire">↻</Btn></div>
-      <Btn className="w-full" title="Voir, modifier, supprimer ou placer les sources de vos fichiers .bib" onClick={() => useStore.setState({ modal: { type: "sources", root } })} data-testid="open-sources">Sources…</Btn>
+      <Btn className="w-full" title="Acronymes, abréviations, mots à expliquer et sources, au même endroit" onClick={() => useStore.setState({ modal: { type: "sources", root } })} data-testid="open-sources">Sources…</Btn>
       <Btn className="w-full" title="APA, IEEE, Chicago… : la façon d'écrire vos sources, avec l'aperçu" onClick={() => useStore.setState({ modal: { type: "cite-style", root } })} data-testid="open-cite-style">Style des citations…</Btn>
-      <Btn className="w-full" title="Acronymes, abréviations, mots à expliquer et sources, au même endroit" onClick={() => useStore.setState({ modal: { type: "glossary", root } })} data-testid="open-glossary">Glossaire et abréviations…</Btn>
       <Btn className="w-full" title="Quelle partie du texte parle de quelle figure, et les figures oubliées" onClick={() => useStore.setState({ modal: { type: "ref-map", root } })}>Carte des renvois…</Btn>
       <p className="text-[11px] text-dim">Dans le texte, tape <span className="font-mono">@</span> pour choisir une référence ou une étiquette.</p>
 

@@ -46,7 +46,7 @@ If you choose nothing, it is *IEEE*: numbers in square brackets, `[1]`, in the o
 
 == Acronyms, abbreviations and glossary
 
-References panel → #bouton[Glossary and abbreviations…], or #touche[/] then “acronym”.
+References panel → #bouton[Sources…], then the *Acronyms*, *Abbreviations* or *Glossary* tab. Or, in the text, #touche[/] then “acronym”.
 
 #etapes(
   [#bouton[＋ Add a word]: the short form (HEI), the long form (Haute École d'Ingénierie), and an explanation if you like.],
