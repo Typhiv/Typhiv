@@ -69,14 +69,24 @@ const js = async (code) => {
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   return r.result.value;
 };
-/** Center of the visible element: CSS selector, or [selector, text it contains]. The most precise one wins. */
+/** Center of what is visible of the element (a long text goes beyond the screen: its own center may be below it, seen on GitHub's small screen on 1 Jan 2027): CSS selector, or [selector, text it contains]. The most precise one wins. */
 const at = (what) => {
   const [css, text] = Array.isArray(what) ? what : [what, ""];
   return js(`(() => {
     const all = [...document.querySelectorAll(${JSON.stringify(css)})].filter((e) => e.textContent.includes(${JSON.stringify(text)}) && !e.disabled);
     for (const e of all.sort((a, b) => a.textContent.length - b.textContent.length)) {
       e.scrollIntoView({ block: "nearest" });
-      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      const r = e.getBoundingClientRect();
+      let [left, top0, right, bottom] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)];
+      // What is "fixed" (a sheet made bigger) is not cut by the window it comes from.
+      for (let p = e; p && getComputedStyle(p).position !== "fixed"; ) {
+        p = p.parentElement;
+        if (!p || getComputedStyle(p).overflow === "visible") continue;
+        const q = p.getBoundingClientRect();
+        [left, top0, right, bottom] = [Math.max(left, q.left), Math.max(top0, q.top), Math.min(right, q.right), Math.min(bottom, q.bottom)];
+      }
+      if (right <= left || bottom <= top0) continue;
+      const x = (left + right) / 2, y = (top0 + bottom) / 2;
       const top = document.elementFromPoint(x, y);
       if (r.width && r.height && top && (e.contains(top) || top.contains(e))) return { x, y };
     }
@@ -369,6 +379,9 @@ try {
   };
   await send("Runtime.enable");
   await send("Page.enable");
+  // "1024x768": the small screen of GitHub's machines, to find here what only fails there.
+  const size = /^(\d+)x(\d+)$/.exec(process.env.TYPHIVE_ESSAI_TAILLE ?? "");
+  if (size) await send("Emulation.setDeviceMetricsOverride", { width: Number(size[1]), height: Number(size[2]), deviceScaleFactor: 1, mobile: false });
   for (const [name, f] of steps) {
     const t = Date.now();
     try {
