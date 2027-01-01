@@ -6,7 +6,7 @@ export interface News { version: string; items: string[] }
 
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
-  { version: "0.6.8", items: [
+  { version: "0.6.9", items: [
     "Nouveau « Tableau lié à Excel » (menu « / » ou panneau Format) : un tableau pris dans votre fichier, à jour dès que vous l'enregistrez.",
     "Un aperçu de la feuille Excel, à agrandir si besoin, permet de choisir à la souris les lignes et les colonnes à prendre, ou de les taper, et de changer de feuille.",
     "Graphique : « Proposition de l'IA » regarde votre tableau et montre jusqu'à trois graphiques tout faits ; un clic suffit pour en prendre un.",
