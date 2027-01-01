@@ -19,7 +19,7 @@ import { api, errMsg, type DeviceCode, type ExtraAccess, type LoginEvent, type R
 import { renderMarkdown } from "../lib/markdown";
 import { toast, useStore } from "../store";
 import { typedMatches } from "../lib/delete-project";
-import { Btn, Field, cx, timeAgo } from "./ui";
+import { Btn, Field, cx, timeAgo, LongInput } from "./ui";
 import { isUniId, prettyName, uniId } from "../lib/universe";
 import { PasteImageModal } from "./PasteImageModal";
 import { TemplateMenu } from "./TemplateMenu";
@@ -28,6 +28,7 @@ import { SettingsModal } from "./SettingsModal";
 import { GuideModal } from "./GuideModal";
 import { HelpModal } from "./HelpModal";
 import { WhatsNewModal } from "./WhatsNew";
+import { LinkedTable } from "./LinkedTable";
 import { MyTemplates } from "./MyTemplates";
 import { ToolsModal } from "./ToolsModal";
 import { MathBuilder, TableBuilder } from "./Builders";
@@ -111,6 +112,7 @@ export function Modals() {
     case "slide-sorter": return <SlideSorter root={modal.root} />;
     case "theme-picker": return <ThemePicker root={modal.root} />;
     case "schema-picker": return <SchemaPicker root={modal.root} />;
+    case "linked-table": return <LinkedTable root={modal.root} />;
     case "chart-picker": return <ChartPicker root={modal.root} />;
     case "access": return <AccessModal root={modal.root} />;
     case "ref-map": return <RefMapModal root={modal.root} />;
@@ -440,7 +442,7 @@ function SaveTemplateModal({ root, mark }: { root: string; mark: boolean }) {
         {team?.org && !team.spaces.length && <p className="text-[12px] text-warn">Seuls les administrateurs de l'équipe (et les responsables d'une sous-équipe) peuvent ajouter un modèle commun. Celui-ci ira dans « Mes modèles ».</p>}
         <p className="text-[12px] text-dim">Les fichiers du projet (sans l'historique Git) serviront de point de départ aux futurs projets. Dans les fichiers .typ, écrivez {"{{name}}"} là où le nom du projet doit apparaître.</p>
         <Field label="Nom du modèle"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="w-full px-2 py-1.5" /></Field>
-        <Field label="Description (facultatif)"><input value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full px-2 py-1.5" /></Field>
+        <Field label="Description (facultatif)"><LongInput value={desc} onChange={setDesc} /></Field>
         <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim() || !team}>{at ? "Partager avec l'équipe" : "Enregistrer"}</Btn></div>
       </form>
     </Dialog>
@@ -595,7 +597,7 @@ function TagModal({ root, commit }: { root: string; commit: string }) {
     <Dialog title="Étiqueter cette version">
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); close(); void gitCreateTag(root, commit, name.trim().replace(/\s+/g, "-"), msg); }}>
         <Field label="Nom (ex. v1.0, rendu-final)"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="w-full px-2 py-1.5" /></Field>
-        <Field label="Description (facultatif)"><input value={msg} onChange={(e) => setMsg(e.target.value)} className="w-full px-2 py-1.5" /></Field>
+        <Field label="Description (facultatif)"><LongInput value={msg} onChange={setMsg} /></Field>
         <div className="flex justify-end gap-2"><Btn type="button" kind="ghost" onClick={close}>Annuler</Btn><Btn type="submit" kind="primary" disabled={!name.trim()}>Créer l'étiquette</Btn></div>
       </form>
     </Dialog>
@@ -640,7 +642,7 @@ function PublishModal({ root, owner, sub: sub0 }: { root: string; owner?: string
     <Dialog title="Publier sur GitHub">
       <div className="space-y-3">
         <Field label="Nom du dépôt"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="w-full px-2 py-1.5" /></Field>
-        <Field label="Description (facultatif)"><input value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full px-2 py-1.5" /></Field>
+        <Field label="Description (facultatif)"><LongInput value={desc} onChange={setDesc} max={350} /></Field>
         <OwnerChoice value={own} onChange={(v) => { setOwn(v); setSub(""); }} />
         {own && <SubChoice org={own} value={sub} onChange={setSub} />}
         <label className="flex items-center gap-2"><input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> Dépôt privé (recommandé)</label>

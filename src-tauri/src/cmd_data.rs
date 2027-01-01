@@ -7,8 +7,20 @@ use typhive_core::merge::{self, MergeReport};
 use typhive_core::refmap::RefMap;
 
 #[tauri::command]
-pub async fn table_read(file: String, sheet: Option<String>, lang: String) -> Result<DataTable> {
-    blocking(move || data::read(Path::new(&file), sheet.as_deref(), &lang)).await
+pub async fn table_read(file: String, sheet: Option<String>, zone: Option<String>, lang: String) -> Result<DataTable> {
+    blocking(move || data::read_zone(Path::new(&file), sheet.as_deref(), zone.as_deref(), &lang)).await
+}
+
+/// Small preview of a sheet, to choose a part of it with the mouse.
+#[tauri::command]
+pub async fn table_grid(file: String, sheet: Option<String>, from: usize, lang: String) -> Result<data::Grid> {
+    blocking(move || data::grid(Path::new(&file), sheet.as_deref(), from, &lang)).await
+}
+
+/// Date and size of each file, to know whether it was saved again. `None`: not there (moved, USB stick removed…).
+#[tauri::command]
+pub async fn table_stamps(files: Vec<String>) -> Result<Vec<Option<String>>> {
+    blocking(move || Ok(files.iter().map(|f| data::stamp(Path::new(f))).collect())).await
 }
 
 /// Table pasted from Excel or written by hand.

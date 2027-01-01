@@ -641,6 +641,32 @@ fn send_error(kind: Kind, url: &str, e: &reqwest::Error) -> Error {
     }
 }
 
+/// Does the service accept this key? Nothing of the project is sent and no answer is asked for, so it costs nothing.
+/// `None`: cannot tell (service overloaded or unreachable). Answers to a wrong key seen on the eleven real services on 1 Jan 2027.
+pub async fn key_works(provider: &str, kind: Kind, base: Option<&str>, key: &str) -> Option<bool> {
+    let b = base.map(|b| b.trim().trim_end_matches('/')).filter(|b| !b.is_empty());
+    let c = client();
+    let req = match (provider, kind) {
+        (_, Kind::Gemini) => c.get(format!("{}/models?pageSize=1", base_or(base, GEMINI_BASE))).header("x-goog-api-key", key),
+        (_, Kind::Claude) => c.get(format!("{}/models?limit=1", base_or(base, CLAUDE_BASE))).header("x-api-key", key).header("anthropic-version", "2023-06-01"),
+        // Their list of models is public: it says nothing about the key.
+        ("openrouter", _) => c.get(format!("{}/key", b?)).bearer_auth(key),
+        // An empty question: refused because of the key (403), or because it is empty (the key is then right).
+        ("nvidia", _) => c.post(format!("{}/chat/completions", b?)).bearer_auth(key).json(&json!({ "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "messages": [] })),
+        _ => c.get(format!("{}/models", b?)).bearer_auth(key),
+    };
+    let resp = req.timeout(Duration::from_secs(15)).send().await.ok()?;
+    let status = resp.status().as_u16();
+    let text = resp.text().await.unwrap_or_default().to_lowercase();
+    match status {
+        200..=299 => Some(true),
+        401 | 403 => Some(false),
+        400 if text.contains("api key") || text.contains("api_key") => Some(false), // Gemini, xAI
+        400 | 422 if provider == "nvidia" => Some(true),
+        _ => None,
+    }
+}
+
 /// Models offered by a service ("Available models" button), sorted.
 pub async fn list_models(kind: Kind, base: Option<&str>, key: Option<&str>) -> Result<Vec<String>> {
     if kind == Kind::Ollama {

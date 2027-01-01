@@ -323,7 +323,7 @@ export async function reportAiAnswer(answer: string, model = "") {
 
 /** Remembers the language so that the welcome screen of index.html knows it from the first paint. */
 /**
- * After an update: "What's new" window, once per version. Nothing at the very first installation.
+ * After an update: "What's new" window, once per version. At the very first installation: the author's welcome note.
  * If another window is already open (sign-in, question…), it waits for the next startup.
  */
 export async function showNewsIfUpdated(version: string) {
@@ -333,8 +333,9 @@ export async function showNewsIfUpdated(version: string) {
   if (seen !== null && compareVersions(seen, version) === 0) return;
   const existing = settings.recent_projects.length > 0 || !!user || Object.keys(settings.prefs).some((k) => k !== "uiLang");
   const news = newsToShow(seen, version, existing);
-  if (news.length) {
-    if (modal) return;
+  const first = seen === null && !existing; // very first installation: the welcome note alone
+  if (news.length || first) {
+    if (modal || (first && useStore.getState().tour !== null)) return;
     useStore.setState({ modal: { type: "whats-new", news } });
   }
   await setPref(SEEN_PREF, version);

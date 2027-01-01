@@ -5,6 +5,8 @@
 export const PINNED_PREF = "pinnedFolders";
 /** Beyond this, the menu would become unreadable: we politely refuse to pin more. */
 export const MAX_PINNED = 30;
+/** Setting: "list" = pinned folders as a list rather than covers. */
+export const PINNED_VIEW_PREF = "pinnedView";
 
 /** Windows path ("C:\…" or "\\server\…"): case does not matter there. */
 const isWindowsPath = (p: string) => /^[A-Za-z]:[\\/]/.test(p) || p.startsWith("\\\\") || p.startsWith("//");

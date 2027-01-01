@@ -28,6 +28,7 @@ Beim Öffnen eines Projekts wechselt Typhiv von selbst zu dem Konto, das es bear
 )
 
 Der Bereich „Teilen“ zeigt danach, *wer Zugang* zum Projekt hat, und erlaubt es, jemanden einzuladen oder zu entfernen.
+Oben steht *Sichtbarkeit des Repositorys*: #bouton[Privat] oder #bouton[Öffentlich]. Ein öffentliches Repository kann jeder lesen, auch seinen Verlauf: Typhiv fragt vorher nach.
 
 == Sich nicht in die Quere kommen
 

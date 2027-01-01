@@ -28,6 +28,7 @@ When you open a project, Typhiv switches by itself to the one of your accounts t
 )
 
 The Share panel then shows *who has access* to the project, and lets you invite or remove someone.
+At the top, *Repository visibility*: #bouton[Private] or #bouton[Public]. Anyone can read a public repository, including its history: Typhiv asks you to confirm first.
 
 == Not stepping on each other's toes
 

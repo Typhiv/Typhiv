@@ -379,6 +379,11 @@ fn lines(mut areas: Vec<Area>) -> Vec<Area> {
 /// Where two drawings of a page differ (points). `None`: identical.
 fn drawing(a: &typst_layout::Page, b: &typst_layout::Page) -> Option<Vec<Area>> {
     const CELL: usize = 12;
+    // Same drawing orders: no need to draw them (most pages of a long report).
+    let orders = |p: &typst_layout::Page| { let mut h = DefaultHasher::new(); (&p.frame, &p.fill).hash(&mut h); h.finish() };
+    if orders(a) == orders(b) {
+        return None;
+    }
     let draw = |p| typst_render::render(p, &typst_render::RenderOptions { pixel_per_pt: 1.0.into(), render_bleed: false });
     let (x, y) = (draw(a), draw(b));
     if (x.width(), x.height()) != (y.width(), y.height()) {

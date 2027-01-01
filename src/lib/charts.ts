@@ -97,6 +97,7 @@ export function typstNumber(s: string): number | null {
   return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(v) ? Number(v) : null;
 }
 
+export const csvLine = (l: string[]) => l.map(cell).join(",");
 const cell = (s: string) => (/[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** Columns of the data file, in order: names, values, deviations. */

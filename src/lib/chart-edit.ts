@@ -1,6 +1,7 @@
 // A chart already placed: found in the text, its settings read, and only the changed ones written again.
 // Everything else (own colours, settings unknown here, order, line breaks) stays as the author wrote it.
 import type { DataTable } from "../api";
+import { tableCsv } from "./linked-table";
 import { chartAlt, chartArgs, chartCall, chartCsv, CHART_HEIGHT, CHART_SWATCHES, CHART_TYPES, colsOf, csvColumns, type ChartOptions, type ChartType } from "./charts";
 
 interface Arg { name: string | null; value: string; from: number; to: number }
@@ -197,8 +198,9 @@ export function chartBeside(text: string, c: PlacedChart, call: string, more: st
 }
 
 /** New numbers for a data file: the same columns, found by their name. `missing`: names that are no longer there. */
-export function refreshedCsv(names: string[], table: DataTable): { csv: string } | { missing: string[] } {
+export function refreshedCsv(names: string[], table: DataTable, asText = false): { csv: string } | { missing: string[] } {
   const at = names.map((n) => table.columns.findIndex((c) => c.toLowerCase() === n.toLowerCase()));
   const missing = names.filter((_, i) => at[i]! < 0);
+  if (asText && !missing.length) return { csv: tableCsv(table, at) }; // table linked to the file
   return missing.length ? { missing } : { csv: chartCsv(table, { x: at[0]!, ys: at.slice(1) }) };
 }

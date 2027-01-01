@@ -1,4 +1,4 @@
-//! Project templates: 7 bundled templates (offline), GitHub template repositories (cached list),
+//! Project templates: bundled templates (offline), GitHub template repositories (cached list),
 //! and personal templates ("Save as template").
 //!
 //! A template repository contains one folder per template; each folder has a `template.json`
@@ -98,6 +98,11 @@ fn bundled(lang: &str) -> Vec<(TemplateInfo, Files)> {
             ("references.bib", in_lang!(lang, "lab/references.bib")),
             ("images/.gitkeep", ""),
         ]),
+        {
+            let mut t = mk("hes", "Rapport HES-SO (non officiel)", "Page de garde, table des matières, acronymes, glossaire, annexes et signatures, pour les étudiants de la HES-SO. En français, anglais ou allemand.", &[]);
+            t.1 = crate::template_hes::files(lang);
+            t
+        },
         mk("cv", "CV", "Une page A4 : profil, expérience, formation, compétences et langues.", &[
             ("main.typ", in_lang!(lang, "cv/main.typ")),
         ]),
@@ -306,6 +311,9 @@ fn files_in(data: &Path, id: &str, lang: &str) -> Result<Files> {
         return crate::team_templates::files(data, id);
     }
     if let Some(b) = id.strip_prefix("bundled:") {
+        if b == "hes" {
+            crate::template_hes::install();
+        }
         return bundled(lang).into_iter().find(|t| t.0.id.strip_prefix("bundled:") == Some(b)).map(|t| t.1).ok_or_else(|| Error::msg("Modèle inconnu."));
     }
     if let Some(m) = id.strip_prefix("mine:") {

@@ -8,7 +8,7 @@ import { personName } from "../lib/people";
 import { basename } from "../lib/tree";
 import { useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
-import { Btn, Field } from "./ui";
+import { Btn, Field, LongInput } from "./ui";
 
 /** Do we manage these templates? The engine checks again at each change (team_templates.rs::manages). */
 export function useTemplateManager(org: string, sub: string | null, owner: boolean): boolean {
@@ -114,7 +114,7 @@ export function TeamTemplateModal({ org, sub, tpl }: { org: string; sub: string 
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ready) save(); }}>
         {!tpl && from}
         <Field label="Nom du modèle"><input autoFocus={!!tpl} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} className="w-full px-2 py-1.5" /></Field>
-        <Field label="Description (facultatif)"><input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} className="w-full px-2 py-1.5" /></Field>
+        <Field label="Description (facultatif)"><LongInput value={description} max={300} onChange={setDescription} /></Field>
         {tpl && from}
         {tpl && <p className="text-[11px] text-dim">Pour changer son texte ou sa mise en page, fermez cette fenêtre et cliquez sur « Modifier ».</p>}
         <p className="text-[11px] text-dim">

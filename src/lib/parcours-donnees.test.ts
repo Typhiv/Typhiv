@@ -104,7 +104,7 @@ it("graphique déjà posé : rouvert, modifié, puis rafraîchi depuis le même 
   // The Excel file is remembered for this chart only.
   expect(chartSource(ROOT, "donnees/autre.csv")).toBeNull();
   const src = chartSource(ROOT, "donnees/notes.csv")!;
-  expect(src).toEqual({ file: "C:/ecole/Notes.xlsx", sheet: "F" });
+  expect(src).toMatchObject({ file: "C:/ecole/Notes.xlsx", sheet: "F" });
   const read = vi.spyOn(api, "tableRead").mockResolvedValue(table(["Note", "Prénom"], [15, "Léa"]));
   expect(await refreshChart(ROOT, c, src)).toBe(true);
   expect(disk.files.get("donnees/notes.csv")).toBe("Prénom,Note\nLéa,15\n");

@@ -373,10 +373,74 @@ pub fn read(bytes: Vec<u8>, lang: &str) -> Result<Imported> {
     Ok(Imported { main: out.join("\n\n"), look, files: vec![], notes: notes.into_iter().map(|(k, n)| (k.to_string(), n)).collect(), title, author, slides: None })
 }
 
-/// The data alone (charts, mail merge): each cell as Excel displays it, and its value if it is a number.
-/// Hidden sheets, rows and columns are left out.
-pub fn sheets(bytes: Vec<u8>, lang: &str) -> Result<Vec<crate::data::Sheet>> {
-    use crate::data::{DataCell, Sheet, MAX_COLS, MAX_ROWS};
+/// Rows of a sheet, still as text. Excel writes every row that was ever formatted: a sheet coloured down to the bottom has
+/// 1,048,576 of them, nearly all empty (seen on the user's computer, 1 Jan 2027: several seconds to open a chart). They are left
+/// out before the XML is parsed.
+pub struct Rows {
+    text: String,
+    /// Number and place of each row with a value, hidden ones aside. Empty: the whole text is parsed, nothing was recognised.
+    rows: Vec<(usize, std::ops::Range<usize>)>,
+    pub hidden: std::collections::HashSet<usize>,
+}
+
+impl Rows {
+    fn new(text: String) -> Self {
+        let (mut kept, mut rows, mut hidden) = (String::new(), vec![], std::collections::HashSet::new());
+        let known = (|| {
+            let (mut at, mut before) = (text.find("<sheetData")?, 0);
+            let end = text[at..].find("</sheetData>")? + at;
+            at += text[at..].find('>')? + 1;
+            kept.push_str(&text[..at]);
+            while let Some(from) = text[at..end].find("<row").map(|i| at + i) {
+                let open = from + text[from..end].find('>')? + 1;
+                let tag = &text[from..open];
+                at = if tag.ends_with("/>") { open } else { open + text[open..end].find("</row>")? + 6 };
+                // A row without a number counts from the one before: none may then be left out.
+                let line: usize = tag.split_once(" r=\"")?.1.split_once('"')?.0.parse().ok().filter(|n| *n > before)?;
+                before = line;
+                let body = &text[open..at];
+                let full = ["<v>", "<v ", "<is>", "<is "].iter().any(|v| body.contains(v));
+                if tag.contains(" hidden=\"1\"") || tag.contains(" hidden=\"true\"") { hidden.insert(line); }
+                else if full { rows.push((line, kept.len()..kept.len() + at - from)); kept.push_str(&text[from..at]); }
+            }
+            kept.push_str(&text[end..]);
+            Some(())
+        })();
+        match known {
+            Some(()) if !rows.is_empty() => { kept.shrink_to_fit(); Self { text: kept, rows, hidden } }
+            _ => Self { text, rows: vec![], hidden: Default::default() },
+        }
+    }
+    /// Number of the last row with a value.
+    fn last(&self) -> Option<usize> { self.rows.last().map(|r| r.0) }
+    /// The sheet with only these rows. `take`: this one or not; `None`: nothing more.
+    fn only(&self, mut take: impl FnMut(usize) -> Option<bool>) -> std::borrow::Cow<'_, str> {
+        let (Some(first), Some(last)) = (self.rows.first(), self.rows.last()) else { return (&self.text).into() };
+        let mut out = self.text[..first.1.start].to_string();
+        for (line, at) in &self.rows {
+            match take(*line) { Some(true) => out.push_str(&self.text[at.clone()]), Some(false) => {} None => break }
+        }
+        out.push_str(&self.text[last.1.end..]);
+        out.into()
+    }
+}
+
+/// Workbook opened once, from which parts are then taken (charts, mail merge).
+pub struct Book {
+    shared: Vec<String>,
+    codes: Vec<String>,
+    date1904: bool,
+    sheets: Vec<(String, Rows)>,
+}
+impl Book {
+    pub fn weight(&self) -> usize { self.sheets.iter().map(|s| s.1.text.len()).sum::<usize>() + self.shared.iter().map(String::len).sum::<usize>() }
+}
+
+fn plain_text(p: Vec<Piece>) -> String {
+    p.into_iter().map(|p| match p { Piece::Text(t, _) => t, Piece::Break => "\n".into(), Piece::Code(..) => String::new() }).collect()
+}
+
+pub fn book(bytes: Vec<u8>) -> Result<Book> {
     let mut pack = Package::open(bytes)?;
     let main = pack.rels("").into_values().find(|r| r.kind == "officeDocument").map(|r| r.target).unwrap_or_else(|| "xl/workbook.xml".into());
     let book = pack.text(&main).ok_or_else(|| Error::msg("Ce fichier n'est pas un classeur Excel (.xlsx)."))?;
@@ -384,8 +448,7 @@ pub fn sheets(bytes: Vec<u8>, lang: &str) -> Result<Vec<crate::data::Sheet>> {
     let rels = pack.rels(&main);
     let part = |k: &str| rels.values().find(|r| r.kind == k).map(|r| r.target.clone());
     let date1904 = child(book.root_element(), "workbookPr").and_then(|p| at(p, "date1904")).is_some_and(|v| v == "1" || v == "true");
-    let none = theme(None);
-    let plain = |p: Vec<Piece>| p.into_iter().map(|p| match p { Piece::Text(t, _) => t, Piece::Break => "\n".into(), Piece::Code(..) => String::new() }).collect::<String>();
+    let (none, plain) = (theme(None), plain_text);
     let mut shared: Vec<String> = vec![];
     if let Some(t) = part("sharedStrings").and_then(|p| pack.text(&p)) {
         shared = kids(parse(&t)?.root_element(), "si").map(|s| plain(rich(s, &none))).collect();
@@ -401,22 +464,49 @@ pub fn sheets(bytes: Vec<u8>, lang: &str) -> Result<Vec<crate::data::Sheet>> {
     }
     let list: Vec<(String, String)> = child(book.root_element(), "sheets").map(|s| kids(s, "sheet").filter(|s| !matches!(at(*s, "state"), Some("hidden" | "veryHidden")))
         .filter_map(|s| Some((at(s, "name")?.to_string(), rels.get(rel_at(s, "id")?)?.target.clone()))).collect()).unwrap_or_default();
+    let sheets = list.into_iter().filter_map(|(name, path)| Some((name, Rows::new(pack.text(&path)?)))).collect();
+    Ok(Book { shared, codes, date1904, sheets })
+}
+
+/// The data alone (charts, mail merge): each cell as Excel displays it, and its value if it is a number.
+/// Hidden sheets, rows and columns are left out.
+/// `zone`: the only part wanted of this sheet, and the rows just above (names of the columns).
+pub fn sheets(book: &Book, lang: &str, zone: Option<(crate::data::Zone, &str)>) -> Result<Vec<crate::data::Sheet>> {
+    use crate::data::{DataCell, Sheet, ABOVE, MAX_COLS, MAX_ROWS};
+    let (shared, codes, date1904, none) = (&book.shared, &book.codes, book.date1904, theme(None));
+    let plain = plain_text;
     let mut out = vec![];
-    for (name, path) in list {
-        let Some(t) = pack.text(&path) else { continue };
+    for (name, all) in &book.sheets {
+        let wanted = zone.filter(|z| z.1 == name).map(|z| z.0);
+        let mut inside = 0;
+        let t = all.only(|line| {
+            if wanted.is_some_and(|z| line > z.rows.1 || line > ABOVE && line + ABOVE < z.rows.0) { return Some(false) }
+            inside += wanted.is_none_or(|z| line >= z.rows.0) as usize;
+            (inside <= MAX_ROWS + 51).then_some(true)
+        });
         let x = parse(&t)?;
         let root = x.root_element();
         if !is(root, "worksheet") { continue }
         let hidden: Vec<(usize, usize)> = child(root, "cols").map(|c| kids(c, "col").filter(|c| at(*c, "hidden") == Some("1"))
             .filter_map(|c| Some((float(at(c, "min"))? as usize, float(at(c, "max"))? as usize))).collect()).unwrap_or_default();
-        let mut rows: Vec<Vec<DataCell>> = vec![];
+        let zone = wanted;
+        let first = zone.map_or(0, |z| z.cols.0 - 1); // column of the sheet that becomes the first one
+        let (mut rows, mut lines): (Vec<Vec<DataCell>>, Vec<usize>) = (vec![], vec![]);
+        let (mut line, mut inside) = (0, 0);
         for r in child(root, "sheetData").map(|d| kids(d, "row").collect::<Vec<_>>()).unwrap_or_default() {
+            line = at(r, "r").and_then(|n| n.parse().ok()).unwrap_or(line + 1);
             if at(r, "hidden") == Some("1") { continue }
+            if let Some(z) = zone {
+                if line > z.rows.1 { break }
+                if line > ABOVE && line + ABOVE < z.rows.0 { continue }
+            }
             let (mut row, mut next) = (vec![], 0);
             for c in kids(r, "c") {
                 let x = at(c, "r").and_then(place).map_or(next, |p| p.0);
                 next = x + 1;
-                if x > MAX_COLS || hidden.iter().any(|(a, b)| (*a..=*b).contains(&(x + 1))) { continue }
+                if x < first || zone.is_some_and(|z| x >= z.cols.1) { continue }
+                let (sheet_col, x) = (x, x - first);
+                if x > MAX_COLS || hidden.iter().any(|(a, b)| (*a..=*b).contains(&(sheet_col + 1))) { continue }
                 let v = child(c, "v").and_then(|v| v.text()).unwrap_or_default();
                 let code = float(at(c, "s")).and_then(|s| codes.get(s as usize)).map(String::as_str).unwrap_or("General");
                 let cell = match at(c, "t").unwrap_or("n") {
@@ -439,11 +529,15 @@ pub fn sheets(bytes: Vec<u8>, lang: &str) -> Result<Vec<crate::data::Sheet>> {
                 row[x] = cell;
             }
             rows.push(row);
-            if rows.len() > MAX_ROWS + 50 { break }
+            lines.push(line);
+            inside += zone.is_none_or(|z| line >= z.rows.0) as usize;
+            if inside > MAX_ROWS + 50 { break }
         }
+        let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+        let letters = (first + 1..=first + width).filter(|i| !hidden.iter().any(|(a, b)| (*a..=*b).contains(i))).collect();
         // Hidden columns: removed, otherwise they would count as empty columns.
-        for row in &mut rows { let mut i = 0; row.retain(|_| { i += 1; !hidden.iter().any(|(a, b)| (*a..=*b).contains(&i)) }); }
-        out.push(Sheet { name, rows });
+        for row in &mut rows { let mut i = first; row.retain(|_| { i += 1; !hidden.iter().any(|(a, b)| (*a..=*b).contains(&i)) }); }
+        out.push(Sheet { name: name.clone(), lines, letters, last: all.last().unwrap_or(line), hidden: all.hidden.clone(), rows });
     }
     Ok(out)
 }

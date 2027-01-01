@@ -39,6 +39,7 @@ pub mod spell;
 pub mod team;
 pub mod team_templates;
 pub mod team_trash;
+pub mod template_hes;
 pub mod templates;
 pub mod theme;
 pub mod store;

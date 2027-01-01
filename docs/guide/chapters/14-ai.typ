@@ -15,7 +15,7 @@ write a table, review the whole document… The assistant is *off to begin with*
 
 #etapes(
   [*Settings → AI assistant* → tick *Turn on the AI assistant*.],
-  [Choose a *service* in the list (see the table). The recommended ones and yours are at the top, the rest under *Other services*. "Ready" appears when the key is saved and internet is available.],
+  [Choose a *service* in the list (see the table). The recommended ones and yours are at the top, the rest under *Other services*. “Ready” appears when the service accepts your key (Typhiv asks it, without sending anything from your project). “Settings”: something is missing; a click opens the settings of that service.],
   [Paste your *key* (given for free by most services): it is kept in the computer's *secure keychain*, never in your projects.],
   [The *Assistant* button appears in the left bar.],
 )

@@ -2,7 +2,8 @@
 // The badges are plain coloured initials: official logos are registered trademarks.
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { AI_GROUPS, AI_PRESETS, aiConfig, SERVICE_STATES, serviceState, shortList, type AiPreset } from "../lib/ai";
+import { AI_GROUPS, AI_PRESETS, aiConfig, needsSettings, SERVICE_STATES, serviceState, shortList, STATE_REASONS, type AiPreset, type KeyCheck } from "../lib/ai";
+import { checkKey } from "../lib/key-checks";
 import { t } from "../i18n";
 import { useStore } from "../store";
 import { cx } from "./ui";
@@ -30,23 +31,31 @@ export function useKeys(rev: unknown): Record<string, boolean> | null {
   return keys;
 }
 
-export function ServiceList({ value, onPick, rev }: { value: string; onPick: (p: AiPreset) => void; rev?: unknown }) {
+export function ServiceList({ value, onPick, rev }: { value: string; /** `settings`: this service needs something before it works (key missing, refused…). */ onPick: (p: AiPreset, settings: boolean) => void; rev?: unknown }) {
   const prefs = useStore((s) => s.settings.prefs);
   const online = useStore((s) => s.online);
   const keys = useKeys(rev);
+  const [checks, setChecks] = useState<Record<string, KeyCheck>>({});
+  useEffect(() => {
+    if (!keys || !online) return;
+    let alive = true;
+    setChecks({});
+    for (const p of AI_PRESETS) if (keys[p.id]) void checkKey(p, aiConfig({ ...useStore.getState().settings.prefs, aiProvider: p.id }).base).then((c) => { if (alive) setChecks((l) => ({ ...l, [p.id]: c })); });
+    return () => { alive = false; };
+  }, [keys, online]);
   const { first, others } = shortList(value, keys);
   const row = (p: AiPreset) => {
-    const st = serviceState(p, online, keys ? !!keys[p.id] : null);
+    const st = serviceState(p, online, keys ? !!keys[p.id] : null, checks[p.id] ?? null);
     const model = aiConfig({ ...prefs, aiProvider: p.id }).model;
     return (
-      <button key={p.id} type="button" role="radio" aria-checked={p.id === value} title={p.note} data-service={p.id} onClick={() => onPick(p)}
+      <button key={p.id} type="button" role="radio" aria-checked={p.id === value} title={st && STATE_REASONS[st] ? `${t(STATE_REASONS[st]!)}\n${t(p.note)}` : p.note} data-service={p.id} onClick={() => onPick(p, needsSettings(st))}
         className={cx("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-raise", p.id === value && "bg-raise")}>
         <ServiceBadge id={p.id} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[12px] font-medium">{p.label}</span>
           {model && <span className="block truncate text-[10px] text-dim" data-no-i18n>{model}</span>}
         </span>
-        {st && <span className={cx("shrink-0 text-[11px]", st === "ready" ? "text-ok" : st === "nokey" ? "text-warn" : "text-dim")} data-state={st}>{SERVICE_STATES[st]}</span>}
+        {st && <span className={cx("shrink-0 text-[11px]", st === "ready" ? "text-ok" : st === "badkey" ? "text-warn" : "text-dim")} data-state={st}>{SERVICE_STATES[st]}</span>}
       </button>
     );
   };

@@ -129,6 +129,7 @@ export type Modal =
   | { type: "slide-sorter"; root: string }
   | { type: "theme-picker"; root: string }
   | { type: "chart-picker"; root: string }
+  | { type: "linked-table"; root: string }
   | { type: "access"; root: string }
   | { type: "ref-map"; root: string }
   | { type: "cite-style"; root: string }

@@ -119,6 +119,8 @@ export interface CommonFile { name: string; size: number }
 export interface LinkedCommon { org: string; sub: string | null; name: string; path: string; state: "same" | "outdated" | "clash" | "edited" | "gone" | "unknown" }
 export interface CachedPreview { main: string; words: number; pages: { width: number; height: number; kind: "svg" | "png" | null; data: string | null; folded?: boolean }[] }
 export interface DataCell { text: string; number: number | null }
+/** Part of a sheet as Excel shows it: `letters` = column numbers (1 = A), `lines` = row numbers, `last` = last row of the sheet. */
+export interface DataGrid { sheets: string[]; sheet: string; letters: number[]; lines: number[]; rows: string[][]; last: number }
 export interface DataTable { sheets: string[]; sheet: string; columns: string[]; rows: DataCell[][]; cut: boolean }
 export interface AccessFix { file: string; at: number; before: string; after: string }
 export interface AccessIssue { kind: "title" | "alt" | "heading" | "other"; file: string | null; line: number; column: number; message: string; code: string; image: string | null; fix: AccessFix | null }
@@ -377,7 +379,12 @@ export const api = {
   schemasHelper: (rootPath: string, name: string) => c<{ file: string; added: boolean }>("schemas_helper", { rootPath, name }),
   chartsHelper: (rootPath: string) => c<boolean>("charts_helper", { rootPath }),
   chartPreview: (rootPath: string, code: string, csv: string) => c<{ svg: string; width: number; height: number }>("chart_preview", { rootPath, code, csv }),
-  tableRead: (file: string, sheet: string | null, lang: string) => c<DataTable>("table_read", { file, sheet, lang }),
+  /** `zone`: only this part of the sheet, as in Excel ("A5:C40", "A:C", "5:40"). */
+  tableRead: (file: string, sheet: string | null, lang: string, zone: string | null = null) => c<DataTable>("table_read", { file, sheet, zone, lang }),
+  /** Small preview of a sheet, 1,000 rows at a time from row `from`. */
+  tableGrid: (file: string, sheet: string | null, from: number, lang: string) => c<DataGrid>("table_grid", { file, sheet, from, lang }),
+  /** Date and size of each file (null: not there). */
+  tableStamps: (files: string[]) => c<(string | null)[]>("table_stamps", { files }),
   tablePaste: (text: string) => c<DataTable>("table_paste", { text }),
   accessCheck: (request: CompileRequest) => c<AccessReport>("access_check", { request }),
   refMap: (rootPath: string, main: string, overrides: Record<string, string>) => c<RefMap>("ref_map", { rootPath, main, overrides }),
@@ -524,6 +531,8 @@ export const api = {
   githubCanDelete: () => c<boolean>("github_can_delete"),
   aiKeySet: (provider: string, key: string) => c<void>("ai_key_set", { provider, key }),
   aiKeyStatus: (provider: string) => c<boolean>("ai_key_status", { provider }),
+  /** Does the service accept the saved key? Nothing of the project is sent. */
+  aiKeyCheck: (provider: string, kind: AiRequest["kind"], base: string | null) => c<"ok" | "bad" | "unknown">("ai_key_check", { provider, kind, base }),
   aiChat: (req: AiRequest) => c<string>("ai_chat", { req }),
   aiModels: (provider: string, kind: AiRequest["kind"], base: string | null) => c<string[]>("ai_models", { provider, kind, base }),
   aiPrompt: (req: AiRequest) => c<string>("ai_prompt", { req }),

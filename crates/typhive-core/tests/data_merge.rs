@@ -135,3 +135,102 @@ fn un_pdf_par_ligne_dans_un_dossier_neuf() {
     assert!(merge::run(&none, &t, &[0], out.path(), "C", "«Nom»", |_, _| true).is_err());
     assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), before);
 }
+
+/// Part of a sheet chosen by the user ("rows 5 to 40", "columns A to C").
+#[test]
+fn zone_choisie() {
+    use data::Zone;
+    let m = usize::MAX;
+    for (s, z) in [("A5:C40", Some(((1, 3), (5, 40)))), ("a:c", Some(((1, 3), (1, m)))), ("5:40", Some(((1, m), (5, 40)))), ("C40:A5", Some(((1, 3), (5, 40)))), ("B3:", Some(((2, m), (3, m)))), (":AA9", Some(((1, 27), (1, 9)))),
+        ("A5", None), ("A0:B2", None), ("ABCD1:B2", None), ("A1é:B2", None), ("é:B", None), ("99999999999999999999999:2", None)] {
+        assert_eq!(Zone::parse(s).map(|z| (z.cols, z.rows)), z, "{s}");
+    }
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("t.csv");
+    let mut s = "Ventes;;;\nVille;2024;2025;Note\n".to_string();
+    for i in 3..=7000 { s += &format!("V{i};{i};{}5;x\n", i % 7 + 1) }
+    std::fs::write(&p, &s).unwrap();
+    let z = |zone: &str| data::read_zone(&p, None, Some(zone), "fr");
+    // Under the names: they are taken above, even far down a large file.
+    let t = z("A5:C8").unwrap();
+    assert_eq!((t.columns.join(","), t.rows.len(), t.rows[0][0].text.as_str(), t.rows[3][1].number), ("Ville,2024,2025".into(), 4, "V5", Some(8.0)));
+    assert_eq!(z("A:B").unwrap().columns, ["Ville", "2024"]);
+    assert!(z("A:B").unwrap().cut);
+    assert_eq!(z("2:4").unwrap().rows.len(), 2); // names included in the part
+    let far = z("A6990:C7000").unwrap();
+    assert_eq!((far.rows.len(), far.rows[10][0].text.as_str(), far.cut), (11, "V7000", false));
+    assert!(z("J1:K9").is_err() && z("A8000:C8010").is_err() && z("rien").is_err());
+    // Two tables one under the other: the second keeps its own names.
+    std::fs::write(&p, "Nom;Prix\na;1,5\n\nVille;Habitants\nParis;12\nLyon;8\n").unwrap();
+    assert_eq!(z("A4:B6").unwrap().columns, ["Ville", "Habitants"]);
+    assert_eq!(z("A5:B6").unwrap().columns, ["Ville", "Habitants"]);
+
+    // Workbook: real positions, in spite of the missing first row, the hidden column C and the hidden row 4.
+    let p = d.path().join("n.xlsx");
+    xlsx(&p);
+    let t = data::read_zone(&p, Some("Notes"), Some("D2:E5"), "fr").unwrap();
+    assert_eq!((t.columns.join(","), t.rows.len(), t.rows[0][1].number), ("Date,Part".into(), 2, Some(25.0)));
+    assert_eq!(t.sheets, ["Notes", "Prix"], "the other sheets are still offered");
+    let t = data::read_zone(&p, Some("Notes"), Some("B5:E5"), "fr").unwrap();
+    assert_eq!((t.columns.join(","), t.rows.len(), t.rows[0].last().unwrap().number), ("Nom,Date,Part".into(), 1, Some(50.0)));
+    assert!(data::read_zone(&p, Some("Notes"), Some("G1:H9"), "fr").is_err(), "never another sheet instead");
+
+    // Small preview: true numbers of rows and columns, hidden ones left out, a long file piece by piece.
+    let g = data::grid(&p, None, 1, "fr").unwrap();
+    assert_eq!((g.sheet.as_str(), &g.letters, &g.lines, g.last), ("Notes", &vec![1, 2, 4, 5], &vec![1, 2, 3, 5], 5), "the empty row 1 is shown, the hidden row 4 is not");
+    assert_eq!(g.rows[2], ["", "Léa", "03/03/2026", "25%"]);
+    assert_eq!(data::grid(&p, Some("Prix"), 1, "fr").unwrap().rows.len(), 2);
+    let p = d.path().join("long.csv");
+    std::fs::write(&p, &s).unwrap();
+    let g = data::grid(&p, None, 1, "fr").unwrap();
+    assert_eq!((g.lines.len(), g.last, g.letters.len()), (1000, 7000, 4));
+    let g = data::grid(&p, Some(&g.sheet), 6500, "fr").unwrap();
+    assert_eq!((g.lines[0], g.lines.len(), g.rows[0][0].as_str()), (6500, 501, "V6500"));
+    // No names anywhere: no row of numbers is lost.
+    std::fs::write(&p, "1;2\n3;4\n5;6\n").unwrap();
+    let t = data::read_zone(&p, None, Some("A1:B3"), "fr").unwrap();
+    assert_eq!((t.columns.join(","), t.rows.len()), ("Colonne 1,Colonne 2".into(), 3));
+}
+
+/// Sheet formatted down to the bottom (seen on the user's computer, 1 Jan 2027): a million empty rows must cost nothing.
+#[test]
+fn feuille_mise_en_forme_jusqu_en_bas() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("grand.xlsx");
+    let book = |rows: &str| {
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+        let ns = "xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+        let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        for (n, t) in [
+            ("_rels/.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"r1\" Type=\"{rel}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+            ("xl/_rels/workbook.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"r1\" Type=\"{rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>")),
+            ("xl/workbook.xml", format!("<workbook {ns}><sheets><sheet name=\"Labo\" sheetId=\"1\" r:id=\"r1\"/></sheets></workbook>")),
+            ("xl/worksheets/sheet1.xml", format!("<worksheet {ns}><sheetData>{rows}</sheetData></worksheet>")),
+        ] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(t.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    };
+    let line = |r: usize, name: &str, v: &str| format!("<row r=\"{r}\"><c r=\"C{r}\" t=\"inlineStr\"><is><t>{name}</t></is></c><c r=\"D{r}\" {v}</c></row>");
+    let mut rows = line(8, "Cube", "t=\"inlineStr\"><is><t>Masse</t></is>");
+    for r in 9..=20 { if r == 12 { rows.push_str("<row r=\"12\" ht=\"15\"/>") } else if r == 13 { rows.push_str("<row r=\"13\" hidden=\"1\"><c r=\"D13\"><v>99</v></c></row>") } else { rows.push_str(&line(r, &format!("C{r}"), &format!("><v>{r}.5</v>"))) } }
+    for r in 21..=300_000 { rows.push_str(&format!("<row r=\"{r}\"><c r=\"C{r}\" s=\"0\"/><c r=\"D{r}\" s=\"0\"/></row>")) }
+    book(&rows);
+    let t0 = std::time::Instant::now();
+    let g = data::grid(&p, None, 1, "fr").unwrap();
+    assert_eq!((g.last, g.lines.len(), g.lines[0], g.rows[7].join("|")), (20, 19, 1, "||Cube|Masse".into()), "the sheet ends at its last value");
+    assert!(g.lines.contains(&12) && !g.lines.contains(&13));
+    let t = data::read_zone(&p, Some("Labo"), Some("C10:D16"), "fr").unwrap();
+    assert_eq!((t.columns.join(","), t.rows.len(), t.rows[0][1].number, t.rows.last().unwrap()[1].number), ("Cube,Masse".into(), 5, Some(10.5), Some(16.5)));
+    assert_eq!(data::read(&p, None, "fr").unwrap().rows.len(), 10);
+    assert!(t0.elapsed().as_secs() < 20, "{:?}", t0.elapsed());
+    // Saved again: the copy kept in memory is not used any more.
+    book(&format!("{}{}", line(8, "Cube", "t=\"inlineStr\"><is><t>Masse</t></is>"), line(9, "Neuf", "><v>1</v>")));
+    let t = data::read(&p, None, "fr").unwrap();
+    assert_eq!((t.rows.len(), t.rows[0][0].text.as_str()), (1, "Neuf"));
+    // Rows without numbers (other programs): nothing is left out.
+    book("<row><c t=\"str\"><v>Nom</v></c><c t=\"str\"><v>Prix</v></c></row><row/><row><c t=\"str\"><v>A</v></c><c><v>3</v></c></row>");
+    let g = data::grid(&p, None, 1, "fr").unwrap();
+    assert_eq!((g.lines, g.last), (vec![1, 2, 3], 3));
+}

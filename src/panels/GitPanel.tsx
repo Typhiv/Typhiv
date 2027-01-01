@@ -235,6 +235,7 @@ export function GitPanel({ project }: { project: Project }) {
           </div>
           <div className="text-[11px] text-dim">Récupère le travail des autres, puis envoie les versions que vous avez déjà enregistrées. À la différence du mode Simple, Typhiv n'enregistre jamais de version à votre place : sans clic sur « Enregistrer », rien de nouveau ne part.</div>
           <Btn onClick={() => useStore.setState({ modal: { type: "identity" } })}>Mon nom et mon e-mail pour Git…</Btn>
+          {git.has_remote && <Btn title="Ouvre le panneau Partage : visibilité du dépôt et collaborateurs" onClick={() => useStore.setState({ panel: "share" })}>Dépôt public ou privé…</Btn>}
         </div>
       </details>
     </div>

@@ -25,6 +25,7 @@
 | [app.ts](../src/actions/app.ts) | Application startup and closing, theme, language, updates, reporting a problem. |
 | [auto.ts](../src/actions/auto.ts) | What Typhiv does on its own: Git's simple mode, automatic versions, periodic synchronisation and backups. |
 | [base.ts](../src/actions/base.ts) | Shared tools: displayed errors, settings, offline mode. |
+| [chart-ai.ts](../src/actions/chart-ai.ts) | "Ready-made charts from the AI" in the "Chart" window: one request, then each chart is drawn before being shown. |
 | [claims.ts](../src/actions/claims.ts) | "✋ I am working on this file" claims, shared without touching the work in progress. |
 | [compile.ts](../src/actions/compile.ts) | Compilation, preview (page memory), export, and preview ⇄ code links. |
 | [convert.ts](../src/actions/convert.ts) | Import an Office, PDF or LaTeX document; export to PowerPoint, Word or Excel. |
@@ -34,6 +35,7 @@
 | [editing.ts](../src/actions/editing.ts) | Writing aids: pasted images, bibliography and labels, code formatting. |
 | [files.ts](../src/actions/files.ts) | Files and tabs: open, modify, save (in order), rename, delete, import. |
 | [fixes.ts](../src/actions/fixes.ts) | Fixes for a compilation error: in one click (offline, src/lib/quick-fix.ts) or by the AI assistant. |
+| [follow-data.ts](../src/actions/follow-data.ts) | Charts and linked tables follow the Excel or CSV file they come from (asked by the user on 1 Jan 2027). |
 | [gather-steps.ts](../src/actions/gather-steps.ts) | Slides with "step by step" points: whatever is written on the slide stays at every step (asked by the user on 31 Dec 2026). |
 | [git.ts](../src/actions/git.ts) | Git: status, versions, push and pull, tags, going back, merge conflicts. |
 | [github.ts](../src/actions/github.ts) | GitHub accounts: checking the sign-in, switching account, signing out. |
@@ -72,6 +74,7 @@
 | [AnnotationLayer.tsx](../src/components/AnnotationLayer.tsx) | Annotations over a page during the presentation (main window and presenter screen): drawing the annotations in points (like the Typst layer), tools (pen, highlighter, arrow, frame, label, Typst box, eraser, select: move, enlarge with the… |
 | [Audience.tsx](../src/components/Audience.tsx) | Slides window, to drag to the audience screen: the slide, its videos, the annotations and the laser, nothing else (no button, note or code). |
 | [Builders.tsx](../src/components/Builders.tsx) | "Table" and "Formula" windows: fill in a grid (or paste into it from Excel) and click on buttons, without knowing Typst code. |
+| [ChartIdeas.tsx](../src/components/ChartIdeas.tsx) | Ready-made charts suggested by the AI, in the "Chart" window. |
 | [ChartPicker.tsx](../src/components/ChartPicker.tsx) | "Chart" window: 1. the table (Excel, CSV or pasted), 2. the columns, 3. the kind of chart, with a large preview. |
 | [CiteStyleModal.tsx](../src/components/CiteStyleModal.tsx) | "Citation style" window: the list on the left, what it looks like with the project's own references on the right. |
 | [ConflictView.tsx](../src/components/ConflictView.tsx) | Conflict screen: keep the local version, the remote one, both, or write one's own. |
@@ -94,11 +97,13 @@
 | [GuideModal.tsx](../src/components/GuideModal.tsx) | Typhiv's complete guide (PDF): read in the application, without internet, and downloadable. |
 | [HelpModal.tsx](../src/components/HelpModal.tsx) | Help window (F1): short chapters, links to the guide and the video. |
 | [Home.tsx](../src/components/Home.tsx) | Home page: projects as covers on opening, a single bar at the top, the rest (teams, templates, account) below. |
+| [LinkedTable.tsx](../src/components/LinkedTable.tsx) | "Table linked to Excel" window: the file, the part of the sheet, the columns, the look; the preview is drawn by Typst, nothing is written before "Insert". |
 | [Loupe.tsx](../src/components/Loupe.tsx) | Magnifier of the preview, shown by a long press. |
 | [MarkdownView.tsx](../src/components/MarkdownView.tsx) | Preview of an open .md file. |
 | [MergePanel.tsx](../src/components/MergePanel.tsx) | Mail merge, at the top of the "Format" panel (never above the code: refused by the user): columns to place in the text, row-by-row preview, then "Create the PDFs". |
 | [Modals.tsx](../src/components/Modals.tsx) | Displays the window requested by the state (`modal`), and holds the small ones (questions, new project, export…). |
 | [MyTemplates.tsx](../src/components/MyTemplates.tsx) | Management of personal templates. |
+| [OfficeFile.tsx](../src/components/OfficeFile.tsx) | A Word, Excel or PowerPoint document of the project, in a tab: opens it in its own program, or converts it. |
 | [PageImage.tsx](../src/components/PageImage.tsx) | Image of a page drawn by the engine, at the requested size (presenter screen, slide grid). |
 | [Pane.tsx](../src/components/Pane.tsx) | One work area: tabs, code, preview, and the buttons above them (views, Present, Export). |
 | [PasteImageModal.tsx](../src/components/PasteImageModal.tsx) | Window shown when an image is pasted: name, folder, caption. |
@@ -116,6 +121,7 @@
 | [SchemaPicker.tsx](../src/components/SchemaPicker.tsx) | "Diagram" window ("/" menu), like SmartArt graphics: categories on the left, diagrams in the middle, large preview on the right with its description, the text to type (one line per item) and the colours. |
 | [SecondWindow.tsx](../src/components/SecondWindow.tsx) | Second window: the preview alone (for a second screen) or the slides seen by the audience (Audience.tsx). |
 | [SettingsModal.tsx](../src/components/SettingsModal.tsx) | Settings window. |
+| [SheetGrid.tsx](../src/components/SheetGrid.tsx) | Small preview of an Excel sheet or a CSV file: the part to use is chosen with the mouse, as in Excel, or by typing its rows and columns (asked by the user on 1 Jan 2027). |
 | [Shell.tsx](../src/components/Shell.tsx) | Frame around the work areas: temporary messages, Git progress, order of the panels, status bar. |
 | [SidePanel.tsx](../src/components/SidePanel.tsx) | Left panel, with its draggable width. |
 | [SlideAlert.tsx](../src/components/SlideAlert.tsx) | "Slide too full": a discreet reminder in the status bar and in the "Formatting" panel; it opens the slide sorter. |
@@ -140,7 +146,9 @@
 | [VideoLayer.tsx](../src/components/VideoLayer.tsx) | Real video players placed on the slide, exactly in place of the `#video("…")` frame (position given by Typst). |
 | [VideoPicker.tsx](../src/components/VideoPicker.tsx) | "/" menu → "Video": choose a file or paste a path or link, link or copy it, choose the preview image. |
 | [VideoState.tsx](../src/components/VideoState.tsx) | What is wrong with a video, and the buttons to settle it: the same under the image during the presentation, in the list before the presentation and in "✓ Ready?". |
+| [ViewToggle.tsx](../src/components/ViewToggle.tsx) | "Covers / List" buttons of a section of the home page. |
 | [VisualDiff.tsx](../src/components/VisualDiff.tsx) | "Compare in pictures": the pages of two versions face to face, the rewritten words in colour (asked by the user on 31 Dec 2026). |
+| [WelcomeNote.tsx](../src/components/WelcomeNote.tsx) | Word from the author of Typhiv (asked by the user on 1 Jan 2027): in English for everybody, at the first installation and in "What's new". |
 | [WhatsNew.tsx](../src/components/WhatsNew.tsx) | "What's new" window: news of the version (shown once after an update, then from the palette). |
 | [ui.tsx](../src/components/ui.tsx) | Small shared pieces: buttons, choices, red dot. |
 
@@ -181,6 +189,7 @@
 | [bib-files.ts](../src/lib/bib-files.ts) | Which .bib file a new reference goes into (« Biblio » panel). |
 | [bridge.ts](../src/lib/bridge.ts) | Small bridges between components: the editor and the preview register here so that the panels (snippets, search, outline…) can drive them without going through React state. |
 | [calm-busy.ts](../src/lib/calm-busy.ts) | Shows « Compilation… » only when it lasts, so that the text does not flicker. |
+| [chart-ai.ts](../src/lib/chart-ai.ts) | "Ready-made charts from the AI" (asked by the user on 1 Jan 2027): the question, and the reading of its answer. |
 | [chart-edit.ts](../src/lib/chart-edit.ts) | A chart already placed: found in the text, its settings read, and only the changed ones written again. |
 | [charts.ts](../src/lib/charts.ts) | "Chart" window: a table (Excel, CSV, pasted) → a data file in the project and the call to graphiques.typ. |
 | [click-pref.ts](../src/lib/click-pref.ts) | Click in the preview: should we go straight to the function that draws? "clickToText" setting (on by default); Alt does the opposite. |
@@ -223,11 +232,13 @@
 | [inline-error.ts](../src/lib/inline-error.ts) | Compilation error written at the end of its line, in addition to the underlining. |
 | [insert-place.ts](../src/lib/insert-place.ts) | Where a chart, a citation, an image… goes when the cursor is still in the settings at the top of the file. |
 | [instructions.ts](../src/lib/instructions.ts) | File where the user writes their instructions for the AI (same default name as the Rust core). |
+| [key-checks.ts](../src/lib/key-checks.ts) | Answers of the AI services about the saved keys: asked once a day at most, and again when a key changes. |
 | [keymap.ts](../src/lib/keymap.ts) | Keyboard shortcuts of the application: default values adapted to the system, customisable in the settings. |
 | [latex-check.ts](../src/lib/latex-check.ts) | Spots LaTeX in the code suggested by the AI (many models write it out of habit, especially in equations). |
 | [latex-math.ts](../src/lib/latex-math.ts) | Translates a LaTeX formula into a Typst formula, offline and without AI. |
 | [leave.ts](../src/lib/leave.ts) | What must be asked before closing a project (return to the home page). |
 | [linediff.ts](../src/lib/linediff.ts) | Line-by-line difference of two texts, in two columns. |
+| [linked-table.ts](../src/lib/linked-table.ts) | Table linked to an Excel or CSV file: its text is in `donnees/`, rewritten when the file is saved (actions/follow-data.ts); the document only holds its look, one setting per line, easy to change by hand. |
 | [loupe.ts](../src/lib/loupe.ts) | Preview magnifier: holding the mouse button enlarges the place under the cursor. |
 | [markdown.ts](../src/lib/markdown.ts) | Simple, safe Markdown rendering: all the text is escaped, only recognised markup produces HTML. |
 | [marks.ts](../src/lib/marks.ts) | Ctrl+B and Ctrl+I: makes the chosen passage (or the word under the cursor) bold or italic, and removes it if it already is. |
@@ -237,6 +248,7 @@
 | [merge3.ts](../src/lib/merge3.ts) | Merge two versions of a text that started from a common version: what one just typed and what a colleague sent. |
 | [next-edit.ts](../src/lib/next-edit.ts) | "The rest of your edits" (requested by the user on 26 Dec 2026, modelled on VS Code): the same edit made on two lines ("/" at the end, bold, replaced word…) is recognised here, without AI or internet. |
 | [notices.ts](../src/lib/notices.ts) | Teamwork notifications: "X added a version" and "X is working on such a file". |
+| [office-files.ts](../src/lib/office-files.ts) | Word, Excel and PowerPoint documents kept in a project: Typhiv does not show them as text, it offers to open them in their own program. |
 | [outbox.ts](../src/lib/outbox.ts) | Outbox of the "Team" space: what is written offline (reminders, discussions, replies, close / reopen) is kept on the computer, displayed at once with "⏳ waiting to be sent", then sent in order when the internet is back (see… |
 | [packages.ts](../src/lib/packages.ts) | Sentence summing up a download of Typst packages. |
 | [page-loader.ts](../src/lib/page-loader.ts) | Pages prepared in advance for the presentation mode. |
@@ -297,6 +309,7 @@
 | [visual-diff.ts](../src/lib/visual-diff.ts) | "Compare in pictures" window: rules without side effects, tested alone. |
 | [web-plan.ts](../src/lib/web-plan.ts) | What is announced before writing a "Web presentation": total size, videos copied, videos that will not be in it. |
 | [whats-new.ts](../src/lib/whats-new.ts) | "What's new": after an update, a small window sums up the news in a few simple sentences. |
+| [zone.ts](../src/lib/zone.ts) | Part of an Excel sheet, written as Excel does: "A5:C40", "A:C", "5:40". |
 | [zoom.ts](../src/lib/zoom.ts) | Zoom and movement of a page in the presentation. |
 
 ## Interface: translations (`src/i18n/`)
@@ -375,7 +388,8 @@
 | [team.rs](../crates/typhive-core/src/team.rs) | "Team" space: a Typhiv team is a (free) GitHub organisation. |
 | [team_templates.rs](../crates/typhive-core/src/team_templates.rs) | Templates shared by a team, or by a single sub-team. |
 | [team_trash.rs](../crates/typhive-core/src/team_trash.rs) | Trash of a team: its deleted projects and sub-teams (team administrators only). |
-| [templates.rs](../crates/typhive-core/src/templates.rs) | Project templates: 7 bundled templates (offline), GitHub template repositories (cached list), and personal templates ("Save as template"). |
+| [template_hes.rs](../crates/typhive-core/src/template_hes.rs) | "HES-SO report" bundled template, published by its author on GitHub (asked by the user on 1 Jan 2027). |
+| [templates.rs](../crates/typhive-core/src/templates.rs) | Project templates: bundled templates (offline), GitHub template repositories (cached list), and personal templates ("Save as template"). |
 | [theme.rs](../crates/typhive-core/src/theme.rs) | Theme of a presentation: a small `theme.typ` file, settings first, that the user can edit. |
 | [tools.rs](../crates/typhive-core/src/tools.rs) | Project tools: zip archive, file check, image reduction. |
 | [typst_docs.rs](../crates/typhive-core/src/typst_docs.rs) | Typst documentation, offline: it is in the engine itself, hence always that of the installed version. |

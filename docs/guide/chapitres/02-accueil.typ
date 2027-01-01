@@ -49,6 +49,7 @@ Pour le récupérer, ouvrez la page *Corbeille* (à gauche sur l'accueil) : sous
 
 Les projets (ou fichiers) que vous utilisez le plus restent en haut, dans *Épinglés*. Survolez un projet et cliquez sur 📌,
 ou cliquez sur 📌 à côté d'un fichier dans un projet. #bouton[Épingler un dossier…] épingle un dossier sans l'ouvrir.
+Les deux petits boutons à droite montrent les dossiers épinglés avec leur première page, ou en liste.
 
 == Créer un projet
 

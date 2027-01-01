@@ -144,3 +144,35 @@ fn un_ancien_fichier_jamais_retouche_est_mis_a_jour() {
     assert!(!typhive_core::slides::ensure_charts(d.path()).unwrap());
     assert_eq!(std::fs::read_to_string(&f).unwrap(), mine);
 }
+
+/// A chart follows its file: the stamp changes at each save, and only then.
+#[test]
+fn stamp_of_a_data_file() {
+    let d = tempfile::tempdir().unwrap();
+    let f = d.path().join("ventes.csv");
+    assert_eq!(typhive_core::data::stamp(&f), None);
+    assert_eq!(typhive_core::data::stamp(d.path()), None);
+    std::fs::write(&f, "Ville;2025\nParis;12\n").unwrap();
+    let a = typhive_core::data::stamp(&f).unwrap();
+    assert_eq!(typhive_core::data::stamp(&f).unwrap(), a);
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    std::fs::write(&f, "Ville;2025\nParis;13\n").unwrap(); // same size
+    assert_ne!(typhive_core::data::stamp(&f).unwrap(), a);
+}
+
+/// Tables linked to a file (cases written by src/lib/linked-table.test.ts): each compiles, a long one continues on the next pages.
+#[test]
+fn linked_tables_compile() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/linked-table.cases.json");
+    let data: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    for c in data["cases"].as_array().unwrap() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir(d.path().join("donnees")).unwrap();
+        std::fs::write(d.path().join("donnees/prix.csv"), c["csv"].as_str().unwrap()).unwrap();
+        std::fs::write(d.path().join("main.typ"), format!("Voir @tab:prix.\n\n{}\n", c["typst"].as_str().unwrap())).unwrap();
+        let req = CompileRequest { root: d.path().to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() };
+        let out = Engine::new().compile(&req);
+        assert!(out.diagnostics.is_empty(), "{} : {:?}", c["name"], out.diagnostics);
+        assert_eq!(out.pages.len() > 1, c["name"].as_str().unwrap().starts_with("long"), "{}", c["name"]);
+    }
+}

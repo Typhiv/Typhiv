@@ -1089,7 +1089,7 @@ function AiChatView({ project }: { project: Project }) {
         )}
         {services && (
           <div className="max-h-72 overflow-auto rounded-lg border border-line bg-pane p-1">
-            <ServiceList value={cfg.preset.id} rev={keyRev} onPick={(p) => { void setPref("aiProjectProvider", withProjectProvider(prefs, root, p.id)); setServices(false); }} />
+            <ServiceList value={cfg.preset.id} rev={keyRev} onPick={(p, settings) => { void setPref("aiProjectProvider", withProjectProvider(prefs, root, p.id)); setServices(false); setGear(settings); }} />
           </div>
         )}
         {gear && <div className="max-h-80 overflow-auto rounded-lg border border-line p-2"><PresetSettings preset={cfg.preset} onKey={() => setKeyRev((n) => n + 1)} /></div>}

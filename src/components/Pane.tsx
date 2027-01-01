@@ -14,6 +14,8 @@ import { ConflictView } from "./ConflictView";
 import { Editor } from "./Editor";
 import { MarkdownView } from "./MarkdownView";
 import { FileViewer } from "./FileViewer";
+import { OfficeFile } from "./OfficeFile";
+import { officeApp } from "../lib/office-files";
 import { Preview } from "./Preview";
 import { Btn, Seg, UnsavedDot, cx } from "./ui";
 
@@ -228,6 +230,7 @@ export function Pane({ index, root }: { index: number; root: string }) {
               <Tabs project={project} />
               <div className={cx("relative min-h-0 flex-1 overflow-hidden",)}>
                 {active && isText && <Editor key={readOnly ? root + " (lecture seule)" : root} root={root} path={active} />}
+                {active && !isText && officeApp(active) && <OfficeFile root={root} path={active} />}
                 {active && !isText && (kind === "image" || kind === "pdf") && <FileViewer root={root} path={active} kind={kind} />}
                 {!active && <div className="grid h-full place-items-center text-dim">Ouvrez un fichier dans la liste de gauche.</div>}
               </div>

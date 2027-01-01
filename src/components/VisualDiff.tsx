@@ -8,7 +8,7 @@ import { translateDiag } from "../lib/typst-errors";
 import { choices, counts, identical, nextRow, shownRows, type VersionChoice } from "../lib/visual-diff";
 import { getProject, useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
-import { Btn, cx } from "./ui";
+import { Btn, cx, Working } from "./ui";
 
 const when = (time: number) => new Date(time).toLocaleString(currentLang(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
@@ -97,7 +97,7 @@ export function VisualDiffModal({ root, a: a0, b: b0 }: { root: string; a: strin
         </div>
         <div ref={scroller} className="max-h-[60vh] min-h-32 overflow-auto rounded bg-bg p-3">
           {failed && <p className="text-dim">{failed}</p>}
-          {!got && !failed && <p className="text-dim">{t("Je dessine les deux versions…")}</p>}
+          {!got && !failed && <Working key={a + b} text={t("Je dessine les deux versions…")} />}
           {got?.broken && <p className="text-dim">{got.broken === "old" ? t("La version d'avant contient une erreur, elle ne peut pas être dessinée : {err}", { err: why }) : t("La version d'après contient une erreur, elle ne peut pas être dessinée : {err}", { err: why })}</p>}
           {got && !got.broken && identical(got) && !all && <p className="text-dim">{t("Les deux versions donnent exactement les mêmes pages.")}</p>}
           {got && rows.map((r, k) => (

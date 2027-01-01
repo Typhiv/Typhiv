@@ -92,6 +92,14 @@ const click = async (what, ms) => {
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p });
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...p, button: "left", clickCount: 1 });
 };
+/** Mouse pressed on one element, released on another. */
+const drag = async (a, b) => {
+  const p = await see(a), q = await see(b);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p });
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", ...p, button: "left", clickCount: 1 });
+  for (let k = 1; k <= 5; k++) await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x + ((q.x - p.x) * k) / 5, y: p.y + ((q.y - p.y) * k) / 5, button: "left", buttons: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...q, button: "left", clickCount: 1 });
+};
 const type = (text) => send("Input.insertText", { text });
 const KEYS = { Enter: 13, Escape: 27, F5: 116, ArrowRight: 39, End: 35, Backspace: 8 };
 const key = async (name, ctrl = false, shift = false) => {
@@ -138,7 +146,13 @@ const openFolder = async (root) => { answer(root); await key("o", true); };
 const essai = join(home, "Projets", "Essai");
 const main = () => readFileSync(join(essai, "main.typ"), "utf8");
 const steps = [
-  ["Ouverture sur l'accueil", async () => { await see(["button", "Nouveau projet"], 60000); }],
+  ["Ouverture sur l'accueil", async () => {
+    await says("Nouveau projet", 60000);
+    // A numbered version (GitHub) first shows its news, over the home page; a copy built here (0.1.0) has none.
+    const news = ["[role=dialog] button", "Compris"];
+    if (await until("les nouveautés", () => at(news), 4000).catch(() => null)) { await photo("bienvenue"); await click(news); }
+    await see(["button", "Nouveau projet"]);
+  }],
   ["Nouveau projet", async () => {
     await click(["button", "Nouveau projet"]);
     await see("[role=dialog] input");
@@ -208,6 +222,64 @@ const steps = [
     await photo("comparaison");
     await click(["[role=dialog] button", "Fermer"]);
   }],
+  ["Graphique : suit le fichier CSV enregistré de nouveau", async () => {
+    const csv = answer(join(home, "sorties", "ventes.csv")), copy = join(essai, "donnees", "ventes.csv");
+    writeFileSync(csv, "Ventes de la classe;;;\nVille;2024;2025;Note\nParis;10;12;a\nLyon;7;8;b\nBulle;3;4;c\n");
+    await click(".cm-content");
+    await key("End", true);
+    await type("\n/graphique");
+    await sleep(600);
+    await key("Enter");
+    await click("[data-testid=chart-file]");
+    // The part of the sheet, with the mouse: A2 to C4 (not "Bulle", nor the notes).
+    await click("[data-testid=sheet-big]");
+    await sleep(300);
+    await drag("[data-cell=A2]", "[data-cell=C4]");
+    await photo("zone-en-grand");
+    await key("Escape");
+    await until("la feuille de nouveau petite, la fenêtre toujours là", async () => js("!!document.querySelector('[data-testid=sheet-grid]:not([data-big])')"));
+    await until("la zone lue", async () => (await js("document.querySelector('[data-testid=zone-r1]')?.value + document.querySelector('[data-testid=zone-c2]')?.value")) === "2C");
+    await sleep(1500);
+    await photo("zone-excel");
+    await click(["[role=dialog] button", "Insérer le graphique"], 30000);
+    await until("les données dans le projet", () => existsSync(copy) && readFileSync(copy, "utf8").includes("12"));
+    same(readFileSync(copy, "utf8").includes("Bulle"), false, "ligne hors de la zone");
+    await sleep(3500); // the original is looked at once
+    writeFileSync(csv, "Ventes de la classe;;;\nVille;2024;2025;Note\nParis;10;47;a\nLyon;7;8;b\nBulle;3;4;c\n");
+    await until("les nouveaux chiffres dans le projet", () => readFileSync(copy, "utf8").includes("47"));
+    await says("Données mises à jour");
+  }],
+  ["Tableau lié : suit son fichier", async () => {
+    const csv = answer(join(home, "sorties", "prix.csv")), copy = join(essai, "donnees", "prix.csv");
+    writeFileSync(csv, "Produit;Prix\nVis;12,50 €\nÉcrou;3,00 €\n");
+    await type("\n/excel");
+    await sleep(600);
+    await key("Enter");
+    await click("[data-testid=linked-file]");
+    await see("[data-testid=linked-caption]");
+    await sleep(1500);
+    await photo("tableau-lie");
+    await click("[data-testid=linked-insert]:not(:disabled)", 30000);
+    await until("le tableau dans le projet", () => existsSync(copy) && main().includes("csv(\"/donnees/prix.csv\")"));
+    await sleep(3500);
+    writeFileSync(csv, "Produit;Prix\nVis;99,00 €\nÉcrou;3,00 €\n");
+    await until("le nouveau prix dans le projet", () => readFileSync(copy, "utf8").includes("99,00 €"));
+    await sleep(1200);
+  }],
+  ["Document Word du projet : proposé dans Word", async () => {
+    copyFileSync(join(home, "sorties", "essai.docx"), join(essai, "lettre.docx"));
+    await click(["span, button, div", "lettre.docx"]);
+    await see("[data-testid=office-open]"); // not clicked: it would open Word
+    await says("Ouvrir dans Word");
+    await click(["[role=dialog] button", "Fermer"]);
+    // From the Files panel: in a tab.
+    await click(["button", "Fichiers"]);
+    await sleep(600);
+    await click(["span, button, div", "lettre.docx"]);
+    await see("[data-testid=office-open]");
+    await photo("word-onglet");
+    same(await js("!!document.querySelector('[role=dialog]')"), false, "fenêtre ouverte");
+  }],
   ["Diapositive pas à pas : tout reste sur une seule page", async () => {
     const root = project("Etapes", { "main.typ": '#import "diapo.typ": *\n#set page(paper: "presentation-16-9")\n#set text(size: 24pt)\n\n= Des points\nUne phrase au-dessus.\n#pas-a-pas[\n- Un\n#apparait(2)[- Deux]\n#apparait(3)[- Trois]\n]\n' });
     copyFileSync(join(here, "crates", "typhive-core", "src", "diapo.typ"), join(root, "diapo.typ"));
@@ -237,6 +309,28 @@ const steps = [
     await click(["[role=dialog] button", "Enregistrer sous"]);
     await head(file, "PK");
     await finished();
+  }],
+  ["Modèle HES : créé, puis compilé", async () => {
+    await click(["button", "Accueil"]);
+    await click(["[role=dialog] button", "Quitter"]);
+    await click(["button", "Nouveau projet"]);
+    await see("[role=dialog] input");
+    await type("Rapport essai");
+    await click(["[role=dialog] [role=radio]", "HES-SO"]);
+    await photo("modele-hes");
+    await click(["[role=dialog] button[type=submit]", "Créer"]);
+    await see(".cm-content", 30000);
+    await until("l'aperçu", preview, 60000);
+    await says("Aucune erreur", 20000);
+    await sleep(800);
+  }],
+  ["Accueil : un dossier épinglé montre sa première page", async () => {
+    await click(["button", "Accueil"]);
+    await click(["[role=dialog] button", "Fermer sans rien faire"]);
+    answer(essai);
+    await click('button[title="Choisir un dossier à garder sous la main"]');
+    await see("[data-testid=pinned-covers] img, [data-testid=pinned-covers] svg");
+    await sleep(800);
   }],
 ];
 

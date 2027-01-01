@@ -66,6 +66,7 @@ fn every_bundled_template_compiles_cleanly_offline() {
         let root = instantiate(data.path(), &t.id, out.path(), &name).unwrap();
         let main = std::fs::read_to_string(root.join("main.typ")).unwrap();
         assert!(!main.contains("{{name}}"), "{} : {{{{name}}}} non remplacé", t.id);
+        // The HES-SO report has its packages in the program (see `hes_report`).
         assert!(!main.contains("@preview"), "{} : un modèle inclus ne doit pas dépendre d'un paquet", t.id);
         assert!(!t.description.is_empty() && !t.name.is_empty());
         let res = engine.compile(&CompileRequest { root: root.to_string_lossy().into(), main: "main.typ".into(), overlay: HashMap::new() });
@@ -192,7 +193,8 @@ fn bundled_templates_exist_in_english_and_german() {
     };
     // In the code, only the function names of diapo.typ and the font name stay the same everywhere.
     let french = ["Prénom", "Nom ", "Résum", "Méthode", "Résultats", "Titre", "Bibliographie", "exemple", "Exemple", "Conclusion :", " vous ", " votre ", " vos ", " les ", " une ", " pour ", " avec ", "fond", "gris", "quand", "chapitres", "Étape", "Éditeur"];
-    for t in list(data.path(), &[]).into_iter().filter(|t| t.id.starts_with("bundled:")) {
+    // "hes" keeps its language in settings/name.typ: see `hes_report`.
+    for t in list(data.path(), &[]).into_iter().filter(|t| t.id.starts_with("bundled:") && t.id != "bundled:hes") {
         let out = tempfile::tempdir().unwrap();
         let make = |lang: &str| typhive_core::templates::instantiate_in(data.path(), &t.id, out.path(), &format!("Zq {lang}"), lang).unwrap();
         let fr = make("fr");
@@ -241,4 +243,46 @@ fn updating_a_template_never_loses_the_old_one() {
     assert_eq!(std::fs::read_to_string(&kept).unwrap(), "= Deux\n");
     let left: Vec<_> = std::fs::read_dir(data.path().join("templates")).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(left, ["mine"], "nothing left behind");
+}
+
+/// HES-SO report: both documents compile in the three languages, with nothing personal, no logo of the school, and its packages in the program.
+#[test]
+fn hes_report() {
+    use std::collections::{HashMap, HashSet};
+    use typhive_core::engine::{CompileRequest, Engine};
+    let (data, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let engine = Engine::new();
+    for lang in ["fr", "en", "de"] {
+        let root = typhive_core::templates::instantiate_in(data.path(), "bundled:hes", out.path(), &format!("Essai \"{lang}\"").replace('"', "'"), lang).unwrap();
+        let name = std::fs::read_to_string(root.join("settings/name.typ")).unwrap();
+        assert!(name.contains(&format!("language: \"{lang}\", //")) && name.contains(&format!("title: \"Essai '{lang}'\"")), "{name}");
+        for f in ["main.typ", "TEMPLATE_STARTER.typ"] {
+            let r = engine.compile(&CompileRequest { root: root.to_string_lossy().into(), main: f.into(), overlay: HashMap::new() });
+            assert!(r.ok && r.diagnostics.is_empty(), "{lang} {f} : {:#?}", r.diagnostics);
+            assert!(r.pages.len() > 1, "{lang} {f}");
+        }
+        if lang != "fr" {
+            for f in ["main.typ", "settings/name.typ", "references/acronymes.typ", "assets/appendices/example_tables.typ"] {
+                let code: String = std::fs::read_to_string(root.join(f)).unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+                for w in ["Prénom", "\"Nom\"", "exemple", "Exemple", "Tableaux", "titre", "Fréquence", "Technique qui", "nom_du_cours", "Systèmes", "Auteur"] { assert!(!code.contains(w), "{lang} {f} : {w}"); }
+            }
+        }
+    }
+    let files = typhive_core::template_hes::files("fr");
+    for (f, bytes) in &files {
+        let text = String::from_utf8_lossy(bytes).replace("amaurywailliez2005/hes-typst-report_Wailliez-Amaury", "").to_lowercase();
+        assert!(!text.contains("wailliez") && !text.contains("amaury") && !f.contains("wailliez") && !f.contains("logo_hes"), "{f}");
+    }
+    // Packages: all those asked for, without the internet; one already there is not touched.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("lilaq/0.5.0")).unwrap();
+    typhive_core::template_hes::unpack(typhive_core::template_hes::PACKAGES, dir.path()).unwrap();
+    assert_eq!(std::fs::read_dir(dir.path().join("lilaq/0.5.0")).unwrap().count(), 0, "already there");
+    std::fs::remove_dir(dir.path().join("lilaq/0.5.0")).unwrap();
+    typhive_core::template_hes::unpack(typhive_core::template_hes::PACKAGES, dir.path()).unwrap();
+    let wanted: HashSet<String> = walkdir::WalkDir::new(dir.path()).into_iter().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "typ"))
+        .flat_map(|e| std::fs::read_to_string(e.path()).unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).filter_map(|l| Some(l.split_once("import \"@preview/")?.1.split('"').next()?.to_string())).collect::<Vec<_>>())
+        .chain(files.values().flat_map(|b| String::from_utf8_lossy(b).lines().filter_map(|l| Some(l.split_once("import \"@preview/")?.1.split('"').next()?.to_string())).collect::<Vec<_>>())).collect();
+    assert!(wanted.len() >= 6, "{wanted:?}");
+    for w in wanted { assert!(dir.path().join(w.replace(':', "/")).join("typst.toml").is_file(), "{w}"); }
 }

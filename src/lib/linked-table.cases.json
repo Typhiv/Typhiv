@@ -1,0 +1,19 @@
+{
+ "cases": [
+  {
+   "name": "complet",
+   "csv": "Produit,Prix,Remarque\n\"Vis, M6\",\"12,50 €\",\"a \"\"b\"\" c\"\nÉcrou #2,3,$5\n",
+   "typst": "#figure(\n  {\n    let donnees = csv(\"/donnees/prix.csv\")\n    table(\n      columns: donnees.first().len(),\n      align: (x, y) => if x in (1,) { right } else { left },\n      stroke: 0.5pt + luma(180),\n      fill: (x, y) => if y == 0 { rgb(\"#cfe2f3\") } else if calc.even(y) { luma(245) },\n      table.header(..donnees.first().map(strong)),\n      ..donnees.slice(1).flatten(),\n    )\n  },\n  kind: table,\n  caption: [Prix de 2027 \\#1],\n) <tab:prix>"
+  },
+  {
+   "name": "simple",
+   "csv": "Produit\n\"Vis, M6\"\nÉcrou #2\n",
+   "typst": "#figure(\n  {\n    let donnees = csv(\"/donnees/prix.csv\")\n    table(\n      columns: donnees.first().len(),\n      align: left,\n      stroke: 0.5pt + luma(180),\n      table.header(..donnees.first().map(strong)),\n      ..donnees.slice(1).flatten(),\n    )\n  },\n  kind: table,\n) <tab:prix>"
+  },
+  {
+   "name": "long, sur plusieurs pages",
+   "csv": "N,Carré\n0,0\n1,1\n2,4\n3,9\n4,16\n5,25\n6,36\n7,49\n8,64\n9,81\n10,100\n11,121\n12,144\n13,169\n14,196\n15,225\n16,256\n17,289\n18,324\n19,361\n20,400\n21,441\n22,484\n23,529\n24,576\n25,625\n26,676\n27,729\n28,784\n29,841\n30,900\n31,961\n32,1024\n33,1089\n34,1156\n35,1225\n36,1296\n37,1369\n38,1444\n39,1521\n40,1600\n41,1681\n42,1764\n43,1849\n44,1936\n45,2025\n46,2116\n47,2209\n48,2304\n49,2401\n50,2500\n51,2601\n52,2704\n53,2809\n54,2916\n55,3025\n56,3136\n57,3249\n58,3364\n59,3481\n",
+   "typst": "#[\n  #show figure: set block(breakable: true)\n  #figure(\n    {\n      let donnees = csv(\"/donnees/prix.csv\")\n      table(\n        columns: donnees.first().len(),\n        align: (x, y) => if x in (0, 1,) { right } else { left },\n        stroke: 0.5pt + luma(180),\n        fill: (x, y) => if y > 0 and calc.even(y) { luma(245) },\n        table.header(..donnees.first().map(strong)),\n        ..donnees.slice(1).flatten(),\n      )\n    },\n    kind: table,\n    caption: [Carrés],\n  ) <tab:prix>\n]"
+  }
+ ]
+}

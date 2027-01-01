@@ -7,7 +7,9 @@ vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false, invoke: () => Pro
 import { ServiceList } from "../components/AiServices";
 import { DE as de } from "../i18n/de";
 import { EN as en } from "../i18n/en";
-import { AI_PRESETS, isQuickText, mentionedFiles, serviceState, shortList, starterQuestion } from "./ai";
+import { AI_PRESETS, isQuickText, mentionedFiles, needsSettings, SERVICE_STATES, serviceState, shortList, starterQuestion, STATE_REASONS } from "./ai";
+import { api } from "../api";
+import { checkKey, forgetKeyCheck } from "./key-checks";
 import { editStat } from "./ai-edits";
 
 const by = (id: string) => AI_PRESETS.find((p) => p.id === id)!;
@@ -17,11 +19,39 @@ describe("état d'un service", () => {
   it("ne dit jamais « Prêt » sans preuve", () => {
     expect(serviceState(by("gemini"), true, null)).toBeNull();
     expect(serviceState(by("gemini"), true, false)).toBe("nokey");
-    expect(serviceState(by("gemini"), true, true)).toBe("ready");
+    expect(serviceState(by("gemini"), true, true)).toBe("checking");
+    expect(serviceState(by("gemini"), true, true, "ok")).toBe("ready");
+    expect(serviceState(by("gemini"), true, true, "bad")).toBe("badkey");
+    expect(serviceState(by("gemini"), true, true, "unknown")).toBe("unsure");
+    expect(serviceState(by("gemini"), true, false, "ok")).toBe("nokey");
     expect(serviceState(by("gemini"), false, true)).toBe("offline");
     expect(serviceState(by("gemini"), false, false)).toBe("nokey");
     expect(serviceState(by("ollama"), false, null)).toBe("local");
-    expect(serviceState(by("web"), true, null)).toBe("ready");
+    expect(serviceState(by("web"), true, null)).toBe("free");
+    // "Settings" for everything that needs something from the person.
+    for (const st of ["nokey", "badkey", "unsure", "local"] as const) { expect(SERVICE_STATES[st]).toBe("Paramètres"); expect(needsSettings(st)).toBe(true); expect(STATE_REASONS[st]).toBeTruthy(); }
+    for (const st of ["ready", "free", "checking", "offline", null] as const) expect(needsSettings(st)).toBe(false);
+  });
+  it("la clé est demandée au service une fois par jour, et de nouveau si elle change", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+    const ask = vi.spyOn(api, "aiKeyCheck").mockResolvedValue("ok");
+    const g = by("groq");
+    expect(await Promise.all([checkKey(g, "u"), checkKey(g, "u")])).toEqual(["ok", "ok"]);
+    expect(await checkKey(g, "u")).toBe("ok");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect([...kept.values()].join()).not.toMatch(/sk-|key/);
+    await checkKey(g, "autre adresse");
+    expect(ask).toHaveBeenCalledTimes(2);
+    forgetKeyCheck("groq");
+    ask.mockResolvedValue("bad");
+    expect(await checkKey(g, "u")).toBe("bad");
+    ask.mockResolvedValue("ok");
+    expect(await checkKey(g, "u")).toBe("ok"); // a refusal is asked again
+    vi.setSystemTime(Date.now() + 2 * 86_400_000);
+    ask.mockRejectedValue(new Error("surcharge"));
+    expect(await checkKey(g, "u")).toBe("ok"); // what it said before stays true
+    vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
   });
   it("tous les services sont dans la liste, un seul choisi", () => {
     const html = renderToStaticMarkup(createElement(ServiceList, { value: "groq", onPick: () => {} }));

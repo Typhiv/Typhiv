@@ -4,14 +4,14 @@
 
 Typhiv est un éditeur gratuit et libre. Il n'a **ni compte, ni publicité, ni statistiques** : son auteur ne reçoit aucune information sur vous ou vos documents.
 
-**Sur votre ordinateur.** Vos documents restent dans vos dossiers. Vos réglages, un journal d'erreurs et l'image des premières pages de vos projets (pour l'accueil et l'ouverture rapide) sont gardés dans votre dossier personnel. Les connexions (GitHub, clés d'IA) sont gardées dans le coffre sécurisé du système.
+**Sur votre ordinateur.** Vos documents restent dans vos dossiers. Vos réglages, un journal d'erreurs et l'image des premières pages de vos projets (pour l'accueil et l'ouverture rapide) sont gardés dans votre dossier personnel. Les connexions (GitHub, clés d'IA) sont gardées dans le coffre sécurisé du système. Quand vous ouvrez la liste des IA, Typhiv demande à chaque service dont vous avez enregistré la clé si elle est juste (une fois par jour au plus) ; rien de vos documents n'est envoyé.
 
 **Sur internet, selon ce que vous utilisez.** Les échanges passent par des connexions chiffrées, directement entre votre ordinateur et le service :
 
 | Fonction | Ce qui est envoyé | À qui |
 |---|---|---|
 | Connexion et partage GitHub (facultatif) | Votre projet, votre nom et votre e-mail de version Git, vos discussions d'équipe | GitHub |
-| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page ; pour la relecture, le texte du document (la liste des fichiers vous est montrée avant) ; si vous activez la suite de vos modifications par l'IA, le passage que vous retouchez, envoyé tout seul après une pause | Le service d'IA que vous choisissez |
+| Assistant IA (facultatif, désactivé au départ) | Votre question, les textes que vous autorisez, les fichiers que vous joignez, parfois l'image d'une page ; pour la relecture, le texte du document (la liste des fichiers vous est montrée avant) ; si vous activez la suite de vos modifications par l'IA, le passage que vous retouchez, envoyé tout seul après une pause ; pour un graphique proposé par l'IA, le nom des colonnes et les 30 premières lignes du tableau choisi, quand vous cliquez sur le bouton | Le service d'IA que vous choisissez |
 | Recherche internet de l'assistant IA (avec l'IA, peut être coupée) | L'adresse de la page lue ; les mots cherchés restent sur votre ordinateur. Pour un site autre que ceux de Typst, l'adresse vous est montrée et vous décidez | typst.app, forum.typst.app, github.io, ou le site que vous acceptez |
 | Grammaire en ligne (facultatif, désactivé au départ) | Le texte à vérifier | LanguageTool, ou votre propre serveur |
 | Vidéo YouTube ou Vimeo dans une présentation | Typhiv demande votre accord une fois par projet. Rien n'est envoyé avant que vous lanciez la vidéo ; le site voit alors la vidéo regardée et votre adresse IP, comme dans un navigateur, et peut garder ses propres données (lecteur « sans cookies » de YouTube, suivi refusé pour Vimeo) | YouTube (Google) ou Vimeo |
@@ -30,14 +30,14 @@ Comme pour tout site internet, ces services voient aussi votre adresse IP, et su
 
 Typhiv is a free, open-source editor. It has **no account, no ads and no analytics**: its author receives no information about you or your documents.
 
-**On your computer.** Your documents stay in your folders. Settings, an error log and pictures of the first pages of your projects (for the home page and fast opening) are kept in your user folder. Sign-ins (GitHub, AI keys) are kept in the system's secure store.
+**On your computer.** Your documents stay in your folders. Settings, an error log and pictures of the first pages of your projects (for the home page and fast opening) are kept in your user folder. Sign-ins (GitHub, AI keys) are kept in the system's secure store. When you open the list of AI services, Typhiv asks each service whose key you saved whether that key is right (once a day at most); nothing of your documents is sent.
 
 **On the internet, depending on what you use.** Data travels over encrypted connections, directly between your computer and the service:
 
 | Feature | What is sent | To whom |
 |---|---|---|
 | GitHub sign-in and sharing (optional) | Your project, your Git name and e-mail, your team discussions | GitHub |
-| AI assistant (optional, off by default) | Your question, the texts you allow, the files you attach, sometimes the image of a page; if you turn on AI suggestions for the rest of your changes, the passage you are editing, sent automatically after a pause | The AI service you choose |
+| AI assistant (optional, off by default) | Your question, the texts you allow, the files you attach, sometimes the image of a page; if you turn on AI suggestions for the rest of your changes, the passage you are editing, sent automatically after a pause; for a chart suggested by the AI, the column names and the first 30 rows of the chosen table, when you click the button | The AI service you choose |
 | AI assistant web lookup (with the AI, can be turned off) | The address of the page read; the search words stay on your computer. For sites other than Typst's, you see the address and decide | typst.app, forum.typst.app, github.io, or the site you accept |
 | Online grammar check (optional, off by default) | The text to check | LanguageTool, or your own server |
 | YouTube or Vimeo video in a presentation | Typhiv asks once per project. Nothing is sent until you start the video; the site then sees which video is watched and your IP address, as in a browser, and may keep its own data (YouTube's “no cookies” player, tracking declined for Vimeo) | YouTube (Google) or Vimeo |
@@ -56,14 +56,14 @@ As with any website, these services also see your IP address, and follow their o
 
 Typhiv ist ein kostenloser, quelloffener Editor. Er hat **kein Konto, keine Werbung und keine Statistiken**: Der Autor erhält keine Informationen über Sie oder Ihre Dokumente.
 
-**Auf Ihrem Computer.** Ihre Dokumente bleiben in Ihren Ordnern. Einstellungen, ein Fehlerprotokoll und Bilder der ersten Seiten Ihrer Projekte (für die Startseite und schnelles Öffnen) liegen in Ihrem Benutzerordner. Anmeldungen (GitHub, KI-Schlüssel) liegen im sicheren Speicher des Systems.
+**Auf Ihrem Computer.** Ihre Dokumente bleiben in Ihren Ordnern. Einstellungen, ein Fehlerprotokoll und Bilder der ersten Seiten Ihrer Projekte (für die Startseite und schnelles Öffnen) liegen in Ihrem Benutzerordner. Anmeldungen (GitHub, KI-Schlüssel) liegen im sicheren Speicher des Systems. Wenn Sie die Liste der KI-Dienste öffnen, fragt Typhiv jeden Dienst, dessen Schlüssel Sie gespeichert haben, ob dieser stimmt (höchstens einmal am Tag); nichts aus Ihren Dokumenten wird gesendet.
 
 **Im Internet, je nachdem, was Sie nutzen.** Die Daten gehen verschlüsselt direkt von Ihrem Computer an den Dienst:
 
 | Funktion | Was gesendet wird | An wen |
 |---|---|---|
 | GitHub-Anmeldung und Teilen (freiwillig) | Ihr Projekt, Ihr Git-Name und Ihre E-Mail, Ihre Team-Diskussionen | GitHub |
-| KI-Assistent (freiwillig, anfangs aus) | Ihre Frage, die erlaubten Texte, angehängte Dateien, manchmal das Bild einer Seite | Der von Ihnen gewählte KI-Dienst |
+| KI-Assistent (freiwillig, anfangs aus) | Ihre Frage, die erlaubten Texte, angehängte Dateien, manchmal das Bild einer Seite; für ein von der KI vorgeschlagenes Datendiagramm die Spaltennamen und die ersten 30 Zeilen der gewählten Tabelle, wenn Sie auf die Schaltfläche klicken | Der von Ihnen gewählte KI-Dienst |
 | Internetsuche des KI-Assistenten (mit der KI, abschaltbar) | Die Adresse der gelesenen Seite; die Suchwörter bleiben auf Ihrem Computer. Bei anderen Websites als denen von Typst sehen Sie die Adresse und entscheiden | typst.app, forum.typst.app, github.io oder die von Ihnen erlaubte Website |
 | Online-Grammatikprüfung (freiwillig, anfangs aus) | Der zu prüfende Text | LanguageTool oder Ihr eigener Server |
 | YouTube- oder Vimeo-Video in einer Präsentation | Typhiv fragt einmal pro Projekt. Nichts wird gesendet, bevor Sie das Video starten; dann sieht die Website, wie in einem Browser, welches Video läuft und Ihre IP-Adresse, und kann eigene Daten speichern (YouTube-Player „ohne Cookies“, Tracking bei Vimeo abgelehnt) | YouTube (Google) oder Vimeo |

@@ -5,9 +5,11 @@ import { followJump, openFile } from "../actions";
 import { api, errMsg } from "../api";
 import { t } from "../i18n";
 import { lineInText, parseDiff, type DiffLine, type DiffView } from "../lib/diff-view";
+import { officeApp } from "../lib/office-files";
 import { isSuggestionFile } from "../lib/suggestions";
 import { getProject } from "../store";
 import { Dialog, closeModal } from "./Dialog";
+import { OfficeFile } from "./OfficeFile";
 import { Btn, cx } from "./ui";
 
 /** Opens the file at the place of this line (found again if the text moved since the last save). */
@@ -44,12 +46,13 @@ export function DiffParts({ view, onGo }: { view: DiffView; /** absent: nowhere 
 
 export function DiffModal({ root, path, staged }: { root: string; path: string; staged: boolean }) {
   const [diff, setDiff] = useState<string | null>(null);
-  useEffect(() => { api.gitDiff(root, path, staged).then(setDiff).catch((e) => setDiff(errMsg(e))); }, [root, path, staged]);
+  const office = officeApp(path); // a Word or Excel document has no lines to compare
+  useEffect(() => { if (!office) api.gitDiff(root, path, staged).then(setDiff).catch((e) => setDiff(errMsg(e))); }, [root, path, staged, office]);
   const view = useMemo(() => (diff === null ? null : parseDiff(diff)), [diff]);
   const reachable = view && !view.deleted && !isSuggestionFile(path);
   return (
     <Dialog title={path} wide>
-      {view
+      {office ? <OfficeFile root={root} path={path} /> : view
         ? <DiffParts view={view} onGo={reachable ? (l) => void goToChange(root, path, l) : undefined} />
         : <pre className="max-h-[60vh] overflow-auto rounded bg-bg p-2 font-mono text-[12px] text-dim">{diff === null ? "Chargement…" : diff.trim() === "" ? "(aucune différence textuelle)" : diff}</pre>}
       <div className="mt-3 flex items-center justify-between gap-3">

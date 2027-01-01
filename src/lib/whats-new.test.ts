@@ -71,11 +71,17 @@ describe("au démarrage", () => {
     expect(modal()).toBeNull();
   });
 
-  it("toute première installation : pas de fenêtre, mais la version est retenue pour la prochaine mise à jour", async () => {
+  it("toute première installation : le mot de bienvenue seul, une fois, et la version est retenue pour la prochaine mise à jour", async () => {
     settings({ uiLang: "fr" });
     await showNewsIfUpdated(NEWS[0].version);
-    expect(modal()).toBeNull();
+    expect(modal()).toEqual({ type: "whats-new", news: [] });
     expect(seen()).toBe(NEWS[0].version);
+    useStore.setState({ modal: null });
+    await showNewsIfUpdated(NEWS[0].version);
+    expect(modal()).toBeNull();
+    const html = renderToStaticMarkup(createElement(WhatsNewModal, { news: [] }));
+    expect(html).toContain("Bienvenue dans Typhiv");
+    expect(html).toContain("thank you for trusting my app");
   });
 
   it("une autre fenêtre est déjà ouverte : on ne la cache pas, les nouveautés attendront le prochain démarrage", async () => {
@@ -99,6 +105,7 @@ describe("fenêtre « Quoi de neuf »", () => {
     expect(html).toContain("Quoi de neuf dans Typhiv");
     expect(html).toContain(`Version ${NEWS[0].version}`);
     for (const item of NEWS[0].items) expect(html).toContain(item.replace(/'/g, "&#x27;"));
+    expect(html).toContain("thank you for trusting my app");
     expect(html).toContain("Compris");
   });
 });

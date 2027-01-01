@@ -10,7 +10,7 @@ import { copyText } from "../lib/clipboard";
 import { orgInvitationUrl } from "../notifications";
 import { toast, useStore } from "../store";
 import { Dialog, closeModal } from "./Dialog";
-import { Avatar, Btn, Field, cx } from "./ui";
+import { Avatar, Btn, Field, cx, LongInput } from "./ui";
 
 /** Waits for the end of a change with greyed-out buttons (GitHub takes one to three seconds). */
 function useBusy() {
@@ -175,7 +175,7 @@ export function SubteamModal({ org, sub, parent }: { org: string; sub?: string; 
     <Dialog title={sub ? "Modifier la sous-équipe" : "Nouvelle sous-équipe"}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (f.name.trim()) save(); }}>
         <Field label="Nom"><input autoFocus value={f.name} maxLength={100} onChange={(e) => setF({ ...f, name: e.target.value })} className="w-full px-2 py-1.5" /></Field>
-        <Field label="Description (facultatif)"><input value={f.description} maxLength={200} onChange={(e) => setF({ ...f, description: e.target.value })} className="w-full px-2 py-1.5" /></Field>
+        <Field label="Description (facultatif)"><LongInput value={f.description} max={200} onChange={(description) => setF({ ...f, description })} /></Field>
         <Field label="Contenue dans">
           <select value={f.parent} onChange={(e) => setF({ ...f, parent: e.target.value })} className="w-full px-2 py-1.5">
             <option value="">Aucune (directement dans l'équipe)</option>

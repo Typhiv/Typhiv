@@ -4,6 +4,7 @@ import { api, errMsg } from "../api";
 import { openExternal, setPref } from "../actions";
 import { aiConfig, type AiPreset } from "../lib/ai";
 import { ServiceList } from "./AiServices";
+import { checkKey, forgetKeyCheck } from "../lib/key-checks";
 import { t } from "../i18n";
 import { toast, useStore } from "../store";
 import { Btn, Field } from "./ui";
@@ -62,8 +63,12 @@ export function PresetSettings({ preset: p, onKey }: { preset: AiPreset; onKey?:
   const saveKey = async (v: string) => {
     try {
       await api.aiKeySet(p.id, v);
+      forgetKeyCheck(p.id);
       setHasKey(!!v.trim()); setKey(""); onKey?.();
-      toast("success", v.trim() ? "Clé enregistrée dans le trousseau de l'ordinateur." : "Clé supprimée.");
+      if (!v.trim()) return toast("success", "Clé supprimée.");
+      const check = useStore.getState().online ? await checkKey(p, base) : "unknown";
+      if (check === "bad") toast("error", "Ce service refuse la clé enregistrée : vérifiez qu'elle est copiée en entier, ou créez-en une autre.");
+      else toast("success", check === "ok" ? "Clé enregistrée, et acceptée par le service." : "Clé enregistrée dans le trousseau de l'ordinateur.");
     } catch (e) { toast("error", errMsg(e)); }
   };
   const listModels = async () => {

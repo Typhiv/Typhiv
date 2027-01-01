@@ -42,6 +42,14 @@ pub async fn ai_key_status(state: S<'_>, provider: String) -> Result<bool> {
     Ok(typhive_core::ai::valid_provider(&provider) && ai_key(&state.store, &provider).is_some())
 }
 
+/// Asks the service whether the saved key is right: "ok", "bad" or "unknown". The key is only sent to its own service.
+#[tauri::command]
+pub async fn ai_key_check(state: S<'_>, provider: String, kind: typhive_core::ai::Kind, base: Option<String>) -> Result<&'static str> {
+    let key = if typhive_core::ai::valid_provider(&provider) { ai_key(&state.store, &provider) } else { None };
+    let Some(key) = key else { return Ok("bad") };
+    Ok(match typhive_core::ai::key_works(&provider, kind, base.as_deref(), &key).await { Some(true) => "ok", Some(false) => "bad", None => "unknown" })
+}
+
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AiRequest {

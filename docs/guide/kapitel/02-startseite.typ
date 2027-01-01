@@ -50,6 +50,8 @@ Um ihn zurückzuholen, öffnen Sie die Seite *Papierkorb* (links auf der Startse
 Die Projekte (oder Dateien), die Sie am häufigsten benutzen, bleiben oben unter *Angeheftet*. Fahren Sie über ein Projekt und klicken Sie auf 📌,
 oder klicken Sie in einem Projekt auf 📌 neben einer Datei. #bouton[Ordner anheften…] heftet einen Ordner an, ohne ihn zu öffnen.
 
+Die beiden kleinen Schaltflächen rechts zeigen die angehefteten Ordner mit ihrer ersten Seite oder als Liste.
+
 == Ein Projekt anlegen
 
 #ecran("images-de/nouveau-projet.jpg", [Das Fenster „Neues Projekt“: links die Vorlage; rechts Vorschau des Umschlags, Name, Farbe und Speicherort.], largeur: 88%)

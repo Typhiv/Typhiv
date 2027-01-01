@@ -15,7 +15,7 @@ Typhiv peut demander de l'aide à une intelligence artificielle : corriger les f
 
 #etapes(
   [*Réglages → Assistant IA* → cochez *Activer l'assistant IA*.],
-  [Choisissez un *service* dans la liste (voir le tableau). Les conseillés et les vôtres sont en haut, les autres sous *Autres services*. « Prêt » s'affiche quand la clé est enregistrée et internet disponible.],
+  [Choisissez un *service* dans la liste (voir le tableau). Les conseillés et les vôtres sont en haut, les autres sous *Autres services*. « Prêt » s'affiche quand le service accepte votre clé (Typhiv le lui demande, sans rien envoyer de votre projet). « Paramètres » : il manque quelque chose ; un clic ouvre les réglages de ce service.],
   [Collez votre *clé* (fournie gratuitement par la plupart des services) : elle est rangée dans le *trousseau sécurisé* de l'ordinateur, jamais dans vos projets.],
   [Le bouton *Assistant* apparaît dans la barre de gauche.],
 )

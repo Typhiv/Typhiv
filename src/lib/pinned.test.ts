@@ -238,7 +238,14 @@ describe("page d'accueil : section « Épinglés »", { timeout: 30_000 }, () =>
       [PINNED_PREF]: ["C:/projets/these", "D:/cours/memoire"],
       pinnedFiles: [{ root: "C:/projets/these", path: "chap/intro.typ" }],
     } } });
+    // As covers first, like the projects; the list is one click away.
+    const covers = await show();
+    expect(covers).toContain('data-testid="pinned-covers"');
+    expect(covers.match(/class="cover"/g)).toHaveLength(2);
+    expect(covers).toContain("📄 intro.typ");
+    useStore.setState({ settings: { ...useStore.getState().settings, prefs: { ...useStore.getState().settings.prefs, pinnedView: "list" } } });
     const html = await show();
+    expect(html).not.toContain('data-testid="pinned-covers"');
     expect(html).toContain("Épinglés");
     expect(html).toContain("(3)");
     const order = ["📁 these", "📁 memoire", "📄 intro.typ"].map((s) => html.indexOf(s));

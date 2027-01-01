@@ -4,6 +4,7 @@ import { open as openDialog } from "../lib/dialog";
 import { api, errMsg, type Trashed } from "../api";
 import { editors, received } from "../lib/bridge";
 import { basename, isTypst, keepExtension } from "../lib/tree";
+import { officeApp } from "../lib/office-files";
 import { pathFrom } from "../lib/relpath";
 import { makeSerial } from "../lib/serial";
 import { sameText } from "../lib/eol";
@@ -35,7 +36,7 @@ export async function openFile(root: string, path: string) {
   const p = getProject(root);
   if (!p) return;
   const kind = kindOf(p, path);
-  if (isTextKind(kind) && p.buffers[path] === undefined) {
+  if (isTextKind(kind) && !officeApp(path) && p.buffers[path] === undefined) {
     const text = await guard(() => api.readText(root, path));
     if (text === undefined) return;
     updateProject(root, (q) => ({ buffers: { ...q.buffers, [path]: text }, saved: { ...q.saved, [path]: text } }));
@@ -241,7 +242,7 @@ export async function reloadAll(root: string, from?: { conflicts: string[] }) {
   const exists = new Set(p.tree.map((e) => e.path));
   const open = p.tabs.filter((t) => exists.has(t));
   const loaded = await Promise.all(
-    open.filter((t) => isTextKind(kindOf(p, t))).map(async (t) => [t, await api.readText(root, t).catch(() => null)] as const),
+    open.filter((t) => isTextKind(kindOf(p, t)) && !officeApp(t)).map(async (t) => [t, await api.readText(root, t).catch(() => null)] as const),
   );
   /** Files changed on disk (pull, going back…) while a keystroke was not saved there yet. */
   const overwritten: [string, string][] = [];
@@ -570,6 +571,6 @@ async function importInto(root: string, paths: string[]) {
       const active = getProject(root)?.active;
       settleCursor(root);
       editors[root]?.insert(`#image("${pathFrom(active && isTypst(active) ? active : null, first)}", width: 80%)\n`);
-    } } : undefined,
+    } } : created.length === 1 && first && officeApp(first) ? { label: "Ouvrir", run: () => void openFile(root, first) } : undefined,
   );
 }

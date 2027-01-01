@@ -41,6 +41,8 @@ Un projet Typhiv est un *dossier ordinaire* de votre ordinateur : vous pouvez au
 Un clic sur une *image* ou un *PDF* l'affiche. Le bouton #bouton[Remplacer…] met un autre fichier à sa place, *sous le même nom* :
 votre document continue de marcher. Les fichiers *Markdown*, *BibTeX*, *JSON*, *CSV*… s'ouvrent dans l'éditeur.
 
+Un clic sur un document *Word*, *Excel* ou *PowerPoint* propose de l'ouvrir dans son programme pour le lire et le modifier : enregistrez là-bas, le fichier du projet est à jour. Les documents récents peuvent aussi être convertis en Typst.
+
 == La corbeille
 
 Supprimer un fichier ou un dossier l'envoie dans la *corbeille de l'ordinateur*. Un bouton #bouton[Corbeille] apparaît alors

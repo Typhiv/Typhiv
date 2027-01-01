@@ -50,6 +50,8 @@ To get it back, open the *Trash* page (on the left of the home page): under *Del
 The projects (or files) you use most stay at the top, under *Pinned*. Hover over a project and click 📌,
 or click 📌 next to a file inside a project. #bouton[Pin a folder…] pins a folder without opening it.
 
+The two small buttons on the right show the pinned folders with their first page, or as a list.
+
 == Creating a project
 
 #ecran("images-en/nouveau-projet.jpg", [The "New project" window: the template on the left; the cover preview, name, colour and location on the right.], largeur: 88%)

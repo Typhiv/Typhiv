@@ -95,6 +95,12 @@ Menü „/“ → *Datendiagramm* oder dieselbe Schaltfläche im Bereich #bouton
 
 Die Daten werden in den Ordner `donnees/` des Projekts kopiert; Ihre Excel-Datei wird nicht verändert.
 
+*Den Bereich wählen*: Eine kleine Vorschau zeigt das Blatt mit seinen Buchstaben und Zahlen. Ziehen Sie mit der Maus über die gewünschten Zellen oder tippen Sie Zeilen und Spalten ein (5 bis 40, A bis C). Die Reiter darüber wechseln das Blatt. Beginnt der Bereich unter den Spaltennamen, übernimmt Typhiv sie von selbst. #bouton[⤢ Vergrößern] zeigt das Blatt groß, um leichter auszuwählen.
+
+*KI-Vorschlag*: Ist der KI-Assistent eingeschaltet, sendet diese Schaltfläche die Spaltennamen und die ersten 30 Zeilen an Ihren Dienst und zeigt bis zu drei fertige Datendiagramme. Klicken Sie auf das passende und ändern Sie dann, was Sie möchten.
+
+*Das Datendiagramm folgt Ihrer Datei*: Ändern Sie eine Zahl in Excel (oder in der CSV-Datei), speichern Sie, und die Zeichnung ändert sich in wenigen Sekunden. Das gilt auf dem Computer, auf dem Sie die Datei gewählt haben, solange sie am selben Ort bleibt. Zum Beenden das Häkchen bei *Folgen* im Fenster des Datendiagramms entfernen.
+
 *Fehlerbalken*: Eine Spalte namens „Standardabweichung“ (oder „SD“, „Unsicherheit“…) wird von selbst erkannt. Typhiv kann auch
 *Mittelwert und Standardabweichung* wiederholter Messungen berechnen, eine Spalte pro Messung, oder überall *denselben Fehler* setzen (0,5 oder 5 %).
 Mit Zahlen auf der unteren Achse kommt die *Trendlinie* mit ihrer Gleichung dazu.
@@ -105,6 +111,11 @@ Mit Zahlen auf der unteren Achse kommt die *Trendlinie* mit ihrer Gleichung dazu
 Die Projektdatei `graphiques.typ` zeichnet alle Diagramme; ihre Farben stehen ganz oben.
 
 #savoir[Zu eng stehende Zahlen werden nicht in die Zeichnung geschrieben, und ab mehr als 10 Teilen fasst ein Tortendiagramm die kleinsten zusammen.]
+
+== Eine mit Excel verknüpfte Tabelle
+
+Menü „/“ → *Mit Excel verknüpfte Tabelle* oder dieselbe Schaltfläche im Bereich #bouton[Format]. Wählen Sie die Datei, den Bereich und die anzuzeigenden Spalten, einen Titel und eine Farbe, dann #bouton[Tabelle einfügen].
+Wenn Sie die Excel- oder CSV-Datei speichern, ändert sich die Tabelle im Dokument in wenigen Sekunden. Der Code enthält eine Einstellung pro Zeile: Farben, Linien und Ausrichtung lassen sich von Hand ändern.
 
 == Formeln per Klick
 

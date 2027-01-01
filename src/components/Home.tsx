@@ -18,6 +18,7 @@ import { PinnedSection } from "./PinnedMenu";
 import { TeamSections } from "./TeamSection";
 import { MineTemplates, OfficialTemplates, Section } from "./TemplateBrowser";
 import { Avatar, Btn, cx, Icon, ICONS } from "./ui";
+import { ViewToggle } from "./ViewToggle";
 
 /** GitHub account, at the top right: its photo; a click opens a small window (name, state, account choice, sign-out).
  *  The session stays saved on this computer until signing out. */
@@ -260,11 +261,8 @@ function MoreMenu() {
 
 /** Setting: "My projects" folded (false) or open. */
 export const PROJECTS_OPEN = "welcomeProjectsOpen";
-const GRID = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
-const LIST = "M4 6h16M4 12h16M4 18h16";
 
 export function Welcome() {
-  const asList = useStore((s) => s.settings.prefs[VIEW_PREF] === "list");
   const [q, setQ] = useState("");
   // "My projects" folds; a search always opens it again, otherwise it would show nothing.
   const [tpls, setTpls] = useState<TemplateInfo[]>([]);
@@ -285,9 +283,7 @@ export function Welcome() {
     if (online) void api.templateRefresh().then(() => api.templateList()).then((l) => alive && setTpls(l)).catch(() => {});
     return () => { alive = false; };
   }, [online]);
-  const view = (list: boolean, label: string, d: string) => (
-    <button aria-label={label} title={label} aria-pressed={asList === list} onClick={() => void setPref(VIEW_PREF, list ? "list" : "covers")} className={cx("rounded p-1.5", asList === list ? "bg-raise text-fg" : "text-dim hover:text-fg")}><Icon d={d} size={16} /></button>
-  );
+  const [menu, setMenu] = useState<MenuState | null>(null); // right-click in "Pinned"
   return (
     <div className="flex-1 overflow-auto px-8 py-6">
       <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -309,10 +305,11 @@ export function Welcome() {
         </div>
         {/* Same frame as "Pinned", "Teams" and the templates; a search always opens it. */}
         <Section prefKey={PROJECTS_OPEN} title="Mes projets" forceOpen={!!q.trim()}
-          right={<div className="flex items-center">{view(false, "Couvertures", GRID)}{view(true, "Liste", LIST)}</div>}>
+          right={<ViewToggle prefKey={VIEW_PREF} />}>
           <Projects q={q} />
         </Section>
-        <PinnedSection />
+        <PinnedSection onMenu={(e, p) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, p }); }} />
+        {menu && <ProjectMenu menu={menu} onClose={() => setMenu(null)} />}
         <TeamSections />
         <Section prefKey="welcomeOfficialOpen" title="Modèles officiels">
           <OfficialTemplates tpls={tpls} />

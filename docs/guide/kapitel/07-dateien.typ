@@ -41,6 +41,8 @@ Ein Typhiv-Projekt ist ein *gewöhnlicher Ordner* auf Ihrem Computer: Sie könne
 Ein Klick auf ein *Bild* oder ein *PDF* zeigt es an. #bouton[Ersetzen…] setzt eine andere Datei an seine Stelle, *unter demselben Namen*:
 Ihr Dokument funktioniert weiter. *Markdown*-, *BibTeX*-, *JSON*-, *CSV*-Dateien… öffnen sich im Editor.
 
+Ein Klick auf ein *Word*-, *Excel*- oder *PowerPoint*-Dokument bietet an, es in seinem Programm zu öffnen, um es zu lesen und zu bearbeiten: Speichern Sie dort, und die Datei des Projekts ist aktuell. Neuere Dokumente lassen sich auch in Typst umwandeln.
+
 == Der Papierkorb
 
 Das Löschen einer Datei oder eines Ordners schickt sie in den *Papierkorb des Computers*. In der linken Leiste des Projekts erscheint dann

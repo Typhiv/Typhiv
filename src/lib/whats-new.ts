@@ -6,6 +6,18 @@ export interface News { version: string; items: string[] }
 
 /** From the most recent to the oldest. */
 export const NEWS: News[] = [
+  { version: "0.6.8", items: [
+    "Nouveau « Tableau lié à Excel » (menu « / » ou panneau Format) : un tableau pris dans votre fichier, à jour dès que vous l'enregistrez.",
+    "Un aperçu de la feuille Excel, à agrandir si besoin, permet de choisir à la souris les lignes et les colonnes à prendre, ou de les taper, et de changer de feuille.",
+    "Graphique : « Proposition de l'IA » regarde votre tableau et montre jusqu'à trois graphiques tout faits ; un clic suffit pour en prendre un.",
+    "Les gros fichiers Excel s'ouvrent beaucoup plus vite, et la comparaison de deux versions en images aussi.",
+    "Accueil : les dossiers épinglés montrent maintenant leur première page, comme vos projets ; deux boutons permettent de choisir entre couvertures et liste.",
+    "Un graphique suit maintenant son fichier Excel ou CSV : enregistrez le fichier, et le dessin change tout seul.",
+    "Un clic sur un document Word, Excel ou PowerPoint du projet propose de l'ouvrir dans son programme, ou de le convertir en Typst.",
+    "Nouveau modèle inclus : « Rapport HES-SO (non officiel) », en français, anglais ou allemand.",
+    "Assistant IA : « Prêt » s'affiche seulement si le service accepte votre clé ; sinon, « Paramètres » ouvre ses réglages.",
+    "Une longue description (publication sur GitHub, modèles) reste visible en entier pendant que vous l'écrivez.",
+  ] },
   { version: "0.6.7", items: [
     "Nouveau bouton « Tout fermer » à droite des onglets : tous les fichiers ouverts se ferment d'un coup, enregistrés ; « Rouvrir » les ramène.",
     "Annuler une modification de l'IA marche aussi si vous avez retouché le passage ensuite : vos retouches sont gardées. Si elles touchent les mêmes mots, Typhiv vous demande.",

@@ -95,6 +95,12 @@ Everything happens on your computer, without AI. The AI can also suggest less ob
 
 The data is copied into the project's `donnees/` folder; your Excel file is not changed.
 
+*Choosing the area*: a small preview shows the sheet with its letters and numbers. Drag the mouse over the cells to take, or type the rows and columns (5 to 40, A to C). The tabs above change sheet. If the area starts below the names of the columns, Typhiv picks them up by itself. #bouton[⤢ Enlarge] shows the sheet full size to choose more easily.
+
+*AI suggestion*: if the AI assistant is on, this button sends the column names and the first 30 rows to your service, and shows up to three ready-made charts. Click the one you like, then change whatever you want.
+
+*The chart follows your file*: change a number in Excel (or in the CSV), save, and the drawing changes within a few seconds. This works on the computer where you chose the file, as long as it stays in the same place. To stop, untick *Follow* in the chart window.
+
 *Error bars*: a column named "Standard deviation" (or "SD", "Uncertainty"…) is recognised by itself. Typhiv can also compute
 the *mean and standard deviation* of repeated measurements, one column per measurement, or use the *same margin* everywhere (0.5 or 5 %).
 With numbers on the bottom axis, the *trend line* is added with its equation.
@@ -105,6 +111,11 @@ With numbers on the bottom axis, the *trend line* is added with its equation.
 The project's `graphiques.typ` file draws all the charts; its colours are at the very top.
 
 #savoir[Numbers that would be too crowded are not written on the drawing, and beyond 10 slices a pie chart groups the smallest ones together.]
+
+== A table linked to Excel
+
+"/" menu → *Table linked to Excel*, or the same button in the #bouton[Format] panel. Choose the file, the area and the columns to show, a title and a colour, then #bouton[Insert the table].
+When you save the Excel or CSV file, the table in the document changes within a few seconds. The code keeps one setting per line: colours, lines and alignment can be changed by hand.
 
 == Formulas by clicking
 

@@ -15,7 +15,7 @@ eine Tabelle schreiben, das ganze Dokument prüfen… Der Assistent ist *anfangs
 
 #etapes(
   [*Einstellungen → KI-Assistent* → *KI-Assistent einschalten* aktivieren.],
-  [Wählen Sie einen *Dienst* in der Liste (siehe Tabelle). Die empfohlenen und Ihre eigenen stehen oben, die übrigen unter *Andere Dienste*. „Bereit“ erscheint, wenn der Schlüssel gespeichert und das Internet verfügbar ist.],
+  [Wählen Sie einen *Dienst* in der Liste (siehe Tabelle). Die empfohlenen und Ihre eigenen stehen oben, die übrigen unter *Andere Dienste*. „Bereit“ erscheint, wenn der Dienst Ihren Schlüssel akzeptiert (Typhiv fragt ihn, ohne etwas aus Ihrem Projekt zu senden). „Einstellungen“: Es fehlt etwas; ein Klick öffnet die Einstellungen dieses Dienstes.],
   [Fügen Sie Ihren *Schlüssel* ein (bei den meisten Diensten kostenlos): Er liegt im *gesicherten Schlüsselbund* des Computers, nie in Ihren Projekten.],
   [Die Schaltfläche *Assistent* erscheint in der linken Leiste.],
 )

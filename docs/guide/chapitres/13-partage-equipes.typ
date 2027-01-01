@@ -28,6 +28,7 @@ Par défaut, la connexion dure *6 mois* depuis votre dernière utilisation (rég
 )
 
 Le panneau Partage montre ensuite *qui a accès* au projet, et permet d'inviter ou de retirer quelqu'un.
+En haut, *Visibilité du dépôt* : #bouton[Privé] ou #bouton[Public]. Un dépôt public est lisible par tout le monde, historique compris : Typhiv vous le redemande avant.
 
 == Ne pas se marcher dessus
 

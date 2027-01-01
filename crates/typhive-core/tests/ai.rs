@@ -1004,3 +1004,30 @@ fn the_review_asks_only_about_meaning_and_sends_nothing_of_the_project_but_the_i
     let de = typhive_core::ai::build_review_system(None, "de", &HashMap::new());
     assert!(de.contains("auf Deutsch") && de.contains("REMARQUE\n"), "{de}");
 }
+
+#[tokio::test]
+async fn a_key_is_right_only_if_the_service_says_so() {
+    use typhive_core::ai::key_works;
+    let (url, log) = serve(vec![
+        (200, "{}"), (400, r#"{"error":{"message":"API key not valid. Please pass a valid API key."}}"#), (200, "{}"), (401, "{}"), (403, "{}"), (422, "{}"), (401, "{}"), (503, "{}"), (429, "{}"),
+        (400, r#"{"error":"Incorrect API key provided."}"#),
+    ]);
+    let u = Some(url.as_str());
+    assert_eq!(key_works("gemini", Kind::Gemini, u, "g").await, Some(true));
+    assert_eq!(key_works("gemini", Kind::Gemini, u, "g").await, Some(false));
+    assert_eq!(key_works("claude", Kind::Claude, u, "c").await, Some(true));
+    assert_eq!(key_works("openrouter", Kind::Openai, u, "o").await, Some(false));
+    assert_eq!(key_works("nvidia", Kind::Openai, u, "n").await, Some(false));
+    assert_eq!(key_works("nvidia", Kind::Openai, u, "n").await, Some(true), "empty question refused: the key is right");
+    assert_eq!(key_works("groq", Kind::Openai, u, "q").await, Some(false));
+    assert_eq!(key_works("groq", Kind::Openai, u, "q").await, None, "overloaded: nobody knows");
+    assert_eq!(key_works("groq", Kind::Openai, u, "q").await, None);
+    assert_eq!(key_works("xai", Kind::Openai, u, "x").await, Some(false));
+    let l = log.lock().unwrap();
+    let paths: Vec<&str> = l.iter().map(|r| r.path.as_str()).collect();
+    assert_eq!(paths, ["/models?pageSize=1", "/models?pageSize=1", "/models?limit=1", "/key", "/chat/completions", "/chat/completions", "/models", "/models", "/models", "/models"]);
+    assert!(l[0].headers.contains("x-goog-api-key: g") && l[2].headers.contains("x-api-key: c") && l[6].headers.contains("authorization: bearer q"));
+    drop(l);
+    assert_eq!(key_works("groq", Kind::Openai, Some("http://127.0.0.1:1"), "q").await, None);
+    assert_eq!(key_works("other", Kind::Openai, None, "q").await, None, "no address");
+}

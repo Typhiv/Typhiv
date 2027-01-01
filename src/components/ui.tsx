@@ -1,6 +1,6 @@
 // Small shared pieces: buttons, choices, red dot.
 import { currentLang, t } from "../i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 /** Red dot of a file modified but not saved yet (Ctrl+S). */
@@ -95,4 +95,35 @@ export function timeAgo(iso: string): string {
   const units: [Intl.RelativeTimeFormatUnit, number][] = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
   for (const [u, s] of units) if (Math.abs(diff) >= s) return rtf.format(Math.round(diff / s), u);
   return t("à l'instant");
+}
+
+/** Field for a description: it grows with its text, so that a long one stays visible and editable. Always one line of text (GitHub refuses line breaks). */
+export function LongInput({ value, onChange, max, ...rest }: { value: string; onChange: (s: string) => void; max?: number; "aria-label"?: string }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const e = box.current;
+    if (!e) return;
+    e.style.height = "auto";
+    e.style.height = `${e.scrollHeight + e.offsetHeight - e.clientHeight}px`;
+  }, [value]);
+  return (
+    <>
+      <textarea {...rest} ref={box} rows={2} maxLength={max} value={value} data-testid="long-input" className="max-h-60 w-full resize-none overflow-y-auto px-2 py-1.5"
+        onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
+      {max && value.length > max * 0.8 && <span className={cx("block text-right text-[11px]", value.length >= max ? "text-warn" : "text-dim")} data-no-i18n>{value.length} / {max}</span>}
+    </>
+  );
+}
+
+/** Something is being read or computed inside a window: says so at once, the seconds after a while. */
+export function Working({ text }: { text: string }) {
+  const [s, setS] = useState(0);
+  useEffect(() => { const id = setInterval(() => setS((n) => n + 1), 1000); return () => clearInterval(id); }, []);
+  return (
+    <p role="status" className="flex items-center gap-2" data-testid="working">
+      <span aria-hidden className="size-4 shrink-0 animate-spin rounded-full border-2 border-acc/30 border-t-acc motion-reduce:animate-none" />
+      <span><b>{t("Typhiv travaille…")}</b> {text}{s >= 2 && <span className="text-dim tabular-nums"> {t("{0} s", { 0: s })}</span>}</span>
+    </p>
+  );
 }

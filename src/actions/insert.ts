@@ -13,6 +13,7 @@ import { selectedRange } from "./text-box";
 /** Window to open, or work to do after the insertion (`diapo.typ` added to the project). `file`: file being written. */
 export const slashOpeners = (root: string, file: () => string): Partial<Record<string, () => void>> => ({
   table: () => useStore.setState({ modal: { type: "table-builder", root } }),
+  linked: () => useStore.setState({ modal: { type: "linked-table", root } }),
   video: () => useStore.setState({ modal: { type: "video-picker", root } }),
   math: () => useStore.setState({ modal: { type: "math-builder", root } }),
   textbox: () => useStore.setState({ modal: { type: "text-box", root } }),

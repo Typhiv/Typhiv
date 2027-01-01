@@ -116,7 +116,7 @@ describe("la page d'accueil", { timeout: 30_000 }, () => {
   it("les projets sont là dès le premier affichage, en couvertures, avec leur nom", () => {
     const html = page([A, B], { [PINNED_PREF]: [B], [COLORS_PREF]: { [A]: 4 } });
     expect(html).toContain('data-testid="home-covers"');
-    expect(html.match(/class="cover"/g)).toHaveLength(2);
+    expect(html.match(/class="cover"/g)).toHaveLength(3); // two projects, and the pinned one in its own section
     expect(html).toContain('data-cover="4"');
     expect(html.indexOf("Rapport")).toBeLessThan(html.indexOf("Thèse"));
     expect(html.match(/title="Épinglé"/g)).toHaveLength(1);

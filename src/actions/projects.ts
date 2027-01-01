@@ -16,6 +16,7 @@ import { askChoice, askConfirm, askText, emptyProject, getProject, toast, update
 import { guard, isLocalMode, refreshRecent } from "./base";
 import { clashesAnswered, followDisk, touched } from "./disk";
 import { countTrash, saveAll, saveBeforeClosing, openFile, setActive } from "./files";
+import { followData } from "./follow-data";
 import { holdCompile, keepPreviewNow, requestCompile, releaseUrl, near, showKeptPreview } from "./compile";
 import { refreshGit } from "./git";
 import { syncNow } from "./auto";
@@ -357,7 +358,7 @@ export function watchTrees(every = TREE_EVERY_MS): () => void {
     const from = Date.now();
     if (typeof document === "undefined" || !document.hidden) {
       const { panes, projects } = useStore.getState();
-      await Promise.all([...new Set(panes)].filter((r) => projects[r]).map((r) => refreshTree(r, true).catch(() => false)));
+      await Promise.all([...new Set(panes)].filter((r) => projects[r]).map((r) => refreshTree(r, true).then(() => followData(r)).catch(() => false)));
     }
     next(Math.max(every, (Date.now() - from) * 20));
   };

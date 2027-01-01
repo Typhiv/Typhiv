@@ -83,14 +83,32 @@ export function shortList(value: string, keys: Record<string, boolean> | null): 
   return { first: AI_PRESETS.filter(shown), others: AI_PRESETS.filter((p) => !shown(p)) };
 }
 
-/** State of a service in the list. `hasKey`: null as long as we do not know (nothing is displayed). A program on the computer is not queried. */
-export type ServiceState = "ready" | "nokey" | "offline" | "local";
-export const SERVICE_STATES: Record<ServiceState, string> = { ready: "Prêt", nokey: "Clé manquante", offline: "Hors ligne", local: "À lancer vous-même" };
-export function serviceState(p: AiPreset, online: boolean, hasKey: boolean | null): ServiceState | null {
+/**
+ * State of a service in the list. "Ready" only if the service itself accepted the key (asked by the user on 1 Jan 2027); everything that needs
+ * something from the person says "Settings", and why on hover. `hasKey`: null as long as we do not know (nothing is displayed).
+ * A program on the computer is not queried.
+ */
+export type KeyCheck = "ok" | "bad" | "unknown";
+export type ServiceState = "ready" | "free" | "checking" | "nokey" | "badkey" | "unsure" | "offline" | "local";
+export const SERVICE_STATES: Record<ServiceState, string> = {
+  ready: "Prêt", free: "Sans clé", checking: "Vérification…", nokey: "Paramètres", badkey: "Paramètres", unsure: "Paramètres", offline: "Hors ligne", local: "Paramètres",
+};
+export const STATE_REASONS: Partial<Record<ServiceState, string>> = {
+  nokey: "Aucune clé enregistrée pour ce service.",
+  badkey: "Ce service refuse la clé enregistrée : vérifiez qu'elle est copiée en entier, ou créez-en une autre.",
+  unsure: "La clé n'a pas pu être vérifiée (service surchargé ou injoignable).",
+  local: "Programme à installer et à lancer vous-même sur l'ordinateur.",
+};
+/** The person has something to do in the settings of this service. */
+export const needsSettings = (st: ServiceState | null) => st !== null && SERVICE_STATES[st] === "Paramètres";
+/** `check`: null while the service is being asked. */
+export function serviceState(p: AiPreset, online: boolean, hasKey: boolean | null, check: KeyCheck | null = null): ServiceState | null {
   if (p.offline) return "local";
   if (p.needsKey && hasKey === null) return null;
   if (p.needsKey && !hasKey) return "nokey";
-  return online ? "ready" : "offline";
+  if (!online) return "offline";
+  if (!p.needsKey) return "free";
+  return check === null ? "checking" : check === "ok" ? "ready" : check === "bad" ? "badkey" : "unsure";
 }
 
 /** Starting cards of an empty discussion: about the selected passage, otherwise the open file. */

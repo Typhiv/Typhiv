@@ -1,22 +1,24 @@
 // "Chart" window: 1. the table (Excel, CSV or pasted), 2. the columns, 3. the kind of chart, with a large preview.
 // Everything is set in advance from the data; each picture is drawn by Typst and nothing is written before "Insert".
 import { useEffect, useMemo, useState } from "react";
-import { addBeside, chartPath, chartsHere, chartSource, openChart, openChartsFile, refreshChart, saveChart, type OpenChart } from "../actions/data";
+import { addBeside, chartPath, chartsHere, chartSource, markSource, openChart, openChartsFile, refreshChart, saveChart, type OpenChart } from "../actions/data";
 import { chartAt, draftCode, draftCols, findCharts, withCode, withPath, withSettings, type Draft } from "../lib/chart-edit";
 import { api, errMsg, type DataTable } from "../api";
-import { insertChart, pickTable, sameData, updateChartData } from "../actions";
+import { CHART_PREVIEW, insertChart, pickTable, sameData, updateChartData } from "../actions";
 import { currentLang, t } from "../i18n";
 import { CHART_SWATCHES, CHART_TYPES, CHART_HEIGHT, canError, canTrend, colsOf, docLang, chartCall, chartCsv, guessChart, isNumeric, marginCode, numericNames, type ChartOptions, type ErrorKind } from "../lib/charts";
 import { SCHEMA_COLORS, SCHEMA_SWATCHES } from "../lib/schemas";
 import { basename, chosenName } from "../lib/tree";
 import { getProject } from "../store";
 import { Dialog, closeModal } from "./Dialog";
-import { Btn, cx } from "./ui";
+import { ChartIdeas } from "./ChartIdeas";
+import { SheetGrid } from "./SheetGrid";
+import { Btn, cx, Working } from "./ui";
 
-const DATA = "/.typhive/graphique-apercu.csv";
+export const DATA = CHART_PREVIEW;
 type Shot = { url: string } | { error: string };
 
-function useChart(root: string, code: string | null, csv: string, delay: number): Shot | null {
+export function useChart(root: string, code: string | null, csv: string, delay: number): Shot | null {
   const [s, setS] = useState<Shot | null>(null);
   useEffect(() => {
     if (!code) return setS(null);
@@ -53,6 +55,7 @@ function Kind({ root, o, cols, id, csv, on, pick }: { root: string; o: ChartOpti
 
 export function ChartPicker({ root }: { root: string }) {
   const [file, setFile] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(null); // part of the sheet
   const [table, setTable] = useState<DataTable | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [edit, setEdit] = useState<OpenChart | null>(null);
@@ -61,11 +64,13 @@ export function ChartPicker({ root }: { root: string }) {
   const [shared, setShared] = useState(false);
   const [here] = useState(() => chartsHere(root));
   const [codeOpen, setCodeOpen] = useState(false);
+  const [follow, setFollow] = useState<boolean | null>(null);
   const o = draft?.o ?? null;
   const [error, setError] = useState<string | null>(null);
   const [pasted, setPasted] = useState("");
   const [old, setOld] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
 
   const use = (tb: DataTable) => { setTable(tb); setDraft({ o: guessChart(tb), raw: null, cols: null }); setError(null); };
   /** Chart already placed: its settings, read in the document. */
@@ -88,10 +93,15 @@ export function ChartPicker({ root }: { root: string }) {
     setShared(true); setTable(tb); setError(null);
     setDraft({ o, raw: chartCall(o, beside.chart.path, colsOf(all)), cols: all });
   };
-  const read = async (f: string, sheet: string | null) => {
-    try { use(await api.tableRead(f, sheet, currentLang())); setFile(f); } catch (e) { setError(errMsg(e)); }
+  const read = async (f: string, sheet: string | null, part: string | null = null) => {
+    try {
+      const tb = await api.tableRead(f, sheet, currentLang(), part);
+      // Same columns: only the rows changed, the settings already made are kept.
+      if (table && file === f && o && tb.columns.join("\n") === table.columns.join("\n")) { setTable(tb); setError(null); } else use(tb);
+      setFile(f); setZone(part);
+    } catch (e) { setError(errMsg(e)); }
   };
-  const choose = async () => { const f = await pickTable(); if (f) await read(f, null); };
+  const choose = async () => { const f = await pickTable(); if (!f) return; setReading(f); await read(f, null); setReading(null); };
   const paste = async () => { try { use(await api.tablePaste(pasted)); setFile(null); } catch (e) { setError(errMsg(e)); } };
   const set = (x: Partial<ChartOptions>) => setDraft((d) => (d ? withSettings(d, x) : d));
 
@@ -112,13 +122,13 @@ export function ChartPicker({ root }: { root: string }) {
     return () => { live = false; };
   }, [root, dataName, csv, edit, beside]);
 
-  const from = file ? { file, sheet: table?.sheet || null } : null;
+  const from = file ? { file, sheet: table?.sheet || null, zone } : null;
   const save = async () => { if (!edit || !o) return; setBusy(true); const ok = await saveChart(root, edit, o, code, table ?? undefined); setBusy(false); if (ok) closeModal(); };
   /** New numbers from Excel, the settings in progress being kept. */
-  const refresh = async (again: boolean) => {
+  const refresh = async (again: boolean, part?: { sheet: string; zone: string | null }) => {
     if (!edit) return;
     const f = again ? null : chartSource(root, edit.path);
-    const src = f ?? await pickTable().then((x) => (x ? { file: x, sheet: null } : null));
+    const src = (f && part ? { ...f, ...part } : f) ?? await pickTable().then((x) => (x ? { file: x, sheet: null } : null));
     if (!src) return;
     setBusy(true);
     if (await refreshChart(root, edit, src)) {
@@ -140,7 +150,8 @@ export function ChartPicker({ root }: { root: string }) {
         <div className="space-y-3 text-[13px]" data-testid="chart-source">
           <p>Choisissez un tableau : la première ligne donne le nom des colonnes, puis une ligne par élément.</p>
           {beside && <div><Btn onClick={sameTable} data-testid="chart-same">Reprendre les mêmes données</Btn></div>}
-          <Btn kind="primary" onClick={() => void choose()} data-testid="chart-file">Choisir un fichier Excel ou CSV…</Btn>
+          <Btn kind="primary" disabled={!!reading} onClick={() => void choose()} data-testid="chart-file">Choisir un fichier Excel ou CSV…</Btn>
+          {reading && <Working text={t("Lecture de « {file} »…", { file: chosenName(reading) })} />}
           <label className="block">
             <span className="mb-1 block text-dim">Ou collez ici un tableau copié dans Excel :</span>
             <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={7} spellCheck={false} data-writing data-testid="chart-paste" className="w-full px-2 py-1 font-mono text-[12px]"
@@ -178,14 +189,22 @@ export function ChartPicker({ root }: { root: string }) {
                 {src && <Btn disabled={busy} data-testid="chart-refresh" title={t("Relit {file} et met les nouveaux chiffres", { file: src.file })} onClick={() => void refresh(false)}>↻ Relire Excel</Btn>}
                 <Btn disabled={busy} data-testid="chart-refresh-other" title="Choisir un fichier Excel ou CSV avec les mêmes colonnes : seuls les chiffres changent" onClick={() => void refresh(true)}>Nouveaux chiffres…</Btn>
               </>;
-            })() : <Btn onClick={() => { setTable(null); setDraft(null); setShared(false); }}>Changer</Btn>}
+            })() : <Btn onClick={() => { setTable(null); setDraft(null); setShared(false); setZone(null); setFile(null); }}>Changer</Btn>}
           </div>
-          {!edit && table.sheets.length > 1 && (
-            <label className="flex items-center gap-2"><span>Feuille</span>
-              <select value={table.sheet} onChange={(e) => file && void read(file, e.target.value)} className="min-w-0 flex-1 px-2 py-1" data-no-i18n>
-                {table.sheets.map((s) => <option key={s}>{s}</option>)}
-              </select>
+          {edit && chartSource(root, edit.path) && (
+            <label className="flex items-center gap-1.5" title={chartSource(root, edit.path)!.file}>
+              <input type="checkbox" checked={follow ?? chartSource(root, edit.path)!.follow !== false} data-testid="chart-follow"
+                onChange={(e) => { setFollow(e.target.checked); markSource(root, edit.path, { follow: e.target.checked }); }} />
+              <span>{t("Suivre « {file} » : nouveaux chiffres dès qu'il est enregistré", { file: chosenName(chartSource(root, edit.path)!.file) })}</span>
             </label>
+          )}
+          {/* The part of the sheet: with the mouse or by its rows and columns. Chart already placed: folded, the same columns are needed. */}
+          {!edit && file && !shared && <SheetGrid file={file} sheet={table.sheet || null} zone={zone} onPick={(s, z) => void read(file, s || null, z)} />}
+          {edit && chartSource(root, edit.path) && (
+            <details data-testid="chart-zone">
+              <summary className="cursor-pointer">Lignes et colonnes prises dans le fichier</summary>
+              <div className="mt-1"><SheetGrid file={chartSource(root, edit.path)!.file} sheet={chartSource(root, edit.path)!.sheet} zone={chartSource(root, edit.path)!.zone ?? null} onPick={(s, z) => void refresh(false, { sheet: s, zone: z })} /></div>
+            </details>
           )}
           <label className="flex items-center gap-2"><span>Noms</span>
             <select value={o.x} onChange={(e) => { const x = Number(e.target.value); set({ x, ys: o.ys.filter((y) => y !== x) }); }} className="min-w-0 flex-1 px-2 py-1" data-testid="chart-x" data-no-i18n>
@@ -205,12 +224,12 @@ export function ChartPicker({ root }: { root: string }) {
             </div>
             {!ready && <p className="mt-1 text-warn">Cochez au moins une colonne de nombres.</p>}
           </fieldset>
-          <div className="max-h-44 overflow-auto rounded border border-line">
+          {(!file || edit || shared) && <div className="max-h-44 overflow-auto rounded border border-line">
             <table className="w-full text-[11px]" data-no-i18n>
               <thead className="sticky top-0 bg-raise"><tr>{table.columns.map((c, i) => <th key={c} className={cx("whitespace-nowrap px-2 py-1 text-left", (i === o.x || o.ys.includes(i)) && "text-acc")}>{c}</th>)}</tr></thead>
               <tbody>{table.rows.slice(0, 30).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, k) => <td key={k} className="max-w-40 truncate px-2 py-0.5">{c.text}</td>)}</tr>)}</tbody>
             </table>
-          </div>
+          </div>}
           {table.cut && <p className="text-warn">Tableau très grand : seules les 5 000 premières lignes et 100 premières colonnes sont lues.</p>}
           <details open={codeOpen} onToggle={(e) => setCodeOpen(e.currentTarget.open)} data-testid="chart-code-box">
             <summary className="cursor-pointer">Code du graphique</summary>
@@ -223,6 +242,7 @@ export function ChartPicker({ root }: { root: string }) {
           </details>
         </div>
         <div className="min-w-0 space-y-3">
+          <ChartIdeas root={root} table={table} onPick={(x) => set(edit ? { ...x, caption: o.caption } : x)} />
           <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label={t("Genre de graphique")}>
             {CHART_TYPES.map((x) => <Kind key={x.id} root={root} o={o} cols={cols} id={x.id} csv={csv} on={o.type === x.id} pick={() => set({ type: x.id })} />)}
           </div>

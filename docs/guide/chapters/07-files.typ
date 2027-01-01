@@ -41,6 +41,8 @@ A Typhiv project is an *ordinary folder* on your computer: you can also open it 
 A click on an *image* or a *PDF* displays it. The #bouton[Replace…] button puts another file in its place, *under the same name*:
 your document keeps working. *Markdown*, *BibTeX*, *JSON*, *CSV*… files open in the editor.
 
+A click on a *Word*, *Excel* or *PowerPoint* document offers to open it in its program, to read and edit it: save there, and the file of the project is up to date. Recent documents can also be converted to Typst.
+
 == The trash
 
 Deleting a file or a folder sends it to the *computer's trash*. A #bouton[Trash] button then appears

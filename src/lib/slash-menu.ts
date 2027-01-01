@@ -22,6 +22,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "ul", label: "Liste à puces", detail: "- élément", keys: "liste puces bullet ul", tpl: "- ${}" },
   { id: "ol", label: "Liste numérotée", detail: "+ élément", keys: "liste numérotée ol numéro", tpl: "+ ${}" },
   { id: "table", label: "Tableau", detail: "grille à remplir, collage depuis Excel", keys: "tableau table excel grille", sample: "▦", group: "insert", hint: "Grille à remplir, ou à coller depuis Excel" },
+  { id: "linked", label: "Tableau lié à Excel", detail: "suit le fichier Excel ou CSV", keys: "tableau table excel csv données lié fichier feuille", sample: "⟳", group: "insert", hint: "Tableau pris dans un fichier Excel ou CSV, à jour dès que vous enregistrez ce fichier" },
   { id: "image", label: "Image avec légende", detail: "#figure(image(…))", keys: "image figure photo", tpl: "#figure(\n  image(\"${chemin}\", width: 80%),\n  caption: [${Légende}],\n) <fig:${nom}>", sample: "▣", group: "insert", hint: "Image avec légende (changez le nom du fichier)", block: true },
   { id: "video", label: "Vidéo", detail: "fichier de l'ordinateur ou lien YouTube", keys: "vidéo video film mp4 webm youtube vimeo clip", sample: "▶", group: "insert", hint: "Vidéo de l'ordinateur ou lien YouTube, lue pendant la présentation" },
   { id: "math", label: "Formule visuelle", detail: "fraction, racine, matrice, intégrale…", keys: "formule équation math maths fraction matrice intégrale", sample: "∑", group: "insert", hint: "Fractions, racines, matrices, intégrales… en cliquant" },
@@ -68,7 +69,11 @@ const flat = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, 
 export function slashMatches(query: string, items: SlashItem[] = SLASH_ITEMS): SlashItem[] {
   const q = flat(query);
   if (!q) return items;
-  return items.filter((i) => `${flat(t(i.label))} ${flat(i.label)} ${flat(i.keys)}`.split(/[\s-]+/).some((w) => w.startsWith(q)));
+  const has = (s: string) => flat(s).split(/[\s-]+/).some((w) => w.startsWith(q));
+  const found = items.filter((i) => has(`${t(i.label)} ${i.label} ${i.keys}`));
+  // The one that bears this name first ("/graphique" offered "Schéma" before "Graphique").
+  const named = (i: SlashItem) => has(t(i.label)) || has(i.label);
+  return [...found.filter(named), ...found.filter((i) => !named(i))];
 }
 
 /** Template with its fields to fill in in the interface language ("Titre", "Title", "Titel"). */

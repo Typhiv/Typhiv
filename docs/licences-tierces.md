@@ -41,3 +41,7 @@ Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
 
 https://github.com/typst/typst, The Typst Project Developers, Apache 2.0 licence (`vendor/typst-eval/LICENSE`).
 Copy with two small additions, described in `vendor/typst-eval/TYPHIV.md`.
+
+## Typst packages of the "HES-SO report" template
+
+In `crates/typhive-core/templates/hes-paquets.zip`, unchanged, each with its own licence file: glossarium 0.5.10, lilaq 0.5.0, zero 0.5.0, tiptoe 0.3.1, komet 0.1.0 (MIT) and elembic 1.1.1 (MIT or Apache 2.0). Source: https://typst.app/universe

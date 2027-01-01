@@ -95,16 +95,27 @@ Menu « / » → *Graphique*, ou le même bouton dans le panneau #bouton[Format]
 
 Les données sont copiées dans le dossier `donnees/` du projet ; votre fichier Excel n'est pas modifié.
 
+*Choisir la zone* : un petit aperçu montre la feuille avec ses lettres et ses numéros. Glissez la souris sur les cellules à prendre, ou tapez les lignes et les colonnes (5 à 40, A à C). Les onglets au-dessus changent de feuille. Si la zone commence sous les noms des colonnes, Typhiv les reprend tout seul. #bouton[⤢ Agrandir] montre la feuille en grand pour choisir plus facilement.
+
+*Proposition de l'IA* : si l'assistant IA est activé, ce bouton envoie le nom des colonnes et les 30 premières lignes à votre service, et montre jusqu'à trois graphiques tout faits. Cliquez sur celui qui vous plaît, puis changez ce que vous voulez.
+
+*Le graphique suit votre fichier* : changez un chiffre dans Excel (ou dans le CSV), enregistrez, et le dessin change en quelques secondes. Cela marche sur l'ordinateur où vous avez choisi le fichier, tant qu'il reste à la même place. Pour arrêter, décochez *Suivre* dans la fenêtre du graphique.
+
 *Barres d'erreur* : une colonne nommée « Écart-type » (ou « SD », « Incertitude »…) est reconnue toute seule. Typhiv peut aussi calculer
 la *moyenne et l'écart-type* de mesures répétées, une colonne par mesure, ou mettre la *même marge* partout (0,5 ou 5 %).
 Avec des nombres sur l'axe du bas, la *droite de tendance* s'ajoute avec son équation.
 
 *Changer un graphique déjà posé* : mettez le curseur dedans, puis cliquez sur #bouton[Graphique]. Vous retrouvez ses réglages.
-#bouton[↻ Relire Excel] met les nouveaux chiffres. *Code du graphique* montre le code, que vous pouvez modifier : l'aperçu suit.
+#bouton[↻ Relire Excel] met les nouveaux chiffres tout de suite. *Code du graphique* montre le code, que vous pouvez modifier : l'aperçu suit.
 #bouton[＋ Graphique à côté] en met deux ou trois dans la même figure, avec les mêmes données ou d'autres.
 Le fichier `graphiques.typ` du projet dessine tous les graphiques ; ses couleurs sont tout en haut.
 
 #savoir[Des nombres trop serrés ne sont pas écrits sur le dessin, et au-delà de 10 parts un graphique en secteurs regroupe les plus petites dans « Autres ».]
+
+== Un tableau lié à Excel
+
+Menu « / » → *Tableau lié à Excel*, ou le même bouton dans le panneau #bouton[Format]. Choisissez le fichier, la zone et les colonnes à montrer, un titre et une couleur, puis #bouton[Insérer le tableau].
+Quand vous enregistrez le fichier Excel ou CSV, le tableau du document change en quelques secondes. Le code garde un réglage par ligne : couleurs, traits et alignement se changent à la main.
 
 == Les formules en cliquant
 
